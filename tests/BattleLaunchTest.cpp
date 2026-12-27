@@ -884,6 +884,27 @@ int main() {
   require(!editor.showReference(11, 1, 3) && editor.currentCategory() == 2 && group->isChecked());
   require(editor.showReference(11, 1, 0) && editor.name().contains("Opening"));
   require(!group->isChecked() && filter->text() == "Heal" && !editor.isModified());
+
+  editor::DatabasePageEditor* page{};
+  for (const auto& child : editor.children()) {
+    if (auto* candidate = dynamic_cast<editor::DatabasePageEditor*>(child.get())) {
+      page = candidate;
+      break;
+    }
+  }
+
+  require(page != nullptr);
+  auto* commands = dynamic_cast<glacier::TableView*>(page->findChild("list"));
+  require(commands != nullptr);
+  commands->setFocused(true);
+  commands->setSelectedRow(0);
+  page->handle({.type = KeyEnter}, {});
+  require(page->editingEffects());
+  require(!editor.showReference(2, 1, 0) && editor.currentCategory() == editor::DatabasePages::COMMON_EVENTS_CATEGORY && page->editingEffects());
+  editor.handle(renderer, {.type = KeyEscape});
+  require(!page->editingEffects() && !editor.isModified());
+  require(editor.showReference(2, 1, 0) && editor.name().contains("Heal"));
+
   filter->setText("");
   group->setChecked(wasChecked);
   editor.showCategory(originalCategory);
@@ -1039,13 +1060,6 @@ int main() {
 
   editor.showCategory(7);
   require(troops->isChecked() && !editor.isModified());
-  editor::DatabasePageEditor* page{};
-  for (auto& child : editor.children()) {
-    if (auto* p = dynamic_cast<editor::DatabasePageEditor*>(child.get())) {
-      page = p;
-    }
-  }
-
   require(page && page->groupedObjects());
   editor.setGroupedObjects(false);
   require(!page->groupedObjects());

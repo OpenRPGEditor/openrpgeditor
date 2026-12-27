@@ -1,9 +1,13 @@
-#pragma once
+#ifndef ORE_BATTLE_TEST_HPP
+#define ORE_BATTLE_TEST_HPP
 
 #include "Database/DatabaseDocuments.hpp"
+#include "glacier/core/Process.hpp"
+#include <filesystem>
 #include <functional>
-
-struct SDL_Process;
+#include <nlohmann/json_fwd.hpp>
+#include <string>
+#include <string_view>
 
 namespace editor {
 // NW.js runs from a private directory. The editor never writes Test_*.json
@@ -14,14 +18,16 @@ public:
   BattleTest() = default;
   BattleTest(const BattleTest&) = delete;
   BattleTest& operator=(const BattleTest&) = delete;
+  BattleTest(BattleTest&&) = delete;
+  BattleTest& operator=(BattleTest&&) = delete;
   ~BattleTest();
 
   bool prepare(rpgm::DatabaseDocuments& documents, int troopId, const Overlay& overlay = {});
-  bool launch();
+  bool launch(std::string_view saved = {});
   void poll();
 
   [[nodiscard]] bool running() const {
-    return m_process;
+    return m_running;
   }
 
   [[nodiscard]] const std::filesystem::path& directory() const {
@@ -35,8 +41,11 @@ public:
 private:
   void clear();
   bool fail(std::string reason);
-  SDL_Process* m_process{};
+  glacier::Process m_process;
+  bool m_running{};
   std::filesystem::path m_directory;
   std::string m_error;
 };
 } // namespace editor
+
+#endif

@@ -1,10 +1,20 @@
 #include "Editor/Database/BattleTest.hpp"
+#include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Editor/App/Managers/NWJSRuntime.hpp"
 #include "glacier/core/Translation.hpp"
 #include <chrono>
+#include <cstddef>
+#include <filesystem>
+#include <format>
 #include <fstream>
-#include <SDL3/SDL_process.h>
-#include <SDL3/SDL_stdinc.h>
+#include <ios>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
 
 namespace editor {
 namespace {
@@ -21,14 +31,13 @@ bool writeDocument(const fs::path& file, const Json& value) {
 
   out << value.dump(-1, ' ', false, Json::error_handler_t::replace);
   out.close();
-  return bool(out);
+  return static_cast<bool>(out);
 }
 } // namespace
 
 BattleTest::~BattleTest() {
-  if (m_process) {
-    SDL_KillProcess(m_process, true);
-    SDL_DestroyProcess(m_process);
+  if (m_running) {
+    m_process.stop();
   }
 
   clear();
@@ -44,7 +53,7 @@ void BattleTest::clear() {
 
 bool BattleTest::fail(std::string reason) {
   m_error = std::move(reason);
-  if (!m_process) {
+  if (!m_running) {
     clear();
   }
 
@@ -53,7 +62,7 @@ bool BattleTest::fail(std::string reason) {
 
 bool BattleTest::prepare(rpgm::DatabaseDocuments& documents, int troopId, const Overlay& overlay) {
   poll();
-  if (m_process) {
+  if (m_running) {
     return fail(tr("Close the running battle test first."));
   }
 
@@ -81,7 +90,7 @@ bool BattleTest::prepare(rpgm::DatabaseDocuments& documents, int troopId, const 
     return fail(tr("Cannot prepare the game entry point."));
   }
 
-  for (auto name : {"js", "audio", "img", "css", "fonts", "icon", "movies", "effects", "libs"}) {
+  for (const auto* name : {"js", "audio", "img", "css", "fonts", "icon", "movies", "effects", "libs"}) {
     if (!fs::is_directory(root / name, ec)) {
       continue;
     }
@@ -105,30 +114,22 @@ bool BattleTest::prepare(rpgm::DatabaseDocuments& documents, int troopId, const 
     }
 
     if (file == rpgm::files::SYSTEM) {
-      if (!value.is_object() || !value.contains("testBattlers") || !value["testBattlers"].is_array() || value["testBattlers"].empty()) {
+      if (!value.is_object() || !value.contains("testBattlers") || !value.at("testBattlers").is_array() || value.at("testBattlers").empty()) {
         return fail(tr("Configure at least one battle test party member in System."));
       }
 
-      value["testTroopId"] = troopId;
+      value.update(Json{{"testTroopId", troopId}});
       // The MZ starter can predate its installed scripts. Newer runtimes
       // assume these editor defaults exist before constructing battle windows.
-      if (auto advanced = value.find("advanced"); advanced != value.end() && advanced->is_object()) {
-        if (!advanced->contains("windowOpacity")) {
-          (*advanced)["windowOpacity"] = 192;
-        }
-
-        if (!advanced->contains("screenScale")) {
-          (*advanced)["screenScale"] = 1;
-        }
-
-        if (!advanced->contains("picturesUpperLimit")) {
-          (*advanced)["picturesUpperLimit"] = 100;
-        }
+      if (const auto advanced = value.find("advanced"); advanced != value.end() && advanced->is_object()) {
+        advanced->emplace("windowOpacity", 192);
+        advanced->emplace("screenScale", 1);
+        advanced->emplace("picturesUpperLimit", 100);
       }
     } else if (!value.is_array()) {
       return fail(trFormat("Invalid database file {}.", file));
-    } else if (file == rpgm::files::TROOPS && (troopId < 1 || size_t(troopId) >= value.size() || !value[troopId].is_object() || !value[troopId].contains("members") ||
-                                               !value[troopId]["members"].is_array() || value[troopId]["members"].empty())) {
+    } else if (file == rpgm::files::TROOPS && (troopId < 1 || static_cast<std::size_t>(troopId) >= value.size() || !value.at(troopId).is_object() || !value.at(troopId).contains("members") ||
+                                               !value.at(troopId).at("members").is_array() || value.at(troopId).at("members").empty())) {
       return fail(tr("Choose a troop with at least one enemy."));
     }
 
@@ -137,7 +138,7 @@ bool BattleTest::prepare(rpgm::DatabaseDocuments& documents, int troopId, const 
     }
   }
 
-  Json package = {{"name", temporary.filename().string()}, {"main", "index.html?btest"}, {"window", {{"title", tr("Battle Test")}, {"width", 816}, {"height", 624}}}};
+  const Json package = {{"name", temporary.filename().string()}, {"main", "index.html?btest"}, {"window", {{"title", tr("Battle Test")}, {"width", 816}, {"height", 624}}}};
   if (!writeDocument(temporary / "package.json", package)) {
     return fail(tr("Cannot write the battle test manifest."));
   }
@@ -145,37 +146,32 @@ bool BattleTest::prepare(rpgm::DatabaseDocuments& documents, int troopId, const 
   return true;
 }
 
-bool BattleTest::launch() {
-  if (m_process || m_directory.empty()) {
+bool BattleTest::launch(std::string_view saved) {
+  if (m_running || m_directory.empty()) {
     return fail(tr("Prepare the battle test before launching it."));
   }
 
-  const auto* runtime = SDL_getenv("ORE_NWJS");
-  const auto utf8 = m_directory.u8string();
-  const std::string path(utf8.begin(), utf8.end());
-  const auto profile = "--user-data-dir=" + path + "/profile";
-  const char* args[] = {runtime && *runtime ? runtime : "nw", profile.c_str(), "--disable-background-networking", "--disable-component-update", "--no-first-run", path.c_str(), "btest", nullptr};
-  m_process = SDL_CreateProcess(args, false);
-  if (!m_process) {
-    return fail(tr("Cannot launch NW.js. Install nw on PATH or set ORE_NWJS to the executable path."));
+  switch (NWJSRuntime::start(m_process, m_directory, saved, NWJSRuntime::Test::Battle)) {
+  case NWJSRuntime::Start::Missing:
+    return fail(tr("Cannot find NW.js. Check the selected runtime, ORE_NWJS or PATH."));
+  case NWJSRuntime::Start::Failed:
+    return fail(trFormat("Cannot launch NW.js. {}", m_process.error()));
+  case NWJSRuntime::Start::Started:
+    m_running = true;
+    return true;
   }
 
-  return true;
+  return false;
 }
 
 void BattleTest::poll() {
-  if (!m_process) {
+  if (!m_running || m_process.running()) {
     return;
   }
 
-  int code{};
-  if (!SDL_WaitProcess(m_process, false, &code)) {
-    return;
-  }
-
-  SDL_DestroyProcess(m_process);
-  m_process = nullptr;
+  const int code = m_process.status();
+  m_running = false;
   clear();
-  m_error = code ? trFormat("NW.js exited with code {}.", code) : std::string{};
+  m_error = code != 0 ? trFormat("NW.js exited with code {}.", code) : std::string{};
 }
 } // namespace editor

@@ -686,6 +686,9 @@ int main(int argc, char* const* argv) {
     const auto full = Json::array({source.front(), source.at(1), source.at(2)});
     require(host.handle({.type = KeyDown, .shift = true}, {}));
     require(commands->selectedRow() == 2 && commands->isRowSelected(0) && commands->isRowSelected(1));
+    require(host.handle({.type = KeyHome}, {}) && !commands->isRowSelected(2));
+    require(host.handle({.type = KeySelectAll, .control = true}, {}));
+    require(commands->isRowSelected(2) && !commands->isRowSelected(3));
     require(host.handle({.type = KeyCut}, {}));
     require(clipboard.getJson({"application/rpgmv-EventCommand"}) == full);
     require(source.size() == 1 && source.front().at("code") == 0);
@@ -776,9 +779,22 @@ int main(int argc, char* const* argv) {
     block.erase(block.end() - 1);
     require(clipboard.getJson({"application/rpgmz-EventCommand"}) == block);
     require(host.handle({.type = KeyHome}, {}) && host.handle({.type = KeyLeft}, {}));
-    require(commands->rowCount() < 8);
+    const int folded = commands->rowCount();
+    require(folded < 8);
+    require(host.handle({.type = KeySelectAll, .control = true}, {}));
+    require(commands->rowCount() == folded);
+    checkRange(0, folded - 2);
+    require(host.handle({.type = KeyCopy}, {}));
+    require(clipboard.getJson({"application/rpgmv-EventCommand"}) == block);
     require(host.handle({.type = KeyRight}, {}) && commands->rowCount() == 8);
     require(host.handle({.type = KeyEnd}, {}) && commands->selectedRow() == 7);
+    require(host.handle({.type = KeySelectAll, .control = true}, {}));
+    checkRange(0, 6);
+    require(host.handle({.type = KeyCut}, {}) && target == original);
+    require(host.handle({.type = KeySelectAll, .control = true}, {}));
+    require(host.handle({.type = KeyCopy}, {}) && clipboard.getJson({"application/rpgmz-EventCommand"}) == block);
+    require(host.handle({.type = KeyPaste}, {}) && target == branch);
+    require(pages.undo() && pages.undo());
     require(pages.undo() && !pages.isModified());
     host.refresh();
   }

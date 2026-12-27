@@ -1,8 +1,8 @@
 #pragma once
 #include "Database/CommandSequence.hpp"
 #include "Editor/App/ViewInput.hpp"
+#include "Editor/Map/Commands/CommandController.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
-#include "Editor/Map/Commands/CommandSelection.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/EventExtensions.hpp"
 #include "Editor/Map/EventPageController.hpp"
@@ -96,14 +96,6 @@ private:
 
   void changePage(PageAction action);
   bool handleContextMenu(const glacier::render::InputEvent& event, glacier::Rect viewport);
-  enum class CommandAction {
-    Insert,
-    Edit,
-    Cut,
-    Copy,
-    Paste,
-    Delete
-  };
 
   glacier::MenuBar m_commandMenu;
   std::array<glacier::Action*, 6> m_commandActions{};
@@ -132,12 +124,12 @@ private:
   EventImageBox* m_image{};
   const MapState* m_routeMap{};
   EventCommandDialog m_commandDialog;
-  void commandAction(std::string_view action);
+  void commandAction(CommandAction action);
   void refreshCommands(int selected, bool keepFolds = false);
   void selectCommand(int visualRow, bool extend, bool whole, bool alt = false);
   std::vector<int> m_visibleCommands;
   std::set<int> m_folded;
-  CommandSelection m_selection;
+  CommandController m_commandController;
   EventCommandDialog::CommitResult commitCommand(int row, const nlohmann::ordered_json& command, rpgm::CommandSequence::Edit edit);
   EventPageExtras* m_extras{};
   glacier::TabWidget* m_tabs{};

@@ -5,6 +5,10 @@
       "path": "../Editor/Scripting/Plugins/ShaderPreview.ui.json",
       "alias": "layouts/ShaderPreview.json"
     },
+    {
+      "path": "../../ExamplePlugin/assets/shaders/monochrome.glsl",
+      "alias": "shaders/monochrome.glsl"
+    },
     "shaders/pixi/channel.glsl",
     {
       "path": "../Editor/Scripting/Preview/ScriptPreviewDialog.ui.json",
@@ -281,6 +285,8 @@
       "alias": "layouts/PluginManager.json"
     },
     "plugins/ore.core/meta.json",
+    "plugins/ore.effects/meta.json",
+    "plugins/ore.effects/src/main.as",
     "plugins/ore.dungeon/meta.json",
     "plugins/ore.dungeon/src/main.as",
     {

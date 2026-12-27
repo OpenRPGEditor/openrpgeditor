@@ -1,0 +1,14 @@
+{
+    "name": "ORE Effects",
+    "author": "OpenRPGEditor",
+    "license": "MIT",
+    "identifier": "ore.effects",
+    "version": "1.0.0",
+    "type": "library",
+    "description": "Preview single-image MV and MZ PIXI filters on plugin image buttons.",
+    "compiled": false,
+    "created": "2026-12-20T21:50:00",
+    "last-modified": "2026-12-20T21:50:00",
+    "main-script": "main",
+    "dependencies": ["ore.core ^1.0"]
+}

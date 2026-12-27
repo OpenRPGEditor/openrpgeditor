@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <angelscript.h>
 #include <cstddef>
+#include <filesystem>
 #include <format>
 #include <span>
 #include <string>
@@ -25,8 +26,15 @@
 
 #include "CoreScript.hpp"
 #include "Editor/Scripting/Plugins/CommandRegistration.hpp"
+#include "Editor/Scripting/Plugins/PIXIShim.hpp"
+#include "EffectsScript.hpp"
+#include "glacier/core/Image.hpp"
+#include "glacier/render/ImageEffect.hpp"
+#include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <cstring>
+#include <limits>
 #include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -51,6 +59,50 @@ struct Type<CScriptDictionary> {
 namespace {
 using Json = nlohmann::ordered_json;
 using Clock = std::chrono::steady_clock;
+
+constexpr int MAX_SHADER_ATTEMPTS = 8;
+constexpr std::size_t MAX_SHADER_PATH = 4096;
+constexpr std::size_t MAX_SHADER_TARGET = 1024;
+constexpr std::size_t MAX_UNIFORM_NAME = 64;
+constexpr asUINT MAX_UNIFORMS = 32;
+constexpr asUINT MIN_VECTOR_SIZE = 2;
+constexpr asUINT MAX_VECTOR_SIZE = 4;
+constexpr unsigned PIXI_MV = 4;
+constexpr unsigned PIXI_MZ = 5;
+
+// Dictionary scalar overloads store integer and floating values as int64
+// and double. Never invoke a script conversion or follow an object handle.
+Json uniformValue(const CScriptDictionary::CIterator& item, int vectorType) {
+  const auto type = item.GetTypeId();
+  if (type == asTYPEID_BOOL) {
+    bool value{};
+    if (item.GetValue(&value, type)) {
+      return value;
+    }
+  } else if (type == asTYPEID_INT64) {
+    asINT64 value{};
+    if (item.GetValue(value)) {
+      return value;
+    }
+  } else if (type == asTYPEID_DOUBLE) {
+    double value{};
+    if (item.GetValue(value)) {
+      return value;
+    }
+  } else if (vectorType >= 0 && type == vectorType) {
+    const auto* vector = static_cast<const CScriptArray*>(item.GetAddressOfValue());
+    if (vector != nullptr && vector->GetElementTypeId() == asTYPEID_FLOAT && vector->GetSize() >= MIN_VECTOR_SIZE && vector->GetSize() <= MAX_VECTOR_SIZE) {
+      auto result = Json::array();
+      for (asUINT index = 0; index < vector->GetSize(); ++index) {
+        result.push_back(*static_cast<const float*>(vector->At(index)));
+      }
+
+      return result;
+    }
+  }
+
+  return nullptr;
+}
 
 // Only freshly compiled bytes are ever passed to the bytecode loader.
 class Bytecode final : public asIBinaryStream {
@@ -162,11 +214,12 @@ struct CommandSource {};
 
 class PluginUi::Session {
 public:
-  Session(PluginUi& panel, const std::filesystem::path& directory, ProjectRoot project)
+  Session(PluginUi& panel, std::filesystem::path directory, ProjectRoot project, ShaderBackend shaders = {})
   : m_panel(panel)
   , m_diagnostics(panel.diagnostics())
-  , m_directory(directory)
-  , m_project(std::move(project)) {}
+  , m_directory(std::move(directory))
+  , m_project(std::move(project))
+  , m_shaderBackend(shaders) {}
 
   void setSection(std::string section) {
     m_section = std::move(section);
@@ -228,6 +281,10 @@ public:
         .method("loadTranslations", *this, &Session::loadTranslations)
         .method("imageButton", *this, &Session::imageButton)
         .method("setImage", *this, &Session::setImage)
+        .method("registerShader", *this, &Session::registerShader)
+        .method("registerPixiFilter", *this, &Session::registerPixiFilter)
+        .method("setImageEffect", *this, &Session::setImageEffect)
+        .method("shaderError", *this, &Session::shaderError)
         .enumeration<CommandEngine>("CommandEngine", {{"None", CommandEngine::None}, {"MV", CommandEngine::MV}, {"MZ", CommandEngine::MZ}, {"Both", CommandEngine::Both}})
         .method("registerCommand", *this, &Session::registerEditor)
         .method("commandEngine", *this, &Session::commandEngine)
@@ -309,6 +366,12 @@ public:
 
   static int includeScript(const char* name, const char* from, CScriptBuilder* builder, void* context) {
     auto& session = *static_cast<Session*>(context);
+    // This identifier resolves to the same bundled library during a live
+    // load, offline compilation and command-editor builds.
+    if (std::string_view(name) == "ore.effects") {
+      return builder->AddSectionFromMemory(":/assets/plugins/ore.effects/src/main.as", EFFECTS_SCRIPT);
+    }
+
     const std::filesystem::path requested(name);
     if (session.m_directory.empty() || requested.has_root_path() || session.m_includeDepth >= 64) {
       session.fail(glacier::trFormat("Cannot include {} from this plugin", name));
@@ -343,6 +406,8 @@ public:
     builder.DefineWord("ORE_EDITOR");
     builder.DefineWord("HAS_ORE_CORE");
     builder.DefineWord("ORE_CORE_VERSION", "10000");
+    builder.DefineWord("HAS_ORE_EFFECTS");
+    builder.DefineWord("ORE_EFFECTS_VERSION", "10000");
     if (builder.AddSectionFromMemory("ore.core", CORE_SCRIPT) < 0) {
       return fail(glacier::tr("Could not load the plugin API"));
     }
@@ -569,6 +634,23 @@ public:
     return accepted;
   }
 
+  bool replaceLayout(std::string_view external) {
+    // Validate the generated layout as before, but install only the final tree.
+    if (hasPanel()) {
+      glacier::JsonLayout check;
+      if (!check.load(layout(), m_diagnostics)) {
+        return false;
+      }
+    }
+
+    if (external.empty()) {
+      return fail(glacier::tr("The plugin layout is empty."));
+    }
+
+    m_json = external;
+    return true;
+  }
+
   bool hasPanel() const {
     return !m_json.empty() || !m_items.empty();
   }
@@ -721,7 +803,7 @@ private:
   };
 
   std::unique_ptr<Session> openForm(const Callbacks& callbacks, PluginUi& target, const Json* command = nullptr) const {
-    auto session = std::make_unique<Session>(target, m_directory, m_project);
+    auto session = std::make_unique<Session>(target, m_directory, m_project, m_shaderBackend);
     if (command != nullptr) {
       session->m_owner = callbacks.registration.source;
       session->m_original = *command;
@@ -866,6 +948,193 @@ private:
     return m_projectRead;
   }
 
+  using Effect = glacier::render::ImageEffect;
+
+  bool rejectShader(std::string error) {
+    m_shaderError = std::move(error);
+    if (m_shaderWarnings < MAX_SHADER_ATTEMPTS) {
+      ++m_shaderWarnings;
+      m_diagnostics.warning("{}", m_shaderError);
+    }
+
+    return false;
+  }
+
+  struct RegisteredEffect {
+    std::shared_ptr<const Effect> effect;
+    unsigned width{};
+    unsigned height{};
+
+    [[nodiscard]] bool fits(const glacier::Image& image) const {
+      return width == 0 || (width == image.width() && height == image.height());
+    }
+  };
+
+  // Both shader APIs share one permission check, per-load attempt counter
+  // and file reader. An unsuccessful read also consumes an attempt.
+  bool readShader(const std::string& path, std::string& source) {
+    if (!m_building || !m_shaderBackend) {
+      return rejectShader(glacier::tr("Allow shaders for this installed plugin before registering an image effect in buildUi or onLoad."));
+    }
+
+    if (m_shaderAttempts >= MAX_SHADER_ATTEMPTS) {
+      return rejectShader(glacier::tr("A plugin can register up to eight image shaders per load."));
+    }
+
+    ++m_shaderAttempts;
+    if (path.size() > MAX_SHADER_PATH || !path.ends_with(".glsl")) {
+      return rejectShader(glacier::tr("Choose a .glsl file inside the plugin folder."));
+    }
+
+    glacier::DiagnosticBag diagnostics;
+    if (!PluginFiles::read(m_directory, path, source, diagnostics, Effect::MAX_SOURCE_BYTES)) {
+      return rejectShader(diagnostics.lastError());
+    }
+
+    return true;
+  }
+
+  unsigned compileEffect(const auto& buildStage, const glacier::Image* image = nullptr) {
+    std::string error;
+    // Keep the script's execution budget independent of a cold compiler cache.
+    const auto started = Clock::now();
+    auto effect = buildStage(error);
+    m_deadline += Clock::now() - started;
+    if (!effect) {
+      rejectShader(glacier::trFormat("Could not compile the plugin image shader. {}", error));
+      return 0;
+    }
+
+    const auto handle = nextShaderHandle();
+    if (handle == 0) {
+      rejectShader(glacier::tr("The image shader handle limit was reached."));
+      return 0;
+    }
+
+    m_shaderError.clear();
+    m_effects.emplace(handle, RegisteredEffect{.effect = std::move(effect), .width = image ? image->width() : 0U, .height = image ? image->height() : 0U});
+    return handle;
+  }
+
+  static unsigned nextShaderHandle() {
+    // All compiler specializations and plugin sessions use the same sequence.
+    static std::atomic<std::uint64_t> nextHandle{1};
+    const auto handle = nextHandle.fetch_add(1, std::memory_order_relaxed);
+    return handle <= std::numeric_limits<unsigned>::max() ? static_cast<unsigned>(handle) : 0U;
+  }
+
+  unsigned registerShader(const std::string& path) {
+    std::string source;
+    if (!readShader(path, source)) {
+      return 0;
+    }
+
+    return compileEffect([&](std::string& error) {
+      return Effect::compile(*m_shaderBackend, source, error);
+    });
+  }
+
+  unsigned registerPixiFilter(const std::string& id, const std::string& path, unsigned profile, const CScriptDictionary& uniforms) {
+    std::string source;
+    if (!readShader(path, source)) {
+      return 0;
+    }
+
+    if (profile != PIXI_MV && profile != PIXI_MZ) {
+      rejectShader(glacier::tr("Choose the MV or MZ PIXI profile."));
+      return 0;
+    }
+
+    const auto image = id.empty() || id.size() > MAX_SHADER_TARGET ? m_images.end() : m_images.find(id);
+    if (image == m_images.end()) {
+      rejectShader(glacier::tr("Create the plugin image button before preparing its PIXI filter."));
+      return 0;
+    }
+
+    if (uniforms.GetSize() > MAX_UNIFORMS) {
+      rejectShader(glacier::tr("A PIXI filter accepts up to 32 uniforms."));
+      return 0;
+    }
+
+    const auto vectorType = m_engine->GetTypeIdByDecl("array<float>");
+    auto values = Json::object();
+    for (const auto& item : uniforms) {
+      const auto& name = item.GetKey();
+      if (name.empty() || name.size() > MAX_UNIFORM_NAME || name.contains('\0')) {
+        rejectShader(glacier::tr("Use a PIXI uniform name of 1 to 64 characters."));
+        return 0;
+      }
+
+      auto value = uniformValue(item, vectorType);
+      if (value.is_null()) {
+        rejectShader(glacier::trFormat("Supply a scalar or a two to four component vector for PIXI uniform '{}'.", name));
+        return 0;
+      }
+
+      values.emplace(name, std::move(value));
+    }
+
+    using Shim = editor::PIXIShim;
+    const auto version = profile == PIXI_MV ? Shim::Version::MV : Shim::Version::MZ;
+    const auto& target = image->second;
+    return compileEffect(
+        [&](std::string& error) {
+          return Shim::compile(*m_shaderBackend, version, source, static_cast<int>(target.width()), static_cast<int>(target.height()), values, error);
+        },
+        &target);
+  }
+
+  bool setImageEffect(const std::string& id, unsigned handle) {
+    if ((!m_building && !m_dispatching) || id.empty() || id.size() > MAX_SHADER_TARGET) {
+      return rejectShader(glacier::tr("Choose a plugin image button while building or updating this panel."));
+    }
+
+    const auto image = m_images.find(id);
+    auto* button = m_dispatching ? dynamic_cast<glacier::PushButton*>(m_panel.view().widget(id)) : nullptr;
+    if (image == m_images.end() || (m_dispatching && button == nullptr)) {
+      return rejectShader(glacier::tr("Set the button image before applying a shader."));
+    }
+
+    std::shared_ptr<const Effect> effect;
+    if (handle != 0) {
+      const auto found = m_effects.find(handle);
+      if (found == m_effects.end()) {
+        return rejectShader(glacier::tr("The image shader handle is not valid for this plugin."));
+      }
+
+      if (!found->second.fits(image->second)) {
+        return rejectShader(glacier::tr("The PIXI filter was prepared for a different image size."));
+      }
+
+      effect = found->second.effect;
+      if (const auto error = effect->lastError(); !error.empty()) {
+        return rejectShader(error);
+      }
+    }
+
+    m_shaderError.clear();
+    image->second = image->second.withEffect(std::move(effect));
+    if (button != nullptr) {
+      button->setIcon(image->second);
+    }
+
+    return true;
+  }
+
+  [[nodiscard]] std::string shaderError() const {
+    if (!m_shaderError.empty()) {
+      return m_shaderError;
+    }
+
+    for (const auto& item : m_effects) {
+      if (const auto error = item.second.effect->lastError(); !error.empty()) {
+        return error;
+      }
+    }
+
+    return {};
+  }
+
   // Store images separately so external layouts and designer edits can reuse them.
   bool setImage(const std::string& id, const std::string& path) {
     if ((!m_building && !m_dispatching) || id.empty() || id.size() > 1024) {
@@ -889,6 +1158,17 @@ private:
     }
 
     m_pixels = pixels;
+    if (old != m_images.end() && old->second.effect()) {
+      // PIXI captures frame dimensions at compile time. Keep ordinary effects
+      // across replacements and drop an incompatible fixed-size filter.
+      const auto found = std::ranges::find_if(m_effects, [&](const auto& entry) {
+        return entry.second.effect == old->second.effect();
+      });
+      if (found != m_effects.end() && found->second.fits(image)) {
+        image = image.withEffect(found->second.effect);
+      }
+    }
+
     if (button) {
       button->setIcon(image);
     }
@@ -1180,6 +1460,11 @@ private:
   unsigned m_includeDepth{};
   std::string m_section = "plugin";
   ProjectRoot m_project;
+  ShaderBackend m_shaderBackend;
+  std::map<unsigned, RegisteredEffect> m_effects;
+  std::string m_shaderError;
+  int m_shaderAttempts{};
+  int m_shaderWarnings{};
   PluginTranslations m_translations;
   asIScriptFunction* m_translate{};
   glacier::ScopedConnection m_translationChange;
@@ -1410,16 +1695,17 @@ bool PluginUi::compileScript(std::string_view source, const std::string& section
   return ok;
 }
 
-bool PluginUi::loadScript(std::string_view source, const RegisterBindings& registerBindings, const std::filesystem::path& pluginDirectory, const std::filesystem::path& sourceFile) {
+bool PluginUi::loadScript(std::string_view source, const RegisterBindings& registerBindings, const std::filesystem::path& pluginDirectory, const std::filesystem::path& sourceFile,
+                          std::optional<std::string_view> layout, ShaderBackend shaders) {
   if (m_running) {
     return false;
   }
 
   m_diagnostics.clear();
   m_running = true;
-  auto next = std::make_unique<Session>(*this, pluginDirectory, m_projectRoot);
+  auto next = std::make_unique<Session>(*this, pluginDirectory, m_projectRoot, shaders);
   next->setSection(sourceSection(pluginDirectory, sourceFile));
-  if (!next->build(source, registerBindings)) {
+  if (!next->build(source, registerBindings) || (layout && !next->replaceLayout(*layout))) {
     next.reset();
   }
 

@@ -12,7 +12,9 @@
 #include <cstdlib>
 #include <format>
 #include <fstream>
+#include <limits>
 #include <source_location>
+#include <string_view>
 
 namespace {
 namespace fs = std::filesystem;
@@ -143,6 +145,61 @@ int main() {
   click("pages/0/conditions");
   click("accept");
   require(pages.document() == doc && !pages.isModified());
+
+  constexpr std::string_view conditionPath = "/1/pages/0/conditions";
+  const Json sparseConditions{{"enemyValid", true}, {"actorValid", true}, {"turnValid", true}, {"plugin", 42}};
+  require(pages.set(conditionPath, sparseConditions));
+  view.refresh();
+  const auto summary = [&] {
+    return std::string(find.operator()<glacier::PushButton>("pages/0/conditions")->text());
+  };
+
+  require(summary().contains("Enemy 1 HP ≤ 50%") && summary().contains("Actor 1 HP ≤ 50%"));
+  const auto enabled = [&](std::string_view id) {
+    return find.operator()<glacier::Widget>(id)->isEnabled();
+  };
+
+  click("pages/0/conditions");
+  require(spin("enemyHp")->value() == 50 && spin("actorHp")->value() == 50);
+  require(enabled("enemyIndex") && enabled("actorId") && enabled("turnA") && !enabled("switchId"));
+  click("enemyValid");
+  click("actorValid");
+  click("turnValid");
+  click("switchValid");
+  require(!enabled("enemyIndex") && !enabled("enemyHp") && !enabled("actorId") && !enabled("actorHp"));
+  require(!enabled("turnA") && !enabled("turnB") && enabled("switchId"));
+  click("turnEnding");
+  click("cancel");
+  const auto currentConditions = [&] -> const Json& {
+    return record.at("pages").front().at("conditions");
+  };
+
+  require(currentConditions() == sparseConditions);
+  click("pages/0/conditions");
+  click("accept");
+  require(currentConditions() == sparseConditions);
+  click("pages/0/conditions");
+  spin("enemyHp")->setValue(60);
+  click("accept");
+  auto expected = sparseConditions;
+  expected.update(Json{{"enemyHp", 60}, {"enemyIndex", 0}});
+  require(currentConditions() == expected && summary().contains("Enemy 1 HP ≤ 60%"));
+  require(pages.undo() && currentConditions() == sparseConditions);
+  view.refresh();
+  click("pages/0/conditions");
+  spin("actorHp")->setValue(25);
+  spin("turnB")->setValue(2);
+  click("switchValid");
+  click("accept");
+  require(currentConditions().at("actorId") == 1 && currentConditions().at("actorHp") == 25);
+  require(currentConditions().at("turnA") == 0 && currentConditions().at("turnB") == 2);
+  require(currentConditions().at("switchId") == 1 && !currentConditions().contains("enemyIndex"));
+  require(pages.undo() && currentConditions() == sparseConditions);
+  require(pages.set("/1/pages/0/conditions/enemyIndex", std::numeric_limits<int>::max()));
+  view.refresh();
+  require(summary().contains("Enemy 2147483648 HP"));
+  require(pages.undo() && pages.undo() && pages.document() == doc);
+  view.refresh();
 
   require(pages.set("/1/pages/0/conditions/turnA", 12345));
   view.refresh();

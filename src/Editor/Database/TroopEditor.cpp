@@ -41,7 +41,7 @@ std::string conditionsSummary(const record::Json& condition) {
   }
 
   if (record::flag(condition, "enemyValid")) {
-    parts.push_back(glacier::trFormat("Enemy {} HP ≤ {}%", record::integer(condition, "enemyIndex") + 1, record::integer(condition, "enemyHp")));
+    parts.push_back(glacier::trFormat("Enemy {} HP ≤ {}%", static_cast<long long>(record::integer(condition, "enemyIndex")) + 1, record::integer(condition, "enemyHp")));
   }
 
   if (record::flag(condition, "actorValid")) {
@@ -575,7 +575,7 @@ struct TroopEditor::Impl {
     }
 
     span()->setCurrentIndex(record::integer(controller.page(), "span"));
-    main.button("pages/0/conditions")->setText(conditionsSummary(record::field(controller.page(), "conditions")));
+    main.button("pages/0/conditions")->setText(conditionsSummary(controller.conditions()));
     events->bind(std::format("pages/{}/list", controller.index()));
     updating = false;
   }

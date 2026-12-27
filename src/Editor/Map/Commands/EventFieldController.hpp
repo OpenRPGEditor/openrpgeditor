@@ -1,0 +1,57 @@
+#ifndef ORE_EVENT_FIELD_CONTROLLER_HPP
+#define ORE_EVENT_FIELD_CONTROLLER_HPP
+
+#include <cstddef>
+#include <functional>
+#include <string_view>
+
+#include <map>
+#include <nlohmann/json.hpp> // IWYU pragma: keep
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace editor {
+class EventFieldController final {
+  using Json = nlohmann::ordered_json;
+
+public:
+  struct Field {
+    size_t index;
+    std::string label;
+    int low;
+    int high;
+    std::vector<std::pair<int, const char*>> options;
+    std::optional<std::string> key;
+    std::optional<size_t> component;
+    size_t dependents{};
+  };
+
+  explicit EventFieldController(Json& command)
+  : m_command(command) {}
+
+  void reset();
+  void load(int code);
+  void select(size_t row, size_t option);
+  bool edit(size_t row, std::string_view text);
+  [[nodiscard]] std::string error() const;
+
+  [[nodiscard]] const std::vector<Field>& fields() const {
+    return m_fields;
+  }
+
+  [[nodiscard]] Json& fieldValue(const Field& field) const;
+
+private:
+  void rebuild();
+  std::reference_wrapper<Json> m_command;
+  int m_code{};
+  std::vector<Field> m_fields;
+  std::map<int, Json> m_conditions;
+  std::map<std::pair<size_t, int>, Json> m_operands;
+};
+} // namespace editor
+
+#endif

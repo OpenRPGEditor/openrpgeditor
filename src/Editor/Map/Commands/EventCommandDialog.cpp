@@ -25,7 +25,6 @@
 
 #include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include <algorithm>
-#include <charconv>
 #include <format>
 #include <limits>
 #include <memory>
@@ -267,15 +266,6 @@ bool supported(int code, const Json& args) {
   return false;
 }
 
-using Item = std::pair<int, const char*>;
-using Options = std::vector<Item>;
-const Json CONDITION_DEFAULTS[] = {{0, 1, 0}, {1, 1, 0, 0, 0}, {2, "A", 0},   {3, 60, 0},     {4, 1, 0},  {5, 0, 0}, {6, -1, 2},
-                                   {7, 0, 0}, {8, 1},          {9, 1, false}, {10, 1, false}, {11, "ok"}, {12, ""},  {13, 0}};
-const Options ON_OFF{{0, trNoop("ON")}, {1, trNoop("OFF")}};
-const Options CHANGE{{0, trNoop("Increase")}, {1, trNoop("Decrease")}};
-const Options SOURCE{{0, trNoop("Constant")}, {1, trNoop("Variable")}};
-const Options DIRECTIONS{{0, trNoop("Retain")}, {2, trNoop("Down")}, {4, trNoop("Left")}, {6, trNoop("Right")}, {8, trNoop("Up")}};
-
 std::string lines(const Json& choices) {
   std::string result;
   for (size_t i = 0; i < choices.size(); ++i) {
@@ -290,469 +280,10 @@ std::string lines(const Json& choices) {
 }
 } // namespace
 
-void EventCommandDialog::buildFields() {
-  m_fields.clear();
-  if (!m_command.contains("parameters") || !m_command["parameters"].is_array()) {
-    return;
-  }
-
-  auto& args = m_command["parameters"];
-  auto field = [&](size_t index, const char* label, int low = 0, int high = 9999, Options options = {}) {
-    if (index >= args.size()) {
-      return;
-    }
-
-    const auto& value = args[index];
-    if (!value.is_number_integer() && !value.is_string() && !value.is_boolean()) {
-      return;
-    }
-
-    m_fields.push_back({index, label, low, high, std::move(options), {}});
-  };
-
-  auto select = [&](size_t index, const char* label, Options options) {
-    field(index, label, 0, 0, std::move(options));
-  };
-
-  auto is = [&](size_t i, int value) {
-    return i < args.size() && args[i] == value;
-  };
-
-  auto quantity = [&](size_t i) {
-    select(i, trNoop("Operation"), CHANGE);
-    select(i + 1, trNoop("Amount source"), SOURCE);
-    field(i + 2, is(i + 1, 1) ? trNoop("Variable ID") : trNoop("Amount"), is(i + 1, 1) ? 1 : 0, is(i + 1, 1) ? 9999 : 99999999);
-  };
-
-  switch (m_code) {
-  case 127:
-  case 128:
-    field(0, m_code == 127 ? trNoop("Weapon ID") : trNoop("Armor ID"), 1);
-    quantity(1);
-    field(4, trNoop("Include equipment"));
-    break;
-  case 129:
-    field(0, trNoop("Actor ID"), 1);
-    select(1, trNoop("Operation"), {{0, trNoop("Add")}, {1, trNoop("Remove")}});
-    field(2, trNoop("Initialize"));
-    break;
-  case 134:
-  case 135:
-  case 136:
-  case 137:
-  case 281:
-    select(0, trNoop("Access"), {{0, trNoop("Enable")}, {1, trNoop("Disable")}});
-    break;
-  case 138:
-  case 223:
-  case 224:
-  case 234: {
-    const size_t offset = m_code == 234 ? 1 : 0;
-    if (offset) {
-      field(0, trNoop("Picture ID"), 1, 100);
-    }
-
-    if (args.size() > offset && args[offset].is_array()) {
-      const auto& color = args[offset];
-      constexpr std::array labels{trNoop("Red"), trNoop("Green"), trNoop("Blue"), trNoop("Gray")};
-      for (size_t i = 0; i < color.size() && i < 4; ++i) {
-        if (color[i].is_number_integer()) {
-          m_fields.push_back({offset, i == 3 && m_code == 224 ? trNoop("Intensity") : labels[i], i == 3 || m_code == 224 ? 0 : -255, 255, {}, {}, i});
-        }
-      }
-    }
-
-    if (m_code != 138) {
-      field(offset + 1, trNoop("Frames"), 1, 999);
-      field(offset + 2, trNoop("Wait for completion"));
-    }
-
-    break;
-  }
-  case 202:
-    select(0, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
-    select(1, trNoop("Destination"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}});
-    field(2, is(1, 1) ? trNoop("Map variable ID") : trNoop("Map ID"), 1);
-    field(3, is(1, 1) ? trNoop("X variable ID") : trNoop("X"), is(1, 1) ? 1 : 0);
-    field(4, is(1, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(1, 1) ? 1 : 0);
-    break;
-  case 203:
-    field(0, trNoop("Event ID (0 this event)"));
-    select(1, trNoop("Destination"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}, {2, trNoop("Exchange")}});
-    field(2, is(1, 2) ? trNoop("Exchange with event") : is(1, 1) ? trNoop("X variable ID") : trNoop("X"), is(1, 1) ? 1 : 0);
-    if (!is(1, 2)) {
-      field(3, is(1, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(1, 1) ? 1 : 0);
-    }
-
-    select(4, trNoop("Direction"), DIRECTIONS);
-    break;
-  case 204:
-    select(0, trNoop("Direction"), {{2, trNoop("Down")}, {4, trNoop("Left")}, {6, trNoop("Right")}, {8, trNoop("Up")}});
-    field(1, trNoop("Distance"), 1, 100);
-    field(2, trNoop("Speed"), 1, 6);
-    field(3, trNoop("Wait for completion"));
-    break;
-  case 211:
-  case 216:
-    select(0, trNoop("State"), ON_OFF);
-    break;
-  case 212:
-  case 213:
-    field(0, trNoop("Character ID"), -1);
-    field(1, m_code == 212 ? trNoop("Animation ID") : trNoop("Balloon ID"), 1);
-    field(2, trNoop("Wait for completion"));
-    break;
-  case 225:
-    field(0, trNoop("Power"), 1, 9);
-    field(1, trNoop("Speed"), 1, 9);
-    field(2, trNoop("Frames"), 1, 999);
-    field(3, trNoop("Wait for completion"));
-    break;
-  case 231:
-  case 232:
-    field(0, trNoop("Picture ID"), 1, 100);
-    if (m_code == 231) {
-      field(1, trNoop("Picture name"));
-    }
-
-    select(2, trNoop("Origin"), {{0, trNoop("Upper left")}, {1, trNoop("Center")}});
-    select(3, trNoop("Position"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}});
-    field(4, is(3, 1) ? trNoop("X variable ID") : trNoop("X"), is(3, 1) ? 1 : -9999);
-    field(5, is(3, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(3, 1) ? 1 : -9999);
-    field(6, trNoop("Width (%)"), -2000, 2000);
-    field(7, trNoop("Height (%)"), -2000, 2000);
-    field(8, trNoop("Opacity"), 0, 255);
-    select(9, trNoop("Blend mode"), {{0, trNoop("Normal")}, {1, trNoop("Additive")}, {2, trNoop("Multiply")}, {3, trNoop("Screen")}});
-    if (m_code == 232) {
-      field(10, trNoop("Frames"), 1, 999);
-      field(11, trNoop("Wait for completion"));
-      select(12, trNoop("Easing"), {{0, trNoop("Linear")}, {1, trNoop("Slow start")}, {2, trNoop("Slow end")}, {3, trNoop("Slow start and end")}});
-    }
-
-    break;
-  case 233:
-  case 235:
-    field(0, trNoop("Picture ID"), 1, 100);
-    if (m_code == 233) {
-      field(1, trNoop("Speed"), -90, 90);
-    }
-
-    break;
-  case 236:
-    field(0, trNoop("Weather (none, rain, storm, snow)"));
-    field(1, trNoop("Power"), 0, 9);
-    field(2, trNoop("Frames"), 1, 999);
-    field(3, trNoop("Wait for completion"));
-    break;
-  case 261:
-    field(0, trNoop("Movie name"));
-    break;
-  case 282:
-    field(0, trNoop("Tileset ID"), 1);
-    break;
-  case 283:
-    field(0, trNoop("Floor image"));
-    field(1, trNoop("Wall image"));
-    break;
-  case 284:
-    field(0, trNoop("Parallax name"));
-    field(1, trNoop("Loop horizontally"));
-    field(2, trNoop("Loop vertically"));
-    field(3, trNoop("Horizontal speed"), -32, 32);
-    field(4, trNoop("Vertical speed"), -32, 32);
-    break;
-  case 302:
-    select(0, trNoop("Type"), {{0, trNoop("Item")}, {1, trNoop("Weapon")}, {2, trNoop("Armor")}});
-    field(1, trNoop("Product ID"), 1);
-    select(2, trNoop("Price"), {{0, trNoop("Standard")}, {1, trNoop("Custom")}});
-    if (is(2, 1)) {
-      field(3, trNoop("Amount"), 0, 99999999);
-    }
-
-    field(4, trNoop("Purchase only"));
-    break;
-  case 303:
-    field(0, trNoop("Actor ID"), 1);
-    field(1, trNoop("Maximum characters"), 1, 16);
-    break;
-  case 311:
-  case 312:
-  case 313:
-  case 314:
-  case 315:
-  case 316:
-  case 317:
-  case 318:
-  case 326:
-    select(0, trNoop("Actor"), {{0, trNoop("Direct")}, {1, trNoop("Variable")}});
-    field(1, is(0, 1) ? trNoop("Variable ID") : trNoop("Actor ID (0 entire party)"), is(0, 1) ? 1 : 0);
-    if (m_code == 313 || m_code == 318) {
-      select(2, trNoop("Operation"), {{0, trNoop("Add")}, {1, trNoop("Remove")}});
-      field(3, m_code == 313 ? trNoop("State ID") : trNoop("Skill ID"), 1);
-    } else if (m_code == 317) {
-      select(2, trNoop("Parameter"),
-             {{0, trNoop("Max HP")},
-              {1, trNoop("Max MP")},
-              {2, trNoop("Attack")},
-              {3, trNoop("Defense")},
-              {4, trNoop("Magic attack")},
-              {5, trNoop("Magic defense")},
-              {6, trNoop("Agility")},
-              {7, trNoop("Luck")}});
-      quantity(3);
-    } else if (m_code != 314) {
-      quantity(2);
-      if (m_code == 311) {
-        field(5, trNoop("Allow knockout"));
-      }
-
-      if (m_code == 315 || m_code == 316) {
-        field(5, trNoop("Show level up"));
-      }
-    }
-
-    break;
-  case 319:
-    field(0, trNoop("Actor ID"), 1);
-    field(1, trNoop("Equipment type"), 1);
-    field(2, trNoop("Equipment ID (0 none)"));
-    break;
-  case 320:
-  case 324:
-  case 325:
-    field(0, trNoop("Actor ID"), 1);
-    field(1, m_code == 320 ? trNoop("Name") : m_code == 324 ? trNoop("Nickname") : trNoop("Profile"));
-    break;
-  case 321:
-    field(0, trNoop("Actor ID"), 1);
-    field(1, trNoop("Class ID"), 1);
-    field(2, trNoop("Keep level"));
-    break;
-  case 322:
-    field(0, trNoop("Actor ID"), 1);
-    field(1, trNoop("Character sheet"));
-    field(2, trNoop("Character index"), 0, 7);
-    field(3, trNoop("Face sheet"));
-    field(4, trNoop("Face index"), 0, 7);
-    field(5, trNoop("Battler image"));
-    break;
-  case 323:
-    select(0, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
-    field(1, trNoop("Character sheet"));
-    field(2, trNoop("Character index"), 0, 7);
-    break;
-  case 331:
-  case 332:
-  case 333:
-  case 334:
-  case 335:
-  case 336:
-  case 337:
-  case 342:
-    field(0, trNoop("Enemy index"), m_code == 335 || m_code == 336 ? 0 : -1, 7);
-    if (m_code == 331 || m_code == 332 || m_code == 342) {
-      quantity(1);
-    }
-
-    if (m_code == 331) {
-      field(4, trNoop("Allow knockout"));
-    }
-
-    if (m_code == 333) {
-      select(1, trNoop("Operation"), {{0, trNoop("Add")}, {1, trNoop("Remove")}});
-      field(2, trNoop("State ID"), 1);
-    }
-
-    if (m_code == 336) {
-      field(1, trNoop("Enemy ID"), 1);
-    }
-
-    if (m_code == 337) {
-      field(1, trNoop("Animation ID"), 1);
-      field(2, trNoop("All enemies"));
-    }
-
-    break;
-  case 102:
-    if (!args.empty() && args[0].is_array() && std::ranges::all_of(args[0], [](const Json& item) {
-          return item.is_string();
-        })) {
-      m_fields.push_back({0, trNoop("Choices (one per line)"), 0, 0, {}, {}});
-    }
-
-    field(1, trNoop("Cancel choice"), -2, 5);
-    field(2, trNoop("Default choice"), -1, 5);
-    select(3, trNoop("Position"), {{0, trNoop("Left")}, {1, trNoop("Middle")}, {2, trNoop("Right")}});
-    select(4, trNoop("Background"), {{0, trNoop("Window")}, {1, trNoop("Dim")}, {2, trNoop("Transparent")}});
-    break;
-  case 103:
-    field(0, trNoop("Variable ID"), 1);
-    field(1, trNoop("Digits"), 1, 8);
-    break;
-  case 104:
-    field(0, trNoop("Variable ID"), 1);
-    select(1, trNoop("Item type"), {{1, trNoop("Regular Item")}, {2, trNoop("Key Item")}, {3, trNoop("Hidden Item A")}, {4, trNoop("Hidden Item B")}});
-    break;
-  case 105:
-    field(0, trNoop("Speed"), 1, 8);
-    field(1, trNoop("Disable fast-forward"));
-    break;
-  case 111: {
-    static constexpr std::array labels{trNoop("Switch"), trNoop("Variable"), trNoop("Self Switch"), trNoop("Timer"), trNoop("Actor"),  trNoop("Enemy"),  trNoop("Character"),
-                                       trNoop("Gold"),   trNoop("Item"),     trNoop("Weapon"),      trNoop("Armor"), trNoop("Button"), trNoop("Script"), trNoop("Vehicle")};
-    if (args.empty() || !args[0].is_number_integer() || args[0] < 0 || args[0] >= labels.size()) {
-      break;
-    }
-
-    Options conditions;
-    for (size_t i = 0; i < labels.size(); ++i) {
-      conditions.emplace_back(int(i), labels[i]);
-    }
-
-    select(0, trNoop("Condition"), std::move(conditions));
-    const int type = args[0].get<int>();
-    if (type == 0) {
-      field(1, trNoop("Switch ID"), 1);
-      select(2, trNoop("State"), ON_OFF);
-    } else if (type == 1) {
-      field(1, trNoop("Variable ID"), 1);
-      select(2, trNoop("Compare with"), SOURCE);
-      field(3, is(2, 1) ? trNoop("Variable ID") : trNoop("Value"), is(2, 1) ? 1 : -99999999, is(2, 1) ? 9999 : 99999999);
-      select(4, trNoop("Comparison"), {{0, "="}, {1, "≥"}, {2, "≤"}, {3, ">"}, {4, "<"}, {5, "≠"}});
-    } else if (type == 2) {
-      field(1, trNoop("Self switch (A–D)"));
-      select(2, trNoop("State"), ON_OFF);
-    } else if (type == 3) {
-      field(1, trNoop("Seconds"), 0, 5999);
-      select(2, trNoop("Comparison"), {{0, trNoop("At least")}, {1, trNoop("At most")}});
-    } else if (type == 4 || type == 5) {
-      field(1, type == 4 ? trNoop("Actor ID") : trNoop("Enemy index"), type == 4 ? 1 : 0, type == 4 ? 9999 : 7);
-      if (type == 4) {
-        select(2, trNoop("Test"), {{0, trNoop("In party")}, {1, trNoop("Name")}, {2, trNoop("Class")}, {3, trNoop("Skill")}, {4, trNoop("Weapon")}, {5, trNoop("Armor")}, {6, trNoop("State")}});
-      } else {
-        select(2, trNoop("Test"), {{0, trNoop("Appeared")}, {1, trNoop("State")}});
-      }
-
-      if (!is(2, 0)) {
-        field(3, type == 4 && is(2, 1) ? trNoop("Name") : trNoop("Condition ID"), 1);
-      }
-    } else if (type == 13) {
-      select(1, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
-    } else if (type == 6) {
-      field(1, trNoop("Character ID"), -1);
-      select(2, trNoop("Facing"), DIRECTIONS);
-    } else if (type == 7) {
-      field(1, trNoop("Gold"), 0, 99999999);
-      select(2, trNoop("Comparison"), {{0, trNoop("At least")}, {1, trNoop("At most")}, {2, trNoop("Less than")}});
-    } else {
-      field(1, labels[type], type == 8 || type == 9 || type == 10 ? 1 : 0);
-      if (type == 9 || type == 10) {
-        field(2, trNoop("Include equipment"));
-      }
-
-      if (type == 11) {
-        select(2, trNoop("Button state"), {{0, trNoop("Pressed")}, {1, trNoop("Triggered")}, {2, trNoop("Repeated")}});
-      }
-    }
-
-    break;
-  }
-  case 117:
-    field(0, trNoop("Common event ID"), 1);
-    break;
-  case 122:
-    field(0, trNoop("First variable"), 1);
-    field(1, trNoop("Last variable"), 1);
-    select(2, trNoop("Operation"), {{0, trNoop("Set")}, {1, trNoop("Add")}, {2, trNoop("Subtract")}, {3, trNoop("Multiply")}, {4, trNoop("Divide")}, {5, trNoop("Modulo")}});
-    if (is(3, 0) || is(3, 1)) {
-      select(3, trNoop("Operand"), SOURCE);
-    }
-
-    if (is(3, 2)) {
-      field(4, trNoop("Minimum"), -99999999, 99999999);
-      field(5, trNoop("Maximum"), -99999999, 99999999);
-    } else if (is(3, 3)) {
-      field(5, trNoop("Data ID"));
-      field(6, trNoop("Property"));
-    } else {
-      field(4, is(3, 1) ? trNoop("Variable ID") : is(3, 4) ? trNoop("Script") : trNoop("Value"), is(3, 1) ? 1 : -99999999, is(3, 1) ? 9999 : 99999999);
-    }
-
-    break;
-  case 123:
-    field(0, trNoop("Self switch (A–D)"));
-    select(1, trNoop("State"), ON_OFF);
-    break;
-  case 124:
-    select(0, trNoop("Timer"), {{0, trNoop("Start")}, {1, trNoop("Stop")}});
-    if (is(0, 0)) {
-      field(1, trNoop("Seconds"), 0, 5999);
-    }
-
-    break;
-  case 125:
-    quantity(0);
-    break;
-  case 126:
-    field(0, trNoop("Item ID"), 1);
-    quantity(1);
-    break;
-  case 140:
-    select(0, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
-    break;
-  case 201:
-    select(0, trNoop("Destination"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}});
-    field(1, is(0, 1) ? trNoop("Map variable ID") : trNoop("Map ID"), 1);
-    field(2, is(0, 1) ? trNoop("X variable ID") : trNoop("X"), is(0, 1) ? 1 : 0);
-    field(3, is(0, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(0, 1) ? 1 : 0);
-    select(4, trNoop("Direction"), DIRECTIONS);
-    select(5, trNoop("Fade"), {{0, trNoop("Black")}, {1, trNoop("White")}, {2, trNoop("None")}});
-    break;
-  case 205:
-    field(0, trNoop("Target (−1 player, 0 this event)"), -1);
-    break;
-  case 242:
-  case 246:
-    field(0, trNoop("Seconds"), 1, 60);
-    break;
-  case 301:
-    select(0, trNoop("Encounter"), {{0, trNoop("Direct")}, {1, trNoop("Variable")}, {2, trNoop("Random encounter")}});
-    if (!is(0, 2)) {
-      field(1, is(0, 1) ? trNoop("Variable ID") : trNoop("Troop ID"), 1);
-    }
-
-    field(2, trNoop("Allow escape"));
-    field(3, trNoop("Allow defeat"));
-    break;
-  case 357:
-    field(0, trNoop("Plugin"));
-    field(1, trNoop("Command"));
-    field(2, trNoop("Display name"));
-    if (args.size() > 3 && args[3].is_object()) {
-      for (const auto& [key, value] : args[3].items()) {
-        if (value.is_string()) {
-          m_fields.push_back({3, key, 0, 0, {}, key});
-        }
-      }
-    }
-
-    break;
-  }
-}
-
-Json& EventCommandDialog::fieldValue(const Field& field) {
-  auto& value = m_command["parameters"][field.index];
-  if (field.component) {
-    return value[*field.component];
-  }
-
-  return field.key ? value[*field.key] : value;
-}
-
 void EventCommandDialog::updateFields() {
-  for (size_t i = 0; i < m_fields.size(); ++i) {
-    const auto& field = m_fields[i];
-    const auto& value = fieldValue(field);
+  for (size_t i = 0; i < m_controller.fields().size(); ++i) {
+    const auto& field = m_controller.fields().at(i);
+    const auto& value = m_controller.fieldValue(field);
     std::string text;
     if (value.is_string()) {
       text = value.get<std::string>();
@@ -782,9 +313,9 @@ void EventCommandDialog::selectField(int row) {
   m_options->setVisible(false);
   m_body->setVisible(false);
   m_bodyLabel->setVisible(false);
-  if (row >= 0 && size_t(row) < m_fields.size()) {
-    const auto& field = m_fields[row];
-    const auto& value = fieldValue(field);
+  if (row >= 0 && static_cast<size_t>(row) < m_controller.fields().size()) {
+    const auto& field = m_controller.fields().at(row);
+    const auto& value = m_controller.fieldValue(field);
     m_bodyLabel->setVisible(true);
     auto label = field.key ? field.label : glacier::tr(field.label);
     if (value.is_number_integer() && field.options.empty()) {
@@ -823,70 +354,8 @@ void EventCommandDialog::selectField(int row) {
 }
 
 void EventCommandDialog::validateFields() {
-  m_valid = true;
-  m_error = "";
-  auto fail = [&](const char* message) {
-    m_valid = false;
-    m_error = message;
-  };
-
-  if (m_fields.empty()) {
-    return;
-  }
-
-  const auto& args = m_command["parameters"];
-  for (const auto& field : m_fields) {
-    const auto& value = fieldValue(field);
-    if (!value.is_number_integer()) {
-      continue;
-    }
-
-    if (field.options.empty()) {
-      if (value < field.low || value > field.high) {
-        fail(trNoop("Value outside the allowed range."));
-      }
-    } else if (std::ranges::none_of(field.options, [&](const auto& option) {
-                 return value == option.first;
-               })) {
-      fail(trNoop("Select a valid option."));
-    }
-  }
-
-  if (m_code == 102 && args[0].is_array()) {
-    if (args[0].empty() || args[0].size() > 6) {
-      fail(trNoop("Enter one to six choices."));
-    } else {
-      for (size_t i = 1; i <= 2 && i < args.size(); ++i) {
-        if (args[i].is_number_integer() && args[i] >= int(args[0].size())) {
-          fail(trNoop("Choice index exceeds the number of choices."));
-        }
-      }
-    }
-  }
-
-  if (m_code == 122 && args.size() > 1 && args[0] > args[1]) {
-    fail(trNoop("First variable must not exceed the last."));
-  }
-
-  if (m_code == 122 && args.size() > 5 && args[3] == 2 && args[4] > args[5]) {
-    fail(trNoop("Minimum must not exceed maximum."));
-  }
-
-  if (m_code == 123 || (m_code == 111 && args.size() > 1 && args[0] == 2)) {
-    const auto& letter = args[m_code == 123 ? 0 : 1];
-    if (letter != "A" && letter != "B" && letter != "C" && letter != "D") {
-      fail(trNoop("Choose self switch A, B, C or D."));
-    }
-  }
-
-  if (m_code == 236 && args[0] != "none" && args[0] != "rain" && args[0] != "storm" && args[0] != "snow") {
-    fail(trNoop("Choose none, rain, storm or snow."));
-  }
-
-  if (m_code == MZ_PLUGIN &&
-      (args.size() < 2 || !args.at(0).is_string() || !args.at(1).is_string() || args.at(0).get_ref<const std::string&>().empty() || args.at(1).get_ref<const std::string&>().empty())) {
-    fail(trNoop("Enter a plugin and a command name."));
-  }
+  m_error = m_controller.error();
+  m_valid = m_error.empty();
 }
 
 bool EventCommandDialog::loadForm() {
@@ -1348,34 +817,34 @@ bool EventCommandDialog::addFieldRow() {
   m_fieldRows->layout()->addWidget(row.form);
   const auto i = m_rows.size();
   row.spin->valueChanged.connect([this, i](int value) {
-    if (m_loading || !m_direct || i >= m_fields.size()) {
+    if (m_loading || !m_direct || i >= m_controller.fields().size()) {
       return;
     }
 
-    fieldValue(m_fields[i]) = value;
+    m_controller.fieldValue(m_controller.fields().at(i)) = value;
     updateFields();
     validateFields();
     validate();
   });
 
   row.check->toggled.connect([this, i](bool checked) {
-    if (!m_loading && m_direct && i < m_fields.size()) {
+    if (!m_loading && m_direct && i < m_controller.fields().size()) {
       changeOption(int(i), checked ? 1 : 0);
     }
   });
 
   row.combo->currentIndexChanged.connect([this, i](int option) {
-    if (!m_loading && m_direct && i < m_fields.size()) {
+    if (!m_loading && m_direct && i < m_controller.fields().size()) {
       changeOption(int(i), option);
     }
   });
 
   row.text->textChanged.connect([this, i](std::string_view text) {
-    if (m_loading || !m_direct || i >= m_fields.size()) {
+    if (m_loading || !m_direct || i >= m_controller.fields().size()) {
       return;
     }
 
-    fieldValue(m_fields[i]) = std::string(text);
+    m_controller.fieldValue(m_controller.fields().at(i)) = std::string(text);
     updateFields();
     validateFields();
     validate();
@@ -1397,7 +866,7 @@ void EventCommandDialog::useForm(bool enabled) {
       return;
     }
 
-    while (m_rows.size() < m_fields.size()) {
+    while (m_rows.size() < m_controller.fields().size()) {
       if (!addFieldRow()) {
         m_fieldTemplateAvailable = false;
         return;
@@ -1421,7 +890,7 @@ void EventCommandDialog::useForm(bool enabled) {
     }
 
     if (m_mode == Mode::Fields) {
-      m_table->setVisible(m_fields.size() > 1);
+      m_table->setVisible(m_controller.fields().size() > 1);
       selectField(m_table->selectedRow());
     }
 
@@ -1436,11 +905,11 @@ void EventCommandDialog::useForm(bool enabled) {
 
   m_fieldRows->setVisible(true);
   m_loading = true;
-  for (size_t i = 0; i < m_fields.size(); ++i) {
+  for (size_t i = 0; i < m_controller.fields().size(); ++i) {
     auto& row = m_rows[i];
     row.form->setVisible(true);
-    const auto& field = m_fields[i];
-    const auto& value = fieldValue(field);
+    const auto& field = m_controller.fields().at(i);
+    const auto& value = m_controller.fieldValue(field);
     const auto label = field.key ? field.label : glacier::tr(field.label);
     row.label->setText(label);
     row.label->setVisible(!value.is_boolean());
@@ -1483,7 +952,7 @@ void EventCommandDialog::useForm(bool enabled) {
 }
 
 void EventCommandDialog::changeOption(int row, int option) {
-  if (m_loading || row < 0 || option < 0 || size_t(row) >= m_fields.size()) {
+  if (m_loading || row < 0 || option < 0 || static_cast<size_t>(row) >= m_controller.fields().size()) {
     return;
   }
 
@@ -1492,38 +961,11 @@ void EventCommandDialog::changeOption(int row, int option) {
     useForm(false);
   }
 
-  auto& field = m_fields[row];
-  auto& value = fieldValue(field);
-  if (m_code == 111 && field.index == 0 && size_t(option) < field.options.size()) {
-    auto& args = m_command["parameters"];
-    m_conditions[value.get<int>()] = args;
-    const int next = field.options[option].first;
-    const auto it = m_conditions.find(next);
-    args = it != m_conditions.end() ? it->second : CONDITION_DEFAULTS[next];
-  } else if (value.is_boolean()) {
-    value = option == 1;
-  } else if (size_t(option) < field.options.size()) {
-    value = field.options[option].first;
-  }
-
-  if (m_code == 111 && field.index == 2) {
-    auto& args = m_command["parameters"];
-    if ((args[0] == 4 || args[0] == 5) && args[2] != 0) {
-      const bool name = args[0] == 4 && args[2] == 1;
-      if (args.size() < 4 || args[3].is_string() != name) {
-        args[3] = name ? Json("") : Json(1);
-      }
-    }
-  }
-
-  if (m_code == 124 && value == 0 && m_command["parameters"].size() == 1) {
-    m_command["parameters"].push_back(60);
-  }
+  m_controller.select(row, option);
 
   m_loading = true;
-  buildFields();
   m_table->clearRows();
-  for (size_t i = 0; i < m_fields.size(); ++i) {
+  for (size_t i = 0; i < m_controller.fields().size(); ++i) {
     m_table->addRow({"", ""});
   }
 
@@ -1783,7 +1225,7 @@ void EventCommandDialog::open(const Json& command, bool hasElse, std::string dia
   m_code = code != m_command.end() && code->is_number_integer() && *code > 0 && *code <= std::numeric_limits<int>::max() ? code->get<int>() : -1;
   m_initial = code == m_command.end() || *code == 0;
   m_drafts.clear();
-  m_conditions.clear();
+  m_controller.reset();
   m_window.setOpen(false);
   if (m_plugin && m_plugin->isOpen()) {
     m_plugin->setOpen(false);
@@ -1877,16 +1319,13 @@ void EventCommandDialog::populate() {
            : m_code == 124 ? Mode::Timer
            : m_code == 230 ? Mode::Wait
                            : Mode::Text;
-  m_fields.clear();
+  m_controller.load(available ? -1 : m_code);
   m_table->setEnabled(true);
   m_options->setVisible(false);
   m_table->clearRows();
-  if (!available) {
-    buildFields();
-  }
 
-  m_table->setVisible(m_fields.size() > 1);
-  for (size_t i = 0; i < m_fields.size(); ++i) {
+  m_table->setVisible(m_controller.fields().size() > 1);
+  for (size_t i = 0; i < m_controller.fields().size(); ++i) {
     m_table->addRow({"", ""});
   }
 
@@ -2010,43 +1449,19 @@ void EventCommandDialog::populate() {
 void EventCommandDialog::edit(std::string_view text) {
   if (m_mode == Mode::Fields) {
     const int row = m_table->selectedRow();
-    if (row < 0 || size_t(row) >= m_fields.size()) {
+    if (row < 0 || static_cast<size_t>(row) >= m_controller.fields().size()) {
       return;
     }
 
-    const auto& field = m_fields[row];
-    auto& value = fieldValue(field);
-    if (value.is_string()) {
-      value = std::string(text);
-    } else if (value.is_array()) {
-      Json choices = Json::array();
-      while (true) {
-        const auto newline = text.find('\n');
-        choices.push_back(std::string(text.substr(0, newline)));
-        if (newline == std::string_view::npos) {
-          break;
-        }
-
-        text.remove_prefix(newline + 1);
-      }
-
-      value = std::move(choices);
-    } else {
-      int number{};
-      const char* end = text.data() + text.size();
-      const auto [ptr, error] = std::from_chars(text.data(), end, number);
-      if (error != std::errc{} || ptr != end || number < field.low || number > field.high) {
-        m_valid = false;
-        m_error = trNoop("Enter a whole number in the allowed range.");
-        m_table->setEnabled(false);
-        validate();
-        return;
-      }
-
-      value = number;
-      m_table->setEnabled(true);
+    if (!m_controller.edit(row, text)) {
+      m_valid = false;
+      m_error = trNoop("Enter a whole number in the allowed range.");
+      m_table->setEnabled(false);
+      validate();
+      return;
     }
 
+    m_table->setEnabled(true);
     updateFields();
     validateFields();
   } else {
@@ -2076,9 +1491,9 @@ void EventCommandDialog::translate() {
     updateFields();
     const auto row = m_table->selectedRow();
     if (row >= 0) {
-      const auto& field = m_fields[row];
+      const auto& field = m_controller.fields().at(row);
       auto label = field.key ? field.label : glacier::tr(field.label);
-      if (fieldValue(field).is_number_integer() && field.options.empty()) {
+      if (m_controller.fieldValue(field).is_number_integer() && field.options.empty()) {
         label += std::format("  ({} – {})", field.low, field.high);
       }
 
@@ -2155,7 +1570,7 @@ void EventCommandDialog::validate() {
       return;
     }
 
-    if (m_fields.empty()) {
+    if (m_controller.fields().empty()) {
       hint = definition(m_code) && definition(m_code)->defaults.empty() ? trNoop("No settings are required.") : trNoop("Unsupported settings are preserved.");
     }
 
@@ -2303,7 +1718,8 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
   }
 
   if (auto* input = dynamic_cast<glacier::ScriptEditor*>(focus.current()); input && (event.type != KeyTab || input->completionVisible())) {
-    if (((isMessage() && m_message->singleLine(input)) || (!m_direct && m_mode == Mode::Fields && m_table->selectedRow() >= 0 && fieldValue(m_fields[m_table->selectedRow()]).is_number_integer())) &&
+    if (((isMessage() && m_message->singleLine(input)) ||
+         (!m_direct && m_mode == Mode::Fields && m_table->selectedRow() >= 0 && m_controller.fieldValue(m_controller.fields().at(m_table->selectedRow())).is_number_integer())) &&
         event.type == KeyEnter) {
       focus.handleEvent({.type = KeyTab});
       return;
@@ -2402,9 +1818,9 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
       formHeight += control + gap;
     }
 
-    bool direct = !m_fields.empty() && m_fields.size() <= 13 && m_table->isEnabled();
-    for (const auto& field : m_fields) {
-      const auto& value = fieldValue(field);
+    bool direct = !m_controller.fields().empty() && m_controller.fields().size() <= 13 && m_table->isEnabled();
+    for (const auto& field : m_controller.fields()) {
+      const auto& value = m_controller.fieldValue(field);
       if (value.is_array() || (value.is_number_integer() && (value < field.low || value > field.high) && field.options.empty())) {
         direct = false;
       }
@@ -2414,7 +1830,7 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
 
     useForm(direct && formHeight <= viewport.height);
     if (m_direct) {
-      for (size_t i = 0; i < m_fields.size(); ++i) {
+      for (size_t i = 0; i < m_controller.fields().size(); ++i) {
         auto& row = m_rows[i];
         if (row.active == row.check) {
           width = glacier::util::max(width, row.check->sizeHint().width);
@@ -2435,8 +1851,8 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
     if (m_bodyLabel->isVisible()) {
       width = glacier::util::max(width, m_bodyLabel->sizeHint().width);
       if (m_body->isVisible() && m_table->selectedRow() >= 0) {
-        const auto& field = m_fields[m_table->selectedRow()];
-        const auto& value = fieldValue(field);
+        const auto& field = m_controller.fields().at(m_table->selectedRow());
+        const auto& value = m_controller.fieldValue(field);
         const int minimum = value.is_array() || field.label == "Script" ? 6 : m_code == 325 ? 3 : 1;
         bodyHeight = input + (glacier::util::clamp(1 + int(std::ranges::count(m_body->text(), '\n')), minimum, 10) - 1) * line;
       }
@@ -2492,7 +1908,7 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
   m_framesLabel->setFixedWidth(label);
   if (m_direct) {
     float rowsHeight = 0;
-    for (size_t i = 0; i < m_fields.size(); ++i) {
+    for (size_t i = 0; i < m_controller.fields().size(); ++i) {
       auto& row = m_rows[i];
       row.label->setFixedWidth(label);
       const float h = row.active == row.text ? input : control;

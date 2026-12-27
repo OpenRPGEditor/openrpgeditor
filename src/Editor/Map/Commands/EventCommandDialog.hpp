@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Editor/Map/Commands/CommandPicker.hpp"
+#include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Picker/AudioPicker.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
@@ -101,16 +102,6 @@ private:
     Fields
   };
 
-  struct Field {
-    size_t index;
-    std::string label;
-    int low;
-    int high;
-    std::vector<std::pair<int, const char*>> options;
-    std::optional<std::string> key;
-    std::optional<size_t> component{};
-  };
-
   struct FieldRow {
     glacier::JsonLayout* form{};
     glacier::Label* label{};
@@ -130,11 +121,9 @@ private:
   void updateSwitches();
   void useForm(bool enabled);
   void changeOption(int row, int option);
-  void buildFields();
   void selectField(int row);
   void updateFields();
   void validateFields();
-  nlohmann::ordered_json& fieldValue(const Field& field);
   void choose(int code);
   void populate();
   void translate();
@@ -160,7 +149,7 @@ private:
   nlohmann::ordered_json m_baseline;
   bool m_hadElse{};
   std::map<int, nlohmann::ordered_json> m_drafts;
-  std::map<int, nlohmann::ordered_json> m_conditions;
+  EventFieldController m_controller{m_command};
   CommandPicker m_window;
   bool m_mz{};
   bool m_initial{};
@@ -229,7 +218,6 @@ private:
   glacier::CheckBox* m_elseBranch{};
   glacier::TableView* m_table{};
   glacier::ListWidget* m_options{};
-  std::vector<Field> m_fields;
   std::vector<FieldRow> m_rows;
   bool m_direct{};
   bool m_fieldTemplateAvailable{true};

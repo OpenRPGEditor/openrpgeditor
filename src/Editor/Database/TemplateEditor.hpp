@@ -1,5 +1,6 @@
 #pragma once
 #include "Editor/Database/RecordCommands.hpp"
+#include "Editor/Database/TemplateController.hpp"
 
 namespace editor {
 class TemplateEditor final : public glacier::Widget {
@@ -28,8 +29,7 @@ private:
   std::string m_filter;
   bool m_byName{}, m_sync{}, m_opening{};
   int m_index{}, m_page{};
-  record::Json m_payload;
-  record::Json* m_list{};
+  TemplateController m_controller{m_record};
   glacier::ComboBox* m_popup{};
   glacier::Vec2 m_pointer{};
 };

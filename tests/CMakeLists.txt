@@ -271,6 +271,11 @@ list(APPEND editor_targets ore_first_boot_test)
 add_test(NAME first_boot COMMAND ore_first_boot_test)
 
 list(APPEND editor_targets ore_atomic_test ore_cell_animation_test)
+add_executable(ore_record_list_test "${CMAKE_CURRENT_LIST_DIR}/RecordListControllerTest.cpp")
+target_include_directories(ore_record_list_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(ore_record_list_test PRIVATE librpgm)
+add_test(NAME record_list COMMAND ore_record_list_test)
+
 add_executable(ore_database_pages_test ${CMAKE_CURRENT_LIST_DIR}/DatabasePagesTest.cpp Editor/Database/DatabasePages.cpp)
 target_include_directories(ore_database_pages_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(ore_database_pages_test PRIVATE librpgm Glacier::UI)

@@ -1,0 +1,5 @@
+#pragma once
+
+namespace ore::script {
+inline constexpr char EFFECTS_SCRIPT[] = R"ORE(@ore_effects_source@)ORE";
+} // namespace ore::script

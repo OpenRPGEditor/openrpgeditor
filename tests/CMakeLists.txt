@@ -163,6 +163,16 @@ if(UNIX AND NOT APPLE)
   set_tests_properties(plugin_command_dialog plugin_command_picker PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
 endif()
 
+add_executable(ore_plugin_shaders_test "${CMAKE_CURRENT_LIST_DIR}/PluginShadersTest.cpp")
+target_link_libraries(ore_plugin_shaders_test PRIVATE ore_plugin_ui)
+glacier_add_resources(ore_plugin_shaders_test assets/editor.grc)
+set(shader_test_home "${CMAKE_CURRENT_BINARY_DIR}/plugin-shaders/$<CONFIG>")
+add_test(NAME plugin_shaders COMMAND ore_plugin_shaders_test "${shader_test_home}")
+set_tests_properties(plugin_shaders PROPERTIES ENVIRONMENT
+    "XDG_CONFIG_HOME=${shader_test_home};XDG_DATA_HOME=${shader_test_home};HOME=${shader_test_home};APPDATA=${shader_test_home};GLACIER_SHADER_CACHE_DIR=${shader_test_home}/shader-cache")
+
+list(APPEND editor_targets ore_plugin_shaders_test)
+
 add_executable(ore_plugin_images_test ${CMAKE_CURRENT_LIST_DIR}/PluginImagesTest.cpp)
 target_compile_definitions(ore_plugin_images_test PRIVATE ORE_EXAMPLE="${PROJECT_SOURCE_DIR}/ExamplePlugin/src")
 target_link_libraries(ore_plugin_images_test PRIVATE ore_plugin_ui PNG::PNG)

@@ -160,6 +160,11 @@ set(ore_core_script "${CMAKE_CURRENT_SOURCE_DIR}/assets/plugins/ore.core/src/mai
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ore_core_script}")
 file(READ "${ore_core_script}" ore_core_source)
 configure_file(Editor/Scripting/Plugins/CoreScript.hpp.in generated/CoreScript.hpp @ONLY)
+set(ore_effects_script "${CMAKE_CURRENT_SOURCE_DIR}/assets/plugins/ore.effects/src/main.as")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ore_effects_script}")
+file(READ "${ore_effects_script}" ore_effects_source)
+configure_file(Editor/Scripting/Plugins/EffectsScript.hpp.in generated/EffectsScript.hpp @ONLY)
+
 add_library(ore_plugin_ui STATIC
     Editor/Scripting/Plugins/PluginTypes.cpp
     Editor/Scripting/Plugins/PluginUi.cpp Editor/Scripting/Plugins/PluginMapTools.cpp
@@ -364,6 +369,7 @@ target_sources(ore_pixi PRIVATE Editor/Scripting/Plugins/PIXIShim.cpp Editor/Scr
 target_include_directories(ore_pixi PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(ore_pixi PUBLIC Glacier::UI nlohmann_json::nlohmann_json)
 target_link_libraries(ore_project PRIVATE ore_script_preview ore_pixi)
+target_link_libraries(ore_plugin_ui PRIVATE ore_pixi)
 target_link_libraries(OpenRPGEditor PRIVATE ore_pixi)
 list(APPEND editor_targets ore_pixi)
 

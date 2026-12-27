@@ -200,6 +200,42 @@ int main(int argc, char* const* argv) {
   };
 
   require(!pages.isModified());
+  click("iconIndex");
+  require(pages.reload());
+  view.setIcon(51);
+  require(record().at("iconIndex") == 7 && !pages.isModified());
+  open(4);
+  click("animationId");
+  require(pages.reload());
+  view.setObject(9);
+  require(record().at("animationId") == 4 && !pages.isModified());
+  open(6);
+  click("battlerName");
+  require(pages.reload());
+  view.setImage("Raven");
+  require(record().at("battlerName").get_ref<const std::string&>().empty() && !pages.isModified());
+
+  const auto originalEnemy = record().dump();
+  click("dropItems/0");
+  spin("denominator")->setValue(9);
+  require(pages.reload());
+  click("accept");
+  require(record().dump() == originalEnemy && !button("accept")->isEnabled());
+  click("cancel");
+  click("edit");
+  spin("rating")->setValue(7);
+  require(pages.reload());
+  click("accept");
+  require(record().dump() == originalEnemy && !button("accept")->isEnabled());
+  click("cancel");
+
+  open(11);
+  view.setRecord("/3");
+  click("switchId");
+  require(pages.reload());
+  view.setObject(42);
+  require(pages.document().at(3).at("switchId") == 1 && !pages.isModified());
+  open(2);
   for (const auto* field : {"description", "note"}) {
     click(field);
     require(view.handle({.type = TextInput, .text = "Alpha"}, bounds));

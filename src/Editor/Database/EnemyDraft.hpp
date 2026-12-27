@@ -3,11 +3,11 @@
 
 #include "Database/EnemyEntries.hpp"
 #include "Database/Globals.hpp"
+#include "Editor/Database/RecordBindingPriv.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -170,9 +170,7 @@ public:
 private:
   void capture(std::string_view key, int index) {
     const auto& enemy = m_selected->value();
-    m_file = m_selected->pages.file();
-    m_path = m_selected->path;
-    m_id = integer(enemy, "id");
+    m_binding = RecordBinding(*m_selected);
     m_key = key;
     m_index = index;
     m_original = index < 0 ? Json{} : row(enemy);
@@ -184,15 +182,12 @@ private:
   }
 
   [[nodiscard]] bool current(std::string_view key) const {
-    const auto& enemy = m_selected->value();
-    return key == m_key && enemy.is_object() && m_path == m_selected->path && m_file == m_selected->pages.file() && m_id == integer(enemy, "id") && (m_index < 0 || row(enemy) == m_original);
+    return key == m_key && m_binding.matches(*m_selected) && (m_index < 0 || row(m_selected->value()) == m_original);
   }
 
   Selection* m_selected;
-  std::filesystem::path m_file;
-  std::string m_path;
+  RecordBinding m_binding;
   std::string m_key;
-  int m_id{};
   int m_index{-1};
   Json m_original;
   rpgm::EnemyEntries::Drop m_drop;

@@ -3,9 +3,9 @@
 
 #include "Database/Globals.hpp"
 #include "Database/StateRemoval.hpp"
+#include "Editor/Database/RecordBindingPriv.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include <cstdint>
-#include <filesystem>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -76,7 +76,7 @@ public:
 
   void begin(Picker type, int slot = -1) {
     const auto& object = m_selected->value();
-    m_pending = {.type = type, .file = m_selected->pages.file(), .path = m_selected->path, .slot = slot, .id = integer(object, "id"), .original = target(object, type, slot)};
+    m_pending = {.type = type, .binding = RecordBinding(*m_selected), .slot = slot, .original = target(object, type, slot)};
   }
 
   void cancel() {
@@ -121,10 +121,8 @@ public:
 private:
   struct Request {
     Picker type{};
-    std::filesystem::path file;
-    std::string path;
+    RecordBinding binding;
     int slot{-1};
-    int id{};
     Json original;
   };
 
@@ -158,9 +156,7 @@ private:
     }
 
     const auto request = std::exchange(m_pending, Request{});
-    const auto& object = m_selected->value();
-    return object.is_object() && m_selected->path == request.path && m_selected->pages.file() == request.file && integer(object, "id") == request.id &&
-           target(object, type, request.slot) == request.original;
+    return request.binding.matches(*m_selected) && target(m_selected->value(), type, request.slot) == request.original;
   }
 
   Selection* m_selected;

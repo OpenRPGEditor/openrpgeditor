@@ -78,6 +78,23 @@ int main() {
   };
 
   require(view.effects() && !pages.isModified());
+  const auto rejectReloadedDraft = [&] {
+    require(pages.reload());
+    click("accept");
+    require(!find.operator()<glacier::PushButton>("accept")->isEnabled());
+    require(pages.document() == doc && !pages.isModified());
+    click("cancel");
+  };
+
+  click("editSkill");
+  spin("skillLevel")->setValue(9);
+  rejectReloadedDraft();
+  click("params/0");
+  spin("value")->setValue(150);
+  rejectReloadedDraft();
+  click("expParams");
+  spin("extra")->setValue(26);
+  rejectReloadedDraft();
 
   require(pages.select(2));
   require(pages.set("/1/name", "Cure"));

@@ -9,6 +9,7 @@
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 
+#include <functional>
 #include <set>
 #include <utility>
 
@@ -37,10 +38,10 @@ public:
   }
 
   // Templates store their lists inside a serialized event or command field.
-  void bindEncoded(const Json& list, std::function<bool(const Json&)> apply) {
+  void bindEncoded(std::string pointer, const Json& list, std::function<bool(const Json&)> apply) {
     decoded = &list;
     commit = std::move(apply);
-    bind("commands");
+    bind(std::move(pointer));
   }
 
   void bind(std::string pointer) {

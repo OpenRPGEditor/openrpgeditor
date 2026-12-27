@@ -876,3 +876,8 @@ add_test(NAME movement_route_insert COMMAND rpgm_movement_route_test)
 add_executable(ore_autotile_update_test "${CMAKE_CURRENT_LIST_DIR}/../src/librpgm/tests/AutotileUpdateTest.cpp")
 target_link_libraries(ore_autotile_update_test PRIVATE RPGM::Model)
 add_test(NAME autotile_update COMMAND ore_autotile_update_test)
+
+add_executable(ore_tile_painter_test "${CMAKE_CURRENT_LIST_DIR}/TilePainterTest.cpp")
+target_link_libraries(ore_tile_painter_test PRIVATE ore_project)
+list(APPEND editor_targets ore_tile_painter_test)
+add_test(NAME tile_painter COMMAND ore_tile_painter_test)

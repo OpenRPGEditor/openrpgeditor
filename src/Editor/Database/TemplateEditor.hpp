@@ -12,7 +12,11 @@ public:
   bool handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
   glacier::Signal<std::string, int> commandRequested;
-  const record::Json& commands(std::string_view path) const;
+
+  [[nodiscard]] TemplateController& controller() {
+    return m_controller;
+  }
+
   bool update(std::string_view path, const record::Json& commands);
 
 private:

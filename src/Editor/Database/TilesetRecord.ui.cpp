@@ -349,6 +349,7 @@ const ::glacier::LayoutDefinition TILESET_RECORD{
         },
       },
       {
+        .id = "tilesetOptions",
         .stretch = 1,
         .spacing = 6.0f,
         .padding = 0.0f,

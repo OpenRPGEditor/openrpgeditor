@@ -344,6 +344,7 @@
       ]
     },
     {
+      "id": "tilesetOptions",
       "padding": 0,
       "spacing": 6,
       "stretch": 1,

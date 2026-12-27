@@ -1,6 +1,7 @@
 #pragma once
 #include "Database/DatabaseSave.hpp"
 #include "Database/TilesetDocument.hpp"
+#include "Editor/Database/RecordFilter.hpp"
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Database/TileMarkerGlow.hpp"
 #include "Editor/Database/TilesetController.hpp"
@@ -98,7 +99,7 @@ public:
   }
 
   [[nodiscard]] int selectedId() const {
-    return m_controller.document().records().empty() ? 0 : m_controller.document().records().at(static_cast<size_t>(m_selected)).index;
+    return hasSelection() ? selectedRecord().index : 0;
   }
 
   [[nodiscard]] bool loadedFrom(const std::filesystem::path& file) const {
@@ -151,7 +152,7 @@ public:
   }
 
   [[nodiscard]] std::uint16_t flag(int id) const {
-    return m_controller.document().flag(static_cast<size_t>(m_selected), id);
+    return hasSelection() ? m_controller.document().flag(static_cast<size_t>(m_selected), id) : 0;
   }
 
   [[nodiscard]] glacier::Rect grid() const {
@@ -167,7 +168,7 @@ private:
   [[nodiscard]] bool loadForms();
 
   [[nodiscard]] bool editingNote() const {
-    return m_ready && m_note->isFocused();
+    return m_ready && hasSelection() && m_note->isFocused();
   }
 
   [[nodiscard]] const ProjectFiles::TilesetDocument::Record& selectedRecord() const {
@@ -177,7 +178,14 @@ private:
   void chooseSheet(int slot);
   void updateSheets(int slot = -1);
   void layoutRecord(glacier::Rect area);
-  void refreshRecords();
+
+  [[nodiscard]] bool hasSelection() const {
+    return m_filter.slot() >= 0 && m_filter.slot() < setCount();
+  }
+
+  [[nodiscard]] std::string recordLabel(int index) const;
+  void refreshRecords(int preferred, bool force);
+  void showSelection();
   void refreshDocument();
   TilesetController m_controller;
   void retranslate();
@@ -206,6 +214,7 @@ private:
   glacier::JsonLayout* m_recordForm{};
   glacier::Widget* m_fields{};
   glacier::Widget* m_palette{};
+  glacier::Widget* m_options{};
   glacier::Widget* m_gridArea{};
   glacier::Widget* m_tabs{};
   glacier::LineEdit* m_name{};
@@ -219,12 +228,10 @@ private:
   std::array<std::string, 5> m_sheetLabels;
   std::array<glacier::PushButton*, 9> m_slots{};
   std::array<glacier::Label*, 11> m_captions{};
-  std::vector<int> m_visibleSets;
+  RecordFilter m_filter;
   bool m_updating = false;
   std::filesystem::path m_directory;
   std::array<glacier::PushButton*, 7> m_modes{};
   std::array<glacier::PushButton*, 5> m_pages{};
-  std::string m_filter;
-  bool m_byHeader{};
 };
 } // namespace editor

@@ -38,6 +38,7 @@
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include <algorithm>
 #include <cmath>
@@ -1041,6 +1042,146 @@ bool pageControllerTest() {
   return !pages.canInsert() && !pages.canRemove() && pages.page(0) == nullptr && !pages.move(0, 1);
 }
 
+bool checkPageConditions(glacier::render::Renderer& renderer, const glacier::Theme& theme, bool grouped) {
+  using enum glacier::render::InputEventType;
+  const auto& metrics = renderer.window().displayMetrics();
+  const glacier::Rect viewport{.width = metrics.logicalViewportWidth(), .height = metrics.logicalViewportHeight()};
+  editor::EventDialog dialog;
+  auto original = editor::defaultEvent(3, 4, 5);
+  original.at("pages").push_back(editor::defaultEventPage());
+  dialog.open(original, 20, 20);
+  auto* extras = dynamic_cast<editor::EventPageExtras*>(dialog.findChild("extras"));
+  if (extras == nullptr) {
+    return false;
+  }
+
+  extras->refreshObjects();
+  extras->setGroupedObjects(grouped);
+  dialog.setHideDisabledValues(true);
+  const auto draw = [&] {
+    renderer.beginFrame(theme);
+    dialog.render(renderer, theme);
+    renderer.endFrame(false);
+  };
+
+  const auto click = [&](const glacier::Widget& widget) {
+    const auto point = glacier::util::rectCenter(widget.geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      dialog.handle({.type = type, .x = point.x, .y = point.y, .button = 1}, viewport);
+    }
+  };
+
+  auto expected = original;
+  auto& conditions = expected.at("pages").at(0).at("conditions");
+
+  struct Field {
+    const char* flag;
+    const char* id;
+    const char* name;
+    int selection;
+  };
+
+  for (const auto& field : {
+           Field{.flag = "switch1Valid", .id = "switch1Id", .name = "Gate", .selection = 47},
+           Field{.flag = "switch2Valid", .id = "switch2Id", .name = "Bridge", .selection = 98},
+           Field{.flag = "variableValid", .id = "variableId", .name = "Score", .selection = 2},
+           Field{.flag = "itemValid", .id = "itemId", .name = "Elixir", .selection = 2},
+           Field{.flag = "actorValid", .id = "actorId", .name = "Mina", .selection = 2},
+       }) {
+    draw();
+    auto* group = dynamic_cast<glacier::HeaderedGroupBox*>(extras->findChild(field.flag));
+    const auto* value = dynamic_cast<const glacier::PushButton*>(extras->findChild(field.id));
+    if (group == nullptr || value == nullptr || group->isChecked() || value->isVisible()) {
+      return false;
+    }
+
+    const auto* toggle = firstChild<glacier::CheckBox>(*group);
+    if (toggle == nullptr) {
+      return false;
+    }
+
+    click(*toggle);
+    draw();
+    conditions.at(field.flag) = true;
+    if (!value->isVisible() || !value->isEnabled() || dialog.event() != expected) {
+      return false;
+    }
+
+    click(*value);
+    draw();
+    if (!extras->pickerOpen()) {
+      return false;
+    }
+
+    dialog.handle({.type = TextInput, .text = field.name}, viewport);
+    dialog.handle({.type = KeyEscape}, viewport);
+    if (extras->pickerOpen() || dialog.event() != expected) {
+      return false;
+    }
+
+    click(*value);
+    draw();
+    dialog.handle({.type = TextInput, .text = field.name}, viewport);
+    dialog.handle({.type = KeyEnter}, viewport);
+    const int previous = conditions.at(field.id).get<int>();
+    conditions.at(field.id) = field.selection;
+    if (extras->pickerOpen() || !value->text().contains(field.name) || dialog.event() != expected) {
+      return false;
+    }
+
+    dialog.handle({.type = KeyUndo}, viewport);
+    conditions.at(field.id) = previous;
+    if (dialog.event() != expected || value->text().contains(field.name)) {
+      return false;
+    }
+
+    dialog.handle({.type = KeyRedo}, viewport);
+    conditions.at(field.id) = field.selection;
+    draw();
+    if (dialog.event() != expected || !value->text().contains(field.name)) {
+      return false;
+    }
+
+    click(*toggle);
+    draw();
+    conditions.at(field.flag) = false;
+    if (value->isVisible() || dialog.event() != expected) {
+      return false;
+    }
+
+    click(*toggle);
+    conditions.at(field.flag) = true;
+    if (!value->isVisible() || !value->text().contains(field.name) || dialog.event() != expected) {
+      return false;
+    }
+  }
+
+  auto* group = dynamic_cast<glacier::HeaderedGroupBox*>(extras->findChild("selfSwitchValid"));
+  const auto* letter = dynamic_cast<const glacier::ComboBox*>(extras->findChild("selfSwitchCh"));
+  if (group == nullptr || letter == nullptr || letter->isVisible()) {
+    return false;
+  }
+
+  const auto* toggle = firstChild<glacier::CheckBox>(*group);
+  if (toggle == nullptr) {
+    return false;
+  }
+
+  click(*toggle);
+  draw();
+  conditions.at("selfSwitchValid") = true;
+  if (!letter->isVisible() || !letter->isEnabled() || dialog.event() != expected) {
+    return false;
+  }
+
+  click(*letter);
+  draw();
+  dialog.handle({.type = KeyDown}, viewport);
+  dialog.handle({.type = KeyEnter}, viewport);
+  conditions.at("selfSwitchCh") = "B";
+  return dialog.event() == expected && letter->currentText() == "B";
+}
+
 bool checkPageActions(glacier::render::Renderer& renderer, const glacier::Theme& theme, const nlohmann::ordered_json& waits) {
   using enum glacier::render::InputEventType;
   using Json = nlohmann::ordered_json;
@@ -1459,7 +1600,7 @@ int main() {
   switches[47] = "Gate";
   switches[98] = "Bridge";
   system.setSwitches(switches);
-  system.setVariables({"", "Counter"});
+  system.setVariables({"", "Counter", "Score"});
   auto& actor = project.actors.emplace().actorList().emplace_back();
   actor.setValid(true);
   actor.setId(1);
@@ -1471,6 +1612,19 @@ int main() {
   extras->refreshObjects();
   extras->setGroupedObjects(true);
   actor.setName("Rin (edited)");
+  auto& secondActor = project.actors->actorList().emplace_back();
+  secondActor.setValid(true);
+  secondActor.setId(2);
+  secondActor.setName("Mina");
+  auto& secondItem = project.items->items().emplace_back();
+  secondItem.setValid(true);
+  secondItem.setId(2);
+  secondItem.setName("Elixir");
+
+  if (!checkPageConditions(renderer, theme, compact)) {
+    return 521;
+  }
+
   extras->refreshObjects();
   for (auto [id, name] : {std::pair{"variableId", "Counter"}, {"actorId", "Rin (edited)"}, {"itemId", "Potion"}}) {
     auto* button = dynamic_cast<glacier::PushButton*>(extras->findChild(id));

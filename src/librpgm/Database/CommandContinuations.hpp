@@ -219,14 +219,18 @@ inline int replace(Json& list, int first, int last, int row, const Json& command
     return -1;
   }
 
-  if (before && *before == *after) {
+  // MZ argument labels and additional continuation fields belong to one command.
+  const bool plugin = head.at("code") == std::to_underlying(EventCode::Plugin_Command_del_MZ);
+  const bool sameCommand = !plugin || (before != nullptr && head.at("parameters").at(0) == edited.at("parameters").at(0) && head.at("parameters").at(1) == edited.at("parameters").at(1));
+  if (sameCommand && before != nullptr && *before == *after) {
     list[first] = std::move(edited);
     return first;
   }
+
   auto rows = expand(edited);
   if (head["code"] == std::to_underlying(EventCode::Set_Movement_Route)) {
     updateRoute(rows, list, first, last);
-  } else {
+  } else if (sameCommand) {
     updatePlugin(rows, list, first, last);
   }
 

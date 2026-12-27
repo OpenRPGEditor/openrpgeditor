@@ -21,6 +21,7 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "Utils/AtomicFile.hpp"
 
@@ -478,6 +479,48 @@ void saveWithOpenDraft(render::Renderer& renderer) {
   require(!workspace.isOpen() && fixture.canvas.document.width == 6);
 }
 
+void searchMaps(render::Renderer& renderer) {
+  Fixture fixture(renderer);
+  auto& browser = fixture.browser;
+  auto& form = browser.widget();
+  const auto* search = dynamic_cast<glacier::LineEdit*>(form.widget("searchMaps"));
+  require(search != nullptr);
+
+  const auto press = [&](const char* id) {
+    const auto* button = dynamic_cast<glacier::PushButton*>(form.widget(id));
+    require(button != nullptr && button->isEnabled());
+    const auto point = glacier::util::rectCenter(button->geometry());
+
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      browser.handle({.type = type, .x = point.x, .y = point.y, .button = 1});
+    }
+  };
+
+  require(browser.handle({.type = KeyFind}));
+  require(browser.handle({.type = TextInput, .text = "s森t"}));
+  require(browser.handle({.type = KeyHome}));
+  require(browser.handle({.type = KeyRight}));
+  require(browser.handle({.type = KeyDelete}));
+  require(search->text() == "st" && browser.tree().rowCount() == 4);
+  require(browser.handle({.type = KeyUndo}) && search->text() == "s森t");
+  require(browser.handle({.type = KeyRedo}) && search->text() == "st");
+  require(!fixture.workspace.canUndo() && !fixture.workspace.isOpen());
+
+  press("previousMap");
+  require(fixture.canvas.entry.id == 7);
+  press("nextMap");
+  require(fixture.canvas.entry.id == 1);
+  press("nextMap");
+  require(fixture.canvas.entry.id == 4 && fixture.canvas.source == mapData(4));
+  press("clearSearch");
+  require(search->isFocused() && search->text().empty() && browser.tree().rowCount() == 5);
+  require(fixture.canvas.entry.id == 4 && !fixture.workspace.canUndo());
+  require(!form.widget("clearSearch")->isEnabled() && !form.widget("nextMap")->isEnabled() && !form.widget("previousMap")->isEnabled());
+  require(browser.handle({.type = KeyUndo}) && search->text().empty());
+  require(browser.handle({.type = KeyTab}) && browser.tree().isFocused());
+  require(!browser.handle({.type = KeyUndo}));
+}
+
 void clipboardAndTree(render::Renderer& renderer) {
   Fixture fixture(renderer);
   auto& workspace = fixture.workspace;
@@ -742,6 +785,7 @@ int main() {
   playerMarker(renderer);
   saveAcrossMaps(renderer);
   saveWithOpenDraft(renderer);
+  searchMaps(renderer);
   clipboardAndTree(renderer);
   shiftAndCreate(renderer);
   reloadAndHistory(renderer);

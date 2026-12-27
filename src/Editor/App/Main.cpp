@@ -3610,6 +3610,8 @@ int main(int argc, char** argv) {
       if (event.type == InputEventType::KeyUndo || event.type == InputEventType::KeyRedo) {
         if (databaseActive && databaseEditor.editingOverlay()) {
           databaseEditor.handle(renderer, event);
+        } else if (!maps.isFloating() && docks.isDockActive(&maps) && mapBrowser.focused() && mapBrowser.handle(event)) {
+          continue;
         } else {
           (event.type == InputEventType::KeyUndo ? undo : redo).trigger();
         }

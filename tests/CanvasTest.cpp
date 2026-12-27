@@ -22,6 +22,8 @@
 #include "glacier/render/Renderer.hpp"
 #include "glacier/render/RenderTypes.hpp"
 #include "glacier/widgets/bars/MenuBar.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include <algorithm>
 #include <cstdint>
 
@@ -793,12 +795,28 @@ int main() {
     return 43;
   }
 
-  maps.handle({.type = KeyDelete});
+  const auto* search = dynamic_cast<glacier::LineEdit*>(maps.widget().widget("searchMaps"));
+
+  if (search == nullptr || !maps.handle({.type = KeyDelete}) || search->text() != "xyz123") {
+    return 93;
+  }
+
+  maps.handle({.type = KeyHome});
+  maps.handle({.type = KeyDelete, .shift = true});
+  maps.handle({.type = KeyRight, .shift = true});
+  maps.handle({.type = KeyRight, .shift = true});
+
+  if (search->selectedText() != "yz" || !maps.handle({.type = KeyDelete}) || search->text() != "123") {
+    return 94;
+  }
+
+  maps.handle({.type = KeySelectAll});
   maps.handle({.type = TextInput, .text = "425"});
   if (!maps.handle({.type = KeyEnter}) || opened != 1) {
     return 44;
   }
 
+  maps.handle({.type = KeySelectAll});
   maps.handle({.type = KeyDelete});
   maps.handle({.type = TextInput, .text = "i"});
   if (!maps.handle({.type = KeyFindNext, .shift = true}) || opened != 3) {

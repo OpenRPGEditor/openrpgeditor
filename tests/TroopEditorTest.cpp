@@ -95,6 +95,33 @@ int main() {
 
   const auto& record = pages.document()[1];
   require(!pages.isModified());
+  click("pages/0/conditions");
+  click("accept");
+  require(pages.document() == doc && !pages.isModified());
+
+  require(pages.set("/1/pages/0/conditions/turnA", 12345));
+  view.refresh();
+  click("pages/0/conditions");
+  require(spin("turnA")->value() == 12345);
+  click("turnEnding");
+  click("accept");
+  const auto& imported = record.at("pages").front().at("conditions");
+  require(imported.at("turnA") == 12345 && imported.at("turnEnding") == true);
+  require(imported.size() == 4 && imported.at("extra") == 37);
+  require(pages.undo() && pages.undo() && pages.document() == doc);
+  view.refresh();
+
+  click("pages/0/conditions");
+  spin("turnA")->setValue(7);
+  require(pages.set("/1/pages/0/conditions/turnA", 18));
+  click("accept");
+  require(!find.operator()<glacier::PushButton>("accept")->isEnabled());
+  require(record.at("pages").front().at("conditions").at("turnA") == 18);
+  require(view.handle({.type = KeyEscape}, bounds));
+  require(find.operator()<glacier::PushButton>("pages/0/conditions")->text().contains("18"));
+  require(pages.undo() && pages.document() == doc);
+  view.refresh();
+
   int test = 0;
   view.battleTestRequested.connect([&](int id) {
     test = id;
@@ -120,6 +147,14 @@ int main() {
     view.handle({.type = cancel}, bounds);
     require(spin("x")->value() == 408 && spin("y")->value() == 312 && pages.document() == doc && !pages.isModified());
   }
+
+  view.handle({.type = MouseDown, .x = center.x, .y = center.y - 5, .button = 1}, bounds);
+  view.handle({.type = MouseMove, .x = center.x + 50, .y = center.y + 10, .button = 1}, bounds);
+  require(pages.set("/1/members/0/x", 601));
+  view.handle({.type = MouseUp, .x = center.x + 50, .y = center.y + 10, .button = 1}, bounds);
+  require(spin("x")->value() == 601 && record.at("members").front().at("x") == 601);
+  require(pages.undo() && pages.document() == doc);
+  view.refresh();
 
   view.handle({.type = MouseDown, .x = center.x, .y = center.y - 5, .button = 1}, bounds);
   view.handle({.type = MouseMove, .x = center.x + 50, .y = center.y + 10, .button = 1}, bounds);
@@ -159,6 +194,7 @@ int main() {
   click("accept");
   const auto& c = record["pages"][0]["conditions"];
   require(c["turnA"] == 4 && c["switchId"] == 2 && c["extra"] == 37 && c["actorValid"] == true);
+  require(c.at("actorId") == 1 && c.at("actorHp") == 50);
   click("copyPage");
   click("newPage");
   auto* tabs = find.operator()<glacier::TabWidget>("pages");

@@ -1,0 +1,200 @@
+#ifndef ORE_TROOP_CONTROLLER_HPP
+#define ORE_TROOP_CONTROLLER_HPP
+
+#include "Database/TroopFormation.hpp"
+#include "Database/TroopPages.hpp"
+#include "Editor/Database/RecordSelection.hpp"
+#include <filesystem>
+#include <format>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+
+namespace editor::record {
+class TroopController {
+public:
+  explicit TroopController(Selection& selected)
+  : m_selected(&selected) {}
+
+  void load() {
+    const auto& troop = m_selected->value();
+    if (m_file != m_selected->pages.file()) {
+      m_copy = nullptr;
+      m_page = 0;
+    }
+
+    if (m_path != m_selected->path) {
+      m_page = 0;
+    }
+
+    m_path = m_selected->path;
+    m_file = m_selected->pages.file();
+    m_id = integer(troop, "id");
+    m_members = field(troop, "members");
+    select(m_page);
+  }
+
+  void rename(std::string_view name) const {
+    if (current()) {
+      static_cast<void>(m_selected->set("name", std::string(name)));
+    }
+  }
+
+  [[nodiscard]] bool commitMembers(const ProjectFiles::TroopFormation& formation) {
+    if (!current() || m_members != field(m_selected->value(), "members") || (!m_members.is_array() && !m_members.is_null())) {
+      return false;
+    }
+
+    auto rows = formation.records();
+    if (!m_selected->set("members", rows)) {
+      return false;
+    }
+
+    m_members = std::move(rows);
+    return true;
+  }
+
+  [[nodiscard]] int count() const {
+    return pages().count();
+  }
+
+  [[nodiscard]] int index() const {
+    return m_page;
+  }
+
+  void select(int index) {
+    const int size = count();
+    if (size == 0 || index < 0) {
+      m_page = 0;
+      return;
+    }
+
+    m_page = index >= size ? size - 1 : index;
+  }
+
+  [[nodiscard]] const Json& page() const {
+    return pages().at(m_page);
+  }
+
+  [[nodiscard]] bool canPaste() const {
+    return m_copy.is_object();
+  }
+
+  void copy() {
+    m_copy = page();
+  }
+
+  [[nodiscard]] bool insert() {
+    return insertAfter(rpgm::TroopPages::blank());
+  }
+
+  [[nodiscard]] bool paste() {
+    return canPaste() && insertAfter(m_copy);
+  }
+
+  [[nodiscard]] bool move(int source, int target, int active) {
+    return store(pages().moved(source, target), active);
+  }
+
+  [[nodiscard]] bool remove() {
+    return store(pages().removed(m_page), m_page);
+  }
+
+  [[nodiscard]] bool clear() {
+    return store(pages().cleared(m_page), m_page);
+  }
+
+  void setSpan(int span) const {
+    if (current() && span >= 0 && page().is_object()) {
+      static_cast<void>(m_selected->set(std::format("pages/{}/span", m_page), span));
+    }
+  }
+
+  [[nodiscard]] Json openConditions() {
+    m_original = page();
+    m_slot = m_page;
+    return rpgm::TroopPages::conditions(field(m_original, "conditions"));
+  }
+
+  void closeConditions() {
+    m_original = nullptr;
+    m_slot = -1;
+  }
+
+  [[nodiscard]] bool applyConditions(const Json& draft) const {
+    if (!current() || m_slot != m_page || !m_original.is_object() || m_original != page()) {
+      return false;
+    }
+
+    const auto& source = field(m_original, "conditions");
+    const auto initial = rpgm::TroopPages::conditions(source);
+    if (draft == initial) {
+      return true;
+    }
+
+    if (!source.is_object() && !source.is_null()) {
+      return false;
+    }
+
+    auto result = source.is_null() ? Json::object() : source;
+    for (const auto& [key, value] : initial.items()) {
+      if (draft.contains(key) && draft.at(key) != value) {
+        result.update(Json{{key, draft.at(key)}});
+      }
+    }
+
+    // The engine reads both operands when a previously inactive condition becomes enabled.
+    const auto include = [&](std::string_view enabled, const char* key) {
+      if (flag(draft, enabled) && !flag(initial, enabled) && !result.contains(key)) {
+        result.update(Json{{key, draft.at(key)}});
+      }
+    };
+    include("turnValid", "turnA");
+    include("turnValid", "turnB");
+    include("actorValid", "actorId");
+    include("actorValid", "actorHp");
+    include("enemyValid", "enemyIndex");
+    include("enemyValid", "enemyHp");
+    include("switchValid", "switchId");
+
+    return m_selected->set(std::format("pages/{}/conditions", m_page), std::move(result));
+  }
+
+private:
+  [[nodiscard]] bool current() const {
+    const auto& troop = m_selected->value();
+    return troop.is_object() && m_path == m_selected->path && m_file == m_selected->pages.file() && m_id == integer(troop, "id");
+  }
+
+  [[nodiscard]] rpgm::TroopPages pages() const {
+    return rpgm::TroopPages(m_selected->value());
+  }
+
+  bool store(std::optional<Json> list, int index) {
+    if (!list || !current() || !m_selected->set("pages", std::move(*list))) {
+      return false;
+    }
+
+    select(index);
+    return true;
+  }
+
+  bool insertAfter(const Json& item) {
+    const int index = count() == 0 ? 0 : m_page + 1;
+    return store(pages().inserted(index, item), index);
+  }
+
+  Selection* m_selected;
+  std::string m_path;
+  std::filesystem::path m_file;
+  int m_id{};
+  int m_page{};
+  int m_slot{-1};
+  Json m_copy;
+  Json m_original;
+  Json m_members;
+};
+} // namespace editor::record
+
+#endif

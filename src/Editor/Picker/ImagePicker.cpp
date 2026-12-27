@@ -577,16 +577,20 @@ bool ImagePicker::handle(const glacier::render::InputEvent& event) {
     return true;
   }
 
-  if (m_search->isFocused() && (event.type == KeyDown || event.type == KeyEnter)) {
-    auto* list = m_paired && m_back.names->count() < 2 ? m_front.names : m_back.names;
-    const int first = list->cellText(1, 0) == ".." ? 2 : 1;
-    if (list->count() > first) {
-      list->setCurrentRow(first);
-      m_search->setFocused(false);
-      list->setFocused(true);
-    }
+  // Typing while the list has focus can filter out its current row. Down
+  // should select the first match, leaving the explicit None row for Home.
+  if (event.type == KeyDown || (event.type == KeyEnter && m_search->isFocused())) {
+    auto* list = m_paired && (m_front.names->isFocused() || (m_search->isFocused() && m_back.names->count() < 2)) ? m_front.names : m_back.names;
+    if (m_search->isFocused() || (list->isFocused() && list->currentRow() < 0 && !m_search->text().empty())) {
+      const int first = list->count() > 1 && list->cellText(1, 0) == ".." ? 2 : 1;
+      if (list->count() > first) {
+        list->setCurrentRow(first);
+        m_search->setFocused(false);
+        list->setFocused(true);
+      }
 
-    return true;
+      return true;
+    }
   }
 
   if (m_sheet->isFocused()) {

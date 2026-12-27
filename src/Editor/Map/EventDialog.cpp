@@ -759,13 +759,7 @@ void EventDialog::commandAction(std::string_view action) {
   }
 
   if (action == "Copy" || action == "Cut") {
-    const auto commands = model.copy(selection);
-    if (commands.empty()) {
-      return;
-    }
-
-    auto& clipboard = ::ClipboardManager::instance();
-    if (!clipboard.set(Kind::EventCommand, commands)) {
+    if (!model.copyToClipboard(selection)) {
       m_status->setText(glacier::tr("Could not copy commands."));
       return;
     }
@@ -780,10 +774,7 @@ void EventDialog::commandAction(std::string_view action) {
 
   int selected = -1;
   if (action == "Paste") {
-    auto data = ::ClipboardManager::instance().get(Kind::EventCommand);
-    if (data && data->is_array()) {
-      selected = model.insert(row, *data);
-    }
+    selected = model.pasteFromClipboard(row);
   } else if (action == "Delete") {
     const auto target = model.editable(selection);
     if (model.erase(selection)) {

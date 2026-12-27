@@ -8,6 +8,7 @@
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 
 #include <functional>
 #include <set>
@@ -106,8 +107,8 @@ public:
       return true;
     }
 
-    if (event.type == KeyDelete) {
-      removeCommand();
+    if (event.type == KeyCopy || event.type == KeyCut || event.type == KeyPaste || event.type == KeyDelete) {
+      editCommands(event.type);
       return true;
     }
 
@@ -193,18 +194,33 @@ private:
     }
   }
 
-  void removeCommand() {
-    auto list = listValue();
+  void editCommands(glacier::render::InputEventType action) {
+    using enum glacier::render::InputEventType;
     const int row = commands->selectedRow();
-    if (row < 0 || size_t(row) >= visible.size()) {
+    if (row < 0 || std::cmp_greater_equal(row, visible.size())) {
       return;
     }
 
-    const int index = visible[row];
+    const int index = visible.at(row);
+    auto list = listValue();
     EventCommandEditor model(list);
-    if (model.erase(index) && (commit ? commit(list) : selected.set(key, std::move(list)))) {
+    int next = -1;
+    if (action == KeyPaste) {
+      next = model.pasteFromClipboard(index);
+    } else {
+      const auto group = model.block(index);
+      if ((action == KeyCopy || action == KeyCut) && !model.copyToClipboard(group)) {
+        return;
+      }
+
+      if (action != KeyCopy && model.erase(group)) {
+        next = group.first;
+      }
+    }
+
+    if (next >= 0 && (commit ? commit(list) : selected.set(key, std::move(list)))) {
       folded.clear();
-      showCommands(index);
+      showCommands(next);
     }
   }
 };

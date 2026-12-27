@@ -1,4 +1,5 @@
 #include "Database/Troop.hpp"
+#include "Database/TroopPages.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <nlohmann/json.hpp>
@@ -78,6 +79,25 @@ bool verifyReload() {
   return check(troop.isValid() && troop.name().empty() && troop.pages().empty() && troop.members().empty() && !troop.isModified());
 }
 
+bool verifyPageEdits() {
+  const Json empty = Json::object();
+  const rpgm::TroopPages pages(empty);
+  const auto blank = rpgm::TroopPages::blank();
+  if (!check(blank.at("list").size() == 1 && blank.at("list").front().at("code") == 0 && blank.at("conditions") == Json(Troop::Conditions{}))) {
+    return false;
+  }
+
+  const Json record = {{"pages", Json::array({{{"span", 2}, {"plugin", 17}, {"conditions", {{"extra", 7}, {"turnA", 18}}}}})}};
+  const rpgm::TroopPages original(record);
+  const auto reset = original.cleared(0);
+  if (!check(reset && reset->front().at("plugin") == 17 && reset->front().at("conditions").at("extra") == 7 && reset->front().at("conditions").at("turnA") == 0)) {
+    return false;
+  }
+
+  const Json malformed = {{"pages", "extension"}};
+  return check(pages.inserted(0, blank).has_value() && !original.removed(0) && !original.moved(0, 1) && !rpgm::TroopPages(malformed).inserted(0, blank));
+}
+
 bool verifyPage() {
   Troop::Page page;
   page.setSpan(2);
@@ -91,5 +111,5 @@ bool verifyPage() {
 } // namespace
 
 int main() {
-  return verifyConditions() && verifyReload() && verifyPage() ? EXIT_SUCCESS : EXIT_FAILURE;
+  return verifyConditions() && verifyReload() && verifyPageEdits() && verifyPage() ? EXIT_SUCCESS : EXIT_FAILURE;
 }

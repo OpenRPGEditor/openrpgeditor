@@ -5,6 +5,7 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordCommands.hpp"
 #include "Editor/Database/RecordForm.hpp"
+#include "Editor/Database/TroopController.hpp"
 #include "Editor/Database/TroopLayout.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #if ORE_COMPILE_LAYOUTS
@@ -30,24 +31,6 @@ namespace {
 constexpr std::array CONDITION_FLAGS{"turnEnding", "turnValid", "enemyValid", "actorValid", "switchValid"};
 constexpr std::array CONDITION_VALUES{"turnA", "turnB", "enemyHp", "actorHp"};
 constexpr std::array CONDITION_CHOICES{"enemyIndex", "actorId", "switchId"};
-
-record::Json blankPage() {
-  return {{"conditions",
-           {{"actorHp", 50},
-            {"actorId", 1},
-            {"actorValid", false},
-            {"enemyHp", 50},
-            {"enemyIndex", 0},
-            {"enemyValid", false},
-            {"switchId", 1},
-            {"switchValid", false},
-            {"turnA", 0},
-            {"turnB", 0},
-            {"turnEnding", false},
-            {"turnValid", false}}},
-          {"list", record::Json::array({{{"code", 0}, {"indent", 0}, {"parameters", record::Json::array()}}})},
-          {"span", 0}};
-}
 
 struct Enemy {
   std::string name;
@@ -105,24 +88,17 @@ struct TroopEditor::Impl {
   std::string backName, frontName;
   glacier::Image back, front;
   int screenWidth{TroopLayout::SCREEN_WIDTH}, screenHeight{TroopLayout::SCREEN_HEIGHT};
-  int member{}, page{};
+  int member{};
   glacier::Vec2 pointer{}, offset{};
   bool dragging{};
   ProjectFiles::TroopFormation formation;
-  record::Json copied;
+  record::TroopController controller{selected};
+  record::Json draft;
   glacier::TabWidget* tabs{};
   std::unique_ptr<record::RecordCommands> events;
   glacier::ComboBox* popup{};
   bool opening{};
   glacier::ScopedConnection translation;
-
-  const record::Json& pages() const {
-    return record::field(selected.value(), "pages");
-  }
-
-  const record::Json& currentPage() const {
-    return record::at(pages(), page);
-  }
 
   glacier::ComboBox* span() const {
     return main.get<glacier::ComboBox>("pages/0/span");
@@ -160,7 +136,7 @@ struct TroopEditor::Impl {
 
     main.edit("name")->textChanged.connect([this](std::string_view value) {
       if (!updating) {
-        static_cast<void>(selected.set("name", std::string(value)));
+        controller.rename(value);
       }
     });
 
@@ -231,56 +207,45 @@ struct TroopEditor::Impl {
     tabs->setScrollButtonsVisible(true);
     tabs->currentChanged.connect([this](int index) {
       if (!updating && index >= 0) {
-        page = index;
+        controller.select(index);
         showPage();
       }
     });
 
-    tabs->tabAddRequested.connect([this] {
-      insertPage(blankPage());
-    });
-
-    tabs->tabMoved.connect([this](int source, int target) {
-      auto list = pages();
-      if (updating || source < 0 || target < 0 || size_t(source) >= list.size() || size_t(target) >= list.size()) {
-        return;
+    const auto addPage = [this] {
+      if (controller.insert()) {
+        rebuildPages();
       }
-
-      auto moved = list.at(source);
-      list.erase(size_t(source));
-      list.insert(list.begin() + target, std::move(moved));
-      page = tabs->currentIndex();
-      storePages(std::move(list));
-    });
-
-    main.button("newPage")->clicked.connect([this] {
-      insertPage(blankPage());
+    };
+    tabs->tabAddRequested.connect(addPage);
+    main.button("newPage")->clicked.connect(addPage);
+    tabs->tabMoved.connect([this](int source, int target) {
+      if (!updating) {
+        static_cast<void>(controller.move(source, target, tabs->currentIndex()));
+        rebuildPages();
+      }
     });
 
     main.button("copyPage")->clicked.connect([this] {
-      copied = currentPage();
-      main.button("pastePage")->setEnabled(copied.is_object());
+      controller.copy();
+      main.button("pastePage")->setEnabled(controller.canPaste());
     });
 
     main.button("pastePage")->clicked.connect([this] {
-      if (copied.is_object()) {
-        insertPage(copied);
+      if (controller.paste()) {
+        rebuildPages();
       }
     });
 
     main.button("deletePage")->clicked.connect([this] {
-      auto list = pages();
-      if (list.size() > 1 && size_t(page) < list.size()) {
-        list.erase(size_t(page));
-        storePages(std::move(list));
+      if (controller.remove()) {
+        rebuildPages();
       }
     });
 
     main.button("clearPage")->clicked.connect([this] {
-      if (currentPage().is_object()) {
-        auto list = pages();
-        list.at(page).update(blankPage(), true);
-        storePages(std::move(list));
+      if (controller.clear()) {
+        rebuildPages();
       }
     });
 
@@ -289,8 +254,8 @@ struct TroopEditor::Impl {
     });
 
     span()->currentIndexChanged.connect([this](int index) {
-      if (!updating && index >= 0 && currentPage().is_object()) {
-        static_cast<void>(selected.set(std::format("pages/{}/span", page), index));
+      if (!updating) {
+        controller.setSpan(index);
       }
     });
 
@@ -300,16 +265,12 @@ struct TroopEditor::Impl {
       });
     }
 
-    for (size_t index = 0; index < CONDITION_VALUES.size(); ++index) {
-      conditions.spin(CONDITION_VALUES.at(index))->setRange(0, index < 2 ? 9999 : 100);
-    }
-
     conditions.button("accept")->clicked.connect([this] {
       applyConditions();
     });
 
     conditions.button("cancel")->clicked.connect([this] {
-      showMain();
+      cancelConditions();
     });
 
     events = std::make_unique<record::RecordCommands>(selected, main, *commands, owner.commandRequested);
@@ -377,7 +338,6 @@ struct TroopEditor::Impl {
     }
 
     if (project != folder) {
-      copied = record::Json{};
       project = folder;
     }
 
@@ -432,6 +392,7 @@ struct TroopEditor::Impl {
     }
 
     updating = true;
+    controller.load();
     loadProject();
     main.edit("name")->setText(record::text(obj, "name"));
     formation.load(obj);
@@ -467,7 +428,7 @@ struct TroopEditor::Impl {
   }
 
   bool commitMember() {
-    if (!selected.set("members", formation.records())) {
+    if (!controller.commitMembers(formation)) {
       refresh();
       return false;
     }
@@ -627,26 +588,9 @@ struct TroopEditor::Impl {
     return false;
   }
 
-  void storePages(record::Json list) {
-    if (selected.set("pages", std::move(list))) {
-      rebuildPages();
-    }
-  }
-
-  void insertPage(const record::Json& item) {
-    auto list = pages();
-    if (!list.is_array()) {
-      list = record::Json::array();
-    }
-
-    page = glacier::util::min(int(list.size()), page + 1);
-    list.insert(list.begin() + page, item);
-    storePages(std::move(list));
-  }
-
   void rebuildPages() {
     updating = true;
-    const int count = pages().is_array() ? int(pages().size()) : 0;
+    const int count = controller.count();
     while (tabs->count() > count) {
       tabs->removeTab(tabs->count() - 1);
     }
@@ -659,38 +603,46 @@ struct TroopEditor::Impl {
       tabs->setTabText(index, std::to_string(index + 1));
     }
 
-    page = glacier::util::clamp(page, 0, glacier::util::max(count - 1, 0));
     if (count) {
-      tabs->setCurrentIndex(page);
+      tabs->setCurrentIndex(controller.index());
     }
 
     main.button("deletePage")->setEnabled(count > 1);
-    main.button("pastePage")->setEnabled(copied.is_object());
+    main.button("pastePage")->setEnabled(controller.canPaste());
     updating = false;
     showPage();
   }
 
   void showPage() {
     updating = true;
-    bool enabled = currentPage().is_object();
+    const bool enabled = controller.page().is_object();
     for (const auto* key : {"copyPage", "clearPage", "pages/0/span", "pages/0/conditions", "pages/0/list"}) {
       main.layout->widget(key)->setEnabled(enabled);
     }
 
-    span()->setCurrentIndex(record::integer(currentPage(), "span"));
-    main.button("pages/0/conditions")->setText(conditionsSummary(record::field(currentPage(), "conditions")));
-    events->bind(std::format("pages/{}/list", page));
+    span()->setCurrentIndex(record::integer(controller.page(), "span"));
+    main.button("pages/0/conditions")->setText(conditionsSummary(record::field(controller.page(), "conditions")));
+    events->bind(std::format("pages/{}/list", controller.index()));
     updating = false;
   }
 
   void editConditions() {
-    const auto& source = record::field(currentPage(), "conditions");
+    draft = controller.openConditions();
+    const auto& source = draft;
+    auto* const apply = conditions.button("accept");
+    apply->setEnabled(true);
+    apply->setText(glacier::tr("Apply"));
+    apply->setToolTip({});
     for (const auto* id : CONDITION_FLAGS) {
       check(id)->setChecked(record::flag(source, id));
     }
 
     for (int index = 0; index < 4; ++index) {
-      conditions.spin(CONDITION_VALUES.at(index))->setValue(record::integer(source, CONDITION_VALUES.at(index), index < 2 ? 0 : 50));
+      const auto* const key = CONDITION_VALUES.at(index);
+      const int value = record::integer(source, key);
+      auto* const spin = conditions.spin(key);
+      spin->setRange(glacier::util::min(0, value), glacier::util::max(index < 2 ? 9999 : 100, value));
+      spin->setValue(value);
     }
 
     std::map<int, std::string> names;
@@ -736,33 +688,44 @@ struct TroopEditor::Impl {
   }
 
   void applyConditions() {
-    auto result = record::field(currentPage(), "conditions");
-    if (!result.is_object()) {
-      result = record::Json::object();
-    }
-
     for (const auto* key : CONDITION_FLAGS) {
-      result[key] = check(key)->isChecked();
+      draft.at(key) = check(key)->isChecked();
     }
 
     for (const auto* key : CONDITION_VALUES) {
-      result[key] = conditions.spin(key)->value();
+      draft.at(key) = conditions.spin(key)->value();
     }
 
     for (int index = 0; index < 3; ++index) {
       const int choice = option(index)->currentIndex();
       if (choice >= 0 && std::cmp_less(choice, optionsIds.at(index).size())) {
-        result[CONDITION_CHOICES.at(index)] = optionsIds.at(index).at(static_cast<std::size_t>(choice));
+        draft.at(CONDITION_CHOICES.at(index)) = optionsIds.at(index).at(static_cast<std::size_t>(choice));
       }
     }
 
-    if (selected.set(std::format("pages/{}/conditions", page), std::move(result))) {
-      showMain();
-      showPage();
+    if (!controller.applyConditions(draft)) {
+      auto* const apply = conditions.button("accept");
+      apply->setText(glacier::tr("Cannot apply"));
+      apply->setToolTip(glacier::tr("Cancel and reopen this entry to see the latest changes."));
+      apply->setEnabled(false);
+      return;
+    }
+
+    showMain();
+    showPage();
+  }
+
+  void cancelConditions() {
+    const bool reload = !conditions.button("accept")->isEnabled();
+    showMain();
+    if (reload) {
+      controller.select(controller.index());
+      rebuildPages();
     }
   }
 
   void showMain() {
+    controller.closeConditions();
     if (popup) {
       popup->hidePopup();
     }
@@ -807,7 +770,6 @@ TroopEditor::~TroopEditor() = default;
 void TroopEditor::setRecord(std::string path) {
   if (path != m->selected.path) {
     m->member = 0;
-    m->page = 0;
   }
 
   m->selected.path = std::move(path);
@@ -853,7 +815,7 @@ bool TroopEditor::handle(const glacier::render::InputEvent& event, glacier::Rect
 
   if (m->editing) {
     if (event.type == KeyEscape) {
-      m->showMain();
+      m->cancelConditions();
       return true;
     }
 

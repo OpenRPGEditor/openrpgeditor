@@ -5,6 +5,7 @@
 #endif
 
 #include "Editor/App/Translation.hpp"
+#include "Editor/App/TranslationKey.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/StartMaps.hpp"
 #include "Editor/Database/SystemController.hpp"
@@ -56,30 +57,32 @@ constexpr std::array AUDIO_KEYS{"volume", "pitch", "pan"};
 constexpr std::array TYPE_KEYS{"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"};
 constexpr std::array TERM_SECTIONS{"basic", "params", "commands", "messages"};
 constexpr std::array SYSTEM_SECTIONS{"general", "settings"};
-constexpr std::array SOUND_NAMES{"Cursor",
-                                 "OK",
-                                 "Cancel",
-                                 "Buzzer",
-                                 "Equip",
-                                 "Save",
-                                 "Load",
-                                 "Battle Start",
-                                 "Escape",
-                                 "Enemy Attack",
-                                 "Enemy Damage",
-                                 "Enemy Collapse",
-                                 "Boss Collapse 1",
-                                 "Boss Collapse 2",
-                                 "Actor Damage",
-                                 "Actor Collapse",
-                                 "Recovery",
-                                 "Miss",
-                                 "Evasion",
-                                 "Magic Evasion",
-                                 "Magic Reflection",
-                                 "Shop",
-                                 "Use Item",
-                                 "Use Skill"};
+constexpr std::array SOUND_NAMES{
+    trNoop("Cursor"),
+    trNoop("OK"),
+    trNoop("Cancel"),
+    trNoop("Buzzer"),
+    trNoop("Equip"),
+    trNoop("Save"),
+    trNoop("Load"),
+    trNoop("Battle Start"),
+    trNoop("Escape"),
+    trNoop("Enemy Attack"),
+    trNoop("Enemy Damage"),
+    trNoop("Enemy Collapse"),
+    trNoop("Boss Collapse 1"),
+    trNoop("Boss Collapse 2"),
+    trNoop("Actor Damage"),
+    trNoop("Actor Collapse"),
+    trNoop("Recovery"),
+    trNoop("Miss"),
+    trNoop("Evasion"),
+    trNoop("Magic Evasion"),
+    trNoop("Magic Reflection"),
+    trNoop("Shop"),
+    trNoop("Use Item"),
+    trNoop("Use Skill"),
+};
 
 std::string caption(std::string_view key) {
   std::string name;
@@ -863,7 +866,17 @@ struct SystemRecords::Impl {
     }
 
     for (auto* id : {"music", "sounds"}) {
-      get<glacier::TableView>(id)->setHeaders({glacier::tr("Type"), glacier::tr("Filename")});
+      auto* table = get<glacier::TableView>(id);
+      table->setHeaders({glacier::tr("Type"), glacier::tr("Filename")});
+      table->setToolTip(glacier::tr("Double-click a sound or press Enter to choose and preview audio."));
+    }
+
+    auto* music = get<glacier::TableView>("music");
+    for (const auto& cue : SystemController::MUSIC_CUES) {
+      const Path path(cue.path);
+      if (const auto* value = find(path); value != nullptr) {
+        append(*music, path, *value, glacier::tr(cue.title));
+      }
     }
 
     unavailableMembers.clear();
@@ -905,16 +918,12 @@ struct SystemRecords::Impl {
       const auto path = Path{} / key;
       if (key == "boat" || key == "ship" || key == "airship") {
         for (const auto& [field, item] : value.items()) {
-          if (handledStart(key, field) || ((field == "characterName" || field == "characterIndex") && query.empty() && vehicleImageAvailable(key))) {
+          if (field == "bgm" || handledStart(key, field) || ((field == "characterName" || field == "characterIndex") && query.empty() && vehicleImageAvailable(key))) {
             continue;
           }
 
           const auto* group = field.starts_with("start") ? "advanced" : "vehicles";
-          if (field == "bgm") {
-            group = "music";
-          }
-
-          append(*get<glacier::TableView>(group), path / field, item, caption(key) + (field == "bgm" ? "" : " · " + caption(field)));
+          append(*get<glacier::TableView>(group), path / field, item, caption(key) + " · " + caption(field));
         }
 
         continue;
@@ -925,14 +934,12 @@ struct SystemRecords::Impl {
         continue;
       }
 
-      if (key == "partyMembers" || key == "magicSkills") {
+      if (key == "partyMembers" || key == "magicSkills" || SystemController::musicCategory(path)) {
         continue;
       }
 
       if (key == "sounds" || key == "editor") {
         target = key;
-      } else if (key == "titleBgm" || key == "battleBgm" || key == "victoryMe" || key == "defeatMe" || key == "gameoverMe") {
-        target = "music";
       } else if (handledStart({}, key)) {
         continue;
       } else if (key.starts_with("title") || key.starts_with("battle")) {
@@ -946,10 +953,6 @@ struct SystemRecords::Impl {
       }
 
       auto name = target == key && value.is_structured() ? std::string{} : caption(key);
-      if (target == "music") {
-        name = caption(key.substr(0, key.size() - (key.ends_with("Bgm") ? 3 : 2)));
-      }
-
       append(*get<glacier::TableView>(target), path, value, std::move(name));
     }
   }

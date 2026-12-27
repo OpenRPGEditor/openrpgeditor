@@ -54,7 +54,7 @@ void exercise(bool mz) {
   require(!ec && fs::create_directories(root / "data", ec));
   Fixture fixture{root};
   auto document = Json::parse(R"({
-    "gameTitle":"Sample","currencyUnit":"G","partyMembers":[1,2],"magicSkills":[2],"optDisplayTp":true,"optSideView":false,"optDrawTitle":true,
+    "gameoverMe":{"name":"End","pitch":93,"custom":32},"battleBgm":{"name":"Battle1"},"gameTitle":"Sample","currencyUnit":"G","partyMembers":[1,2],"magicSkills":[2],"optDisplayTp":true,"optSideView":false,"optDrawTitle":true,
     "battleback1Name":"Sea","battleback2Name":"Sky","title1Name":"Clouds","title2Name":"Castle","titleBgm":{"name":"Theme","pitch":100,"extra":15},"sounds":[{"name":"Cursor","volume":90}],
     "elements":["","Fire","Ice"],"armorTypes":["","Shield"],"skillTypes":["","Magic"],"weaponTypes":["","Sword","Wand","Bow","Axe","Claw"],"equipTypes":["","Weapon"],
     "terms":{"basic":["Level","Lv"],"params":["Max HP","Max MP"],"commands":["Fight",null],"messages":{"a/b~c":"Value %1","actorDamage":"%1 took %2 damage!","victory":"%1 won!","bgmVolume":"Music","alwaysDash":"Run","custom":{"line":"Text"},"pluginFlag":false}},
@@ -349,7 +349,28 @@ void exercise(bool mz) {
   require(pages.undo());
   editor.refresh();
   auto* music = find.operator()<glacier::TableView>("music");
-  require(music->rowCount() == 2 && music->cellText(1, 1) == "Theme");
+  require(music->rowCount() == 4);
+  require(music->cellText(0, 0) == "Title" && music->cellText(1, 0) == "Battle");
+  require(music->cellText(2, 0) == "Game Over" && music->cellText(3, 0) == "Boat");
+  require(music->cellText(2, 1) == "End" && music->cellText(3, 1) == "Theme");
+  const auto beforeCues = pages.document();
+  editor.filter("game over", true);
+  require(music->rowCount() == 1 && music->cellText(0, 1) == "End");
+  selectRow(*music, 0);
+  require(editor.handle({.type = KeyEnter}, area));
+  auto* effect = dynamic_cast<editor::AudioPicker*>(editor.activeDialog());
+  require(effect != nullptr && effect->audio().at("name") == "End");
+  auto* effectPitch = dynamic_cast<glacier::SpinBox*>(effect->findChild("pitch"));
+  require(effectPitch != nullptr && effectPitch->value() == 93);
+  effectPitch->setValue(119);
+  effect->accept();
+  auto updatedCues = beforeCues;
+  updatedCues.at("gameoverMe").at("pitch") = 119;
+  require(pages.document() == updatedCues);
+  require(pages.undo() && pages.document() == beforeCues);
+  editor.filter("battle1", false);
+  require(music->rowCount() == 1 && music->cellText(0, 0) == "Battle");
+  editor.filter("", false);
   selectRow(*music, 0);
   auto* pitch = find.operator()<glacier::SpinBox>("pitch");
   require(pitch->isEnabled() && pitch->value() == 100);

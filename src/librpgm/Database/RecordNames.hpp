@@ -3,7 +3,9 @@
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <string>
 #include <unordered_map>
+#include <utility>
 
 namespace rpgm {
 using RecordNames = std::unordered_map<int, std::string>;
@@ -20,11 +22,28 @@ inline bool indexRecordNames(const nlohmann::ordered_json* rows, RecordNames& na
       continue;
     }
 
-    if (!row.is_object() || (row.contains("id") && !row.at("id").is_number_integer()) || (row.contains("name") && !row.at("name").is_string())) {
+    if (!row.is_object() || (row.contains("name") && !row.at("name").is_string())) {
       return false;
     }
 
-    staged.try_emplace(row.value("id", 0), row.value("name", ""));
+    int id = 0;
+    if (const auto key = row.find("id"); key != row.end()) {
+      using Json = nlohmann::ordered_json;
+      if (!key->is_number_integer()) {
+        return false;
+      }
+
+      // Check the stored sign before narrowing so an oversized ID cannot
+      // alias an earlier record and silently change command references.
+      const bool fits = key->is_number_unsigned() ? std::in_range<int>(key->get<Json::number_unsigned_t>()) : std::in_range<int>(key->get<Json::number_integer_t>());
+      if (!fits) {
+        return false;
+      }
+
+      id = key->get<int>();
+    }
+
+    staged.try_emplace(id, row.value("name", ""));
   }
 
   names.swap(staged);

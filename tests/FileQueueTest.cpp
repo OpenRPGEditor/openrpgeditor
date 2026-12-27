@@ -11,6 +11,8 @@
 #include <chrono>
 #include <cstdlib>
 #include <semaphore>
+#include <string>
+#include <string_view>
 #include <thread>
 
 namespace {
@@ -68,6 +70,21 @@ int read(const fs::path& path) {
   int result = -1;
   input >> result;
   return result;
+}
+
+bool checkReferenceLabels() {
+  constexpr std::string_view field = "Flame / 発火";
+  constexpr auto label = field.substr(0, 5);
+  if (Database::nameOrId(label, 7) != "Flame" || Database::nameAndId(label, 7) != "#0007 Flame") {
+    return false;
+  }
+
+  const std::string embedded("A\0B", 3);
+  if (Database::nameOrId(embedded, 12) != embedded || Database::nameAndId(embedded, 12, 3) != "#012 " + embedded) {
+    return false;
+  }
+
+  return Database::nameOrId({}, 7) == "#0007" && Database::nameAndId({}, 12345, 3) == "#12345";
 }
 
 bool checkNames(const fs::path& root) {
@@ -279,6 +296,10 @@ int main(int argc, char** argv) {
   }
 
   std::ofstream(destination) << 1;
+  if (!checkReferenceLabels()) {
+    return 96;
+  }
+
   if (!checkNames(root)) {
     return 26;
   }

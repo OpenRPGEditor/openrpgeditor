@@ -5,10 +5,10 @@
 #include "Database/ClassCurves.hpp"
 #include "Database/ClassLearnings.hpp"
 #include "Database/EditStamp.hpp"
+#include "Editor/Database/RecordBindingPriv.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include <array>
 #include <cstddef>
-#include <filesystem>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -29,9 +29,7 @@ public:
 
   void load() {
     const auto& object = m_selected->value();
-    m_file = m_selected->pages.file();
-    m_path = m_selected->path;
-    m_id = integer(object, "id");
+    m_binding = RecordBinding(*m_selected);
     m_parameters = rpgm::curves::parameters(field(object, "params"));
     m_experience = rpgm::curves::experience(field(object, "expParams"));
   }
@@ -45,7 +43,7 @@ public:
   }
 
   [[nodiscard]] bool applyParameter(std::size_t index, const rpgm::curves::Levels& draft) const {
-    if (!current() || index >= m_parameters.size()) {
+    if (!m_binding.matches(*m_selected) || index >= m_parameters.size()) {
       return false;
     }
 
@@ -55,7 +53,7 @@ public:
   }
 
   [[nodiscard]] bool applyExperience(const rpgm::curves::Experience& draft) const {
-    if (!current()) {
+    if (!m_binding.matches(*m_selected)) {
       return false;
     }
 
@@ -79,7 +77,7 @@ public:
 
   [[nodiscard]] bool applyLearning(int level, int skill, const std::string& note) {
     const auto& object = m_selected->value();
-    if (!current() || (m_index >= 0 && m_original != at(field(object, "learnings"), static_cast<std::size_t>(m_index)))) {
+    if (!m_binding.matches(*m_selected) || (m_index >= 0 && m_original != at(field(object, "learnings"), static_cast<std::size_t>(m_index)))) {
       return false;
     }
 
@@ -107,7 +105,7 @@ public:
   }
 
   [[nodiscard]] bool removeLearning(int index) const {
-    if (!current()) {
+    if (!m_binding.matches(*m_selected)) {
       return false;
     }
 
@@ -134,15 +132,8 @@ private:
     return true;
   }
 
-  [[nodiscard]] bool current() const {
-    const auto& object = m_selected->value();
-    return object.is_object() && m_path == m_selected->path && m_file == m_selected->pages.file() && m_id == integer(object, "id");
-  }
-
   Selection* m_selected;
-  std::filesystem::path m_file;
-  std::string m_path;
-  int m_id{};
+  RecordBinding m_binding;
   int m_index{-1};
   Json m_original;
   rpgm::curves::Parameters m_parameters{};

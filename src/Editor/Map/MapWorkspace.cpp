@@ -221,7 +221,7 @@ struct MapWorkspace::Impl {
       return fail(tr("Open the project map first."));
     }
 
-    if (painting(canvas)) {
+    if (painting(canvas) || (host.strokeActive && host.strokeActive())) {
       return fail(tr("Finish the current tile stroke first."));
     }
 
@@ -1098,11 +1098,11 @@ bool MapWorkspace::redo() {
 }
 
 bool MapWorkspace::canUndo() const {
-  return !isOpen() && m_impl->bound() && !painting(m_impl->canvas) && m_impl->tree.canUndo();
+  return !isOpen() && m_impl->bound() && !painting(m_impl->canvas) && (!strokeActive || !strokeActive()) && m_impl->tree.canUndo();
 }
 
 bool MapWorkspace::canRedo() const {
-  return !isOpen() && m_impl->bound() && !painting(m_impl->canvas) && m_impl->tree.canRedo();
+  return !isOpen() && m_impl->bound() && !painting(m_impl->canvas) && (!strokeActive || !strokeActive()) && m_impl->tree.canRedo();
 }
 
 bool MapWorkspace::isModified() const {

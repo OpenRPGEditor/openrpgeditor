@@ -14,16 +14,22 @@
 #include "Editor/Map/DungeonGenerator.hpp"
 #include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Map/EventMapInput.hpp"
+#include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/MapGrid.hpp"
+#include "Editor/Map/MapPaintInput.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Editor/Map/MapWorkspace.hpp"
 #include "Editor/Map/Parallax.hpp"
+#include "Editor/Map/PluginBrush.hpp"
 #include "Editor/Map/PreviewStatePanel.hpp"
 #include "Editor/Map/ReferenceSearchDialog.hpp"
 #include "Editor/Map/SmallEventMarker.hpp"
+#include "Editor/Map/Tilemap/TilePainter.hpp"
+#include "glacier/core/Action.hpp"
 #include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Resource.hpp"
 #include "glacier/core/Types.hpp"
+#include "glacier/util/Math.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -217,14 +223,29 @@ public:
   int layerIndex = 5;
   int brush = 1;
 
-  editor::MapDocument& activeLayer() {
-    return layerIndex == 5 ? document : layers[layerIndex];
+  editor::MapPaintInput painting{layers};
+
+  [[nodiscard]] bool editing() const {
+    return painting.painter.editing() || document.editing() || pluginBrush.drawing();
   }
 
-  void invalidateTiles() {
-    if (layerIndex != 5) {
-      batchedMap.clear();
-    }
+  void cancelStroke() {
+    pluginBrush.cancel();
+    document.cancel();
+    painting.cancel();
+    batchedMap.clear();
+  }
+
+  void resetPainter() {
+    painting.painter.reset();
+    painting.painter.setBrush(layerIndex == 5 ? -1 : brush);
+    batchedMap.clear();
+  }
+
+  void refreshTilesetMode() {
+    const auto& sets = documents->value(rpgm::files::dataFile(path.parent_path(), rpgm::files::TILESETS));
+    const auto id = source.at("tilesetId").get<std::size_t>();
+    painting.painter.setWorld(sets.is_array() && id < sets.size() && sets.at(id).contains("mode") && sets.at(id).at("mode") == 0);
   }
 
   editor::MapViewport viewport;
@@ -234,6 +255,12 @@ public:
   editor::MapZoomOverlay zoomOverlay;
 
   MapCanvas() {
+    pluginBrush.applyTiles = [this](const editor::MapDocument::Stroke& cells, const std::string& label, bool exact) {
+      if (painting.painter.stamp(cells, label, exact)) {
+        batchedMap.clear();
+      }
+    };
+
     zoomOverlay.zoomRequested.connect([this](int step) {
       zoomTo(step);
     });
@@ -244,7 +271,7 @@ public:
   }
 
   [[nodiscard]] bool zoomBlocked() {
-    return activeLayer().editing() || pluginBrush.drawing() || eventInput.dragRow >= 0 || viewport.dragging() || regionOverlay.active();
+    return editing() || eventInput.dragRow >= 0 || viewport.dragging() || regionOverlay.active();
   }
 
   void layoutZoom() {
@@ -270,6 +297,8 @@ public:
   void zoomTo(int step, std::optional<glacier::Vec2> anchor = {}) {
     if (!anchor) {
       mapZoom.clearWheel();
+      painting.shadowX = -1;
+      painting.shadowY = -1;
     }
 
     const float before = zoom();
@@ -291,9 +320,7 @@ public:
 
   void setPreview(bool enabled) {
     regionOverlay.cancel();
-    pluginBrush.cancel();
-    activeLayer().cancel();
-    invalidateTiles();
+    cancelStroke();
     eventInput.dragRow = -1;
     previewSprites.clear();
     prisonMode = !enabled;
@@ -304,6 +331,8 @@ public:
   void handle(const InputEvent& e, glacier::Vec2 pointer) {
     if (e.type == InputEventType::MouseLeave || e.type == InputEventType::FocusLost) {
       mapZoom.clearWheel();
+      painting.shadowX = -1;
+      painting.shadowY = -1;
     }
 
     if (e.type == InputEventType::MouseWheel && e.control && viewport.view().contains(pointer)) {
@@ -342,11 +371,9 @@ public:
     const auto origin = viewport.origin();
     using enum InputEventType;
     if (e.type == KeyEscape || e.type == FocusLost) {
-      pluginBrush.cancel();
+      cancelStroke();
       eventInput.dragRow = -1;
       eventInput.cursorCell = -1;
-      activeLayer().cancel();
-      invalidateTiles();
       return;
     }
 
@@ -358,14 +385,14 @@ public:
       return;
     }
 
-    glacier::Rect bounds{origin.x, origin.y, float(tileWidth() * activeLayer().width), float(tileWidth() * activeLayer().height)};
-    const float tile = bounds.width / activeLayer().width;
+    const float tile = tileWidth();
+    const glacier::Rect bounds{.x = origin.x, .y = origin.y, .width = tile * static_cast<float>(document.width), .height = tile * static_cast<float>(document.height)};
     const bool inside = tile > 0 && viewport.view().contains({e.x, e.y}) && bounds.contains({e.x, e.y}) && e.x < bounds.right() && e.y < bounds.bottom();
     int index = -1;
     if (inside) {
-      const int x = glacier::util::clamp(int((e.x - bounds.x) / tile), 0, activeLayer().width - 1);
-      const int y = glacier::util::clamp(int((e.y - bounds.y) / tile), 0, activeLayer().height - 1);
-      index = y * activeLayer().width + x;
+      const int column = glacier::util::clamp(static_cast<int>((e.x - bounds.x) / tile), 0, document.width - 1);
+      const int row = glacier::util::clamp(static_cast<int>((e.y - bounds.y) / tile), 0, document.height - 1);
+      index = (row * document.width) + column;
     }
 
     if (events) {
@@ -393,35 +420,39 @@ public:
 
     const int quarterX = inside ? int(2 * (e.x - bounds.x) / tile) : -1;
     const int quarterY = inside ? int(2 * (e.y - bounds.y) / tile) : -1;
-    if (pluginBrush.handle(e, index, activeLayer(), brush, layerIndex == 5, quarterX, quarterY)) {
-      if (e.type == MouseUp) {
-        invalidateTiles();
+    const bool region = layerIndex == 5;
+    if (!region && e.type == MouseDown && inside) {
+      refreshTilesetMode();
+    }
+
+    if (!painting.shadowPen && pluginBrush.handle(e, index, region ? document : layers.front(), brush, region, quarterX, quarterY)) {
+      return;
+    }
+
+    if (!painting.shadowPen && e.type == MouseDown && inside && e.button == 3) {
+      brush = region ? document.cells().at(index) : painting.painter.sample(index);
+      return;
+    }
+
+    if (!region) {
+      if (painting.handle(e, tool, index, quarterX, quarterY, layers.back())) {
+        batchedMap.clear();
       }
 
       return;
     }
 
-    if (activeLayer().editing() || (e.type == MouseDown && inside)) {
-      invalidateTiles();
-    }
-
-    if (e.type == MouseDown && inside) {
-      if (e.button == 1) {
-        activeLayer().begin(index, tool, brush);
-      }
-
-      if (e.button == 3) {
-        brush = activeLayer().cells()[index];
-      }
-    } else if (e.type == MouseMove && activeLayer().editing()) {
+    if (e.type == MouseDown && inside && e.button == 1) {
+      document.begin(index, tool, brush);
+    } else if (e.type == MouseMove && document.editing()) {
       if (e.leftButtonHeld == false) {
-        activeLayer().commit();
+        document.commit();
       } else {
-        activeLayer().drag(index);
+        document.drag(index);
       }
     } else if (e.type == MouseUp && e.button == 1) {
-      activeLayer().drag(index);
-      activeLayer().commit();
+      document.drag(index);
+      document.commit();
     }
   }
 
@@ -447,7 +478,12 @@ public:
       return glacier::trFormat("Region {}", brush);
     }
 
-    return glacier::trFormat("Tile {}", brush);
+    if (painting.shadowPen) {
+      return glacier::tr("Shadow Pen");
+    }
+
+    const auto mode = painting.painter.mode();
+    return mode == editor::TilePainter::Mode::Automatic ? glacier::trFormat("Tile {}", brush) : glacier::trFormat("Layer {}  •  Tile {}", static_cast<int>(mode), brush);
   }
 
 protected:
@@ -525,6 +561,11 @@ protected:
     };
 
     const int frame = prisonMode ? 0 : int(clock.frame() / 30 % 12);
+    const int focus = prisonMode && !events && layerIndex != 5 && !painting.shadowPen ? static_cast<int>(painting.painter.mode()) - 1 : -1;
+    const auto opacity = [focus](int plane) {
+      return focus < 0 || focus == plane ? 1.F : .5F;
+    };
+
     const auto paintTiles = [&](bool upper) {
       for (int layer = 0; layer < 4; ++layer) {
         if (!upper && layer == 2) {
@@ -539,13 +580,13 @@ protected:
 
           for (const auto edge : tableEdges) {
             const auto i = edge.id;
-            tiles.paintTableEdge(renderer, bounds(edge), layers[1].cells()[i - w], layers[0].cells()[i], layers[1].cells()[i]);
+            tiles.paintTableEdge(renderer, bounds(edge), layers.at(1).cells().at(i - w), layers.at(0).cells().at(i), layers.at(1).cells().at(i), opacity(1));
           }
         }
 
         for (const auto& sheet : batches[upper][layer]) {
           for (const auto cell : sheet) {
-            tiles.paint(renderer, bounds(cell), cell.id, frame);
+            tiles.paint(renderer, bounds(cell), cell.id, frame, 0.F, opacity(layer));
           }
         }
       }
@@ -629,6 +670,12 @@ protected:
     }
 
     if (prisonMode && !events) {
+      if (painting.shadowPen && painting.shadowX >= 0 && painting.shadowY >= 0) {
+        const float half = tile * .5F;
+        renderer.drawRectBorder({.x = map.x + (static_cast<float>(painting.shadowX) * half), .y = map.y + (static_cast<float>(painting.shadowY) * half), .width = half, .height = half},
+                                theme.palette.accent, 2.F);
+      }
+
       pluginBrush.preview(brush, [&](int x, int y, int value) {
         const auto cell = bounds({x, y, value});
         if (!glacier::util::rectOverlaps(cell, view)) {
@@ -995,9 +1042,11 @@ int main(int argc, char** argv) {
 
   palette.picked.connect([&](int layer, int id) {
     canvas.regionOverlay.cancel();
-    canvas.pluginBrush.cancel();
-    canvas.activeLayer().cancel();
-    canvas.invalidateTiles();
+    canvas.cancelStroke();
+    if (layer != 5) {
+      canvas.painting.painter.setBrush(id);
+    }
+
     canvas.layerIndex = layer;
     canvas.brush = id;
     if (layer == 5) {
@@ -1055,6 +1104,7 @@ int main(int argc, char** argv) {
   auto& editTools = tools.addToolBar(glacier::tr("Edit"));
   auto& mapTools = tools.addToolBar(glacier::tr("Map"));
   auto& drawTools = tools.addToolBar(glacier::tr("Drawing"));
+  auto& layerTools = tools.addToolBar(glacier::tr("Layer"));
   auto& databaseTools = tools.addToolBar(glacier::tr("Database"));
   auto& pluginTools = tools.addToolBar(glacier::tr("Plugins"));
   pluginTools.setVisible(false);
@@ -1062,6 +1112,20 @@ int main(int argc, char** argv) {
   glacier::Action regionMode(trNoop("Map"));
   glacier::Action tiles(trNoop("Tilesets"));
   glacier::Action pencil(trNoop("Pencil"));
+  glacier::Action shadow(trNoop("Shadow Pen"));
+  glacier::Action automatic(trNoop("Automatic"));
+  glacier::Action firstLayer(trNoop("Layer 1"));
+  glacier::Action secondLayer(trNoop("Layer 2"));
+  glacier::Action thirdLayer(trNoop("Layer 3"));
+  glacier::Action fourthLayer(trNoop("Layer 4"));
+  const std::array layerActions{&automatic, &firstLayer, &secondLayer, &thirdLayer, &fourthLayer};
+  glacier::ActionGroup layerModes;
+  for (auto* action : layerActions) {
+    layerModes.addAction(action);
+    layerTools.addAction(action);
+  }
+
+  automatic.setChecked(true);
   glacier::Action polygon(trNoop("Region Polygon"));
   glacier::Action rectangle(trNoop("Box"));
   glacier::Action fill(trNoop("Fill"));
@@ -1072,7 +1136,7 @@ int main(int argc, char** argv) {
     modes.addAction(action);
   }
 
-  for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
+  for (auto* action : {&pencil, &rectangle, &fill, &erase, &shadow}) {
     brushes.addAction(action);
   }
 
@@ -1127,8 +1191,13 @@ int main(int argc, char** argv) {
     mode->addAction(action);
   }
 
+  auto* layerMenu = menu.addMenu(trNoop("&Layer"));
+  for (auto* action : layerActions) {
+    layerMenu->addAction(action);
+  }
+
   auto* draw = menu.addMenu(trNoop("&Draw"));
-  for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
+  for (auto* action : {&pencil, &rectangle, &fill, &erase, &shadow}) {
     draw->addAction(action);
   }
 
@@ -1325,7 +1394,7 @@ int main(int argc, char** argv) {
     mapTools.addAction(action);
   }
 
-  for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
+  for (auto* action : {&pencil, &rectangle, &fill, &erase, &shadow}) {
     drawTools.addAction(action);
   }
 
@@ -1348,6 +1417,11 @@ int main(int argc, char** argv) {
     eventMode.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/events.svg"));
     regionMode.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/layers.svg"));
     fa(tiles, "database", 0x86bdfb);
+    shadow.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/shadow-pen.svg"));
+    for (std::size_t index = 0; index < layerActions.size(); ++index) {
+      layerActions.at(index)->setIcon(ResourceManager::instance()->loadEditorTexture(std::format("icons/editor/layer-{}.svg", index)));
+    }
+
     fa(pencil, "pencil", 0xffcc66);
     fa(rectangle, "square", 0x83b2ea);
     fa(fill, "bucket", 0x62d6cd);
@@ -1374,9 +1448,7 @@ int main(int argc, char** argv) {
 
     canvas.eventInput.dragRow = -1;
     canvas.regionOverlay.cancel();
-    canvas.pluginBrush.cancel();
-    canvas.activeLayer().cancel();
-    canvas.invalidateTiles();
+    canvas.cancelStroke();
     if (which != 2) {
       canvas.events = which == 0;
     }
@@ -1420,11 +1492,37 @@ int main(int argc, char** argv) {
     show(2);
   });
 
-  for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
+  for (std::size_t index = 0; index < layerActions.size(); ++index) {
+    layerActions.at(index)->triggered.connect([&, index](bool) {
+      show(1);
+      if (canvas.layerIndex == 5) {
+        palette.selectPage(0);
+      }
+
+      if (canvas.painting.shadowPen) {
+        pencil.trigger();
+      }
+
+      canvas.painting.painter.setMode(static_cast<editor::TilePainter::Mode>(index));
+    });
+  }
+
+  for (auto* action : {&pencil, &rectangle, &fill, &erase, &shadow}) {
     action->triggered.connect([&, action](bool) {
       canvas.pluginBrush.select();
       using Tool = MapCanvas::Tool;
       regionTools.setPolygon(false);
+      canvas.painting.shadowPen = action == &shadow;
+      if (canvas.painting.shadowPen) {
+        if (canvas.layerIndex == 5) {
+          palette.selectPage(0);
+        }
+
+        show(1);
+        status.showMessage(glacier::tr("Drag to add or remove shadows. Right-drag to erase."));
+        return;
+      }
+
       canvas.tool = action == &pencil ? Tool::Pencil : action == &rectangle ? Tool::Rectangle : action == &fill ? Tool::Fill : Tool::Eraser;
       show(1);
     });
@@ -1442,6 +1540,7 @@ int main(int argc, char** argv) {
     }
 
     canvas.pluginBrush.select();
+    canvas.painting.shadowPen = false;
     show(1);
     if (canvas.layerIndex != 5 || canvas.brush == 0) {
       palette.selectRegion(1);
@@ -1456,13 +1555,13 @@ int main(int argc, char** argv) {
   });
 
   palette.picked.connect([&](int layer, int) {
-    if (layer != 5 && polygon.isChecked()) {
+    if ((layer != 5 && polygon.isChecked()) || (layer == 5 && shadow.isChecked())) {
       pencil.trigger();
     }
   });
 
   const auto localHistory = [&](bool forward) {
-    if (!canvas.prisonMode || canvas.activeLayer().editing()) {
+    if (!canvas.prisonMode || canvas.editing()) {
       return false;
     }
 
@@ -1470,7 +1569,11 @@ int main(int argc, char** argv) {
       return canvas.canUndoEvent(forward);
     }
 
-    return forward ? canvas.activeLayer().canRedo() : canvas.activeLayer().canUndo();
+    if (canvas.layerIndex == 5) {
+      return forward ? canvas.document.canRedo() : canvas.document.canUndo();
+    }
+
+    return forward ? canvas.painting.painter.canRedo() : canvas.painting.painter.canUndo();
   };
 
   const auto treeHistory = [&](bool forward) {
@@ -1495,15 +1598,18 @@ int main(int argc, char** argv) {
         updateEvents(canvas.undoEvent(forward));
       } else {
         canvas.regionOverlay.cancel();
-        canvas.pluginBrush.cancel();
-
-        if (forward) {
-          canvas.activeLayer().redo();
+        canvas.cancelStroke();
+        if (canvas.layerIndex == 5) {
+          if (forward) {
+            canvas.document.redo();
+          } else {
+            canvas.document.undo();
+          }
+        } else if (forward) {
+          canvas.painting.painter.redo();
         } else {
-          canvas.activeLayer().undo();
+          canvas.painting.painter.undo();
         }
-
-        canvas.invalidateTiles();
       }
     }
   };
@@ -1717,8 +1823,8 @@ int main(int argc, char** argv) {
     }
 
     importLcf.setEnabled(hasProject() && canvas.prisonMode && !canvas.zoomBlocked() && !eventEditors.isOpen() && !gitDialog.writing());
-    checkErrors.setEnabled(hasProject() && !canvas.activeLayer().editing() && !gitDialog.writing());
-    openGit.setEnabled(available && !canvas.activeLayer().editing() && !gitDialog.writing());
+    checkErrors.setEnabled(hasProject() && !canvas.editing() && !gitDialog.writing());
+    openGit.setEnabled(available && !canvas.editing() && !gitDialog.writing());
   };
 
   const auto revealEvent = [&](int id) {
@@ -1748,7 +1854,7 @@ int main(int argc, char** argv) {
 
   const auto navigateReference = [&](const SearchResult& result) {
     using Source = SearchResult::ResultSource;
-    if (canvas.activeLayer().editing() || !hasProject()) {
+    if (canvas.editing() || !hasProject()) {
       return false;
     }
 
@@ -1816,7 +1922,7 @@ int main(int argc, char** argv) {
   });
 
   findReferences.triggered.connect([&](bool) {
-    if (hasProject() && !canvas.activeLayer().editing()) {
+    if (hasProject() && !canvas.editing()) {
       referenceSearch.open();
     }
   });
@@ -1828,6 +1934,10 @@ int main(int argc, char** argv) {
     editorTools.setProjectAvailable(active);
     findReferences.setEnabled(active);
     enableExtensions.setEnabled(active && !project.extensionsEnabled);
+    for (auto* action : layerActions) {
+      action->setEnabled(active);
+    }
+
     polygon.setEnabled(active && project.extensionsEnabled);
     regionTools.reset();
     if (polygon.isChecked()) {
@@ -1835,14 +1945,15 @@ int main(int argc, char** argv) {
     }
 
     syncRegions();
-    for (auto* action : {&save, &load, &openMap, &openDb, &editPackage, &eventMode, &regionMode, &tiles, &grid, &previewLayers, &pencil, &rectangle, &fill, &erase, &zoomIn, &zoomOut, &actualSize}) {
+    for (auto* action :
+         {&save, &load, &openMap, &openDb, &editPackage, &eventMode, &regionMode, &tiles, &grid, &previewLayers, &pencil, &rectangle, &fill, &erase, &shadow, &zoomIn, &zoomOut, &actualSize}) {
       action->setEnabled(active);
     }
   };
 
   syncProjectActions();
   const auto unsaved = [&] {
-    return databaseEditor.isModified() || canvas.activeLayer().editing() || mapWorkspace.isModified();
+    return databaseEditor.isModified() || canvas.editing() || mapWorkspace.isModified();
   };
 
   const auto canChangeProject = [&](bool creating = false) {
@@ -1980,9 +2091,13 @@ int main(int argc, char** argv) {
     return canvas.restoreScroll ? glacier::Vec2{.x = canvas.entry.scrollX, .y = canvas.entry.scrollY} : canvas.center();
   };
 
+  mapWorkspace.strokeActive = [&] {
+    return canvas.editing();
+  };
+
   mapWorkspace.beforeMapChange = [&] {
     canvas.regionOverlay.cancel();
-    canvas.pluginBrush.cancel();
+    canvas.cancelStroke();
     canvas.eventInput.dragRow = -1;
   };
 
@@ -1992,7 +2107,7 @@ int main(int argc, char** argv) {
       return;
     }
 
-    canvas.batchedMap.clear();
+    canvas.resetPainter();
     canvas.restoreScroll = true;
     canvas.parallax.invalidate();
     canvas.setPreview(previewLayers.isChecked());
@@ -2101,7 +2216,7 @@ int main(int argc, char** argv) {
   });
 
   const auto canPlay = [&] {
-    return hasProject() && project.documents && !canvas.activeLayer().editing() && !playTest.running();
+    return hasProject() && project.documents && !canvas.editing() && !playTest.running();
   };
   const auto chooseRuntime = [&] {
     return runtimeDialog.open(runtimePath, canPlay());
@@ -2390,7 +2505,7 @@ int main(int argc, char** argv) {
   functionKeys.bind(glacier::Key::F11, openRuntime);
   const auto dispatchFunctionKey = [&](const InputEvent& event) {
     auto* action = functionKeys.find(event);
-    if (action == nullptr || databaseEditor.editingOverlay() || canvas.activeLayer().editing() || mapBrowser.menuOpen()) {
+    if (action == nullptr || databaseEditor.editingOverlay() || canvas.editing() || mapBrowser.menuOpen()) {
       return false;
     }
 
@@ -2442,7 +2557,13 @@ int main(int argc, char** argv) {
     eventMode.setToolTip(glacier::tr("Edit events on the map"));
     regionMode.setToolTip(glacier::tr("Edit map tiles"));
     grid.setToolTip(glacier::tr("Show or hide the tile grid"));
-    pencil.setToolTip(glacier::tr("Draw with the selected tile"));
+    pencil.setToolTip(glacier::tr("Draw with the selected tile. Hold Shift to preserve its exact shape."));
+    shadow.setToolTip(glacier::tr("Draw quarter-tile shadows. Right-drag to erase."));
+    automatic.setToolTip(glacier::tr("Choose tile layers automatically"));
+    for (std::size_t index = 1; index < layerActions.size(); ++index) {
+      layerActions.at(index)->setToolTip(glacier::trFormat("Paint only Layer {}", index));
+    }
+
     rectangle.setToolTip(glacier::tr("Drag to draw a rectangle"));
     fill.setToolTip(glacier::tr("Fill a connected area"));
     erase.setToolTip(glacier::tr("Erase tiles"));
@@ -2589,7 +2710,7 @@ int main(int argc, char** argv) {
     }
 
     canvas.regionOverlay.cancel();
-    canvas.pluginBrush.cancel();
+    canvas.cancelStroke();
     editorTools.projectClosed();
     tilesetUsage.cancel();
     referenceSearch.close();
@@ -2606,7 +2727,7 @@ int main(int argc, char** argv) {
     ::ClipboardManager::instance().setMZ(mzProject);
     database = nextDatabase;
     static_cast<editor::MapState&>(canvas) = std::move(initialMap);
-    canvas.batchedMap.clear();
+    canvas.resetPainter();
     canvas.restoreScroll = true;
     renderer.window().setTitle(glacier::trFormat("OpenRPGEditor - [{}]", project.displayTitle()));
     syncProjectActions();
@@ -2791,6 +2912,7 @@ int main(int argc, char** argv) {
 
   const auto updatePluginActions = [&] {
     editorTools.updatePluginActions(databaseEditor, drawTools, pluginTools, brushes, pencil, *draw, canvas.pluginBrush, [&] {
+      canvas.painting.shadowPen = false;
       regionTools.setPolygon(false);
       show(1);
     });
@@ -3001,7 +3123,7 @@ int main(int argc, char** argv) {
       mapBrowser.handle({.type = InputEventType::FocusLost});
     }
 
-    if (browser && !canvas.activeLayer().editing()) {
+    if (browser && !canvas.editing()) {
       if (inside && e.type == InputEventType::MouseDown && databaseActive) {
         show(canvas.events ? 0 : 1);
       }
@@ -3051,7 +3173,8 @@ int main(int argc, char** argv) {
       }
 
       canvas.handle(e, at);
-      if (!canvas.events && e.type == InputEventType::MouseDown && e.button == 3 && (!canvas.regionOverlay.enabled || canvas.layerIndex != 5) && canvas.viewport.view().contains(pos)) {
+      if (!canvas.events && canvas.prisonMode && !canvas.painting.shadowPen && e.type == InputEventType::MouseDown && e.button == 3 && (!canvas.regionOverlay.enabled || canvas.layerIndex != 5) &&
+          canvas.viewport.view().contains(pos)) {
         palette.sample(canvas.brush);
         if (canvas.layerIndex == 5) {
           regionTools.setRegion(canvas.brush, canvas.regions);
@@ -3124,8 +3247,20 @@ int main(int argc, char** argv) {
   std::string redoLabel;
   const auto refreshHistoryActions = [&] {
     const bool painting = hasProject() && !databaseActive && !canvas.events;
-    const auto previous = painting && !treeHistory(false) ? canvas.activeLayer().undoText() : std::string_view{};
-    const auto next = painting && !treeHistory(true) ? canvas.activeLayer().redoText() : std::string_view{};
+    const auto historyLabel = [&](bool forward) -> std::string_view {
+      if (!painting || treeHistory(forward)) {
+        return {};
+      }
+
+      if (canvas.layerIndex == 5) {
+        return forward ? canvas.document.redoText() : canvas.document.undoText();
+      }
+
+      return forward ? canvas.painting.painter.redoText() : canvas.painting.painter.undoText();
+    };
+
+    const auto previous = historyLabel(false);
+    const auto next = historyLabel(true);
     if (undoLabel != previous) {
       undoLabel = previous;
       undo.setToolTip(undoLabel.empty() ? glacier::tr("Undo the last edit") : glacier::trFormat("Undo {}", undoLabel));
@@ -3180,7 +3315,8 @@ int main(int argc, char** argv) {
       refreshPlayer();
     }
 
-    canvas.activeLayer().commit();
+    canvas.document.commit();
+    canvas.painting.commit();
     if (mapWorkspace.isModified() && !mapWorkspace.saveForExit()) {
       return mapWorkspace.error().empty() ? tr("Could not save the maps.") : mapWorkspace.error();
     }
@@ -3208,12 +3344,12 @@ int main(int argc, char** argv) {
       pollGit();
       runtimeDialog.poll();
       downloadDialog.poll();
-      openRuntime.setEnabled(!canvas.activeLayer().editing());
-      openDownloads.setEnabled(!canvas.activeLayer().editing());
+      openRuntime.setEnabled(!canvas.editing());
+      openDownloads.setEnabled(!canvas.editing());
       play.setEnabled(canPlay());
       stopPlay.setEnabled(playTest.running());
       errors.poll();
-      findReferences.setEnabled(hasProject() && !canvas.activeLayer().editing() && !gitDialog.writing());
+      findReferences.setEnabled(hasProject() && !canvas.editing() && !gitDialog.writing());
       updatePluginActions();
     }
 
@@ -3617,6 +3753,6 @@ int main(int argc, char** argv) {
   } while (renderer.window().isOpen());
   saveWorkspace();
   canvas.regionOverlay.cancel();
-  canvas.pluginBrush.cancel();
+  canvas.cancelStroke();
   editorTools.projectClosed();
 }

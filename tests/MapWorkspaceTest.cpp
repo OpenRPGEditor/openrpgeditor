@@ -418,6 +418,11 @@ void saveAcrossMaps(render::Renderer& renderer) {
   auto& workspace = fixture.workspace;
   auto& canvas = fixture.canvas;
   auto& tree = fixture.tree;
+  workspace.strokeActive = [] {
+    return true;
+  };
+  require(!workspace.select(4) && !workspace.save() && canvas.entry.id == 1 && fixture.replacements == 0);
+  workspace.strokeActive = {};
   canvas.layers.at(0).applyStroke({{0, 20}}, "West");
   require(canvas.regions.setName(7, "Pines"));
   require(!workspace.select(9) && canvas.entry.id == 1 && canvas.isModified() && fixture.replacements == 0);

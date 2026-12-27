@@ -3,9 +3,9 @@
 #include "Database/CommandRows.hpp"
 #include "Database/EventCode.hpp"
 #include "Editor/Database/RecordForm.hpp"
+#include "Editor/Map/Commands/CommandController.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
-#include "Editor/Map/Commands/CommandSelection.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -49,7 +49,7 @@ public:
     key = std::move(pointer);
     folded.clear();
     m_snapshot = listValue();
-    m_selection.reset(false);
+    m_commandController.reset(false);
     showCommands(0);
   }
 
@@ -63,7 +63,7 @@ public:
       folded.clear();
       showCommands(step);
     } else {
-      m_selection.select(EventCommandEditor(m_snapshot), *commands, visible, step);
+      m_commandController.select(EventCommandEditor(m_snapshot), *commands, visible, step);
     }
 
     return true;
@@ -79,8 +79,8 @@ public:
       return true;
     }
 
-    if (commands->isFocused() && CommandSelection::navigation(event.type)) {
-      m_selection.navigate(EventCommandEditor(m_snapshot), *commands, visible, folded, event);
+    if (commands->isFocused() && CommandController::navigation(event.type)) {
+      m_commandController.navigate(EventCommandEditor(m_snapshot), *commands, visible, folded, event);
       return true;
     }
 
@@ -90,7 +90,7 @@ public:
         return false;
       }
 
-      m_selection.select(EventCommandEditor(m_snapshot), *commands, visible, visual, event.shift, event.control, event.alt);
+      m_commandController.select(EventCommandEditor(m_snapshot), *commands, visible, visual, event.shift, event.control, event.alt);
       if (event.clicks == 2 && !event.shift && !event.control && !event.alt) {
         requestCommand();
       }
@@ -111,8 +111,8 @@ public:
       return true;
     }
 
-    if (event.type == KeyCopy || event.type == KeyCut || event.type == KeyPaste || event.type == KeyDelete) {
-      editCommands(event.type);
+    if (const auto action = CommandController::shortcut(event.type)) {
+      editCommands(*action);
       return true;
     }
 
@@ -140,7 +140,7 @@ private:
 
   CommandView* commands{};
   CommandDocument document;
-  CommandSelection m_selection;
+  CommandController m_commandController;
   Json m_snapshot;
   std::vector<int> visible;
   std::set<int> folded;
@@ -149,7 +149,7 @@ private:
     commands->reset();
     commands->setHeaders({glacier::tr("Step"), glacier::tr("Command Operation")});
     visible.clear();
-    m_selection.reset(true);
+    m_commandController.reset(true);
     auto& list = m_snapshot;
     if (!list.is_array()) {
       return;
@@ -190,7 +190,7 @@ private:
     }
 
     if (!visible.empty()) {
-      m_selection.select(model, *commands, visible, visual);
+      m_commandController.select(model, *commands, visible, visual);
     }
   }
 
@@ -201,8 +201,7 @@ private:
     }
   }
 
-  void editCommands(glacier::render::InputEventType action) {
-    using enum glacier::render::InputEventType;
+  void editCommands(CommandAction action) {
     const int row = commands->selectedRow();
     if (row < 0 || std::cmp_greater_equal(row, visible.size())) {
       return;
@@ -216,26 +215,12 @@ private:
 
     auto& list = m_snapshot;
     EventCommandEditor model(list);
-    int next = -1;
-    if (action == KeyPaste) {
-      next = model.pasteFromClipboard(index);
-    } else {
-      const auto group = m_selection.range(model, index, action != KeyCopy);
-      if ((action == KeyCopy || action == KeyCut) && !model.copyToClipboard(group)) {
-        return;
-      }
-
-      const auto target = model.editable(group);
-      if (action != KeyCopy && model.erase(group)) {
-        next = target.first;
-      }
-    }
-
+    const int next = m_commandController.execute(model, index, action).selected;
     if (next >= 0) {
       const bool applied = commit ? commit(list) : selected.set(key, std::move(list));
       m_snapshot = listValue();
       folded.clear();
-      m_selection.reset(false);
+      m_commandController.reset(false);
       showCommands(applied ? next : index);
     }
   }

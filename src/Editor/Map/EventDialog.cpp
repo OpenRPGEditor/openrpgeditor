@@ -31,6 +31,7 @@
 #include "Editor/App/NoticeDialog.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
+#include "Editor/Map/Commands/CommandController.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
@@ -49,6 +50,7 @@
 #include <utility>
 
 #include <algorithm>
+#include <array>
 #include <format>
 
 namespace editor {
@@ -140,6 +142,23 @@ EventDialog::EventDialog()
     return;
   }
 
+  struct CommandButton {
+    const char* name{};
+    CommandAction action{};
+    glacier::PushButton* button{};
+  };
+
+  std::array controls{
+      CommandButton{.name = "cmdInsert", .action = CommandAction::Insert}, CommandButton{.name = "cmdEdit", .action = CommandAction::Edit},
+      CommandButton{.name = "cmdCopy", .action = CommandAction::Copy},     CommandButton{.name = "cmdPaste", .action = CommandAction::Paste},
+      CommandButton{.name = "cmdUp", .action = CommandAction::Up},         CommandButton{.name = "cmdDown", .action = CommandAction::Down},
+      CommandButton{.name = "cmdDelete", .action = CommandAction::Delete},
+  };
+
+  for (auto& control : controls) {
+    body.bind(control.button, control.name);
+  }
+
   body.bind(m_insertKeys, "insertLocaleKeys");
   if (!body.valid()) {
     return;
@@ -220,13 +239,8 @@ EventDialog::EventDialog()
     refreshCommands(row, true);
   });
 
-  for (const auto* action : {"Insert", "Edit", "Copy", "Paste", "Up", "Down", "Delete"}) {
-    auto* button = dynamic_cast<glacier::PushButton*>(m_form->widget(std::string("cmd") + action));
-    if (!button) {
-      return;
-    }
-
-    button->clicked.connect([this, action] {
+  for (const auto& control : controls) {
+    control.button->clicked.connect([this, action = control.action] {
       commandAction(action);
     });
   }
@@ -273,23 +287,23 @@ EventDialog::EventDialog()
   addAction(PageAction::Remove, "Ctrl+Delete");
   addAction(PageAction::Clear, "Delete");
   auto* commands = m_commandMenu.addMenu("");
-  auto addCommand = [this, commands](CommandAction action, const char* name, std::string shortcut) {
+  const auto addCommand = [this, commands](CommandAction action, std::string shortcut) {
     auto* item = commands->emplaceChild<glacier::Action>("");
     item->setShortcut(std::move(shortcut));
-    item->triggered.connect([this, name](bool) {
-      commandAction(name);
+    item->triggered.connect([this, action](bool) {
+      commandAction(action);
     });
 
     commands->addAction(item);
     m_commandActions[size_t(action)] = item;
   };
 
-  addCommand(CommandAction::Insert, "Insert", "");
-  addCommand(CommandAction::Edit, "Edit", "Enter");
-  addCommand(CommandAction::Cut, "Cut", modifier + "X");
-  addCommand(CommandAction::Copy, "Copy", modifier + "C");
-  addCommand(CommandAction::Paste, "Paste", modifier + "V");
-  addCommand(CommandAction::Delete, "Delete", "Delete");
+  addCommand(CommandAction::Insert, "");
+  addCommand(CommandAction::Edit, "Enter");
+  addCommand(CommandAction::Cut, modifier + "X");
+  addCommand(CommandAction::Copy, modifier + "C");
+  addCommand(CommandAction::Paste, modifier + "V");
+  addCommand(CommandAction::Delete, "Delete");
   for (const auto& choice : CHOICES) {
     auto* combo = dynamic_cast<glacier::ComboBox*>(m_form->widget(choice.key));
     if (!combo) {
@@ -583,7 +597,7 @@ void EventDialog::refreshCommands(int selected, bool keepFolds) {
   }
 
   m_visibleCommands.clear();
-  m_selection.reset(keepFolds);
+  m_commandController.reset(keepFolds);
   m_commands->reset();
   m_commands->setHeaders({glacier::tr("Step"), glacier::tr("Command Operation")});
   m_commands->setColumnAlignment(0, glacier::Alignment::Trailing);
@@ -649,7 +663,7 @@ void EventDialog::selectCommand(int visualRow, bool extend, bool whole, bool alt
   }
 
   EventCommandEditor model((*page)["list"]);
-  m_selection.select(model, *m_commands, m_visibleCommands, visualRow, extend, whole, alt);
+  m_commandController.select(model, *m_commands, m_visibleCommands, visualRow, extend, whole, alt);
 }
 
 EventCommandDialog::CommitResult EventDialog::commitCommand(int row, const Json& command, rpgm::CommandSequence::Edit edit) {
@@ -680,7 +694,7 @@ EventCommandDialog::CommitResult EventDialog::commitCommand(int row, const Json&
   return Applied;
 }
 
-void EventDialog::commandAction(std::string_view action) {
+void EventDialog::commandAction(CommandAction action) {
   auto* page = currentPage();
   if (!page) {
     return;
@@ -696,8 +710,8 @@ void EventDialog::commandAction(std::string_view action) {
   EventCommandEditor model(list);
   const int visual = m_commands->selectedRow();
   const int row = visual >= 0 && visual < int(m_visibleCommands.size()) ? m_visibleCommands[visual] : 0;
-  if (action == "Insert" || action == "Edit") {
-    auto target = model.prepare(row, action == "Insert");
+  if (action == CommandAction::Insert || action == CommandAction::Edit) {
+    auto target = model.prepare(row, action == CommandAction::Insert);
     if (!target) {
       if (!model.generated(row)) {
         m_status->setText(glacier::tr("Cannot edit a malformed command."));
@@ -721,40 +735,17 @@ void EventDialog::commandAction(std::string_view action) {
     return;
   }
 
-  const auto selection = m_selection.range(model, row, action == "Cut" || action == "Delete");
-  const auto block = model.block(row);
-
-  if (action == "Copy" || action == "Cut") {
-    if (!model.copyToClipboard(selection)) {
+  const auto result = m_commandController.execute(model, row, action);
+  if (action == CommandAction::Copy || action == CommandAction::Cut) {
+    if (!result.copied) {
       m_status->setText(glacier::tr("Could not copy commands."));
       return;
     }
 
-    m_status->setText(action == "Copy" ? glacier::tr("Commands copied") : glacier::tr("Commands cut"));
-    if (action == "Copy") {
-      return;
-    }
-
-    action = "Delete";
+    m_status->setText(action == CommandAction::Copy ? glacier::tr("Commands copied") : glacier::tr("Commands cut"));
   }
 
-  int selected = -1;
-  if (action == "Paste") {
-    selected = model.pasteFromClipboard(row);
-  } else if (action == "Delete") {
-    const auto target = model.editable(selection);
-    if (model.erase(selection)) {
-      selected = target.first;
-    }
-  } else if (action == "Up" && block.first > 0) {
-    selected = model.move(row, block.first - 1);
-  } else if (action == "Down" && block.first >= 0) {
-    const auto next = model.block(block.last + 1);
-    if (next.first == block.last + 1) {
-      selected = model.move(row, next.last + 1);
-    }
-  }
-
+  const int selected = result.selected;
   if (selected >= 0) {
     if (found == page->end()) {
       (*page)["list"] = std::move(empty);
@@ -827,7 +818,7 @@ bool EventDialog::handleContextMenu(const glacier::render::InputEvent& event, gl
     EventCommandEditor model((*page)["list"]);
     const int row = m_visibleCommands[m_commands->selectedRow()];
     const bool canEdit = !model.generated(row) && number((*page)["list"][row], "code", 0) > 0;
-    const bool canCopy = model.editable(m_selection.range(model, row)).first >= 0;
+    const bool canCopy = model.editable(m_commandController.range(model, row)).first >= 0;
     const auto block = model.block(row);
     const bool canRemove = canCopy || (block.first == row && block.last > row);
     m_commandActions[size_t(CommandAction::Edit)]->setEnabled(canEdit);
@@ -1089,16 +1080,16 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
     return;
   }
 
-  if (m_commands->isFocused() && CommandSelection::navigation(event.type)) {
+  if (m_commands->isFocused() && CommandController::navigation(event.type)) {
     if (auto* page = currentPage(); page != nullptr && page->contains("list")) {
-      m_selection.navigate(EventCommandEditor(page->at("list")), *m_commands, m_visibleCommands, m_folded, event);
+      m_commandController.navigate(EventCommandEditor(page->at("list")), *m_commands, m_visibleCommands, m_folded, event);
     }
 
     return;
   }
 
-  if (m_commands->isFocused() && (event.type == KeyDelete || event.type == KeyEnter)) {
-    commandAction(event.type == KeyDelete ? "Delete" : "Edit");
+  if (m_commands->isFocused() && event.type == KeyEnter) {
+    commandAction(CommandAction::Edit);
     return;
   }
 
@@ -1107,16 +1098,23 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
     record();
   }
 
-  if (event.type == KeyCopy || event.type == KeyCut || event.type == KeyPaste) {
-    if (m_tabs->isFocused()) {
-      changePage(event.type == KeyCopy ? PageAction::Copy : event.type == KeyCut ? PageAction::Cut : PageAction::Paste);
+  if (m_commands->isFocused()) {
+    if (const auto action = CommandController::shortcut(event.type)) {
+      commandAction(*action);
       return;
+    }
+  }
+
+  if (m_tabs->isFocused() && (event.type == KeyCopy || event.type == KeyCut || event.type == KeyPaste)) {
+    PageAction action = PageAction::Paste;
+    if (event.type == KeyCopy) {
+      action = PageAction::Copy;
+    } else if (event.type == KeyCut) {
+      action = PageAction::Cut;
     }
 
-    if (m_commands->isFocused()) {
-      commandAction(event.type == KeyCopy ? "Copy" : event.type == KeyCut ? "Cut" : "Paste");
-      return;
-    }
+    changePage(action);
+    return;
   }
 
   if (m_tabs->isFocused() && event.type == KeyDelete && !event.control) {
@@ -1210,7 +1208,7 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
       glacier::FocusChain(*m_form).handleEvent(event);
       selectCommand(visual, event.shift, event.control, event.alt);
       if (event.clicks >= 2 && !event.alt && !event.shift && !event.control) {
-        commandAction("Edit");
+        commandAction(CommandAction::Edit);
       }
 
       return;

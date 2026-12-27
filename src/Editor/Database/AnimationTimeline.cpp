@@ -1101,15 +1101,17 @@ bool AnimationTimeline::handleEvent(const render::InputEvent& event) {
   }
 
   m_pointer.update(event);
-  if (event.type == MouseDown && event.button == 1) {
+  const bool tracking = m_pressed != nullptr || m_pressedTrack >= 0 || m_pressedEye >= 0 || m_playbackTrack >= 0 || m_drag != Drag::None;
+  if (tracking && event.type == MouseUp && event.button != 1) {
+    return false;
+  }
+
+  if (tracking && ((event.type == MouseDown && event.button == 1) || (event.type == MouseMove && event.leftButtonHeld == false))) {
     // A native popup or another window can consume the previous release.
     m_pressedTrack = -1;
     m_pressedEye = -1;
     m_playbackTrack = -1;
-    if (m_pressed != nullptr) {
-      m_pressed->setPressed(false);
-      m_pressed = nullptr;
-    }
+    cancelDrag();
   }
 
   if (handleTrackList(event)) {
@@ -1183,7 +1185,7 @@ bool AnimationTimeline::handleEvent(const render::InputEvent& event) {
 
   if (event.type == MouseUp && m_pressedEye >= 0) {
     const int row = std::exchange(m_pressedEye, -1);
-    if (row == eye && event.button == 1) {
+    if (row == eye) {
       setTrackVisible(row, !trackVisible(row));
     }
 
@@ -1197,25 +1199,19 @@ bool AnimationTimeline::handleEvent(const render::InputEvent& event) {
 
   // Select a key during playback without seeking, replaying its audio, or
   // changing which property panels the user has opened.
-  if (m_playbackTrack >= 0) {
-    if (event.type == MouseUp) {
-      const int row = std::exchange(m_playbackTrack, -1);
-      if (event.button == 1 && keyBounds(row, m_playbackFrame).contains(cursor)) {
-        if (const auto* key = m_actions.at(row, m_playbackFrame)) {
-          const int lane = laneFor(key->kind);
-          const int slot = key->slot;
-          m_selectedTrack = row;
-          selectKey(lane, lane >= 0 ? key->index : -1);
-          m_cell = slot;
-        }
+  if (m_playbackTrack >= 0 && event.type == MouseUp) {
+    const int row = std::exchange(m_playbackTrack, -1);
+    if (keyBounds(row, m_playbackFrame).contains(cursor)) {
+      if (const auto* key = m_actions.at(row, m_playbackFrame)) {
+        const int lane = laneFor(key->kind);
+        const int slot = key->slot;
+        m_selectedTrack = row;
+        selectKey(lane, lane >= 0 ? key->index : -1);
+        m_cell = slot;
       }
-
-      return true;
     }
 
-    if (event.type == MouseMove && event.leftButtonHeld == false) {
-      m_playbackTrack = -1;
-    }
+    return true;
   }
 
   if (m_playing && event.type == MouseDown && event.button == 1 && trackRect().contains(cursor)) {
@@ -1259,7 +1255,7 @@ bool AnimationTimeline::handleEvent(const render::InputEvent& event) {
 
   if ((event.type == MouseMove || event.type == MouseUp) && m_drag != Drag::None) {
     dragTo(event.x, event.y);
-    if (event.type == MouseUp || event.leftButtonHeld == false) {
+    if (event.type == MouseUp) {
       dropAction();
     }
 

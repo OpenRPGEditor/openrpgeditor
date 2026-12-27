@@ -4,6 +4,7 @@
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/IconSheet.hpp"
 #include "Editor/Database/ItemEditor.hpp"
+#include "Editor/Database/RecordController.hpp"
 #include "Editor/Database/RecordEditor.hpp"
 #include "Editor/Database/RecordPickers.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -222,6 +223,34 @@ bool exercisePicker(render::Renderer& renderer, const glacier::Theme& theme) {
   return true;
 }
 
+void pointerClick(Vec2 point, const auto& dispatch) {
+  using enum render::InputEventType;
+  for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+    dispatch(render::InputEvent{.type = type, .x = point.x, .y = point.y, .button = 1, .clicks = 1, .leftButtonHeld = type == MouseDown});
+  }
+}
+
+// Resolve the platform footer order from the same form as the private overlay.
+void chooseFirstIcon(render::Renderer& renderer, LayoutDirection direction, bool accept, const auto& draw, const auto& dispatch) {
+  const auto theme = glacier::Theme::glacier();
+  renderer.beginFrame(theme);
+  draw(theme);
+  const auto viewport = renderer.currentClipRect();
+  renderer.endFrame(false);
+
+  editor::IconPicker layout;
+  layout.setLayoutDirection(direction);
+  layout.open(IconSheet(image(512, 192), 32), 76);
+  layout.layout(viewport);
+  const auto* area = dynamic_cast<glacier::ScrollArea*>(layout.findChild("icons"));
+  const auto* button = dynamic_cast<glacier::PushButton*>(layout.findChild(accept ? "ok" : "cancel"));
+  check(area != nullptr && area->contentWidget() != nullptr && button != nullptr && button->isEnabled());
+  const auto grid = area->contentWidget()->geometry();
+  // Cell zero clears an icon. Select the first nonzero cell.
+  pointerClick({.x = util::rectCenter(grid).x - (6.5F * IconSheet::STANDARD_SIZE), .y = grid.y + 16}, dispatch);
+  pointerClick(util::rectCenter(button->geometry()), dispatch);
+}
+
 void exerciseItems(render::Renderer& renderer, const fs::path& data, bool mz) {
   using enum render::InputEventType;
   const auto file = data / rpgm::files::ITEMS;
@@ -235,9 +264,47 @@ void exerciseItems(render::Renderer& renderer, const fs::path& data, bool mz) {
   check(preview != nullptr && index != nullptr && index->value() == 76);
   check(!preview->image().isNull() && preview->source().width == 1.F / 16);
   const auto start = preview->source();
+  const auto dispatch = [&](const render::InputEvent& event) {
+    items.handle(renderer, event, {.x = event.x, .y = event.y});
+  };
+
+  const auto center = util::rectCenter(preview->geometry());
+  const auto press = [&] {
+    dispatch({.type = MouseDown, .x = center.x, .y = center.y, .button = 1, .leftButtonHeld = true});
+    check(preview->isPressed() && !items.editingOverlay());
+  };
+
+  press();
+  const float outside = preview->geometry().bottom() + 15;
+  dispatch({.type = MouseMove, .x = center.x, .y = outside, .leftButtonHeld = true});
+  dispatch({.type = MouseUp, .x = center.x, .y = outside, .button = 1, .leftButtonHeld = false});
+  check(!preview->isPressed() && !items.editingOverlay() && !items.isModified());
+  press();
+  dispatch({.type = FocusLost});
+  check(!preview->isPressed() && !items.editingOverlay());
+  press();
+  check(items.selectItem(2) && !preview->isPressed());
+  dispatch({.type = MouseUp, .x = center.x, .y = center.y, .button = 1, .leftButtonHeld = false});
+  check(!items.editingOverlay() && items.selectItem(1));
+
+  for (const bool accept : {false, true}) {
+    pointerClick(util::rectCenter(preview->geometry()), dispatch);
+    check(items.editingOverlay());
+    chooseFirstIcon(
+        renderer, items.layoutDirection(), accept,
+        [&](const glacier::Theme& theme) {
+          items.renderOverlay(renderer, theme);
+        },
+        dispatch);
+    check(!items.editingOverlay() && items.isModified() == accept && index->value() == (accept ? 1 : 76));
+    check(items.items().at(2).at("iconIndex") == 0);
+  }
+
+  items.undo();
+  check(!items.isModified() && index->value() == 76 && preview->source() == start);
+
   const auto click = [&] {
-    const auto point = util::rectCenter(preview->geometry());
-    check(items.handle(renderer, {.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, point));
+    pointerClick(center, dispatch);
     check(items.editingOverlay() && !items.isEditingEffect());
   };
 
@@ -301,6 +368,49 @@ void exerciseItems(render::Renderer& renderer, const fs::path& data, bool mz) {
   check(index->value() == 0 && preview->image().isNull());
 }
 
+void exerciseRecordButtons(render::Renderer& renderer, editor::DatabasePages& pages, editor::RecordEditor& view, editor::RecordPickers& pickers) {
+  using enum editor::record::Category;
+  for (const auto category : {Skill, Weapon, Armor, State}) {
+    check(pages.select(std::to_underlying(category)));
+    view.setRecord("/1");
+    const auto before = pages.document();
+    auto expected = before;
+    expected.at(1).at("iconIndex") = 1;
+    const auto* icon = dynamic_cast<editor::CheckerboardButton*>(view.findChild("iconIndex"));
+    check(icon != nullptr && !icon->image().isNull());
+    for (const auto direction : {LayoutDirection::LeftToRight, LayoutDirection::RightToLeft}) {
+      view.setLayoutDirection(direction);
+      view.setGeometry({.width = 710, .height = 625});
+      for (const bool accept : {false, true}) {
+        const auto point = util::rectCenter(icon->geometry());
+        check(view.geometry().contains(point));
+        pointerClick(point, [&](const render::InputEvent& event) {
+          view.handle(event, view.geometry());
+        });
+        check(pickers.isOpen());
+        chooseFirstIcon(
+            renderer, direction, accept,
+            [&](const glacier::Theme& theme) {
+              pickers.render(renderer, theme);
+            },
+            [&](const render::InputEvent& event) {
+              check(pickers.handle(event));
+            });
+        check(!pickers.isOpen() && pages.document() == (accept ? expected : before));
+        check(pages.isModified() == accept && pages.canUndo() == accept);
+        check(icon->source() == view.iconSheet().source(accept ? 1 : 76));
+      }
+
+      check(pages.undo() && pages.document() == before);
+      view.refresh();
+      check(icon->source() == view.iconSheet().source(76));
+      check(pages.undo(true) && pages.document() == expected);
+      check(pages.undo() && pages.document() == before);
+      view.refresh();
+    }
+  }
+}
+
 bool exerciseRecord(render::Renderer& renderer, bool mz) {
   using enum render::InputEventType;
   std::error_code ec;
@@ -320,7 +430,10 @@ bool exerciseRecord(render::Renderer& renderer, bool mz) {
   check(saved);
   const auto data = root / "data";
   std::ofstream(data / "System.json") << (mz ? R"({"advanced":{},"iconSize":16})" : R"({"iconSize":16})");
-  std::ofstream(data / "Skills.json") << R"([null,{"id":1,"name":"Spark","iconIndex":76,"effects":[]}])";
+  for (const auto file : {rpgm::files::SKILLS, rpgm::files::WEAPONS, rpgm::files::ARMORS, rpgm::files::STATES}) {
+    std::ofstream(data / file) << R"([null,{"id":1,"name":"Spark","iconIndex":76,"effects":[],"traits":[],"custom":42},{"id":2,"name":"Other","iconIndex":2}])";
+  }
+
   ResourceManager::instance()->setBasepath(root.string());
   exerciseItems(renderer, data, mz);
   editor::DatabasePages pages;
@@ -328,6 +441,8 @@ bool exerciseRecord(render::Renderer& renderer, bool mz) {
   check(pages.select(2));
   editor::RecordEditor view(pages);
   editor::RecordPickers pickers(pages, view);
+  exerciseRecordButtons(renderer, pages, view, pickers);
+  check(pages.select(2));
   view.setLayoutDirection(LayoutDirection::RightToLeft);
   view.setGeometry({.x = 0, .y = 0, .width = 710, .height = 625});
   view.setRecord("/1");

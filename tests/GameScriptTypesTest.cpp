@@ -189,7 +189,10 @@ void scriptPreview(bool mz) {
   check(preview->isOpen() && console->text().contains("draft failed") && !console->text().contains("draft M"));
   const auto* source = dynamic_cast<glacier::PushButton*>(preview->findChild("sourceLocation"));
   check(source != nullptr && source->isVisible());
+  // The headless test has no render pass. Let the preview lay out its new footer before targeting it.
+  dialog.handle({.type = MouseMove, .x = centerX, .y = centerY}, bounds);
   const auto jump = source->geometry();
+  check(jump.width > 0 && jump.height > 0);
   const float targetX = jump.x + (jump.width * .5F);
   const float targetY = jump.y + (jump.height * .5F);
   dialog.handle({.type = MouseMove, .x = targetX, .y = targetY}, bounds);

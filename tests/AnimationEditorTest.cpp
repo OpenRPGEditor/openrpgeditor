@@ -140,6 +140,10 @@ bool checkEditor(bool mz) {
   panel.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
   panel.setGeometry(area);
   CHECK(!pages.isModified() && !pages.canUndo());
+  CHECK(pages.reload());
+  hue->setValue(44);
+  CHECK(!pages.canUndo() && pages.document() == source && previews == 0);
+  CHECK(hue->value() == 240);
   placement->setCurrentIndex(3);
   hue->setValue(120);
   CHECK(pages.document().at(1).at("position") == 3 && pages.document().at(1).at("animation2Hue") == 120 && previews == 2);

@@ -37,6 +37,12 @@ inline bool testCommandSelection(editor::EventDialog& dialog, editor::CommandVie
   }
 
   click(1, false, false, false);
+  dialog.handle({.type = KeySelectAll, .control = true}, viewport);
+  if (!selected(0, 6) || dialog.event() != before) {
+    return false;
+  }
+
+  click(1, false, false, false);
   click(3, true, false, true);
   if (!selected(0, 3)) {
     return false;

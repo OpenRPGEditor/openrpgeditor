@@ -1,18 +1,91 @@
-#ifndef ORE_COMMAND_SELECTION_HPP
-#define ORE_COMMAND_SELECTION_HPP
+#ifndef ORE_COMMAND_CONTROLLER_HPP
+#define ORE_COMMAND_CONTROLLER_HPP
 
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Math.hpp"
 #include <algorithm>
+#include <cstdint>
+#include <optional>
 #include <set>
 #include <utility>
 #include <vector>
 
 namespace editor {
-class CommandSelection {
+enum class CommandAction : std::uint8_t {
+  Insert,
+  Edit,
+  Cut,
+  Copy,
+  Paste,
+  Delete,
+  Up,
+  Down,
+};
+
+class CommandController {
 public:
+  struct Result {
+    int selected = -1;
+    bool copied{};
+  };
+
+  [[nodiscard]] static std::optional<CommandAction> shortcut(glacier::render::InputEventType key) {
+    using enum glacier::render::InputEventType;
+    switch (key) {
+    case KeyCopy:
+      return CommandAction::Copy;
+    case KeyCut:
+      return CommandAction::Cut;
+    case KeyPaste:
+      return CommandAction::Paste;
+    case KeyDelete:
+      return CommandAction::Delete;
+    default:
+      return std::nullopt;
+    }
+  }
+
+  [[nodiscard]] Result execute(EventCommandEditor& model, int row, CommandAction action) const {
+    using enum CommandAction;
+    if (action == Paste) {
+      return {.selected = model.pasteFromClipboard(row)};
+    }
+
+    if (action == Up || action == Down) {
+      const auto block = model.block(row);
+      if (block.first < 0) {
+        return {};
+      }
+
+      if (action == Up) {
+        return {.selected = block.first > 0 ? model.move(row, block.first - 1) : -1};
+      }
+
+      const auto next = model.block(block.last + 1);
+      return {.selected = next.first == block.last + 1 ? model.move(row, next.last + 1) : -1};
+    }
+
+    Result result;
+    const auto group = range(model, row, action == Cut || action == Delete);
+    if (action == Copy || action == Cut) {
+      result.copied = model.copyToClipboard(group);
+      if (!result.copied || action == Copy) {
+        return result;
+      }
+    }
+
+    if (action == Delete || action == Cut) {
+      const auto target = model.editable(group);
+      if (model.erase(group)) {
+        result.selected = target.first;
+      }
+    }
+
+    return result;
+  }
+
   void reset(bool keepFolds) {
     if (!keepFolds) {
       m_reversed.clear();
@@ -40,12 +113,22 @@ public:
 
   static bool navigation(glacier::render::InputEventType key) {
     using enum glacier::render::InputEventType;
-    return key == KeyLeft || key == KeyRight || key == KeyUp || key == KeyDown || key == KeyHome || key == KeyEnd;
+    return key == KeySelectAll || key == KeyLeft || key == KeyRight || key == KeyUp || key == KeyDown || key == KeyHome || key == KeyEnd;
   }
 
   void navigate(const EventCommandEditor& model, CommandView& view, const std::vector<int>& visible, const std::set<int>& folded, const glacier::render::InputEvent& event) {
     using enum glacier::render::InputEventType;
     if (visible.empty()) {
+      return;
+    }
+
+    if (event.type == KeySelectAll) {
+      const auto all = model.allCommands();
+      if (all.first >= 0) {
+        m_anchor = all.first;
+        highlight(view, visible, 0, all);
+      }
+
       return;
     }
 
@@ -98,7 +181,12 @@ public:
       return;
     }
 
-    m_focus = row;
+    highlight(view, visible, visualRow, range);
+  }
+
+private:
+  void highlight(CommandView& view, const std::vector<int>& visible, int visualRow, EventCommandEditor::Range range) {
+    m_focus = visible.at(view.ownerRow(visualRow));
     m_range = range;
     view.selectGroup(visualRow);
     const auto first = std::ranges::lower_bound(visible, range.first);
@@ -110,7 +198,6 @@ public:
     }
   }
 
-private:
   std::set<int> m_reversed;
   int m_anchor = -1;
   int m_focus = -1;

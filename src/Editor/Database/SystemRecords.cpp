@@ -1,4 +1,5 @@
 #include "glacier/widgets/buttons/RadioButton.hpp"
+#include "glacier/widgets/containers/GroupBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #if !ORE_COMPILE_LAYOUTS
 #include "glacier/core/Resource.hpp"
@@ -20,6 +21,7 @@
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/layout/GridLayout.hpp"
 #include "glacier/layout/SizePolicy.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/RenderTypes.hpp"
@@ -259,6 +261,18 @@ struct SystemRecords::Impl {
       bindFields(*form->rootWidget());
       if (category == SystemController::SYSTEM) {
         bindSizes();
+        for (const auto* id : {"menus", "categories"}) {
+          auto* group = get<glacier::GroupBox>(id);
+          if (group == nullptr) {
+            return false;
+          }
+
+          // Shared checkbox widths must not take space from the other settings panels.
+          auto policy = group->sizePolicy();
+          policy.setHorizontalPolicy(glacier::SizePolicy::Ignored);
+          group->setSizePolicy(policy);
+        }
+
         get<glacier::PushButton>("apply")->clicked.connect([this] {
           apply();
         });
@@ -853,6 +867,80 @@ struct SystemRecords::Impl {
     }
   }
 
+  [[nodiscard]] glacier::GridLayout* commandGrid(std::string_view group, std::string_view name) const {
+    const auto* host = form->widget(name);
+    auto* grid = host != nullptr ? dynamic_cast<glacier::GridLayout*>(host->layout()) : nullptr;
+    if (grid == nullptr) {
+      return nullptr;
+    }
+
+    const bool available = std::ranges::any_of(grid->cells(), [](const auto& cell) {
+      return cell.widget->isVisible();
+    });
+    form->widget(group)->setVisible(available);
+    return available ? grid : nullptr;
+  }
+
+  void showCommands() const {
+    auto* menus = commandGrid("menus", "menuGrid");
+    auto* categories = commandGrid("categories", "categoryGrid");
+    if (menus == nullptr) {
+      return;
+    }
+
+    // Keep the form's widgets, focus order and signals when switching between MV and MZ.
+    const int columns = controller.isMZ() ? 2 : 3;
+    if (std::ranges::max(menus->cells(), {}, &glacier::GridLayout::Cell::column).column + 1 != columns) {
+      const auto spacing = menus->spacing();
+      const auto margins = menus->margins();
+      const auto entries = menus->cells();
+      menus = menus->owner()->setLayout<glacier::GridLayout>();
+      menus->setSpacing(spacing);
+      menus->setMargins(margins);
+      for (int column = 0; column < columns; ++column) {
+        menus->setColumnStretch(column, 1);
+      }
+
+      int index = 0;
+      for (const auto& entry : entries) {
+        menus->addWidget(entry.widget, index / columns, index % columns);
+        ++index;
+      }
+    }
+
+    // Measure again after translation. Both MZ groups share their column widths.
+    const bool align = controller.isMZ() && categories != nullptr;
+    std::array<float, 2> widths{};
+    for (const auto* grid : {menus, categories}) {
+      if (grid == nullptr) {
+        continue;
+      }
+
+      for (const auto& cell : grid->cells()) {
+        auto size = cell.widget->minimumSize();
+        if (size.width > 0) {
+          size.width = 0;
+          cell.widget->setMinimumSize(size);
+        }
+
+        if (align && cell.widget->isVisible()) {
+          auto& width = widths.at(static_cast<std::size_t>(cell.column));
+          width = glacier::util::max(width, cell.widget->sizeHint().width);
+        }
+      }
+    }
+
+    if (align) {
+      for (const auto* grid : {menus, categories}) {
+        for (const auto& cell : grid->cells()) {
+          auto size = cell.widget->minimumSize();
+          size.width = widths.at(static_cast<std::size_t>(cell.column));
+          cell.widget->setMinimumSize(size);
+        }
+      }
+    }
+  }
+
   void populate() {
     for (auto& [table, paths] : rows) {
       table->clearRows();
@@ -900,7 +988,8 @@ struct SystemRecords::Impl {
     showStarts();
     get<glacier::PushButton>("titleImages")->setEnabled(controller.hasImages(true));
     get<glacier::PushButton>("battleImages")->setEnabled(controller.hasImages(false));
-    get<glacier::GroupBox>("categories")->setVisible(controller.document().contains("itemCategories"));
+    showCommands();
+
     for (const auto& [key, value] : controller.document().items()) {
       if (controller.isMZ() && (key == "editor" || key == "advanced")) {
         continue;

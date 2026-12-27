@@ -40,6 +40,7 @@
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/ScriptEditor.hpp"
 #include <algorithm>
 #include <cmath>
 #include <nlohmann/json.hpp>
@@ -1042,6 +1043,119 @@ bool pageControllerTest() {
   return !pages.canInsert() && !pages.canRemove() && pages.page(0) == nullptr && !pages.move(0, 1);
 }
 
+bool clickCommandButton(editor::EventCommandDialog& dialog, glacier::Rect viewport, std::string_view name) {
+  using enum glacier::render::InputEventType;
+  dialog.layout(viewport);
+  const auto* button = dynamic_cast<const glacier::AbstractButton*>(dialog.findChild(name));
+  if (button == nullptr || !button->isVisible() || !button->isEnabled()) {
+    return false;
+  }
+
+  const auto center = glacier::util::rectCenter(button->geometry());
+  const auto before = dialog.command();
+  const glacier::render::InputEvent press{.type = MouseDown, .x = center.x, .y = center.y, .button = 1};
+  dialog.handle({.type = MouseMove, .x = center.x, .y = center.y}, viewport);
+  dialog.handle(press, viewport);
+  if (!button->isPressed() || dialog.command() != before || !dialog.isOpen()) {
+    return false;
+  }
+
+  dialog.handle({.type = MouseMove, .x = 1, .y = 1, .leftButtonHeld = true}, viewport);
+  dialog.handle({.type = MouseUp, .x = 1, .y = 1, .button = 1}, viewport);
+  if (button->isPressed() || dialog.command() != before || !dialog.isOpen()) {
+    return false;
+  }
+
+  dialog.handle(press, viewport);
+  dialog.handle({.type = MouseUp, .x = center.x, .y = center.y, .button = 1}, viewport);
+  return !button->isPressed();
+}
+
+bool checkCommandActions(glacier::Rect viewport) {
+  using enum glacier::render::InputEventType;
+  using Json = nlohmann::ordered_json;
+  editor::EventCommandDialog dialog;
+  const auto click = [&](std::string_view name) {
+    return clickCommandButton(dialog, viewport, name);
+  };
+
+  const Json audio{{"name", "Bell"}, {"volume", 80}, {"pitch", 110}, {"pan", -20}};
+  for (const int code : {132, 133, 139, 140, 241, 245, 249, 250}) {
+    const bool vehicle = code == 140;
+    Json command{{"code", code}, {"parameters", vehicle ? Json::array({2, audio}) : Json::array({audio})}};
+    dialog.open(command);
+    if (!click("chooseAudio") || !dialog.audioPicker().isOpen()) {
+      return false;
+    }
+
+    dialog.handle({.type = KeyHome}, viewport);
+    dialog.handle({.type = KeyEscape}, viewport);
+    if (dialog.audioPicker().isOpen() || dialog.command() != command || !click("chooseAudio") || !dialog.audioPicker().isOpen()) {
+      return false;
+    }
+
+    dialog.handle({.type = KeyHome}, viewport);
+    dialog.handle({.type = KeyEnter}, viewport);
+    command.at("parameters").at(vehicle ? 1 : 0).at("name") = "";
+    if (dialog.audioPicker().isOpen() || dialog.command() != command) {
+      return false;
+    }
+  }
+
+  int commits = 0;
+  bool withElse = false;
+  bool batch = false;
+  std::string message;
+  dialog.setCommitHandler([&](const auto&, const auto& edit) {
+    ++commits;
+    withElse = edit.withElse;
+    batch = edit.batch;
+    message = edit.message.value_or("");
+    return editor::EventCommandDialog::CommitResult::Applied;
+  });
+
+  const Json condition{{"code", 111}, {"parameters", {0, 1, 0}}};
+  dialog.open(condition);
+  if (!click("changeCommand") || !dialog.commandPicker().isOpen()) {
+    return false;
+  }
+
+  dialog.handle({.type = KeyEscape}, viewport);
+  if (dialog.commandPicker().isOpen() || !dialog.isOpen() || dialog.command() != condition || !click("createElseBranch") || !dialog.wantsElseBranch()) {
+    return false;
+  }
+
+  if (!click("cancel") || dialog.isOpen() || dialog.result() != glacier::DialogCode::Rejected || commits != 0) {
+    return false;
+  }
+
+  dialog.open(condition);
+  if (dialog.wantsElseBranch() || !click("createElseBranch") || !click("ok") || dialog.isOpen() || commits != 1 || !withElse || batch) {
+    return false;
+  }
+
+  const std::string lines = "First\nSecond\nThird\nFourth\nFifth";
+  dialog.open({{"code", 101}, {"parameters", {"Actor", 0, 0, 2}}});
+  dialog.layout(viewport);
+  const auto* text = dynamic_cast<const glacier::ScriptEditor*>(dialog.findChild("dialogue"));
+  if (text == nullptr || !text->isVisible()) {
+    return false;
+  }
+
+  const auto point = glacier::util::rectCenter(text->geometry());
+  for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+    dialog.handle({.type = type, .x = point.x, .y = point.y, .button = 1}, viewport);
+  }
+
+  dialog.handle({.type = TextInput, .text = lines}, viewport);
+  const auto* ok = dynamic_cast<const glacier::PushButton*>(dialog.findChild("ok"));
+  if (dialog.dialogue() != lines || dialog.batchEntry() || ok == nullptr || ok->isEnabled() || !click("batch") || !dialog.batchEntry() || !ok->isEnabled() || commits != 1) {
+    return false;
+  }
+
+  return click("ok") && !dialog.isOpen() && dialog.result() == glacier::DialogCode::Accepted && commits == 2 && !withElse && batch && message == lines;
+}
+
 bool checkPageConditions(glacier::render::Renderer& renderer, const glacier::Theme& theme, bool grouped) {
   using enum glacier::render::InputEventType;
   const auto& metrics = renderer.window().displayMetrics();
@@ -1682,6 +1796,10 @@ int main() {
     return text->isFocused();
   };
 
+  if (!checkCommandActions(viewport)) {
+    return 522;
+  }
+
   editor::EventCommandDialog message;
   message.open({{"code", 101}, {"parameters", {"Hero", 0, 0, 2}}});
   message.layout(viewport);
@@ -1695,14 +1813,20 @@ int main() {
     return 224;
   }
 
-  chooseImage->click();
+  if (!clickCommandButton(message, viewport, "chooseImage")) {
+    return 523;
+  }
+
   message.handle({.type = KeyHome}, viewport);
   message.handle({.type = KeyEscape}, viewport);
   if (!message.isOpen() || message.command()["parameters"] != nlohmann::ordered_json::array({"Floor", "Wall"})) {
     return 225;
   }
 
-  chooseImage->click();
+  if (!clickCommandButton(message, viewport, "chooseImage")) {
+    return 523;
+  }
+
   message.handle({.type = KeyHome}, viewport);
   message.handle({.type = KeyEnter}, viewport);
   if (message.command()["parameters"] != nlohmann::ordered_json::array({"", "Wall"})) {
@@ -1710,7 +1834,10 @@ int main() {
   }
 
   message.open({{"code", 284}, {"parameters", {"Forest", true, false, 1, 0}}});
-  chooseImage->click();
+  if (!clickCommandButton(message, viewport, "chooseImage")) {
+    return 523;
+  }
+
   message.handle({.type = KeyHome}, viewport);
   message.handle({.type = KeyEnter}, viewport);
   if (message.command()["parameters"] != nlohmann::ordered_json::array({"", true, false, 1, 0})) {

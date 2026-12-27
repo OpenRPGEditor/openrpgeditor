@@ -1,6 +1,5 @@
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/views/TableView.hpp"
-#include <format>
 #if !ORE_COMPILE_LAYOUTS
 #include "glacier/core/Resource.hpp"
 #endif
@@ -173,6 +172,7 @@ struct SystemRecords::Impl {
   std::vector<glacier::Widget*> fields;
   Path selected;
   bool updating{};
+  bool mzColumns{};
   std::string query;
   bool byName{};
   glacier::Vec2 pointer{};
@@ -232,6 +232,7 @@ struct SystemRecords::Impl {
     selected = Path{};
     rows.clear();
     fields.clear();
+    mzColumns = false;
     tabs = get<glacier::TabWidget>("sections");
     if (tabs) {
       for (int i = 0; i < (category == SystemController::SYSTEM ? 2 : 4); ++i) {
@@ -789,6 +790,32 @@ struct SystemRecords::Impl {
     }
   }
 
+  void showSettings(const char* group) {
+    auto* table = get<glacier::TableView>(group);
+    const auto path = Path{} / group;
+    const auto* data = find(path);
+    if (data != nullptr && !data->is_object()) {
+      append(*table, path, *data, caption(group));
+      return;
+    }
+
+    const auto settings = SystemController::settings(group);
+    for (const auto& setting : settings) {
+      const auto field = path / std::string(setting.key);
+      if (const auto* value = controller.settingValue(field)) {
+        append(*table, field, *value, glacier::tr(setting.title));
+      }
+    }
+
+    if (data != nullptr) {
+      for (const auto& [key, value] : data->items()) {
+        if (!std::ranges::contains(settings, key, &SystemController::Setting::key)) {
+          append(*table, path / key, value, caption(key));
+        }
+      }
+    }
+  }
+
   void populate() {
     for (auto& [table, paths] : rows) {
       table->clearRows();
@@ -811,6 +838,17 @@ struct SystemRecords::Impl {
     unavailableMembers.clear();
     showMembers(true);
     showMembers(false);
+    // Keep user-resized columns until switching to a different engine.
+    if (mzColumns != controller.isMZ()) {
+      mzColumns = controller.isMZ();
+      get<glacier::TableView>("editor")->setFirstColumnWidth(mzColumns ? 218.F : 0.F);
+    }
+
+    if (controller.isMZ()) {
+      showSettings("editor");
+      showSettings("advanced");
+    }
+
     showSizes();
     showMotions();
     showVehicles();
@@ -820,6 +858,10 @@ struct SystemRecords::Impl {
     get<glacier::PushButton>("battleImages")->setEnabled(controller.hasImages(false));
     get<glacier::GroupBox>("categories")->setVisible(controller.document().contains("itemCategories"));
     for (const auto& [key, value] : controller.document().items()) {
+      if (controller.isMZ() && (key == "editor" || key == "advanced")) {
+        continue;
+      }
+
       if (const auto size = controller.assetSize(key); query.empty() && size && SystemController::preset(key, *size)) {
         continue;
       }
@@ -888,7 +930,7 @@ struct SystemRecords::Impl {
     }
 
     const bool motion = table.objectName() == "attackMotions";
-    const auto* value = find(paths.at(static_cast<std::size_t>(row)));
+    const auto* value = controller.settingValue(paths.at(static_cast<std::size_t>(row)));
     if (value == nullptr && !motion) {
       return;
     }

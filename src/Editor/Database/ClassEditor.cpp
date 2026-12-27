@@ -1,11 +1,11 @@
 #include "Editor/Database/ClassEditor.hpp"
-#include "Database/Class.hpp"
 #include "Database/ClassCurves.hpp"
 #include "Database/ClassLearnings.hpp"
-#include "Database/EditStamp.hpp"
+#include "Editor/Database/ClassController.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/RPGEquations.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/util/Math.hpp"
 #include <cstdint>
 #include <limits>
@@ -70,8 +70,10 @@ struct ClassEditor::Impl {
   EffectList* traits{};
   std::shared_ptr<EffectChoices> choices;
   Curve values{};
-  rpgm::curves::Parameters curves{};
-  int parameterIndex{}, learningIndex{-1}, drag{-1};
+  record::ClassController controller{selected};
+  int parameterIndex{}, drag{-1};
+  int originalSkill{};
+  bool conflict{};
   int preferredSkill{};
   std::vector<int> skills;
   rpgm::curves::Experience exp{};
@@ -106,19 +108,19 @@ struct ClassEditor::Impl {
 
     traits->changed.connect([this](record::Json entries) {
       if (!updating) {
-        static_cast<void>(selected.set("traits", std::move(entries)));
+        controller.setTraits(std::move(entries));
       }
     });
 
     main.edit("name")->textChanged.connect([this](std::string_view text) {
       if (!updating) {
-        static_cast<void>(selected.set("name", std::string(text)));
+        controller.setName(text);
       }
     });
 
     main.get<glacier::ScriptEditor>("note")->textChanged.connect([this](std::string_view text) {
       if (!updating) {
-        static_cast<void>(selected.set("note", std::string(text)));
+        controller.setNote(text);
       }
     });
 
@@ -171,17 +173,7 @@ struct ClassEditor::Impl {
     });
 
     parameter.button("accept")->clicked.connect([this] {
-      if (values == curves.at(parameterIndex)) {
-        refresh();
-        return;
-      }
-
-      const auto& source = record::field(selected.value(), "params");
-      auto edited = rpgm::curves::parameters(source);
-      edited.at(parameterIndex) = values;
-      if (selected.set("params", rpgm::curves::writeParameters(source, edited))) {
-        refresh();
-      }
+      finish(controller.applyParameter(parameterIndex, values));
     });
 
     for (int i = 0; i < 4; ++i) {
@@ -199,10 +191,7 @@ struct ClassEditor::Impl {
     });
 
     experience.button("accept")->clicked.connect([this] {
-      const auto& source = record::field(selected.value(), "expParams");
-      if (exp == rpgm::curves::experience(source) || selected.set("expParams", rpgm::curves::writeExperience(source, exp))) {
-        refresh();
-      }
+      finish(controller.applyExperience(exp));
     });
 
     for (auto* table : {main.table("learnings"), learning.table("skills"), experience.table("levels")}) {
@@ -226,14 +215,14 @@ struct ClassEditor::Impl {
       removeLearning();
     });
 
-    learning.spin("skillLevel")->setRange(1, 99);
+    learning.table("skills")->rowSelected.connect([this](int row) {
+      if (!updating && row >= 0 && std::cmp_less(row, skills.size())) {
+        preferredSkill = skills.at(row);
+      }
+    });
+
     learning.edit("search")->textChanged.connect([this](std::string_view) {
       if (!updating) {
-        const int row = learning.table("skills")->selectedRow();
-        if (row >= 0 && static_cast<std::size_t>(row) < skills.size()) {
-          preferredSkill = skills.at(row);
-        }
-
         showSkills(preferredSkill);
       }
     });
@@ -250,6 +239,14 @@ struct ClassEditor::Impl {
   void show(record::Form& next) {
     if (active) {
       active->layout->setVisible(false);
+    }
+
+    conflict = false;
+    if (&next != &main) {
+      auto* const apply = next.button("accept");
+      apply->setText(glacier::tr("Apply"));
+      apply->setToolTip({});
+      apply->setEnabled(true);
     }
 
     active = &next;
@@ -285,7 +282,20 @@ struct ClassEditor::Impl {
     return {.draft = selected.pages.editedCatalogue("skills"), .loaded = skillsIt == names.end() ? nullptr : &skillsIt->second};
   }
 
-  void refresh() {
+  void finish(bool saved) {
+    if (!saved) {
+      conflict = true;
+      auto* const apply = active->button("accept");
+      apply->setText(glacier::tr("Cannot apply"));
+      apply->setToolTip(glacier::tr("Cancel and reopen this entry to see the latest changes."));
+      apply->setEnabled(false);
+      return;
+    }
+
+    refresh(active == &learning ? controller.learningIndex() : main.table("learnings")->selectedRow());
+  }
+
+  void refresh(int position = -1) {
     if (active) {
       active->layout->setVisible(false);
     }
@@ -302,11 +312,15 @@ struct ClassEditor::Impl {
     main.edit("name")->setText(record::text(obj, "name"));
     main.get<glacier::ScriptEditor>("note")->setText(record::text(obj, "note"));
     traits->setEntries(true, record::field(obj, "traits"));
-    curves = rpgm::curves::parameters(record::field(obj, "params"));
-    exp = rpgm::curves::experience(record::field(obj, "expParams"));
+    controller.load();
+    exp = controller.experience();
 
     main.button("expParams")->setText(std::format("[{}, {}, {}, {}]", exp[0], exp[1], exp[2], exp[3]));
     auto* table = main.table("learnings");
+    if (position < 0) {
+      position = table->selectedRow();
+    }
+
     table->setHeaders({glacier::tr("Level"), glacier::tr("Skill"), glacier::tr("Note")});
     table->setDummyRow(glacier::TableView::DummyRowMode::DoubleClick, glacier::tr("Add skill…"));
     table->clearRows();
@@ -323,7 +337,7 @@ struct ClassEditor::Impl {
     }
 
     if (table->rowCount() > 0) {
-      table->setSelectedRow(0);
+      table->setSelectedRow(glacier::util::clamp(position, 0, table->rowCount() - 1));
     }
 
     updating = false;
@@ -331,7 +345,7 @@ struct ClassEditor::Impl {
 
   void editParameter(int index) {
     parameterIndex = index;
-    values = curves[index];
+    values = controller.curve(index);
     updating = true;
     for (auto* id : {"start", "end", "value"}) {
       parameter.spin(id)->setRange(index == 1 ? 0 : 1, maximum(index));
@@ -390,20 +404,24 @@ struct ClassEditor::Impl {
   }
 
   void editLearning(int index) {
-    learningIndex = index;
-    const auto entry = index < 0 ? Class::Learning{} : rpgm::ClassLearnings(selected.value()).at(static_cast<std::size_t>(index));
+    const auto entry = controller.openLearning(index);
     updating = true;
     learning.edit("search")->setText("");
-    learning.spin("skillLevel")->setValue(std::max(1, entry.level()));
+    auto* const level = learning.spin("skillLevel");
+    const int value = index < 0 ? 1 : entry.level();
+    level->setRange(glacier::util::min(1, value), glacier::util::max(99, value));
+    level->setValue(value);
     learning.edit("skillNote")->setText(entry.note());
     updating = false;
     show(learning);
-    preferredSkill = entry.skillId();
+    originalSkill = entry.skillId();
+    preferredSkill = originalSkill;
     showSkills(preferredSkill);
   }
 
   void showSkills(int id) {
-    auto* table = learning.table("skills");
+    updating = true;
+    auto* const table = learning.table("skills");
     table->setHeaders({glacier::tr("ID"), glacier::tr("Skill")});
     table->setFirstColumnWidth(90);
     table->clearRows();
@@ -411,54 +429,50 @@ struct ClassEditor::Impl {
     const auto names = skillNames();
     int selectedRow = 0;
     const auto search = learning.edit("search")->text();
-    for (std::size_t slot = 1; slot < names.size(); ++slot) {
-      const auto name = names.at(slot);
+    const auto add = [&](int skill, const std::string& name) {
       if (!std::ranges::contains_subrange(name, search, [](unsigned char left, unsigned char right) {
             return std::tolower(left) == std::tolower(right);
           })) {
-        continue;
+        return;
       }
 
-      if (std::cmp_equal(slot, id)) {
-        selectedRow = int(skills.size());
+      if (skill == id) {
+        selectedRow = static_cast<int>(skills.size());
       }
 
-      skills.push_back(static_cast<int>(slot));
-      table->addRow({std::format("{:04}", slot), name});
+      skills.push_back(skill);
+      table->addRow({std::format("{:04}", skill), name});
+    };
+
+    for (std::size_t slot = 1; slot < names.size(); ++slot) {
+      add(static_cast<int>(slot), names.at(slot));
     }
 
-    learning.button("accept")->setEnabled(!skills.empty());
+    if (controller.learningIndex() >= 0 && (originalSkill <= 0 || std::cmp_greater_equal(originalSkill, names.size()))) {
+      add(originalSkill, glacier::trFormat("Missing skill #{}", originalSkill));
+    }
+
+    learning.button("accept")->setEnabled(!conflict && !skills.empty());
     if (!skills.empty()) {
       table->setSelectedRow(selectedRow);
     }
+
+    updating = false;
   }
 
   void applyLearning() {
-    int row = learning.table("skills")->selectedRow();
-    if (row < 0 || size_t(row) >= skills.size()) {
+    const int row = learning.table("skills")->selectedRow();
+    if (conflict || row < 0 || std::cmp_greater_equal(row, skills.size())) {
       return;
     }
 
-    Class::Learning entry;
-    {
-      // Only the committed selection change should signal a database edit.
-      const EditStamp::Loading draft;
-      entry.setLevel(learning.spin("skillLevel")->value());
-      entry.setSkillId(skills.at(row));
-      entry.setNote(std::string(learning.edit("skillNote")->text()));
-    }
-
-    auto list = rpgm::ClassLearnings(selected.value()).withLearning(learningIndex, entry);
-    if (list && selected.set("learnings", std::move(*list))) {
-      refresh();
-    }
+    finish(controller.applyLearning(learning.spin("skillLevel")->value(), skills.at(row), std::string(learning.edit("skillNote")->text())));
   }
 
   void removeLearning() {
-    const auto index = main.table("learnings")->selectedRow();
-    auto list = rpgm::ClassLearnings(selected.value()).withoutLearning(index);
-    if (list && selected.set("learnings", std::move(*list))) {
-      refresh();
+    const int index = main.table("learnings")->selectedRow();
+    if (controller.removeLearning(index)) {
+      refresh(index);
     }
   }
 
@@ -493,8 +507,9 @@ EffectList* ClassEditor::effects() const {
 }
 
 void ClassEditor::setRecord(std::string path) {
+  const bool changed = m->selected.path != path;
   m->selected.path = std::move(path);
-  refresh();
+  m->refresh(changed ? 0 : -1);
 }
 
 void ClassEditor::refresh() {
@@ -585,7 +600,7 @@ void ClassEditor::render(glacier::render::Renderer& renderer, const glacier::The
     for (int i = 0; i < 8; ++i) {
       auto* button = m->main.button(std::format("params/{}", i));
       auto bounds = button->geometry().inset({5, 25, 5, 5});
-      graph(renderer, bounds, theme, m->curves[i], maximum(i), glacier::Color::fromHex(COLORS[i]));
+      graph(renderer, bounds, theme, m->controller.curve(i), maximum(i), glacier::Color::fromHex(COLORS.at(i)));
     }
   } else if (m->active == &m->experience || m->active == &m->parameter) {
     bool param = m->active == &m->parameter;

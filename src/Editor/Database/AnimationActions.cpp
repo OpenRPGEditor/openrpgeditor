@@ -27,6 +27,7 @@ using glacier::tr;
 using glacier::trFormat;
 
 constexpr int MAX_FRAME = MAX_CELL_FRAMES - 1;
+constexpr int EFFECT_FRAMES = 999;
 constexpr int CELL_COUNT = 16;
 constexpr int SHEET_SIZE = 100;
 
@@ -111,6 +112,10 @@ void cells(std::vector<Row>& rows, const Json& frames) {
       rows.push_back({.kind = Kind::Cell, .slot = slot, .label = trFormat("Cell {}", slot + 1), .actions = std::move(slots.at(static_cast<std::size_t>(slot))), .intervals = {}, .resourceRuns = {}});
     }
   }
+}
+
+bool timingKind(bool cells, Kind kind) {
+  return cells ? kind == Kind::Timing : (kind == Kind::Sound || kind == Kind::Flash);
 }
 
 const char* track(bool legacy, Kind kind) {
@@ -419,6 +424,66 @@ std::optional<AnimationActions::CellSource> AnimationActions::source(const Json&
   return CellSource{.name = name, .hue = std::max(0, hue), .x = tile % 5 * CellSource::SIZE, .y = tile / 5 * CellSource::SIZE};
 }
 
+bool AnimationActions::canAddTiming(const Json& record, Kind kind, int frame) {
+  const bool cells = animationType(record) == AnimationType::Cells;
+  if (!record.is_object() || !timingKind(cells, kind)) {
+    return false;
+  }
+
+  // An empty MV animation still has a playhead, but no frame to own a timing.
+  if (frame < 0 || frame > MAX_FRAME || frame >= (cells ? count(field(record, "frames")) : EFFECT_FRAMES)) {
+    return false;
+  }
+
+  const auto entries = record.find(track(cells, kind));
+  return entries == record.end() || entries->is_array();
+}
+
+std::optional<AnimationActions::Change> AnimationActions::addTiming(const Json& record, Kind kind, int frame) {
+  if (!canAddTiming(record, kind, frame)) {
+    return {};
+  }
+
+  const bool cells = kind == Kind::Timing;
+  const auto* key = track(cells, kind);
+  const auto entries = record.find(key);
+  Change change{.key = key, .entries = entries == record.end() ? Json::array() : *entries};
+  change.index = count(change.entries);
+  Json entry = {{"frame", frame}};
+  if (kind != Kind::Flash) {
+    entry.emplace("se", Json{{"name", ""}, {"pan", 0}, {"pitch", 100}, {"volume", 90}});
+  }
+
+  if (cells) {
+    entry.emplace("flashColor", Json{255, 255, 255, 255});
+    entry.emplace("flashDuration", 2);
+    entry.emplace("flashScope", 0);
+  } else if (kind == Kind::Flash) {
+    entry.emplace("duration", 30);
+    entry.emplace("color", Json{255, 255, 255, 255});
+  }
+
+  change.entries.push_back(std::move(entry));
+  return change;
+}
+
+std::optional<AnimationActions::Change> AnimationActions::removeTiming(const Json& record, Kind kind, int index) {
+  const bool cells = animationType(record) == AnimationType::Cells;
+  if (!timingKind(cells, kind)) {
+    return {};
+  }
+
+  const auto* key = track(cells, kind);
+  const auto& entries = field(record, key);
+  if (index < 0 || index >= count(entries)) {
+    return {};
+  }
+
+  Change change{.key = key, .entries = entries};
+  change.entries.erase(static_cast<std::size_t>(index));
+  return change;
+}
+
 std::optional<AnimationActions::Change> AnimationActions::move(const Json& record, const Action& action, int frame) {
   if (frame < 0 || frame > MAX_FRAME || frame == action.frame) {
     return {};
@@ -432,12 +497,32 @@ std::optional<AnimationActions::Change> AnimationActions::move(const Json& recor
   const bool legacy = animationType(record) == AnimationType::Cells;
   const auto* key = track(legacy, action.kind);
   const auto& entries = field(record, key);
-  if (frame >= (legacy ? count(frames) : 999) || !matchesTiming(entries, action, legacy)) {
+  if (!matchesTiming(entries, action, legacy)) {
     return {};
   }
 
-  Change change{.key = key, .entries = entries, .index = action.index};
-  change.entries[action.index]["frame"] = frame;
+  return moveTiming(record, legacy ? Kind::Timing : action.kind, action.index, frame);
+}
+
+std::optional<AnimationActions::Change> AnimationActions::moveTiming(const Json& record, Kind kind, int index, int frame) {
+  if (!canAddTiming(record, kind, frame)) {
+    return {};
+  }
+
+  const auto* key = track(kind == Kind::Timing, kind);
+  const auto& entries = field(record, key);
+  if (index < 0 || index >= count(entries)) {
+    return {};
+  }
+
+  const auto slot = static_cast<std::size_t>(index);
+  const auto current = number(field(entries.at(slot), "frame"), MAX_FRAME);
+  if (current < 0 || current == frame) {
+    return {};
+  }
+
+  Change change{.key = key, .entries = entries, .index = index};
+  change.entries.at(slot).at("frame") = frame;
   return change;
 }
 

@@ -54,14 +54,6 @@ void replaceTrack(Json& record, const std::string& key, const Json& entries) {
   }
 }
 
-int frameNumber(const Json& key) {
-  const auto it = key.find("frame");
-  if (it == key.end() || !it->is_number_integer() || *it < 0 || *it >= MAX_CELL_FRAMES) {
-    return -1;
-  }
-
-  return it->get<int>();
-}
 } // namespace
 
 AnimationTimeline::AnimationTimeline() {
@@ -254,7 +246,7 @@ void AnimationTimeline::setRecord(const Json& record, std::string_view slot) {
     }
     const auto it = record.find(track.key);
     const bool missing = it == record.end();
-    track.add->setEnabled(missing || it->is_array());
+    track.add->setEnabled(AnimationActions::canAddTiming(record, timingKind(lane), 0));
     if (!missing && track.entries == *it) {
       continue;
     }
@@ -951,41 +943,26 @@ bool AnimationTimeline::writeTrack(const std::string& key, const Json& entries) 
   return !write || write(m_record, "/" + key, entries);
 }
 
+AnimationTimeline::Kind AnimationTimeline::timingKind(int lane) const {
+  if (m_cells) {
+    return Kind::Timing;
+  }
+
+  return lane == 0 ? Kind::Sound : Kind::Flash;
+}
+
 bool AnimationTimeline::addKey(int lane) {
-  if (lane < 0 || lane >= m_count || !m_lanes.at(static_cast<std::size_t>(lane)).entries.is_array()) {
+  if (lane < 0 || lane >= m_count) {
+    return false;
+  }
+
+  auto change = AnimationActions::addTiming(m_record, timingKind(lane), m_frame);
+  if (!change) {
     return false;
   }
 
   setPlaying(false);
-  Json key = {{"frame", m_frame}};
-  if (m_cells || lane == 0) {
-    key.emplace("se", Json{{"name", ""}, {"pan", 0}, {"pitch", 100}, {"volume", 90}});
-  }
-
-  if (m_cells) {
-    key.emplace("flashColor", Json{255, 255, 255, 255});
-    key.emplace("flashDuration", 2);
-    key.emplace("flashScope", 0);
-  } else if (lane == 1) {
-    key.emplace("duration", 30);
-    key.emplace("color", Json{255, 255, 255, 255});
-  }
-
-  auto& track = m_lanes.at(static_cast<std::size_t>(lane));
-  auto entries = track.entries;
-  entries.push_back(std::move(key));
-  if (!writeTrack(track.key, entries)) {
-    return false;
-  }
-
-  track.entries = std::move(entries);
-  const auto index = static_cast<int>(track.entries.size()) - 1;
-  replaceTrack(m_record, track.key, track.entries);
-  rebuildRows();
-  updateDetails();
-  trackChanged.emit(track.key, track.entries);
-  selectKey(lane, index);
-  return true;
+  return applyChange(std::move(change));
 }
 
 bool AnimationTimeline::deleteKey() {
@@ -993,20 +970,7 @@ bool AnimationTimeline::deleteKey() {
     return false;
   }
 
-  auto& track = m_lanes.at(static_cast<std::size_t>(m_lane));
-  auto entries = track.entries;
-  entries.erase(static_cast<std::size_t>(m_index));
-  if (!writeTrack(track.key, entries)) {
-    return false;
-  }
-
-  track.entries = std::move(entries);
-  replaceTrack(m_record, track.key, track.entries);
-  rebuildRows();
-  m_drag = Drag::None;
-  selectKey(-1, -1);
-  trackChanged.emit(track.key, track.entries);
-  return true;
+  return applyChange(AnimationActions::removeTiming(m_record, timingKind(m_lane), m_index));
 }
 
 void AnimationTimeline::moveKey() {
@@ -1014,23 +978,7 @@ void AnimationTimeline::moveKey() {
     return;
   }
 
-  auto& track = m_lanes.at(static_cast<std::size_t>(m_lane));
-  const auto& entry = track.entries.at(static_cast<std::size_t>(m_index));
-  if (!entry.contains("frame") || frameNumber(entry) == m_frame) {
-    return;
-  }
-
-  auto entries = track.entries;
-  entries.at(static_cast<std::size_t>(m_index)).at("frame") = m_frame;
-  if (!writeTrack(track.key, entries)) {
-    return;
-  }
-
-  track.entries = std::move(entries);
-  replaceTrack(m_record, track.key, track.entries);
-  rebuildRows();
-  updateDetails();
-  trackChanged.emit(track.key, track.entries);
+  applyChange(AnimationActions::moveTiming(m_record, timingKind(m_lane), m_index, m_frame));
 }
 
 void AnimationTimeline::clearPointer() {
@@ -1075,6 +1023,11 @@ bool AnimationTimeline::applyChange(std::optional<AnimationActions::Change> chan
 
   replaceTrack(m_record, change->key, change->entries);
   rebuildRows();
+  if (lane >= 0 && change->index < 0) {
+    m_drag = Drag::None;
+    selectKey(-1, -1);
+  }
+
   trackChanged.emit(change->key, std::move(change->entries));
   if (m_id == id && m_count > 0) {
     if (lane >= 0 && lane < m_count && change->index >= 0 && change->index < std::ssize(m_lanes.at(static_cast<std::size_t>(lane)).entries)) {

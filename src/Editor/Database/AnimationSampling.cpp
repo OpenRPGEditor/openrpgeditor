@@ -167,7 +167,13 @@ std::optional<AnimationActions::Insertion> AnimationActions::insert(const Json& 
 
   const auto active = sample(record, row, frame);
   if (legacy && (row < 0 || (active && active->key.kind == Kind::Cell))) {
-    const auto& source = record["frames"];
+    const auto& source = record.at("frames");
+    if (source.is_array() && source.empty() && frame == 0) {
+      Insertion first{.record = record, .frame = 0};
+      first.record.at("frames").push_back(Json::array());
+      return first;
+    }
+
     if (!source.is_array() || source.size() >= 10000 || static_cast<std::size_t>(frame) >= source.size() || !source[frame].is_array()) {
       return {};
     }

@@ -1,13 +1,27 @@
-#pragma once
+#ifndef ORE_PLUGIN_EDITOR_HPP
+#define ORE_PLUGIN_EDITOR_HPP
+
 #include "Editor/App/ViewInput.hpp"
+#include "Editor/Scripting/Plugins/PluginProjectStore.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "Editor/Scripting/Plugins/ShaderPreview.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
-#include "glacier/Glacier.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/LayoutEditor.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/dialogs/FileDialog.hpp"
+#include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/views/TableView.hpp"
+#include <cstdint>
 #include <filesystem>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace editor {
@@ -30,7 +44,7 @@ public:
   [[nodiscard]] bool modified() const;
 
   [[nodiscard]] int projectCount() const {
-    return int(m_projects.size());
+    return static_cast<int>(m_projects.size());
   }
 
   [[nodiscard]] const glacier::JsonLayout& form() const {
@@ -58,23 +72,15 @@ public:
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
 private:
-  struct Project {
-    Path file;
-    Path layout;
-    std::string name;
-    std::string version;
-    std::string identifier;
-    std::string author;
-  };
+  using Project = PluginProjectStore::Project;
 
-  enum class Mode {
+  enum class Mode : std::uint8_t {
     Script,
     Design,
     Preview,
     Shaders,
   };
 
-  static bool describe(const Path& file, Project& result);
   bool read(Project project);
   bool fail(std::string message);
   void action(std::string_view id);
@@ -112,3 +118,5 @@ private:
   ViewPointer m_pointer;
 };
 } // namespace editor
+
+#endif

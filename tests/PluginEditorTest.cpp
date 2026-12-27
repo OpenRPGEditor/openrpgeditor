@@ -1,11 +1,20 @@
 #include "Editor/Scripting/Plugins/PluginEditor.hpp"
 #include "glacier/core/LayoutDirection.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/render/RenderTypes.hpp"
 #include "glacier/util/Utilities.hpp"
 #include <chrono>
+#include <filesystem>
+#include <format>
 #include <fstream>
+#include <ios>
+#include <iterator>
+#include <string>
 #include <string_view>
+#include <system_error>
 
 namespace {
 namespace render = glacier::render;
@@ -83,18 +92,35 @@ int main() {
 
   const auto project = temp / "plugins" / "MyPlugin";
   const auto folder = temp / "tools";
+  render::Renderer renderer({.backend = render::BackendType::Null, .initialWidth = 1180, .initialHeight = 740});
+  if (!renderer.isValid()) {
+    return 32;
+  }
+
   editor::PluginEditor editor;
+  const auto draw = [&] {
+    const auto theme = glacier::Theme::glacier();
+    renderer.beginFrame(theme);
+    editor.render(renderer, theme);
+    renderer.endFrame(false);
+  };
   if (!checkLayout(editor)) {
     return 24;
   }
 
-  editor.setGeometry({0, 0, 1180, 740});
+  editor.setGeometry({.width = 1180, .height = 740});
   editor.discover(temp / "plugins", folder);
-  if (!editor.create(project) || editor.projectCount() != 1 || editor.modified() || !editor.run()) {
+  draw();
+  if (!click(editor, "new") || !editor.handleEvent({.type = KeyEscape}) || fs::exists(project, ec) || !click(editor, "new")) {
+    return 33;
+  }
+
+  draw();
+  if (!editor.handleEvent({.type = KeyEnter}) || !fs::is_regular_file(project / "meta.json", ec) || editor.projectCount() != 1 || editor.modified() || !click(editor, "preview")) {
     return 2;
   }
 
-  if (!editor.preview().view().widget("run")) {
+  if (editor.preview().view().widget("run") == nullptr) {
     return 3;
   }
 
@@ -124,7 +150,12 @@ int main() {
   }
 
   editor.script().setText(original + "\n// edited\n");
-  if (!editor.designer().setSource(R"([{"type":"LineEdit","id":"name","text":"Test"}])") || !editor.save() || editor.modified()) {
+  if (!editor.designer().setSource(R"([{"type":"LineEdit","id":"name","text":"Test"}])")) {
+    return 34;
+  }
+
+  draw();
+  if (!click(editor, "save") || editor.modified()) {
     return 6;
   }
 
@@ -140,8 +171,13 @@ int main() {
   fs::create_directories(other / "src", ec);
   std::ofstream(other / "meta.json") << R"({"name":"Other","main-script":"panel","custom":42})";
   std::ofstream(other / "src" / "panel.as") << R"(void buildUi(){ui::label("label","Panel");})";
-  editor.discover(temp / "plugins", folder);
-  if (editor.projectCount() != 2 || !editor.open(other) || !editor.run() || editor.preview().view().value("label") != "Panel") {
+  if (!click(editor, "refresh") || editor.projectCount() != 2 || !click(editor, "open")) {
+    return 35;
+  }
+
+  draw();
+  editor.handleEvent({.type = TextInput, .text = (other / "meta.json").generic_string()});
+  if (!editor.handleEvent({.type = KeyEnter}) || !click(editor, "preview") || editor.preview().view().value("label") != "Panel") {
     return 9;
   }
 
@@ -237,6 +273,20 @@ int main() {
   code->setText(shader);
   if (editor.modified()) {
     return 31;
+  }
+
+  editor.script().setText("unsaved work");
+  const auto another = folder / "another";
+  if (editor.create(another) || fs::exists(another, ec) || editor.script().text() != "unsaved work" || !editor.modified()) {
+    return 36;
+  }
+
+  editor::PluginEditor draft;
+  draft.setGeometry(editor.geometry());
+  draft.discover(temp / "drafts", {});
+  draft.script().setText("// unsaved draft");
+  if (!click(draft, "save") || !draft.handleEvent({.type = KeyEnter}) || draft.modified() || contentsOf(temp / "drafts" / "MyPlugin" / "src" / "main.as") != "// unsaved draft") {
+    return 37;
   }
 
   fs::remove_all(temp, ec);

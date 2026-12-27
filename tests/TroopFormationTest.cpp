@@ -1,5 +1,6 @@
 #include "Database/TroopFormation.hpp"
 #include "Database/EditStamp.hpp"
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <print>
@@ -49,6 +50,69 @@ bool verifyDraft() {
   return check(draft.records() == troop.at("members") && EditStamp::current() == stamp);
 }
 
+bool verifyMemberReferences() {
+  const auto source = Json::parse(R"({
+    "members":[{"enemyId":8},{"enemyId":3},{"enemyId":8}],
+    "pages":[
+      {"conditions":{"enemyIndex":2,"custom":2},"list":[
+        {"code":111,"parameters":[5,2,1,2]},
+        {"code":122,"parameters":[2,2,0,3,4,2,2]},
+        {"code":339,"parameters":[0,2,2,2]},
+        {"code":337,"parameters":[2,2,false]},
+        {"code":337,"parameters":[2,2,true]},
+        {"code":339,"parameters":[1,2,2,2]},
+        {"code":122,"parameters":[2,2,0,3,3,2,2]},
+        {"code":111,"parameters":[4,2,1,2]},
+        {"code":331,"parameters":[-1,2]},
+        {"code":335,"parameters":[0]},
+        {"code":335,"parameters":[8]},
+        {"code":355,"parameters":["$gameTroop.members()[2]"]},
+        {"code":336,"parameters":["2",2]},
+        {"code":122,"parameters":[]},
+        null
+      ]},
+      {"conditions":{"enemyIndex":1},"list":[]},
+      null
+    ]
+  })",
+                                  nullptr, false);
+  auto troop = source;
+  if (!check(!Formation::removeMember(troop, -1) && !Formation::removeMember(troop, 3) && troop == source)) {
+    return false;
+  }
+
+  auto& direct = troop.at("pages").at(1).at("list");
+  for (const int code : {331, 332, 333, 334, 335, 336, 337, 342}) {
+    direct.push_back(Json{{"code", code}, {"parameters", Json::array({2, 2})}, {"extra", 2}});
+  }
+
+  if (!check(Formation::removeMember(troop, 1))) {
+    return false;
+  }
+
+  const auto& pages = troop.at("pages");
+  const auto& commands = pages.front().at("list");
+  if (!check(pages.front().at("conditions").at("enemyIndex") == 1 && pages.front().at("conditions").at("custom") == 2 && pages.at(1).at("conditions").at("enemyIndex") == 2) ||
+      !check(commands.at(0).at("parameters") == Json::array({5, 1, 1, 2})) || !check(commands.at(1).at("parameters") == Json::array({2, 2, 0, 3, 4, 1, 2})) ||
+      !check(commands.at(2).at("parameters") == Json::array({0, 1, 2, 2})) || !check(commands.at(3).at("parameters") == Json::array({1, 2, false}))) {
+    return false;
+  }
+
+  for (std::size_t index = 4; index < commands.size(); ++index) {
+    if (!check(commands.at(index) == source.at("pages").front().at("list").at(index))) {
+      return false;
+    }
+  }
+
+  for (const auto& command : direct) {
+    if (!check(command.at("parameters") == Json::array({1, 2}) && command.at("extra") == 2)) {
+      return false;
+    }
+  }
+
+  return check(pages.back().is_null() && troop.at("members").size() == 2);
+}
+
 bool verifyInvalid() {
   Formation draft;
   const auto troop = Json::parse(R"({"members":[false,{"enemyId":"4","x":18446744073709551615,"hidden":0,"extra":"kept"}]})", nullptr, false);
@@ -63,5 +127,5 @@ bool verifyInvalid() {
 } // namespace
 
 int main() {
-  return verifyDraft() && verifyInvalid() ? EXIT_SUCCESS : EXIT_FAILURE;
+  return verifyDraft() && verifyMemberReferences() && verifyInvalid() ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -13,6 +13,9 @@ class TroopFormation {
 public:
   using Json = nlohmann::ordered_json;
 
+  // Remove a member and update the page references in the same troop draft.
+  [[nodiscard]] static bool removeMember(Json& troop, int index);
+
   void load(const Json& troop);
   [[nodiscard]] Json records() const;
 

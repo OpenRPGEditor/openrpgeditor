@@ -321,6 +321,17 @@ int main(int argc, char* const* argv) {
   require(combo("scope")->currentIndex() == 14 && combo("damage/elementId")->currentIndex() == 0 && combo("stypeId")->currentText() == "Magic");
   combo("damage/type")->setCurrentIndex(0);
   require(!find.operator()<glacier::LineEdit>("damage/formula")->isEnabled() && record()["damage"]["formula"] == "a.atk*2");
+  const auto* const critical = find.operator()<glacier::CheckBox>("damage/critical");
+  require(!critical->isEnabled() && !critical->isChecked());
+  click("damage/critical");
+  require(!record().at("damage").at("critical").get<bool>());
+  combo("damage/type")->setCurrentIndex(1);
+  require(critical->isEnabled());
+  click("damage/critical");
+  require(critical->isChecked() && record().at("damage").at("critical") == true);
+  combo("damage/type")->setCurrentIndex(0);
+  click("damage/critical");
+  require(!critical->isEnabled() && critical->isChecked() && record().at("damage").at("critical") == true);
   combo("damage/type")->setCurrentIndex(1);
   combo("damage/elementId")->setCurrentIndex(3);
   require(record()["damage"]["elementId"] == 2);
@@ -745,6 +756,23 @@ int main(int argc, char* const* argv) {
   require(spin("chanceByDamage")->isEnabled() && spin("chanceByDamage")->value() == 120);
   click("removeByWalking");
   require(spin("stepsToRemove")->isEnabled() && record()["releaseByDamage"] == true && record()["motion"] == 28);
+  for (const auto* field : {"removeAtBattleEnd", "removeByRestriction"}) {
+    const auto before = snapshot();
+    click(field);
+    require(record().at(field) == true && find.operator()<glacier::CheckBox>(field)->isChecked());
+    require(pages.undo() && record() == before);
+    view.refresh();
+    require(!find.operator()<glacier::CheckBox>(field)->isChecked());
+    click(field);
+  }
+
+  require(record().at("removeByWalking") == true && record().at("removeByDamage") == true);
+  click("removeByWalking");
+  click("removeByDamage");
+  require(!spin("stepsToRemove")->isEnabled() && !spin("chanceByDamage")->isEnabled());
+  require(record().at("stepsToRemove") == 20000 && record().at("chanceByDamage") == 120);
+  click("removeByWalking");
+  click("removeByDamage");
   const auto savedState = snapshot();
   open(11);
   const auto* switchLabel = find.operator()<glacier::Label>("switchLabel");
@@ -815,6 +843,7 @@ int main(int argc, char* const* argv) {
   require(pages.reload() && record().at("dropItems") == drops && record().at("actions") == actions);
   open(2);
   require(pages.reload() && record()["message1"] == " %1 casts %2! " && record()["extension"] == 45);
+  require(record().at("damage").at("critical") == true && record().at("damage").at("plugin") == 42);
   const auto mv = root / "other" / "data";
   require(fs::create_directories(mv, ec));
   std::ofstream(mv / "System.json") << "{}";
@@ -892,6 +921,32 @@ int main(int argc, char* const* argv) {
     require(!host.pages().isModified());
   };
 
+  glacier::render::Renderer pickerRenderer({.backend = glacier::render::BackendType::Null, .initialWidth = 960, .initialHeight = 665});
+  for (const int category : {2, 4}) {
+    host.setGroupedObjects(false);
+    openPicker(category, "animationId");
+    const auto original = host.pages().document().at(1);
+    require(host.handleEffects(pickerRenderer, {.type = KeyHome}, {}) && host.handleEffects(pickerRenderer, {.type = KeyEscape}, {}));
+    require(!host.editingEffects() && !host.pages().isModified());
+
+    const auto selectAnimation = [&](std::string_view query, int id, std::string_view expected) {
+      openPicker(category, "animationId");
+      require(host.handleEffects(pickerRenderer, {.type = TextInput, .text = std::string(query)}, {}));
+      require(host.handleEffects(pickerRenderer, {.type = KeyEnter}, {}) && !host.editingEffects());
+      const auto* selector = dynamic_cast<glacier::PushButton*>(host.findChild("animationId"));
+      require(selector && selector->text() == expected);
+      require(host.pages().document().at(1).at("animationId") == id);
+      require(host.pages().undo() && host.pages().document().at(1) == original);
+    };
+
+    selectAnimation("Normal Attack", -1, "Normal Attack");
+    selectAnimation("None", 0, "None");
+    host.setGroupedObjects(true);
+    selectAnimation("Arc", 4, "Arc");
+    require(!host.pages().isModified());
+  }
+
+  host.setGroupedObjects(false);
   filterPicker(2, "iconIndex");
   filterPicker(4, "animationId");
   filterPicker(6, "battlerName");

@@ -1,0 +1,86 @@
+{
+  "padding": 0,
+  "spacing": 10,
+  "children": [
+    {
+      "type": "HBox",
+      "height": 32,
+      "padding": 0,
+      "children": [
+        { "type": "ComboBox", "id": "engine", "width": 224, "toolTip": "Choose the engine version for the filter" },
+        { "type": "PushButton", "id": "open", "text": "Open Shader…", "translatable": true },
+        { "type": "PushButton", "id": "image", "text": "Choose Image…", "translatable": true },
+        { "type": "Spacer", "stretch": 1 },
+        { "type": "PushButton", "id": "reset", "text": "Reset", "translatable": true },
+        { "type": "PushButton", "id": "save", "text": "Save As…", "translatable": true },
+        { "type": "PushButton", "id": "apply", "text": "Apply Filter", "translatable": true, "toolTip": "Compile the current filter and update the result" }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 14,
+      "stretch": 1,
+      "children": [
+        {
+          "stretch": 5,
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "HBox",
+              "height": 26,
+              "padding": 0,
+              "children": [
+                { "type": "Label", "text": "Fragment shader", "translatable": true },
+                { "type": "Spacer", "stretch": 1 },
+                { "type": "Label", "id": "filename" }
+              ]
+            },
+            { "type": "ScriptEditor", "id": "code", "stretch": 1 },
+            {
+              "type": "HBox",
+              "height": 32,
+              "padding": 0,
+              "children": [
+                { "type": "Label", "text": "Uniform", "translatable": true, "buddy": "uniform" },
+                { "type": "ComboBox", "id": "uniform", "stretch": 1 },
+                { "type": "DoubleSpinBox", "id": "value", "width": 148, "min": -65535, "max": 65535, "step": 0.05 }
+              ]
+            }
+          ]
+        },
+        {
+          "stretch": 6,
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "HBox",
+              "height": 26,
+              "padding": 0,
+              "children": [
+                { "type": "Label", "text": "Original", "translatable": true },
+                { "type": "Spacer", "stretch": 1 },
+                { "type": "Label", "id": "dimensions" },
+                { "type": "Spacer", "stretch": 1 },
+                { "type": "Label", "text": "Filtered", "translatable": true }
+              ]
+            },
+            { "type": "ShaderImage", "baseClass": "Widget", "id": "result", "stretch": 1 },
+            {
+              "type": "HBox",
+              "height": 32,
+              "padding": 0,
+              "children": [
+                { "type": "Label", "text": "Compare", "translatable": true, "buddy": "split" },
+                { "type": "Slider", "id": "split", "value": 50, "stretch": 1, "toolTip": "Drag to compare the original and the filtered image" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    { "type": "Label", "id": "status", "height": 26 }
+  ]
+}

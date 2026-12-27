@@ -44,7 +44,7 @@ const ::glacier::LayoutDefinition PLUGIN_MANAGER{
         .padding = 0.0f,
         .children = {
           {
-            .type = "PluginTable",
+            .type = "TableView",
             .id = "plugins",
             .stretch = 4,
           },
@@ -85,6 +85,7 @@ const ::glacier::LayoutDefinition PLUGIN_MANAGER{
                       {
                         .text = "Name",
                         .translatable = true,
+                        .buddy = "name",
                         .width = 78.0f,
                       },
                       {
@@ -95,6 +96,7 @@ const ::glacier::LayoutDefinition PLUGIN_MANAGER{
                       {
                         .text = "Version",
                         .translatable = true,
+                        .buddy = "version",
                       },
                       {
                         .type = "LineEdit",
@@ -110,6 +112,7 @@ const ::glacier::LayoutDefinition PLUGIN_MANAGER{
                       {
                         .text = "Author",
                         .translatable = true,
+                        .buddy = "author",
                         .width = 78.0f,
                       },
                       {
@@ -126,6 +129,7 @@ const ::glacier::LayoutDefinition PLUGIN_MANAGER{
                       {
                         .text = "Email",
                         .translatable = true,
+                        .buddy = "email",
                         .width = 78.0f,
                       },
                       {
@@ -142,6 +146,7 @@ const ::glacier::LayoutDefinition PLUGIN_MANAGER{
                       {
                         .text = "License",
                         .translatable = true,
+                        .buddy = "license",
                         .width = 78.0f,
                       },
                       {
@@ -159,10 +164,11 @@ const ::glacier::LayoutDefinition PLUGIN_MANAGER{
                       {
                         .text = "Description",
                         .translatable = true,
+                        .buddy = "description",
                         .width = 78.0f,
                       },
                       {
-                        .type = "DescriptionEditor",
+                        .type = "TextEdit",
                         .id = "description",
                         .stretch = 1,
                       },
@@ -171,12 +177,12 @@ const ::glacier::LayoutDefinition PLUGIN_MANAGER{
                 },
               },
               {
-                .type = "Sections",
+                .type = "TabWidget",
                 .id = "sections",
                 .height = 32.0f,
               },
               {
-                .type = "PluginTable",
+                .type = "TableView",
                 .id = "details",
                 .stretch = 1,
               },
@@ -188,6 +194,37 @@ const ::glacier::LayoutDefinition PLUGIN_MANAGER{
         .type = "Label",
         .id = "status",
         .height = 24.0f,
+      },
+      {
+        .type = "HBox",
+        .id = "footer",
+        .height = 32.0f,
+        .spacing = 6.0f,
+        .padding = 0.0f,
+        .children = {
+          {
+            .type = "Spring",
+          },
+          {
+            .type = "PushButton",
+            .id = "ok",
+            .text = "OK",
+            .translatable = true,
+          },
+          {
+            .type = "PushButton",
+            .id = "cancel",
+            .text = "Cancel",
+            .translatable = true,
+          },
+          {
+            .type = "PushButton",
+            .id = "apply",
+            .text = "Apply",
+            .translatable = true,
+            .enabled = false,
+          },
+        },
       },
     },
   },

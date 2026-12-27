@@ -173,16 +173,35 @@ int main(int argc, char** argv) {
     require(list.handle(renderer, {.type = TextInput, .text = value}, {}));
   };
 
+  // Tab from the fixed amount through + and OK to Cancel.
+  require(click(48, 46, 2));
+  paint();
+  replaceText(298, "29");
+  for (int step = 0; step < 3; ++step) {
+    require(key(KeyTab));
+  }
+
+  require(key(KeyEnter) && !list.isEditing() && commits == 1);
+  require(entries == Json::array({expected}));
+
+  require(click(48, 46, 2));
+  paint();
+  replaceText(298, "29");
+  require(key(KeyTab) && key(KeyEnter) && list.isEditing());
+  require(key(KeyTab) && key(KeyEnter) && !list.isEditing());
+  expected.at("value2") = 30;
+  require(commits == 2 && entries == Json::array({expected}));
+
   require(click(48, 46, 2));
   paint();
   replaceText(240, "151");
-  require(key(KeyEnter) && list.isEditing() && commits == 1);
+  require(key(KeyEnter) && list.isEditing() && commits == 2);
   replaceText(240, "12.5");
   replaceText(298, "1.5");
-  require(key(KeyEnter) && list.isEditing() && commits == 1);
+  require(key(KeyEnter) && list.isEditing() && commits == 2);
   require(entries == Json::array({expected}));
   replaceText(298, "-9");
-  require(key(KeyEnter) && !list.isEditing() && commits == 2);
+  require(key(KeyEnter) && !list.isEditing() && commits == 3);
   expected.at("value1") = 0.125;
   expected.at("value2") = -9;
   require(entries == Json::array({expected}));
@@ -215,12 +234,37 @@ int main(int argc, char** argv) {
   require(click(48, 46));
   require(key(KeyDelete));
   require(commits == 3 && entries.empty());
+
+  // Enter on Add must append, even with an existing row selected.
+  entries = Json::array({expected});
+  list.setEntries(false, entries);
+  paint();
+  require(click(48, 46));
+  require(!list.handle(renderer, {.type = KeyTab, .shift = true}, {}));
+  require(key(KeyTab) && key(KeyEnter) && list.isEditing());
+  paint();
+  require(key(KeyEnter) && !list.isEditing());
+  require(commits == 4 && entries.size() == 2 && entries.at(0) == expected);
+
+  // Edit the appended row, then remove it using the next button.
+  require(key(KeyTab) && key(KeyEnter) && list.isEditing());
+  paint();
+  replaceText(298, "12");
+  require(key(KeyEnter) && !list.isEditing());
+  require(commits == 5 && entries.at(1).at("value2") == 12);
+  require(key(KeyTab) && key(KeyEnter) && !list.isEditing());
+  require(commits == 6 && entries == Json::array({expected}));
+  require(!key(KeyTab));
+  require(key(KeyDelete) && entries.empty());
+  require(commits == 7);
+
+  commits = 0;
   traits = true;
   list.setEntries(true, entries);
   require(click(48, 46, 2));
   paint();
   require(key(KeyEnter));
-  require(commits == 4 && entries.at(0).at("code") == 11 && entries.at(0).at("value") == 1);
+  require(commits == 1 && entries.at(0).at("code") == 11 && entries.at(0).at("value") == 1);
   require(!entries.at(0).contains("value1"));
 
   {
@@ -245,6 +289,7 @@ int main(int argc, char** argv) {
     require(remaining == Json::array({pair.at(1)}));
   }
 
+  commits = 0;
   for (int i = 1; i < argc; ++i) {
     const std::filesystem::path dir(argv[i]);
     list.setProject(dir);
@@ -267,11 +312,11 @@ int main(int argc, char** argv) {
         require(click(46, 46, 2));
         require(list.isEditing());
         require(key(KeyEnter));
-        require(!list.isEditing() && commits == 4);
+        require(!list.isEditing() && commits == 0);
         for (std::size_t row = 1; row < source.size(); ++row) {
           require(list.selectEntry(static_cast<int>(row)));
           require(key(KeyEnter) && list.isEditing());
-          require(key(KeyEnter) && !list.isEditing() && commits == 4);
+          require(key(KeyEnter) && !list.isEditing() && commits == 0);
         }
       }
     }

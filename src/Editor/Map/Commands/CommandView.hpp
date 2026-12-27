@@ -3,7 +3,9 @@
 #include "Editor/Map/Commands/CommandTheme.hpp"
 #include "glacier/core/Font.hpp"
 #include "glacier/core/Signal.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/widgets/containers/WidgetType.hpp"
 #include "glacier/widgets/views/RowSelection.hpp"
 #include <utility>
@@ -197,27 +199,29 @@ public:
     setCellRuns(row, 1, runs);
   }
 
-  bool handleFold(const glacier::render::InputEvent& e) {
+  bool handleFold(const glacier::render::InputEvent& event) {
     using enum glacier::render::InputEventType;
-    if (e.type == FocusLost || e.type == MouseLeave || e.type == KeyEscape) {
-      m_pointer = {-1, -1};
-      if (m_pressed >= 0) {
-        m_buttons[m_pressed]->setPressed(false);
-      }
-
+    const bool cancelled = event.type == FocusLost || event.type == MouseLeave || event.type == KeyEscape;
+    const bool interrupted = (event.type == MouseMove && event.leftButtonHeld == false) || (event.type == MouseDown && event.button == 1);
+    if (m_pressed >= 0 && (cancelled || interrupted)) {
+      m_buttons.at(m_pressed)->setPressed(false);
       m_pressed = -1;
+    }
+
+    if (cancelled) {
+      m_pointer = {.x = -1, .y = -1};
       return false;
     }
 
-    if (e.type != MouseDown && e.type != MouseUp && e.type != MouseMove) {
+    if (event.type != MouseDown && event.type != MouseUp && event.type != MouseMove) {
       return false;
     }
 
-    const glacier::Vec2 p{e.x, e.y};
-    const int row = rowAt(p);
-    if (e.type == MouseDown && e.button == 1 && row >= 0) {
-      if (const int owner = guideAt(p); owner >= 0 && (!m_buttons[row] || !buttonRect(row).contains(p))) {
-        if (e.clicks == 2) {
+    const glacier::Vec2 point{.x = event.x, .y = event.y};
+    const int row = rowAt(point);
+    if (event.type == MouseDown && event.button == 1 && row >= 0) {
+      if (const int owner = guideAt(point); owner >= 0 && (!m_buttons.at(row) || !buttonRect(row).contains(point))) {
+        if (event.clicks == 2) {
           foldRequested.emit(owner);
         }
 
@@ -225,31 +229,31 @@ public:
       }
     }
 
-    const bool hit = row >= 0 && m_buttons[row] && buttonRect(row).contains(p);
-    if (e.type == MouseMove) {
-      m_pointer = p;
+    const bool hit = row >= 0 && m_buttons.at(row) && buttonRect(row).contains(point);
+    if (event.type == MouseMove) {
+      m_pointer = point;
       if (m_pressed >= 0) {
-        m_buttons[m_pressed]->setPressed(row == m_pressed && hit);
+        m_buttons.at(m_pressed)->setPressed(row == m_pressed && hit);
       }
 
       return false;
     }
 
-    if (e.button != 1) {
+    if (event.button != 1) {
       return false;
     }
 
-    if (e.type == MouseDown && hit) {
+    if (event.type == MouseDown && hit) {
       m_pressed = row;
-      m_buttons[row]->setPressed(true);
+      m_buttons.at(row)->setPressed(true);
       return true;
     }
 
-    if (e.type == MouseUp && m_pressed >= 0) {
+    if (event.type == MouseUp && m_pressed >= 0) {
       const int pressed = std::exchange(m_pressed, -1);
-      m_buttons[pressed]->setPressed(false);
+      m_buttons.at(pressed)->setPressed(false);
       if (hit && row == pressed) {
-        m_buttons[row]->click();
+        m_buttons.at(row)->click();
         foldRequested.emit(row);
       }
 

@@ -112,6 +112,7 @@ add_executable(OpenRPGEditor
     Editor/App/PackageDialog.cpp
     Editor/App/EditorTools.cpp
     Editor/Scripting/Plugins/PluginEditor.cpp
+    Editor/Scripting/Plugins/ShaderPreview.cpp
     Editor/App/Settings/SettingsDialog.cpp
     Editor/App/FirstBoot/FirstBootWizard.cpp
     Editor/Map/EventDialog.cpp

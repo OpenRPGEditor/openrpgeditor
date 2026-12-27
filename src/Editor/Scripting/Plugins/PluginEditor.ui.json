@@ -1,16 +1,50 @@
 {
-  "type": "HBox",
+  "type": "VBox",
   "padding": 0,
+  "spacing": 6,
   "children": [
-    { "type": "PushButton", "text": "New Plugin…", "id": "new", "translatable": true },
-    { "type": "PushButton", "text": "Open…", "id": "open", "translatable": true },
-    { "type": "PushButton", "text": "Refresh", "id": "refresh", "translatable": true },
-    { "type": "Spacer", "stretch": 1 },
-    { "type": "PushButton", "text": "Script", "id": "script", "translatable": true },
-    { "type": "PushButton", "text": "Design UI", "id": "design", "translatable": true },
-    { "type": "PushButton", "text": "Run Preview", "id": "preview", "translatable": true },
-    { "type": "Spacer", "stretch": 1 },
-    { "type": "PushButton", "text": "Revert", "id": "revert", "translatable": true },
-    { "type": "PushButton", "text": "Save", "id": "save", "translatable": true }
+    {
+      "type": "HBox",
+      "id": "toolbar",
+      "height": 34,
+      "padding": 0,
+      "children": [
+        { "type": "PushButton", "text": "New Plugin…", "id": "new", "translatable": true },
+        { "type": "PushButton", "text": "Open…", "id": "open", "translatable": true },
+        { "type": "PushButton", "text": "Refresh", "id": "refresh", "translatable": true },
+        { "type": "Spacer", "stretch": 1 },
+        { "type": "PushButton", "text": "Script", "id": "script", "translatable": true },
+        { "type": "PushButton", "text": "Design UI", "id": "design", "translatable": true },
+        { "type": "PushButton", "text": "Shader Preview", "id": "shaders", "translatable": true },
+        { "type": "PushButton", "text": "Run Preview", "id": "preview", "translatable": true },
+        { "type": "Spacer", "stretch": 1 },
+        { "type": "PushButton", "text": "Revert", "id": "revert", "translatable": true },
+        { "type": "PushButton", "text": "Save", "id": "save", "translatable": true }
+      ]
+    },
+    {
+      "type": "HBox",
+      "id": "workspace",
+      "padding": 0,
+      "spacing": 8,
+      "stretch": 1,
+      "children": [
+        { "type": "TableView", "id": "plugins", "width": 230 },
+        {
+          "type": "VBox",
+          "padding": 0,
+          "spacing": 4,
+          "stretch": 1,
+          "children": [
+            { "type": "Label", "id": "title", "height": 28 },
+            { "type": "ScriptEditor", "id": "source", "stretch": 1 },
+            { "type": "Widget", "id": "tools", "stretch": 1, "visible": false },
+            { "type": "TableView", "id": "diagnostics", "height": 106, "visible": false }
+          ]
+        }
+      ]
+    },
+    { "type": "Widget", "id": "shaderPanel", "stretch": 1, "visible": false },
+    { "type": "Label", "id": "status", "height": 28 }
   ]
 }

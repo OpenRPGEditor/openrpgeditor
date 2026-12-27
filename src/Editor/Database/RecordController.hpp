@@ -1,11 +1,16 @@
 #ifndef ORE_RECORD_CONTROLLER_HPP
 #define ORE_RECORD_CONTROLLER_HPP
 
+#include "Database/Database.hpp"
+#include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/Globals.hpp"
 #include "Database/StateRemoval.hpp"
+#include "Editor/Database/IconSheet.hpp"
 #include "Editor/Database/RecordBindingPriv.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -74,9 +79,42 @@ public:
     return trigger == CommonEventTriggerType::Autorun || trigger == CommonEventTriggerType::Parallel;
   }
 
+  struct Graphics {
+    int iconSize{IconSheet::STANDARD_SIZE};
+    bool sideView{};
+  };
+
+  [[nodiscard]] const Graphics& graphics() const {
+    return m_graphics;
+  }
+
+  void refreshGraphics() {
+    const auto folder = m_selected->pages.file().parent_path();
+    if (const auto* draft = m_selected->pages.editedCatalogue("switches")) {
+      readGraphics(*draft, folder);
+      return;
+    }
+
+    // Reuse the project defaults until a System draft becomes available.
+    if (folder != m_folder) {
+      m_folder = folder;
+      m_defaults = {};
+      if (const auto input = rpgm::databaseInput(rpgm::files::dataFile(folder, rpgm::files::SYSTEM))) {
+        readGraphics(input->value(), folder);
+        m_defaults = m_graphics;
+      }
+    }
+
+    m_graphics = m_defaults;
+  }
+
   void begin(Picker type, int slot = -1) {
+    if (type == Picker::Icon || type == Picker::Battler) {
+      refreshGraphics();
+    }
+
     const auto& object = m_selected->value();
-    m_pending = {.type = type, .binding = RecordBinding(*m_selected), .slot = slot, .original = target(object, type, slot)};
+    m_pending = {.type = type, .binding = RecordBinding(*m_selected), .slot = slot, .original = target(object, type, slot), .graphics = m_graphics};
   }
 
   void cancel() {
@@ -124,7 +162,15 @@ private:
     RecordBinding binding;
     int slot{-1};
     Json original;
+    Graphics graphics;
   };
+
+  void readGraphics(const Json& system, const std::filesystem::path& folder) {
+    const auto* db = ::Database::instance();
+    const bool mz = db != nullptr && db->basePath == folder.parent_path() ? db->isMZ() : system.contains("advanced") || system.contains("battleSystem");
+    const int size = mz ? integer(system, "iconSize") : 0;
+    m_graphics = {.iconSize = size > 0 ? size : IconSheet::STANDARD_SIZE, .sideView = flag(system, "optSideView")};
+  }
 
   // Capture only the picker target so other fields can be edited independently.
   static Json target(const Json& object, Picker type, int slot) {
@@ -156,11 +202,23 @@ private:
     }
 
     const auto request = std::exchange(m_pending, Request{});
-    return request.binding.matches(*m_selected) && target(m_selected->value(), type, request.slot) == request.original;
+    if (!request.binding.matches(*m_selected) || target(m_selected->value(), type, request.slot) != request.original) {
+      return false;
+    }
+
+    if (type == Picker::Icon || type == Picker::Battler) {
+      refreshGraphics();
+      return type == Picker::Icon ? request.graphics.iconSize == m_graphics.iconSize : request.graphics.sideView == m_graphics.sideView;
+    }
+
+    return true;
   }
 
   Selection* m_selected;
   Request m_pending;
+  std::filesystem::path m_folder;
+  Graphics m_defaults;
+  Graphics m_graphics;
 };
 } // namespace editor::record
 

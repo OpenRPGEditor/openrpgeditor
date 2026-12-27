@@ -4,6 +4,7 @@
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/MapPlacement.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
+#include "Editor/Map/MergeEventSlots.hpp"
 #include "glacier/core/Translation.hpp"
 
 #include <algorithm>
@@ -291,7 +292,7 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
   std::set<int> seen;
   std::vector<Input> inputs;
   std::vector<Source> transformed;
-  std::size_t eventCount = 0;
+  MergeEventSlots slots;
   int covered = 0;
   bool settingsDiffer = false;
 
@@ -359,33 +360,46 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
       input.painted.insert(it->get<int>());
     }
 
+    if (!slots.reserve(position, *map)) {
+      return fail(trFormat("Map {} has an invalid or duplicate event slot.", position.mapId));
+    }
+  }
+
+  // Resolve every ID before translating references, including forward links.
+  int highest = 0;
+  int eventCount = 0;
+  for (std::size_t index = 0; index < inputs.size(); ++index) {
+    const auto& position = placements.at(index);
     auto& source = transformed.emplace_back();
     source.mapId = position.mapId;
-    // Assign every event ID before translating any references. Array holes
-    // and the reserved null slot zero never consume an ID.
+    source.x = static_cast<int>(position.x - bounds.left);
+    source.y = static_cast<int>(position.y - bounds.top);
 
-    for (const auto& event : rpgm::mapData::events(*map)) {
+    for (const auto& event : rpgm::mapData::events(*inputs.at(index).map)) {
       if (event.is_null()) {
         continue;
       }
 
-      if (++eventCount > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+      const int original = event.at("id").get<int>();
+      const int destination = slots.assign(position, original);
+      if (destination == 0) {
         return fail(tr("Too many events for one map."));
       }
 
-      source.eventIds.emplace(event.at("id").get<int>(), static_cast<int>(eventCount));
+      source.eventIds.emplace(original, destination);
+      highest = std::max(highest, destination);
+      ++eventCount;
+    }
+  }
+
+  if (highest == eventCount) {
+    for (auto& source : transformed) {
+      source.denseEventCount = eventCount;
     }
   }
 
   const auto width = static_cast<int>(bounds.width);
   const auto height = static_cast<int>(bounds.height);
-
-  for (std::size_t index = 0; index < inputs.size(); ++index) {
-    auto& source = transformed.at(index);
-    source.denseEventCount = static_cast<int>(eventCount);
-    source.x = static_cast<int>(placements.at(index).x - bounds.left);
-    source.y = static_cast<int>(placements.at(index).y - bounds.top);
-  }
 
   std::vector<std::string> notices;
 
@@ -413,9 +427,7 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
   }
 
   Json::array_t tiles(static_cast<std::size_t>(width) * height * LAYERS, 0);
-  Json::array_t events;
-  events.reserve(eventCount + 1);
-  events.emplace_back(nullptr);
+  Json::array_t events(static_cast<std::size_t>(highest) + 1);
 
   for (std::size_t index = 0; index < inputs.size(); ++index) {
     const auto& input = inputs.at(index);
@@ -427,8 +439,10 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
         continue;
       }
 
-      auto& event = events.emplace_back(original);
-      event.at("id") = static_cast<int>(events.size() - 1);
+      const int destination = source.eventIds.at(original.at("id").get<int>());
+      auto& event = events.at(static_cast<std::size_t>(destination));
+      event = original;
+      event.at("id") = destination;
       event.at("x") = original.at("x").get<int>() + source.x;
       event.at("y") = original.at("y").get<int>() + source.y;
       remapEvent(event, {.mapId = source.mapId, .x = source.x, .y = source.y}, destinationMapId, transformed, notices);

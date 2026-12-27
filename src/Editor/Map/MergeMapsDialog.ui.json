@@ -135,6 +135,57 @@
       ]
     },
     {
+      "type": "HBox",
+      "height": 28,
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "Label",
+          "text": "Event",
+          "translatable": true,
+          "buddy": "event"
+        },
+        {
+          "type": "PushButton",
+          "id": "event",
+          "text": "No events",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "Label",
+          "text": "Merged ID",
+          "translatable": true,
+          "buddy": "slot"
+        },
+        {
+          "type": "SpinBox",
+          "id": "slot",
+          "width": 120,
+          "min": 1,
+          "max": 1000000,
+          "value": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "assign",
+          "text": "Assign",
+          "translatable": true,
+          "width": 86,
+          "toolTip": "Reserve this ID for the selected event."
+        },
+        {
+          "type": "PushButton",
+          "id": "auto",
+          "text": "Auto",
+          "translatable": true,
+          "width": 80,
+          "toolTip": "Release this ID and assign the next free slot automatically."
+        }
+      ]
+    },
+    {
       "type": "Label",
       "id": "settings",
       "height": 22

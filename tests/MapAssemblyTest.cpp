@@ -7,6 +7,7 @@
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/MapPlacement.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
+#include "Editor/Map/MergeEventSlots.hpp"
 #include "Editor/Project/Project.hpp"
 
 #include <algorithm>
@@ -273,6 +274,53 @@ void largeDestination() {
   require(command.at("parameters") == Json::array({0, 1000, 1, 0, 2, 0}));
 }
 
+void customSlots() {
+  const auto animation = [](int target) -> Json {
+    return {{"code", std::to_underlying(EventCode::Show_Animation)}, {"indent", 0}, {"parameters", Json::array({target, 7, false})}};
+  };
+
+  auto gate = event(1, 0, 0);
+  gate.at("pages").push_back({{"list", Json::array({animation(3), animation(42), animation(0), animation(-1)})}});
+  auto west = strip({0});
+  auto east = strip({0});
+  west.at("events") = Json::array({nullptr, gate, nullptr, event(3, 0, 0)});
+  east.at("events") = Json::array({nullptr, nullptr, nullptr, event(3, 0, 0)});
+  Fixture fixture{west, east};
+  auto left = place(1, 0, 0);
+  auto right = place(2, 1, 0);
+  left.eventSlots = {{3, 42}};
+  right.eventSlots = {{3, 1}};
+  require(fixture.compose({left, right}));
+  const auto& events = fixture.result.at("events");
+  require(events.size() == 43 && events.at(0).is_null() && events.at(3).is_null() && events.at(41).is_null());
+  require(events.at(1).at("x") == 1 && events.at(2).at("x") == 0 && events.at(42).at("id") == 42);
+  const auto& commands = events.at(2).at("pages").at(0).at("list");
+  require(commands == Json::array({animation(42), animation(43), animation(0), animation(-1)}) && !fixture.warnings.empty());
+
+  left.eventSlots = {{1, 3}, {3, 1}};
+  right.eventSlots.clear();
+  require(fixture.compose({left, right}));
+  require(fixture.sources.front().denseEventCount == 3 && fixture.sources.back().eventIds.at(3) == 2);
+  require(fixture.result.at("events").at(3).at("pages").at(0).at("list").at(0) == animation(1));
+
+  const auto before = fixture.result;
+  const auto invalid = [&](int original, int target) {
+    right.eventSlots = {{original, target}};
+    require(!fixture.compose({left, right}) && !fixture.error.empty());
+    require(fixture.result == before && !fixture.tree.isModified());
+  };
+
+  invalid(3, 1);
+  invalid(3, 0);
+  invalid(3, -1);
+  invalid(3, editor::MergeEventSlots::MAX_MANUAL_SLOT + 1);
+  invalid(0, 2);
+  invalid(2, 2);
+  invalid(4, 2);
+  left.eventSlots = {{1, 3}, {3, 3}};
+  invalid(3, 2);
+}
+
 void boundaries() {
   auto invalidEvent = strip({1});
   invalidEvent.at("events") = Json::array({nullptr, nullptr, event(7, 0, 0)});
@@ -318,6 +366,7 @@ int main() {
   regionDefinitions();
   destinationChecks();
   largeDestination();
+  customSlots();
   boundaries();
   return 0;
 }

@@ -31,7 +31,7 @@ public:
     std::unordered_map<int, int> eventIds;
     // Only reassigned regions appear here. ID zero always stays unassigned.
     std::unordered_map<int, int> regionIds;
-    // compose assigns consecutive event IDs starting at 1. Zero denotes a sparse translation.
+    // Only dense assignments use the fast range check for missing references.
     int denseEventCount{};
   };
 

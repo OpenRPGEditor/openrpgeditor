@@ -27,7 +27,7 @@ struct MapMergeBounds {
     }
   };
 
-  [[nodiscard]] static MapMergeBounds from(MapPlacement position, int columns, int rows) {
+  [[nodiscard]] static MapMergeBounds from(const MapPlacement& position, int columns, int rows) {
     return {.left = position.x, .top = position.y, .width = columns, .height = rows};
   }
 

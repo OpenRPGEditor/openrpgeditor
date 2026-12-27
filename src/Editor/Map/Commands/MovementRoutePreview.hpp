@@ -67,6 +67,7 @@ public:
         resetPlayback();
       }
 
+      m_setting = false;
       m_playing = !m_playing;
       m_time = Clock::now();
       refreshButtons();
@@ -665,6 +666,8 @@ private:
     m_unreachable = false;
     m_setting = false;
     m_playing = false;
+    refreshButtons();
+
     if (const int hit = traceAt(m_pointer, true); hit >= 0) {
       placementRequested.emit(hit, {}, m_pointer);
       return;

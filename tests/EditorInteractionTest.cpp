@@ -5,6 +5,7 @@
 #include "Editor/App/PackageDialog.hpp"
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/Database/ActorEditor.hpp"
+#include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Picker/AudioPicker.hpp"
@@ -772,5 +773,57 @@ int main() {
   CHECK(!actors.editingOverlay() && actors.document().records()[0].imageIndex(graphic) == 7);
   actors.undo(false);
   CHECK(actors.document().records()[0].imageIndex(graphic) == 4);
+
+  click(editActor, face->geometry());
+  CHECK(actors.editingOverlay());
+  renderer.beginFrame(theme);
+  actors.renderOverlay(renderer, theme);
+  renderer.endFrame(false);
+  click(editActor, {.x = center.x + 64, .y = center.y, .width = 64, .height = 64});
+  CHECK(actors.load(dir / "Actors.json", true));
+  editActor({.type = KeyEnter});
+  CHECK(!actors.editingOverlay() && !actors.document().isModified() && actors.document().records().front().imageIndex(graphic) == 4);
+
+  auto* equipment = child<glacier::TableView>(actors, "equips");
+  const auto* traits = child<editor::EffectList>(actors, "traits");
+  CHECK(equipment != nullptr && traits != nullptr);
+  using Catalogue = nlohmann::ordered_json;
+  auto jobs = Catalogue::parse(R"([null,{"name":"Knight","traits":[{"code":51,"dataId":1}]}])");
+  const auto weapons = Catalogue::parse(R"([null,{"name":"Sword","wtypeId":1},{"name":"Bow","wtypeId":2}])");
+  actors.setCatalogueProvider([&](std::string_view key) -> const Catalogue* {
+    if (key == "classes") {
+      return &jobs;
+    }
+
+    return key == "weapons" ? &weapons : nullptr;
+  });
+
+  traits->choices()->setSystemTypes({{"equipTypes", Catalogue::array({"", "Weapon", "Shield"})}});
+  actors.refreshCatalogues();
+  frame(actors);
+  CHECK(equipment->rowCount() == 2);
+  const auto openWeapon = [&] {
+    const auto point = glacier::util::rectCenter(equipment->rowRect(0));
+    editActor({.type = MouseDown, .x = point.x, .y = point.y, .button = 1, .clicks = 2});
+    editActor({.type = MouseUp, .x = point.x, .y = point.y, .button = 1});
+    renderer.beginFrame(theme);
+    actors.render(renderer, theme);
+    actors.renderOverlay(renderer, theme);
+    renderer.endFrame(false);
+    editActor({.type = KeyDown});
+    return actors.editingOverlay();
+  };
+
+  CHECK(openWeapon());
+  jobs.at(1).at("traits").push_back({{"code", 54}, {"dataId", 1}});
+  editActor({.type = KeyEnter});
+  CHECK(!actors.editingOverlay() && !actors.document().isModified());
+  jobs.at(1).at("traits").erase(1);
+  CHECK(openWeapon());
+  editActor({.type = KeyEnter});
+  CHECK(!actors.editingOverlay() && actors.document().records().front().equipment(0) == 1 && equipment->cellText(0, 1) == "Sword");
+  actors.undo(false);
+  CHECK(!actors.document().isModified() && actors.document().records().front().equipment(0) == 0);
+  actors.setCatalogueProvider({});
   return 0;
 }

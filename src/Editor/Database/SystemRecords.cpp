@@ -326,11 +326,19 @@ struct SystemRecords::Impl {
           chooseImages(false);
         });
       } else {
-        get<glacier::LineEdit>("messageText")->textChanged.connect([this](std::string_view text) {
-          if (!updating && !selected.empty() && write(selected.to_string(), std::string(text))) {
-            auto* table = get<glacier::TableView>("messageList");
-            table->setCellText(table->selectedRow(), 1, std::string(text));
+        auto* messages = get<glacier::TableView>("messageList");
+        messages->setFirstColumnWidth(180);
+        get<glacier::LineEdit>("messageText")->textChanged.connect([this, messages](std::string_view text) {
+          if (updating || selected.empty()) {
+            return;
           }
+
+          if (!controller.setMessage(selected, text)) {
+            refresh();
+            return;
+          }
+
+          messages->setCellText(messages->selectedRow(), 1, std::string(text));
         });
       }
     }
@@ -816,6 +824,28 @@ struct SystemRecords::Impl {
     }
   }
 
+  void showMessages() {
+    const Path path("/terms/messages");
+    const auto* messages = find(path);
+    if (messages == nullptr || !messages->is_object()) {
+      return;
+    }
+
+    auto& table = *get<glacier::TableView>("messageList");
+    for (const auto& term : SystemController::MESSAGE_TERMS) {
+      if (const auto item = messages->find(term.key); item != messages->end()) {
+        append(table, path / item.key(), *item, glacier::tr(term.title));
+      }
+    }
+
+    // Keep plugin terms in their original order, including keys with JSON pointer escapes.
+    for (const auto& [key, value] : messages->items()) {
+      if (!std::ranges::contains(SystemController::MESSAGE_TERMS, key, &SystemController::MessageTerm::key)) {
+        append(table, path / key, value, caption(key));
+      }
+    }
+  }
+
   void populate() {
     for (auto& [table, paths] : rows) {
       table->clearRows();
@@ -824,10 +854,7 @@ struct SystemRecords::Impl {
     }
 
     if (category == SystemController::TERMS) {
-      if (const auto* messages = find(Path("/terms/messages")); messages && messages->is_object()) {
-        append(*get<glacier::TableView>("messageList"), Path("/terms/messages"), *messages, {});
-      }
-
+      showMessages();
       return;
     }
 

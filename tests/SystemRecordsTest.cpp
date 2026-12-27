@@ -56,7 +56,7 @@ void exercise(bool mz) {
     "gameTitle":"Sample","currencyUnit":"G","partyMembers":[1,2],"magicSkills":[2],"optDisplayTp":true,"optSideView":false,"optDrawTitle":true,
     "battleback1Name":"Sea","battleback2Name":"Sky","title1Name":"Clouds","title2Name":"Castle","titleBgm":{"name":"Theme","pitch":100},
     "elements":["","Fire","Ice"],"armorTypes":["","Shield"],"skillTypes":["","Magic"],"weaponTypes":["","Sword","Wand","Bow","Axe","Claw"],"equipTypes":["","Weapon"],
-    "terms":{"basic":["Level","Lv"],"params":["Max HP","Max MP"],"commands":["Fight",null],"messages":{"a/b~c":"Value %1"}},
+    "terms":{"basic":["Level","Lv"],"params":["Max HP","Max MP"],"commands":["Fight",null],"messages":{"a/b~c":"Value %1","actorDamage":"%1 took %2 damage!","victory":"%1 won!","bgmVolume":"Music","alwaysDash":"Run","custom":{"line":"Text"},"pluginFlag":false}},
     "attackMotions":[{"type":0,"weaponImageId":0},{"type":1,"weaponImageId":2,"extra":9},{"type":2,"weaponImageId":6},{"type":1,"weaponImageId":88}],
     "windowTone":[-3,15,5,47,91],
     "startMapId":7,"startX":2,"startY":4,
@@ -68,6 +68,7 @@ void exercise(bool mz) {
                               nullptr, false);
   if (mz) {
     document["advanced"] = {{"fontSize", 26}};
+    document.at("terms").at("messages").emplace("touchUI", "Touch");
     document["optAutosave"] = true;
     document["itemCategories"] = {true, true, true, true};
   }
@@ -592,10 +593,48 @@ void exercise(bool mz) {
   click(tabs->tabRect(2));
   require(!find.operator()<glacier::LineEdit>("terms/commands/1")->isEnabled());
   click(tabs->tabRect(3));
+  auto* messages = find.operator()<glacier::TableView>("messageList");
+  const auto* text = find.operator()<glacier::LineEdit>("messageText");
+  require(messages->rowCount() == (mz ? 8 : 7) && messages->cellText(0, 0) == "Always Dash");
+  if (mz) {
+    require(messages->cellText(1, 0) == "Touch UI");
+  }
+
+  const int musicRow = mz ? 2 : 1;
+  require(messages->cellText(musicRow, 0) == "BGM Volume" && messages->cellText(musicRow + 1, 0) == "Victory");
+  require(messages->cellText(musicRow + 2, 0) == "Actor Damage" && messages->cellText(musicRow + 3, 1) == "Value %1");
+  require(messages->cellText(musicRow + 4, 1) == "Text");
+  selectRow(*messages, musicRow + 5);
+  require(!text->isEnabled());
+  controller.refresh();
+  require(!controller.setMessage(Json::json_pointer("/gameTitle"), "Other"));
+  require(!controller.setMessage(Json::json_pointer("/terms/messages/pluginFlag"), "true"));
+  require(!controller.setMessage(Json::json_pointer("/terms/messages/absent"), "Missing"));
+  const auto beforeMessages = pages.document().at("terms").at("messages");
+  require(beforeMessages == document.at("terms").at("messages"));
+
+  editor.filter("actor da", true);
+  require(messages->rowCount() == 1 && text->text() == "%1 took %2 damage!");
   type("messageText", "!");
-  require(pages.document()["terms"]["messages"]["a/b~c"] == "Value %1!");
+  require(messages->cellText(0, 1) == "%1 took %2 damage!!");
+  require(pages.document().at("terms").at("messages").at("actorDamage") == "%1 took %2 damage!!");
+  require(!controller.setMessage(Json::json_pointer("/terms/messages/actorDamage"), "Stale"));
+  require(pages.undo() && pages.document().at("terms").at("messages") == beforeMessages);
+  editor.refresh();
+  require(text->text() == "%1 took %2 damage!");
+  editor.filter("Value %1", true);
+  require(messages->rowCount() == 0 && !text->isEnabled());
+  editor.filter("Value %1", false);
+  require(messages->rowCount() == 1 && text->isEnabled());
+  type("messageText", "!");
+  editor.filter("", false);
+  require(messages->selectedRow() == musicRow + 3 && text->text() == "Value %1!");
+  auto expected = beforeMessages;
+  expected.at("a/b~c") = "Value %1!";
+  require(pages.document().at("terms").at("messages") == expected);
   require(pages.save() && !pages.isModified());
   const auto saved = Json::parse(std::ifstream(file), nullptr, false);
+  require(saved.at("terms").at("messages") == expected);
   require(!saved.contains("tileSize") && !saved.contains("iconSize") && saved.value("faceSize", 0) == (mz ? 96 : 0));
   require(saved.contains("editor") == mz);
   if (mz) {

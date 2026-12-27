@@ -3,17 +3,48 @@
 
 #include "Database/TroopFormation.hpp"
 #include "Database/TroopPages.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordSelection.hpp"
+#include "Editor/Database/TroopLayout.hpp"
 #include <filesystem>
 #include <format>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace editor::record {
 class TroopController {
 public:
+  struct Enemy {
+    int slot{};
+    std::string name;
+    std::string image;
+    int hue{};
+  };
+
+  struct BattleSettings {
+    DatabasePages::Names switches;
+    bool sideView{};
+    int width{TroopLayout::SCREEN_WIDTH};
+    int height{TroopLayout::SCREEN_HEIGHT};
+    std::string back;
+    std::string front;
+  };
+
+  [[nodiscard]] const std::vector<Enemy>& enemies() const {
+    return m_enemies;
+  }
+
+  [[nodiscard]] const BattleSettings& settings() const {
+    return m_settings;
+  }
+
+  [[nodiscard]] const Enemy* enemyAt(int row) const;
+  [[nodiscard]] const Enemy* enemy(int slot) const;
+  [[nodiscard]] int loadCatalog(int row);
+
   explicit TroopController(Selection& selected)
   : m_selected(&selected) {}
 
@@ -186,6 +217,8 @@ private:
   }
 
   Selection* m_selected;
+  std::vector<Enemy> m_enemies;
+  BattleSettings m_settings;
   std::string m_path;
   std::filesystem::path m_file;
   int m_id{};

@@ -1,6 +1,4 @@
 #include "Editor/Database/TroopEditor.hpp"
-#include "Database/DatabaseDocuments.hpp"
-#include "Database/DatabaseFiles.hpp"
 #include "Database/TroopFormation.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordCommands.hpp"
@@ -31,12 +29,6 @@ namespace {
 constexpr std::array CONDITION_FLAGS{"turnEnding", "turnValid", "enemyValid", "actorValid", "switchValid"};
 constexpr std::array CONDITION_VALUES{"turnA", "turnB", "enemyHp", "actorHp"};
 constexpr std::array CONDITION_CHOICES{"enemyIndex", "actorId", "switchId"};
-
-struct Enemy {
-  std::string name;
-  std::string image;
-  int hue{};
-};
 
 std::string conditionsSummary(const record::Json& condition) {
   std::vector<std::string> parts;
@@ -80,9 +72,7 @@ struct TroopEditor::Impl {
   record::Form main, conditions;
   bool updating{}, ready{}, editing{}, sideView{};
   std::filesystem::path project;
-  std::map<int, Enemy> enemies;
-  std::vector<int> ids;
-  std::map<int, std::string> actors, switches;
+  std::map<int, std::string> actors;
   std::array<std::vector<int>, 3> optionsIds;
   std::vector<glacier::Image> sprites;
   std::string backName, frontName;
@@ -282,76 +272,33 @@ struct TroopEditor::Impl {
   }
 
   std::string nameOf(int id) const {
-    auto it = enemies.find(id);
-    return it == enemies.end() ? std::format("#{}", id) : it->second.name;
+    const auto* enemy = controller.enemy(id);
+    return enemy == nullptr ? std::format("#{}", id) : enemy->name;
   }
 
   void loadProject() {
     const auto folder = selected.pages.file().parent_path();
-    const auto* enemyRows = selected.pages.modifiedDocument(rpgm::files::ENEMIES);
-    const auto enemyInput = enemyRows ? nullptr : rpgm::databaseInput(folder / rpgm::files::ENEMIES);
-    if (enemyInput) {
-      enemyRows = &enemyInput->value();
-    }
-
-    enemies.clear();
-    ids.clear();
+    auto* list = main.table("enemies");
+    const int row = controller.loadCatalog(project == folder ? list->selectedRow() : -1);
     actors = actorNames ? actorNames() : selected.pages.constantNames("actors");
-    switches.clear();
-    if (enemyRows && enemyRows->is_array()) {
-      for (const auto& entry : *enemyRows) {
-        int id = record::integer(entry, "id");
-        if (id > 0) {
-          enemies[id] = {record::text(entry, "name"), record::text(entry, "battlerName"), record::integer(entry, "battlerHue")};
-        }
-      }
-    }
-
-    const auto* settings = selected.pages.modifiedDocument(rpgm::files::SYSTEM);
-    const auto system = settings ? nullptr : rpgm::databaseInput(folder / rpgm::files::SYSTEM);
-    if (system) {
-      settings = &system->value();
-    }
-
-    if (settings) {
-      const auto& sys = *settings;
-      const auto& list = record::field(sys, "switches");
-      if (list.is_array()) {
-        for (size_t index = 1; index < list.size(); ++index) {
-          if (list.at(index).is_string()) {
-            switches[static_cast<int>(index)] = list.at(index).get<std::string>();
-          }
-        }
-      }
-
-      sideView = record::flag(sys, "optSideView");
-      screenWidth = glacier::util::clamp(record::integer(record::field(sys, "advanced"), "screenWidth", TroopLayout::SCREEN_WIDTH), 1, 16384);
-      screenHeight = glacier::util::clamp(record::integer(record::field(sys, "advanced"), "screenHeight", TroopLayout::SCREEN_HEIGHT), 1, 16384);
-      if (project != folder) {
-        background(record::text(sys, "battleback1Name"), record::text(sys, "battleback2Name"));
-      }
-    } else if (project != folder) {
-      sideView = false;
-      screenWidth = TroopLayout::SCREEN_WIDTH;
-      screenHeight = TroopLayout::SCREEN_HEIGHT;
-      background("", "");
-    }
-
+    const auto& settings = controller.settings();
+    sideView = settings.sideView;
+    screenWidth = settings.width;
+    screenHeight = settings.height;
     if (project != folder) {
       project = folder;
+      background(settings.back, settings.front);
     }
 
-    auto* list = main.table("enemies");
-    int old = list->selectedRow();
     list->clearRows();
     list->setHeaders({glacier::tr("ID"), glacier::tr("Enemy")});
-    for (const auto& [id, item] : enemies) {
-      ids.push_back(id);
-      list->addRow({std::format("{:04}", id), item.name});
+    for (const auto& enemy : controller.enemies()) {
+      list->addRow({std::format("{:04}", enemy.slot), enemy.name});
     }
 
-    if (!ids.empty()) {
-      list->setSelectedRow(glacier::util::clamp(old, 0, int(ids.size()) - 1));
+    if (row >= 0) {
+      list->setSelectedRow(row);
+      list->scrollToRow(row);
     }
   }
 
@@ -367,14 +314,13 @@ struct TroopEditor::Impl {
     auto* resources = ResourceManager::instance();
     sprites.clear();
     for (int index = 0; index < formation.size(); ++index) {
-      const auto it = enemies.find(formation.member(index).enemyId());
-      if (it == enemies.end() || it->second.image.empty()) {
+      const auto* asset = controller.enemy(formation.member(index).enemyId());
+      if (asset == nullptr || asset->image.empty()) {
         sprites.emplace_back();
         continue;
       }
 
-      const auto& asset = it->second;
-      sprites.push_back(sideView ? resources->loadSVEnemyImage(asset.image, asset.hue) : resources->loadEnemyImage(asset.image, asset.hue));
+      sprites.push_back(sideView ? resources->loadSVEnemyImage(asset->image, asset->hue) : resources->loadEnemyImage(asset->image, asset->hue));
     }
   }
 
@@ -417,7 +363,7 @@ struct TroopEditor::Impl {
       main.layout->widget(id)->setEnabled(has);
     }
 
-    main.button("addMember")->setEnabled(!ids.empty() && formation.size() < TroopLayout::MAX_MEMBERS);
+    main.button("addMember")->setEnabled(!controller.enemies().empty() && formation.size() < TroopLayout::MAX_MEMBERS);
     main.spin("index")->setRange(1, glacier::util::max(1, formation.size()));
     main.spin("index")->setValue(member + 1);
     const auto& current = formation.member(member);
@@ -446,13 +392,13 @@ struct TroopEditor::Impl {
   }
 
   void addMember() {
-    int index = main.table("enemies")->selectedRow();
-    if (index < 0 || !std::cmp_less(index, ids.size()) || formation.size() >= TroopLayout::MAX_MEMBERS) {
+    const auto* enemy = controller.enemyAt(main.table("enemies")->selectedRow());
+    if (enemy == nullptr || formation.size() >= TroopLayout::MAX_MEMBERS) {
       return;
     }
 
     member = formation.size();
-    formation.append(ids.at(static_cast<std::size_t>(index)));
+    formation.append(enemy->slot);
     loadSprites();
     align();
   }
@@ -651,7 +597,7 @@ struct TroopEditor::Impl {
     }
 
     for (int index = 0; index < 3; ++index) {
-      const std::array choices{&names, &actors, &switches};
+      const std::array<const DatabasePages::Names*, 3> choices{&names, &actors, &controller.settings().switches};
       const auto& values = *choices.at(index);
       int current = record::integer(source, CONDITION_CHOICES.at(index), index == 0 ? 0 : 1);
       auto& keys = optionsIds.at(index);

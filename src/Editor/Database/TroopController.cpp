@@ -1,6 +1,7 @@
 #include "Editor/Database/TroopController.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/TroopFormation.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include "Editor/Database/TroopLayout.hpp"
@@ -37,6 +38,35 @@ std::optional<int> TroopController::battleTestSlot() const {
   }
 
   return slot;
+}
+
+bool TroopController::removeMember(int index) const {
+  if (!current() || m_members != field(m_selected->value(), "members")) {
+    return false;
+  }
+
+  using Formation = ProjectFiles::TroopFormation;
+  auto& pages = m_selected->pages;
+  rpgm::DatabaseDocuments::Input input;
+  std::optional<Formation::Skills> skills;
+  const auto lookup = [&] {
+    if (!skills) {
+      const auto* records = pages.editedCatalogue("skills");
+      if (!records) {
+        input = rpgm::databaseInput(rpgm::files::dataFile(pages.file().parent_path(), rpgm::files::SKILLS));
+        if (input) {
+          records = &input->value();
+        }
+      }
+
+      skills = Formation::Skills{.records = records, .mz = m_mz};
+    }
+
+    return *skills;
+  };
+
+  auto troop = m_selected->value();
+  return Formation::removeMember(troop, index, lookup) && pages.set(m_path, std::move(troop));
 }
 
 int TroopController::loadCatalog(int row) {
@@ -76,6 +106,7 @@ int TroopController::loadCatalog(int row) {
     system = &settings->value();
   }
 
+  m_mz = system != nullptr && (system->contains("advanced") || system->contains("battleSystem"));
   if (system != nullptr) {
     const auto& switches = field(*system, "switches");
     if (switches.is_array()) {

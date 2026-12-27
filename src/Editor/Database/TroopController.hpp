@@ -89,14 +89,7 @@ public:
     return true;
   }
 
-  [[nodiscard]] bool removeMember(int index) const {
-    if (!current() || m_members != field(m_selected->value(), "members")) {
-      return false;
-    }
-
-    auto troop = m_selected->value();
-    return ProjectFiles::TroopFormation::removeMember(troop, index) && m_selected->pages.set(m_path, std::move(troop));
-  }
+  [[nodiscard]] bool removeMember(int index) const;
 
   [[nodiscard]] int count() const {
     return pages().count();
@@ -237,6 +230,7 @@ private:
   Selection* m_selected;
   std::vector<Enemy> m_enemies;
   BattleSettings m_settings;
+  bool m_mz{};
   std::weak_ptr<const void> m_document;
   std::string m_path;
   std::filesystem::path m_file;

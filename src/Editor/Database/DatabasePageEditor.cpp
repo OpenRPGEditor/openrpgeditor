@@ -2,6 +2,7 @@
 #include "glacier/core/Resource.hpp"
 #endif
 
+#include "Database/CommandSequence.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Editor/Database/DatabaseCommandController.hpp"
 #include "Editor/Database/DatabaseFieldController.hpp"
@@ -701,20 +702,20 @@ void DatabasePageEditor::editCommand(std::string path, int row) {
   m_command = std::make_unique<EventCommandDialog>();
   m_command->setMZ(m_mz);
   m_command->setPluginEditors(m_pluginEditors);
-  m_command->accepted.connect([this, transaction, encoded] {
+  m_command->setCommitHandler([this, transaction, encoded](const auto& command, rpgm::CommandSequence::Edit edit) {
+    using enum EventCommandDialog::CommitResult;
     if (!m_open || (encoded && m_panel != m_templates)) {
-      return;
+      return Stale;
     }
 
-    std::optional<std::string_view> message;
-    if (m_command->isMessage() || m_command->isScrolling()) {
-      message = m_command->dialogue();
+    if (transaction->apply(command, edit)) {
+      return Applied;
     }
 
-    if (!transaction->apply(m_command->command(), message, m_command->batchEntry(), m_command->wantsElseBranch())) {
-      return;
-    }
+    return transaction->current() ? Retry : Stale;
+  });
 
+  m_command->accepted.connect([this, encoded] {
     if (encoded) {
       m_templates->refresh();
     } else {

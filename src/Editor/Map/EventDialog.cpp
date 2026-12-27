@@ -1,3 +1,4 @@
+#include "Database/CommandSequence.hpp"
 #include "Editor/App/ButtonInput.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/EventDialog.ui.hpp"
@@ -230,8 +231,8 @@ EventDialog::EventDialog()
     });
   }
 
-  m_commandDialog.accepted.connect([this] {
-    commitCommand(m_commandDialog.command());
+  m_commandDialog.setCommitHandler([this](const Json& command, rpgm::CommandSequence::Edit edit) {
+    return commitCommand(command, edit);
   });
 
   m_tabs->setMovable(true);
@@ -686,34 +687,33 @@ void EventDialog::selectCommand(int visualRow, bool extend, bool whole, bool alt
   }
 }
 
-void EventDialog::commitCommand(const Json& command) {
+EventCommandDialog::CommitResult EventDialog::commitCommand(const Json& command, rpgm::CommandSequence::Edit edit) {
+  using enum EventCommandDialog::CommitResult;
   auto* page = currentPage();
-  if (!page) {
-    return;
+  if (page == nullptr) {
+    return Stale;
   }
 
-  auto& list = (*page)["list"];
-  if (list.is_null()) {
-    list = Json::array();
+  const auto found = page->find("list");
+  if (found != page->end() && !found->is_array()) {
+    return Stale;
   }
 
-  if (!list.is_array()) {
-    return;
+  Json empty = Json::array();
+  EventCommandEditor model(found == page->end() ? empty : *found);
+  edit.inserting = m_insert;
+  const int result = model.apply(m_commandRow, command, edit);
+  if (result < 0) {
+    return Retry;
   }
 
-  EventCommandEditor model(list);
-  std::optional<std::string_view> message;
-  if (m_commandDialog.isMessage() || m_commandDialog.isScrolling()) {
-    message = m_commandDialog.dialogue();
+  if (found == page->end()) {
+    page->emplace("list", std::move(empty));
   }
 
-  const int result = model.apply(m_commandRow, command, {.message = message, .inserting = m_insert, .batch = m_commandDialog.batchEntry(), .withElse = m_commandDialog.wantsElseBranch()});
-  if (result >= 0) {
-    refreshCommands(result);
-    record();
-  } else {
-    m_status->setText(glacier::tr("Command cannot be placed here."));
-  }
+  refreshCommands(result);
+  record();
+  return Applied;
 }
 
 void EventDialog::commandAction(std::string_view action) {

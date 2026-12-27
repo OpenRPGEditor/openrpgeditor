@@ -27,6 +27,7 @@
     "icons/editor/layers.svg",
     "icons/editor/map.svg",
     "icons/editor/map-sheet.svg",
+    "icons/editor/new-project.svg",
     "icons/editor/package.svg",
     "icons/commands/1-step-backward.svg",
     "icons/commands/1-step-forward.svg",
@@ -304,6 +305,10 @@
     {
       "path": "../Editor/Debug/GameDebugPanel.ui.json",
       "alias": "layouts/GameDebugPanel.json"
+    },
+    {
+      "path": "../Editor/Project/NewProjectDialog.ui.json",
+      "alias": "layouts/NewProjectDialog.json"
     },
     {
       "path": "../Editor/App/FirstBoot/FirstBootProjects.ui.json",

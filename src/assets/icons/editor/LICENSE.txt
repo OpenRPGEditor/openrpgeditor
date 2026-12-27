@@ -1,4 +1,4 @@
-Map, Events, Layers and map tree icons
+Map, Events, Layers, New Project and map tree icons
 Copyright 2026 GlacierUI contributors and OpenRPGEditor contributors
 https://github.com/OpenRPGEditor/openrpgeditor/tree/glacier-rewrite/src/assets/icons/editor
 

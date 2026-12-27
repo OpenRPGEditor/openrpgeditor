@@ -6,6 +6,7 @@
 #include "Database/SearchResult.hpp"
 #include "Editor/App/EditorCommandLine.hpp"
 #include "Editor/App/EditorTools.hpp"
+#include "Editor/App/EngineRequirements.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/TileFlags.hpp"
 #include "Editor/Map/Checkerboard.hpp"
@@ -61,6 +62,7 @@
 #include "Editor/Project/ErrorCheckingDialog.hpp"
 #include "Editor/Project/Git/GitDialog.hpp"
 #include "Editor/Project/MigrationDialog.hpp"
+#include "Editor/Project/NewProjectDialog.hpp"
 #include "Editor/Project/PackageRecovery.hpp"
 #include "Editor/Project/PluginPreview.hpp"
 #include "Editor/Project/Project.hpp"
@@ -625,6 +627,7 @@ int main(int argc, char** argv) {
   const bool gameDebug = args.has("--game-debug");
   const bool debug = args.has("--debug-windows");
   const bool profile = args.has("--profile");
+  const bool createAtStartup = args.has("--new-project");
   const bool fileDialog = args.has("--file-dialog");
   const bool smoke = args.has("--smoke");
   const int setupPage = commandLine.setupPage;
@@ -708,6 +711,8 @@ int main(int argc, char** argv) {
     }
   }
 
+  editor::initializeDeveloperMode(uiSettings.settings(), args.has("--developer-mode"), args.has("--allow-missing-engines"));
+  bool allowMissing = editor::allowMissingEngines(uiSettings.settings(), args.has("--allow-missing-engines"));
   editor::Project project;
   auto& fonts = glacier::FontManager::current();
   glacier::DiagnosticBag fontDiagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
@@ -724,6 +729,7 @@ int main(int argc, char** argv) {
   // Project::open changes the resource root. Restore it if the map or database fails validation.
   editor::EventDialog eventDialog;
   bool mzProject = false;
+  editor::NewProjectDialog newProject;
   glacier::FileDialog picker;
   auto chooseProject = [&](const std::filesystem::path& directory) {
     glacier::FileDialog::Options options;
@@ -774,9 +780,9 @@ int main(int argc, char** argv) {
   };
 
   editor::EditorExit appExit;
-  if (setupPage || (snapshot.empty() && !profile && !smoke && !fileDialog && editor::FirstBootWizard::required(uiSettings.settings()))) {
+  if (setupPage != 0 || (snapshot.empty() && !profile && !smoke && !fileDialog && editor::FirstBootWizard::required(uiSettings.settings(), allowMissing))) {
     editor::FirstBootWizard wizard(uiSettings);
-    if (!wizard.open(setupPage ? setupPage - 1 : 0)) {
+    if (!wizard.open(setupPage != 0 ? setupPage - 1 : 0, allowMissing)) {
       return 1;
     }
 
@@ -820,6 +826,8 @@ int main(int argc, char** argv) {
     if (wizard.result() != glacier::DialogCode::Accepted) {
       return 0;
     }
+
+    allowMissing = wizard.allowsMissingEngines();
   }
 
   const auto hasProject = [&] {
@@ -1005,10 +1013,13 @@ int main(int argc, char** argv) {
 
   brushes.addAction(&polygon);
   pencil.setChecked(true);
+  glacier::Action createProject(trNoop("New Project..."));
   glacier::Action openProject(trNoop("Open Project..."));
 #ifdef __APPLE__
+  createProject.setShortcut("Cmd+N");
   openProject.setShortcut("Cmd+O");
 #else
+  createProject.setShortcut("Ctrl+N");
   openProject.setShortcut("Ctrl+O");
 #endif
   glacier::Action openMap(trNoop("Map Editor"));
@@ -1026,6 +1037,7 @@ int main(int argc, char** argv) {
   glacier::Action openGit(trNoop("Git Changes and History…"));
   glacier::MenuBar menu;
   auto* file = menu.addMenu(trNoop("&File"));
+  file->addAction(&createProject);
   file->addAction(&openProject);
   file->addAction(&save);
   file->addAction(&load);
@@ -1207,7 +1219,7 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  for (auto* action : {&openProject, &save, &load}) {
+  for (auto* action : {&createProject, &openProject, &save, &load}) {
     fileTools.addAction(action);
   }
 
@@ -1249,6 +1261,7 @@ int main(int argc, char** argv) {
     fa(undo, "arrow-rotate-left", 0x89bdfb);
     fa(redo, "arrow-rotate-right", 0x89bdfb);
     fa(save, "floppy-disk", 0x80d6a8);
+    createProject.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/new-project.svg"));
     fa(openProject, "folder-open", 0xecc26f);
     fa(load, "arrow-rotate-right", 0xbfc7d4);
     fa(grid, "table-cells", 0xbfc7d4);
@@ -1744,9 +1757,10 @@ int main(int argc, char** argv) {
     return databaseEditor.isModified() || canvas.activeLayer().editing() || mapWorkspace.isModified();
   };
 
-  const auto canChangeProject = [&] {
+  const auto canChangeProject = [&](bool creating = false) {
+    const auto title = creating ? tr("New Project") : tr("Open Project");
     if (gitDialog.writing()) {
-      notice.show(glacier::tr("Open Project"), glacier::tr("Git is updating this project."), glacier::tr("Wait for the Git operation to finish."));
+      notice.show(title, glacier::tr("Git is updating this project."), glacier::tr("Wait for the Git operation to finish."));
       return false;
     }
 
@@ -1755,12 +1769,18 @@ int main(int argc, char** argv) {
     }
 
     if (unsaved()) {
-      notice.show(glacier::tr("Open Project"), glacier::tr("The current project has unsaved changes."), glacier::tr("Save or reload your changes before opening another project."));
+      notice.show(title, glacier::tr("The current project has unsaved changes."), glacier::tr("Save or reload your changes before opening another project."));
       return false;
     }
 
     return true;
   };
+
+  createProject.triggered.connect([&](bool) {
+    if (canChangeProject(true) && !newProject.open(uiSettings.settings(), nullptr, allowMissing)) {
+      notice.show(tr("New Project"), tr("Could not open the New Project dialog."), {});
+    }
+  });
 
   openProject.triggered.connect([&](bool) {
     if (canChangeProject()) {
@@ -2185,6 +2205,7 @@ int main(int argc, char** argv) {
   // Menu and action object names retain their source text across catalog
   // changes. Toolbars share the actions and pick up the new labels too.
   const auto retranslate = [&] {
+    createProject.setToolTip(glacier::tr("Create a project") + " (" + std::string(createProject.shortcut()) + ")");
     openProject.setToolTip(glacier::tr("Open a project") + " (" + std::string(openProject.shortcut()) + ")");
     save.setToolTip(glacier::tr("Save the active map or database"));
     load.setToolTip(glacier::tr("Reload the active map or database from disk"));
@@ -2327,7 +2348,7 @@ int main(int argc, char** argv) {
       return result.hasErrors() ? result.lastError() : glacier::tr("Could not load Tilesets.json");
     }
 
-    if (migrate || (interactive && !next.extensionsEnabled && uiSettings.settings().value("projectExtensions") == "1")) {
+    if (migrate || (interactive && !next.extensionsEnabled && editor::startup::autoEnableExtensions(uiSettings.settings(), root))) {
       next.extensionsEnabled = editor::enableProjectExtensions(next.data.parent_path());
       if (!next.extensionsEnabled) {
         notify(Toast::Warning, glacier::tr("Could not enable ORE features. Check permissions for the oreconfig folder."));
@@ -2492,6 +2513,11 @@ int main(int argc, char** argv) {
         return;
       }
 
+      editor::startup::rememberExtensions(uiSettings.settings(), root, true);
+      if (uiSettings.settings().isDirty() && !uiSettings.save()) {
+        notify(Toast::Warning, tr("Could not save the new project preferences."));
+      }
+
       const auto path = project.projectFile.empty() ? root : project.projectFile;
       if (const auto error = loadProject(path); !error.empty()) {
         notify(Toast::Error, error);
@@ -2501,12 +2527,12 @@ int main(int argc, char** argv) {
     });
   });
 
-  picker.accepted.connect([&] {
+  const auto openChosenProject = [&](const std::filesystem::path& path) {
     if (!canChangeProject()) {
       return;
     }
 
-    if (const auto error = loadProject(picker.selectedPath()); !error.empty()) {
+    if (const auto error = loadProject(path); !error.empty()) {
       notice.show(glacier::tr("Open Project"), glacier::tr("Could not open this project."), error);
       return;
     }
@@ -2519,6 +2545,21 @@ int main(int argc, char** argv) {
     show(page);
     notify(Toast::Success, glacier::trFormat("Opened {}", project.displayTitle()));
     openPackage(-1);
+  };
+
+  picker.accepted.connect([&] {
+    openChosenProject(picker.selectedPath());
+  });
+
+  newProject.accepted.connect([&] {
+    if (interactive) {
+      newProject.remember(uiSettings.settings());
+    }
+
+    openChosenProject(newProject.selectedPath());
+    if (interactive && uiSettings.settings().isDirty() && !uiSettings.save()) {
+      notify(Toast::Warning, tr("Could not save the new project preferences."));
+    }
   });
 
   const auto updatePluginActions = [&] {
@@ -2535,7 +2576,7 @@ int main(int argc, char** argv) {
 
   std::string startupError;
   if (chooseAtStartup) {
-    if (interactive && !fileDialog) {
+    if (interactive && !fileDialog && !createAtStartup) {
       source = editor::startup::lastProject(uiSettings.settings());
       if (!source.empty()) {
         startupError = loadProject(source);
@@ -2612,7 +2653,9 @@ int main(int argc, char** argv) {
     databaseEditor.tilesets().selectMode(editor::Mode::Direction);
   }
 
-  if (fileDialog) {
+  if (createAtStartup) {
+    createProject.trigger();
+  } else if (fileDialog) {
     openProject.trigger();
   }
 
@@ -2784,7 +2827,7 @@ int main(int argc, char** argv) {
     }
 #endif
     return mapWorkspace.isOpen() || referenceSearch.isOpen() || errors.isOpen() || gitDialog.isOpen() || regionEditor.isOpen() || routeDialog.isOpen() || eventDialog.isOpen() || package.isOpen() ||
-           preferences.isOpen() || notice.isOpen() || picker.isOpen();
+           preferences.isOpen() || notice.isOpen() || picker.isOpen() || newProject.isOpen();
   };
 
   appExit.inspect = [&] {
@@ -2871,6 +2914,11 @@ int main(int argc, char** argv) {
                                                         fps});
     }
 
+    const bool creating = newProject.isOpen();
+    if (!appExit.active()) {
+      newProject.poll();
+    }
+
     const bool choosing = picker.isOpen();
     picker.poll();
     InputEvent event{};
@@ -2952,6 +3000,11 @@ int main(int argc, char** argv) {
         continue;
       }
 
+      if (creating || newProject.isOpen()) {
+        newProject.handle(renderer, event, viewport);
+        continue;
+      }
+
       if (choosing || picker.isOpen()) {
         picker.handle(event, viewport);
         continue;
@@ -2976,8 +3029,8 @@ int main(int argc, char** argv) {
         continue;
       }
 
-      if (event.type == InputEventType::KeyOpen) {
-        openProject.trigger();
+      if (event.type == InputEventType::KeyNew || event.type == InputEventType::KeyOpen) {
+        (event.type == InputEventType::KeyNew ? createProject : openProject).trigger();
         continue;
       }
 
@@ -3097,6 +3150,8 @@ int main(int argc, char** argv) {
       gitDialog.render(renderer, theme);
     }
 
+    newProject.layout(viewport);
+    newProject.render(renderer, theme);
     notice.render(renderer, theme);
     appExit.render(renderer, theme);
     const auto drawn = Clock::now();

@@ -5,8 +5,11 @@
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <string>
+#include <system_error>
 
 namespace editor::startup {
 inline std::filesystem::path path(std::string_view text) {
@@ -34,6 +37,39 @@ inline bool validMarker(const std::filesystem::path& marker) {
 inline std::filesystem::path lastProject(const glacier::Settings& settings) {
   const auto marker = path(settings.value("lastProject"));
   return validMarker(marker) ? marker : std::filesystem::path{};
+}
+
+// Store a per-project exception outside a stock game. Settings paths use
+// slashes as separators, so encode the canonical folder as one key.
+inline std::string extensionOptOutKey(const std::filesystem::path& root) {
+  std::error_code error;
+  const auto resolved = std::filesystem::canonical(root, error);
+  const auto bytes = (error ? root.lexically_normal() : resolved).generic_u8string();
+  std::string key = "projectExtensionOptOut/path-";
+  for (const auto byte : bytes) {
+    key += std::format("{:02x}", static_cast<unsigned char>(byte));
+  }
+
+  return key;
+}
+
+inline bool autoEnableExtensions(const glacier::Settings& settings, const std::filesystem::path& root) {
+  return settings.value("projectExtensions") == "1" && !settings.getValue<bool>(extensionOptOutKey(root));
+}
+
+inline void rememberExtensions(glacier::Settings& settings, const std::filesystem::path& root, bool enabled) {
+  const auto key = extensionOptOutKey(root);
+  if (enabled) {
+    settings.remove(key);
+    return;
+  }
+
+  // An explicit choice for this project survives changes to the first-boot default.
+  if (!settings.setValue(key, true)) {
+    // Glacier rejects nested writes through a scalar or array. Repair only our invalid group.
+    settings.remove("projectExtensionOptOut");
+    settings.setValue(key, true);
+  }
 }
 
 inline bool remember(glacier::Settings& settings, const std::filesystem::path& marker) {

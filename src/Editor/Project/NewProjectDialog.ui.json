@@ -1,0 +1,107 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 6,
+  "children": [
+    {
+      "type": "VBox",
+      "id": "body",
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "HBox",
+          "height": 30,
+          "padding": 0,
+          "spacing": 10,
+          "children": [
+            { "type": "RadioButton", "id": "mv", "text": "RPG Maker MV", "translatable": true },
+            { "type": "RadioButton", "id": "mz", "text": "RPG Maker MZ", "translatable": true },
+            { "type": "Spring" },
+            { "type": "PushButton", "id": "find", "text": "Choose installation...", "translatable": true }
+          ]
+        },
+        {
+          "type": "HBox",
+          "height": 52,
+          "padding": 0,
+          "spacing": 10,
+          "children": [
+            {
+              "type": "VBox",
+              "padding": 0,
+              "spacing": 2,
+              "stretch": 2,
+              "children": [
+                { "type": "Label", "text": "Name", "buddy": "name", "translatable": true },
+                { "type": "LineEdit", "id": "name", "height": 28, "toolTip": "The new folder will have this name.", "translatable": true }
+              ]
+            },
+            {
+              "type": "VBox",
+              "padding": 0,
+              "spacing": 2,
+              "stretch": 3,
+              "children": [
+                { "type": "Label", "text": "Game Title", "buddy": "title", "translatable": true },
+                { "type": "LineEdit", "id": "title", "height": 28 }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "VBox",
+          "height": 52,
+          "padding": 0,
+          "spacing": 2,
+          "children": [
+            { "type": "Label", "text": "Location", "buddy": "location", "translatable": true },
+            {
+              "type": "HBox",
+              "height": 28,
+              "padding": 0,
+              "spacing": 8,
+              "children": [
+                { "type": "LineEdit", "id": "location", "stretch": 1 },
+                { "type": "PushButton", "id": "choose", "text": "Choose...", "translatable": true }
+              ]
+            }
+          ]
+        },
+        { "type": "CheckBox", "id": "copy", "text": "Copy example project from RPG Maker", "translatable": true, "height": 26 },
+        {
+          "type": "CheckBox",
+          "id": "projectExtensions",
+          "text": "Enable ORE extensions for this project",
+          "toolTip": "Create an oreconfig folder for named regions, event pages, constants, templates, mappings, documentation and translations.",
+          "translatable": true,
+          "height": 26
+        },
+        {
+          "type": "HBox",
+          "id": "initialRow",
+          "height": 30,
+          "padding": 0,
+          "spacing": 8,
+          "children": [
+            { "type": "Label", "text": "Initial Data", "buddy": "initial", "translatable": true },
+            { "type": "ComboBox", "id": "initial", "stretch": 1 }
+          ]
+        }
+      ]
+    },
+    { "type": "MultiLineLabel", "id": "status", "wordWrap": true, "scrollable": true, "stretch": 1 },
+    {
+      "type": "HBox",
+      "id": "footer",
+      "height": 36,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        { "type": "Spring" },
+        { "type": "PushButton", "id": "ok", "text": "OK", "translatable": true },
+        { "type": "PushButton", "id": "cancel", "text": "Cancel", "translatable": true }
+      ]
+    }
+  ]
+}

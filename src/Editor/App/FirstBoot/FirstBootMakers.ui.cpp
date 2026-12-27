@@ -94,6 +94,15 @@ const ::glacier::LayoutDefinition FIRST_BOOT_MAKERS{
         },
       },
       {
+        .type = "CheckBox",
+        .id = "allowMissingEngines",
+        .text = "Allow missing engines (development only)",
+        .translatable = true,
+        .toolTip = "Allow setup and blank projects without an installation. Copying an example still requires its files.",
+        .checked = false,
+        .developerOnly = true,
+      },
+      {
         .type = "Label",
         .id = "error",
       },

@@ -1,6 +1,10 @@
 {
   "prefix": "/assets",
   "files": [
+    {
+      "path": "../../scripts/import/lcf.as",
+      "alias": "scripts/import/lcf.as"
+    },
     "fonts/mplus-1m-regular.ttf",
     "fonts/MPLUSRounded1c-Medium.ttf",
     "icons/fontawesome/LICENSE.txt",

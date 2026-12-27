@@ -261,6 +261,11 @@ private:
 };
 } // namespace
 
+Conversion convertLcf(Json record, std::string_view script, bool is2003) {
+  Session session(is2003 ? "2003" : "2000", "lcf");
+  return session.run(std::move(record), script);
+}
+
 Conversion convert(const std::filesystem::path& path, std::string_view script, std::string_view encoding, bool is2003) {
   auto ext = path.extension().string();
   std::ranges::transform(ext, ext.begin(), [](unsigned char c) {
@@ -273,7 +278,11 @@ Conversion convert(const std::filesystem::path& path, std::string_view script, s
     return source;
   }
 
-  Session session(format.empty() ? (is2003 ? "2003" : "2000") : format, format.empty() ? "lcf" : "rgss");
+  if (format.empty()) {
+    return convertLcf(std::move(source.data), script, is2003);
+  }
+
+  Session session(format, "rgss");
   return session.run(std::move(source.data), script);
 }
 } // namespace ore::script

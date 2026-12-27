@@ -251,6 +251,12 @@ if(ORE_COMPILE_LAYOUTS)
 
 endif()
 
+add_library(ore_lcf_import STATIC
+    Editor/Project/Import/LcfImport.cpp
+    Editor/Project/Import/LcfProject.cpp)
+target_link_libraries(ore_lcf_import PUBLIC ore_project PRIVATE ore_conversion)
+list(APPEND editor_targets ore_lcf_import)
+
 add_library(ore_map_workspace STATIC Editor/Map/MapWorkspace.cpp Editor/Map/TilesetUsage.cpp)
 target_link_libraries(ore_map_workspace PUBLIC ore_dungeon_generator)
 if(ORE_COMPILE_LAYOUTS)

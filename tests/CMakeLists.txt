@@ -174,6 +174,17 @@ add_executable(ore_marshal_test ${CMAKE_CURRENT_LIST_DIR}/MarshalTest.cpp)
 target_link_libraries(ore_marshal_test PRIVATE rubymarshal::rubymarshal)
 add_test(NAME marshal_reader COMMAND ore_marshal_test)
 
+add_executable(ore_lcf_project_test "${CMAKE_CURRENT_LIST_DIR}/LcfProjectTest.cpp")
+target_link_libraries(ore_lcf_project_test PRIVATE ore_lcf_import liblcf::liblcf)
+glacier_add_resources(ore_lcf_project_test assets/editor.grc)
+list(APPEND editor_targets ore_lcf_project_test)
+add_test(NAME lcf_project COMMAND ore_lcf_project_test)
+
+add_executable(ore_lcf_import_test "${CMAKE_CURRENT_LIST_DIR}/LcfImportTest.cpp")
+target_link_libraries(ore_lcf_import_test PRIVATE ore_lcf_import)
+list(APPEND editor_targets ore_lcf_import_test)
+add_test(NAME lcf_import COMMAND ore_lcf_import_test)
+
 add_executable(ore_conversion_test ${CMAKE_CURRENT_LIST_DIR}/ConversionTest.cpp)
 target_link_libraries(ore_conversion_test PRIVATE ore_conversion liblcf::liblcf)
 add_test(NAME import_hooks COMMAND ore_conversion_test "${PROJECT_SOURCE_DIR}/scripts/import/lcf.as")

@@ -11,6 +11,7 @@
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/AnimationEditor.hpp"
 #include "Editor/Database/AnimationTimeline.hpp"
+#include "Editor/Database/AnimationTimelineController.hpp"
 #include "Editor/Database/ClassEditor.hpp"
 #include "Editor/Database/DatabaseSections.hpp"
 #include "Editor/Database/GameConstants.hpp"
@@ -26,7 +27,6 @@
 #include "Editor/Graphics/AnimationPreview.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
-#include "Editor/Project/ResourceManager.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
@@ -53,7 +53,7 @@
 
 namespace editor {
 namespace {
-constexpr int ANIMATIONS_CATEGORY = 9;
+constexpr int ANIMATIONS_CATEGORY = AnimationTimelineController::CATEGORY;
 constexpr int COMMON_EVENTS_CATEGORY = 11;
 
 using Json = nlohmann::ordered_json;
@@ -199,13 +199,10 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
     selectTiming(key, index);
   });
 
-  m_timeline->trackChanged.connect([this](const std::string& key, Json entries) {
-    if (!m_timeline->isVisible() || m_pages.category() != ANIMATIONS_CATEGORY || !m_rows.valid(m_record)) {
-      return;
+  m_timeline->trackChanged.connect([this](const std::string&, const Json&) {
+    if (m_timeline->isVisible() && m_pages.category() == ANIMATIONS_CATEGORY && m_rows.valid(m_record)) {
+      showRecord(m_record);
     }
-
-    const auto path = m_rows.path(m_record) / key;
-    commit(path, std::move(entries));
   });
 
   visibilityChanged.connect([this](bool visible) {
@@ -866,52 +863,32 @@ void DatabasePageEditor::showTimeline(const Json* record) {
   const bool visible = record != nullptr && (!record->contains("frames") || record->at("frames").is_array());
   if (visible) {
     const auto slot = m_rows.path(m_record);
-    m_timeline->setRecordWriter([this, file = m_pages.file(), slot](const Json& snapshot, Json value) {
-      if (!m_open || !m_timeline->isVisible() || m_pages.category() != ANIMATIONS_CATEGORY || m_pages.file() != file || !m_rows.valid(m_record) || m_rows.path(m_record) != slot ||
-          !m_pages.document().contains(slot) || m_pages.document().at(slot) != snapshot) {
-        return false;
-      }
+    using Result = AnimationTimelineController::Result;
+    const auto controller = std::make_shared<AnimationTimelineController>(m_pages, slot);
+    const auto active = [this, controller] {
+      return m_open && m_timeline->isVisible() && m_rows.valid(m_record) && controller->active(m_rows.path(m_record));
+    };
 
-      // Inserting a cell frame can shift several timings. Commit one history entry.
-      if (!m_pages.set(slot.to_string(), std::move(value))) {
+    const auto finish = [this](Result result, bool track) {
+      if (result == Result::Failed) {
         m_status->setText(m_pages.error());
-        return false;
+      } else if (result == Result::Stale || (result == Result::Applied && !track)) {
+        showRecord(m_record);
       }
 
-      showRecord(m_record);
-      return true;
+      return result == Result::Applied;
+    };
+
+    m_timeline->setRecordWriter([controller, active, finish](const Json& snapshot, Json value) {
+      return active() && finish(controller->replace(snapshot, std::move(value)), false);
     });
 
-    m_timeline->setPropertyWriter([this, file = m_pages.file(), slot](const Json& snapshot, const std::string& relative, Json value) {
-      if (!m_open || !m_timeline->isVisible() || m_pages.category() != ANIMATIONS_CATEGORY || m_pages.file() != file || !m_rows.valid(m_record) || m_rows.path(m_record) != slot ||
-          !m_pages.document().contains(slot)) {
-        return false;
-      }
+    m_timeline->setPropertyWriter([controller, active, finish](const Json& snapshot, const std::string& path, Json value) {
+      return active() && finish(controller->edit(snapshot, path, std::move(value)), false);
+    });
 
-      // A stale cell or timing must never edit a different entry at the same
-      // index. General name edits outside the timeline can proceed independently.
-      const auto& current = m_pages.document().at(slot);
-      const Path field(relative);
-      const auto component = relative.substr(1, relative.find('/', 1) - 1);
-      const bool changedFrames = current.contains("frames") != snapshot.contains("frames") ||
-                                 (snapshot.contains("frames") && (!current.at("frames").is_array() || current.at("frames").size() != snapshot.at("frames").size()));
-      if (changedFrames || !current.contains(field) || !snapshot.contains(field) || current.at(component) != snapshot.at(component) || current.contains("id") != snapshot.contains("id") ||
-          (current.contains("id") && current.at("id") != snapshot.at("id"))) {
-        showRecord(m_record);
-        return false;
-      }
-
-      if (relative.ends_with("/se/name") && (!value.is_string() || (!value.get_ref<const std::string&>().empty() && !ResourceManager::validSoundName(value.get_ref<const std::string&>())))) {
-        return false;
-      }
-
-      if (!m_pages.set((slot / field).to_string(), std::move(value))) {
-        m_status->setText(m_pages.error());
-        return false;
-      }
-
-      showRecord(m_record);
-      return true;
+    m_timeline->setTrackWriter([controller, active, finish](const Json& snapshot, const std::string& path, Json value) {
+      return active() && finish(controller->edit(snapshot, path, std::move(value)), true);
     });
 
     m_timeline->setRecord(*record, slot.to_string());
@@ -920,6 +897,7 @@ void DatabasePageEditor::showTimeline(const Json* record) {
   } else {
     m_timeline->setRecordWriter({});
     m_timeline->setPropertyWriter({});
+    m_timeline->setTrackWriter({});
     m_timeline->setPlaying(false);
     m_timeline->setFrame(0);
     m_preview->clear();

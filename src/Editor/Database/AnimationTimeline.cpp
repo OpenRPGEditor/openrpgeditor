@@ -941,6 +941,16 @@ void AnimationTimeline::stepKey(int direction) {
   setFrame(target);
 }
 
+void AnimationTimeline::setTrackWriter(PropertyWriter write) {
+  m_writeTrack = std::move(write);
+}
+
+bool AnimationTimeline::writeTrack(const std::string& key, const Json& entries) const {
+  // A rejected write can reload the panel and replace its callbacks.
+  const auto write = m_writeTrack;
+  return !write || write(m_record, "/" + key, entries);
+}
+
 bool AnimationTimeline::addKey(int lane) {
   if (lane < 0 || lane >= m_count || !m_lanes.at(static_cast<std::size_t>(lane)).entries.is_array()) {
     return false;
@@ -962,7 +972,13 @@ bool AnimationTimeline::addKey(int lane) {
   }
 
   auto& track = m_lanes.at(static_cast<std::size_t>(lane));
-  track.entries.push_back(std::move(key));
+  auto entries = track.entries;
+  entries.push_back(std::move(key));
+  if (!writeTrack(track.key, entries)) {
+    return false;
+  }
+
+  track.entries = std::move(entries);
   const auto index = static_cast<int>(track.entries.size()) - 1;
   replaceTrack(m_record, track.key, track.entries);
   rebuildRows();
@@ -978,7 +994,13 @@ bool AnimationTimeline::deleteKey() {
   }
 
   auto& track = m_lanes.at(static_cast<std::size_t>(m_lane));
-  track.entries.erase(static_cast<size_t>(m_index));
+  auto entries = track.entries;
+  entries.erase(static_cast<std::size_t>(m_index));
+  if (!writeTrack(track.key, entries)) {
+    return false;
+  }
+
+  track.entries = std::move(entries);
   replaceTrack(m_record, track.key, track.entries);
   rebuildRows();
   m_drag = Drag::None;
@@ -993,12 +1015,18 @@ void AnimationTimeline::moveKey() {
   }
 
   auto& track = m_lanes.at(static_cast<std::size_t>(m_lane));
-  auto& entry = track.entries.at(static_cast<std::size_t>(m_index));
+  const auto& entry = track.entries.at(static_cast<std::size_t>(m_index));
   if (!entry.contains("frame") || frameNumber(entry) == m_frame) {
     return;
   }
 
-  entry.at("frame") = m_frame;
+  auto entries = track.entries;
+  entries.at(static_cast<std::size_t>(m_index)).at("frame") = m_frame;
+  if (!writeTrack(track.key, entries)) {
+    return;
+  }
+
+  track.entries = std::move(entries);
   replaceTrack(m_record, track.key, track.entries);
   rebuildRows();
   updateDetails();
@@ -1034,7 +1062,7 @@ void AnimationTimeline::cancelDrag() {
 }
 
 bool AnimationTimeline::applyChange(std::optional<AnimationActions::Change> change) {
-  if (!change) {
+  if (!change || !writeTrack(change->key, change->entries)) {
     return false;
   }
 

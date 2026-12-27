@@ -377,6 +377,33 @@ int editorIntegration() {
     return view.handle({.type = type, .x = point.x, .y = point.y, .button = 1, .clicks = clicks, .leftButtonHeld = type != MouseUp}, point);
   };
 
+  CHECK(send(MouseDown, 0) && send(MouseMove, 5));
+  CHECK(pages.set("/1/soundTimings/0/custom", 77));
+  CHECK(send(MouseUp, 5));
+  const auto& timing = pages.document().at(1).at("soundTimings").front();
+  CHECK(timing.at("custom") == 77 && timing.at("frame") == 0);
+  CHECK(pages.undo() && !pages.currentModified());
+  view.refresh();
+
+  CHECK(send(MouseDown, 0) && send(MouseMove, 4));
+  CHECK(pages.set("/1/name", "Updated"));
+  CHECK(send(MouseUp, 4));
+  CHECK(pages.document().at(1).at("name") == "Updated" && pages.document().at(1).at("soundTimings").front().at("frame") == 4);
+  CHECK(pages.undo() && pages.document().at(1).at("name") == "Updated");
+  CHECK(pages.undo() && !pages.currentModified());
+  view.refresh();
+
+  CHECK(send(MouseDown, 0) && send(MouseUp, 0));
+  CHECK(pages.set("/1/soundTimings/0/frame", 2));
+  CHECK(!timeline->deleteKey() && pages.document().at(1).at("soundTimings").front().at("frame") == 2);
+  CHECK(pages.undo() && !pages.currentModified());
+  view.refresh();
+
+  CHECK(pages.set("/1/flashTimings", Json::array({Json{{"frame", 3}}})));
+  CHECK(!timeline->addKey(1) && pages.document().at(1).at("flashTimings").size() == 1);
+  CHECK(pages.undo() && !pages.currentModified());
+  view.refresh();
+
   CHECK(send(MouseDown, 0));
   CHECK(fields->rowLabel(fields->selectedRow()) == "Frame" && value->text() == "0");
   CHECK(send(MouseMove, 5) && !pages.currentModified());

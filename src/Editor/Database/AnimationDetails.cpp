@@ -610,7 +610,8 @@ bool AnimationDetails::activate(int row, int direction) {
     value = (field->offset != 0) ? std::to_string(number(field->original) + field->offset) : field->original.dump();
   }
 
-  m_input->setText(std::move(value));
+  m_initialText = std::move(value);
+  m_input->setText(m_initialText);
   m_input->selectAll();
   m_input->setVisible(true);
   m_input->setFocused(true);

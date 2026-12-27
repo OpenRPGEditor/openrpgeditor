@@ -100,6 +100,7 @@ public:
   // Validate and persist a lane before changing the timeline or notifying observers.
   void setTrackWriter(PropertyWriter write);
   [[nodiscard]] bool editingProperty() const;
+  [[nodiscard]] bool hasPendingProperty() const;
   bool commitProperty();
   bool handleEvent(const glacier::render::InputEvent& event);
 

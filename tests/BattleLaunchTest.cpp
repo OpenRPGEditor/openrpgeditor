@@ -2,6 +2,8 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Editor/Database/ActorEditor.hpp"
+#include "Editor/Database/AnimationDetails.hpp"
+#include "Editor/Database/AnimationTimeline.hpp"
 #include "Editor/Database/BattleTest.hpp"
 #include "Editor/Database/DatabaseEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
@@ -69,6 +71,52 @@ void require(bool ok, std::source_location line = std::source_location::current(
 Json read(const fs::path& path) {
   std::ifstream file(path);
   return Json::parse(file, nullptr, false);
+}
+
+void checkTimelineSave(editor::DatabaseEditor& editor, editor::DatabasePageEditor& page, glacier::render::Renderer& renderer, const fs::path& db) {
+  using enum glacier::render::InputEventType;
+  const auto file = db.parent_path() / "Animations.json";
+  auto expected = read(file);
+  editor.showCategory(9);
+  auto* const timeline = dynamic_cast<editor::AnimationTimeline*>(page.findChild("animationTimeline"));
+  auto* const panel = dynamic_cast<editor::AnimationDetails*>(page.findChild("frameDetails"));
+  auto* const toggle = dynamic_cast<glacier::PushButton*>(page.findChild("toggleFrameDetails"));
+  require(timeline != nullptr && panel != nullptr && toggle != nullptr);
+  toggle->click();
+  const auto edit = [&](std::string value) {
+    int row = 0;
+    while (row < panel->rowCount() && panel->rowLabel(row) != "Duration") {
+      ++row;
+    }
+
+    require(row < panel->rowCount() && timeline->scrollToProperty(row));
+    const auto point = glacier::util::rectCenter(panel->fieldBounds(row));
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      editor.handle(renderer, {.type = type, .x = point.x, .y = point.y, .button = 1});
+    }
+
+    require(page.editingProperty() && !editor.isModified());
+    editor.handle(renderer, {.type = TextInput, .text = std::move(value)});
+  };
+
+  edit("17");
+  require(editor.save(db));
+  expected.at(1).at("flashTimings").front().at("duration") = 17;
+  require(read(file) == expected && !page.editingProperty() && !editor.isModified());
+
+  edit("0");
+  require(editor.isModified() && !editor.save(db) && !editor.error().empty());
+  require(page.editingProperty() && read(file) == expected);
+  editor.handle(renderer, {.type = KeyEscape});
+  require(!page.editingProperty() && !editor.isModified());
+
+  edit("17");
+  require(!editor.isModified());
+  editor.handle(renderer, {.type = KeyEscape});
+  edit("22");
+  require(editor.isModified());
+  editor.handle(renderer, {.type = KeyEscape});
+  require(!editor.isModified() && read(file) == expected);
 }
 
 void checkCombinedSave(editor::DatabaseEditor& panel, editor::DatabasePageEditor& page, const fs::path& folder) {
@@ -791,6 +839,7 @@ int main() {
   std::ofstream(data / rpgm::files::TILESETS) << R"([null,{"id":1,"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[]},null])";
   std::ofstream(data / "Skills.json") << R"([null,{"id":1,"name":"Heal","effects":[{"code":11,"dataId":0,"value1":1,"value2":0}]},null,{"id":3,"name":"Spark","effects":[]}])";
   std::ofstream(data / "CommonEvents.json") << R"([null,{"id":1,"name":"Opening","list":[{"code":0,"indent":0,"parameters":[]}]}])";
+  std::ofstream(data / "Animations.json") << R"([null,{"id":1,"name":"Spark","flashTimings":[{"frame":0,"duration":3,"color":[1,2,3,4],"custom":123}],"soundTimings":[]}])";
   std::ofstream(data / "Enemies.json") << R"([null,{"id":1,"name":"Bat"}])";
   std::ofstream(data / "Actors.json") << R"([null,{"id":1,"name":"Hero"}])";
   std::ofstream(data / "Test_System.json") << "{}";
@@ -935,6 +984,7 @@ int main() {
 
   filter->setText("");
   group->setChecked(wasChecked);
+  checkTimelineSave(editor, *page, renderer, db);
   editor.showCategory(originalCategory);
 
   ore::script::PluginUi weather;

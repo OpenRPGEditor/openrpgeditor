@@ -14,6 +14,7 @@
 #include "Database/EventCommands/ShowBalloonIcon.hpp"
 #include "Database/EventCommands/TransferPlayer.hpp"
 #include "Database/Globals.hpp"
+#include "Database/ReferenceSearch.hpp"
 #include "Editor/Map/MapPlacement.hpp"
 #include "glacier/core/Translation.hpp"
 
@@ -212,13 +213,12 @@ struct PageLinks {
     }
 
     const ConditionalBranchCommand branch(std::nullopt, *params);
-    const auto& test = branch.variable;
-    if (test.id != variable || test.source != VariableComparisonSource::Constant ||
-        (test.comparison != VariableComparisonType::_set__del_Equal_To && test.comparison != VariableComparisonType::_not__set__del_Not_Equal_to)) {
+    const auto compared = ReferenceSearch::comparedConstant(branch, variable);
+    if (!compared) {
       return false;
     }
 
-    const int constant = params->at(3).get<int>();
+    const int constant = *compared;
     if (constant <= 0) {
       return true;
     }

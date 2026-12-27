@@ -1,9 +1,16 @@
-#pragma once
+#ifndef RPGM_DATABASE_REFERENCESEARCH_HPP
+#define RPGM_DATABASE_REFERENCESEARCH_HPP
+
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
 #include "Database/SearchResult.hpp"
-#include <map>
+#include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
+
+struct ConditionalBranchCommand;
 
 /**
  * Finds where in the project something is used: a switch, variable, actor or other database entry by its ID, or text
@@ -37,6 +44,10 @@ public:
     return m_traits;
   }
 
+  // The previous row must be adjacent in the serialized command list.
+  [[nodiscard]] static bool matchesTarget(IEventCommand& row, const IEventCommand* previous, int id, SearchType type);
+  [[nodiscard]] static std::optional<int> comparedConstant(const ConditionalBranchCommand& branch, int variable);
+
   void findAllReferences(int targetId, SearchType type);
   void findAllReferences(const std::string& text, SearchType type);
   void searchAllCommonByTarget(int targetId, SearchType type);
@@ -46,19 +57,19 @@ public:
   void searchAllEffectsByTarget(int targetId, SearchType type);
   void searchAllTraitsByTarget(int targetId, SearchType type);
 
-  int getCommonSize() const {
-    return m_common.size();
+  [[nodiscard]] int getCommonSize() const {
+    return static_cast<int>(m_common.size());
   }
 
-  int getListSize() const {
-    return m_list.size();
+  [[nodiscard]] int getListSize() const {
+    return static_cast<int>(m_list.size());
   }
 
-  int getEventSize() const {
-    return m_results.size();
+  [[nodiscard]] int getEventSize() const {
+    return static_cast<int>(m_results.size());
   }
 
-  int totalSize() const {
+  [[nodiscard]] int totalSize() const {
     return getCommonSize() + getListSize() + getEventSize() + static_cast<int>(m_effects.size() + m_traits.size());
   }
 
@@ -87,3 +98,5 @@ private:
   std::vector<SearchResult> m_effects;
   std::vector<SearchResult> m_traits;
 };
+
+#endif

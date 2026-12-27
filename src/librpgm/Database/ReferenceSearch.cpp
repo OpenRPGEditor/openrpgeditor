@@ -2,14 +2,26 @@
 
 #include "Database/CommandParser.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/EventCommands/ConditionalBranch.hpp"
+#include "Database/EventCommands/ControlVariables.hpp"
+#include "Database/EventCommands/GetLocationInfo.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
+#include "Database/SearchResult.hpp"
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace {
 void visitLoadedEvents(const ReferenceSearchData* data, const auto& visit) {
   auto* db = Database::instance();
-  if (!db || (data && data->owner.lock().get() != db)) {
+  if (db == nullptr || (data != nullptr && data->owner.lock().get() != db)) {
     return;
   }
-  if (data) {
+
+  if (data != nullptr) {
     for (const auto& [mapId, map] : data->maps) {
       if (map.events) {
         for (const auto& [eventId, event] : *map.events) {
@@ -18,27 +30,35 @@ void visitLoadedEvents(const ReferenceSearchData* data, const auto& visit) {
       }
     }
   }
+
   if (!db->mapInfos) {
     return;
   }
+
   for (const auto& info : db->mapInfos->mapInfos()) {
     // Calling map() on an unloaded entry would enqueue a file read.
-    if (!info || info->id() <= 0 || !info->mapLoaded() || (data && !data->typedMaps.contains(info->id()))) {
+    if (!info || info->id() <= 0 || !info->mapLoaded() || (data != nullptr && !data->typedMaps.contains(info->id()))) {
       continue;
     }
+    const int mapId = info->id();
     for (const auto& event : info->map()->events()) {
       if (event && event->id() > 0) {
-        visit(info->id(), *event);
+        visit(mapId, *event);
       }
     }
   }
 }
 
 void visitMatchingCommands(const auto& commands, const auto& matches, const auto& visit) {
+  const IEventCommand* previous = nullptr;
+  int expected = 0;
   CommandParser::visitRows(commands, [&](const auto& command, int step) {
-    if (matches(*command)) {
+    if (matches(*command, step == expected ? previous : nullptr)) {
       visit(command, step);
     }
+
+    previous = command.get();
+    expected = step + 1;
   });
 }
 
@@ -58,20 +78,27 @@ void findCommands(const ReferenceSearchData* data, std::vector<SearchResult>& re
 void findCommonEvents(ReferenceSearchData* data, std::vector<SearchResult>& results, const auto& matches, const auto& matchesRow, int metadataStep) {
   results.clear();
   auto* db = Database::instance();
-  if (!db || (data && data->owner.lock().get() != db)) {
+  if (db == nullptr || (data != nullptr && data->owner.lock().get() != db)) {
     return;
   }
-  auto* common = data && data->commonEvents ? data->commonEvents.get() : db->commonEvents ? &*db->commonEvents : nullptr;
-  if (!common) {
+  auto* common = data != nullptr ? data->commonEvents.get() : nullptr;
+  if (common == nullptr && db->commonEvents) {
+    common = &*db->commonEvents;
+  }
+
+  if (common == nullptr) {
     return;
   }
+
   for (auto& event : common->events()) {
     if (!event || event->id() <= 0) {
       continue;
     }
+
     if (matches(*event)) {
       results.emplace_back(event->id(), metadataStep);
     }
+
     visitMatchingCommands(event->commands(), matchesRow, [&](const auto& command, int step) {
       results.emplace_back(event->id(), command, step);
     });
@@ -94,7 +121,7 @@ void findProperties(const ReferenceSearchData* data, std::vector<SearchResult>& 
     }
   };
 
-  if (data && data->records.contains(parent)) {
+  if (data != nullptr && data->records.contains(parent)) {
     for (auto& [id, record] : *data->records.at(parent)) {
       inspect(id, record.*snapshot);
     }
@@ -105,6 +132,48 @@ void findProperties(const ReferenceSearchData* data, std::vector<SearchResult>& 
   }
 }
 } // namespace
+
+std::optional<int> ReferenceSearch::comparedConstant(const ConditionalBranchCommand& branch, int variable) {
+  const auto& test = branch.variable;
+  if (variable <= 0 || branch.type != ConditionType::Variable || test.id != variable || test.source != VariableComparisonSource::Constant ||
+      (test.comparison != VariableComparisonType::_set__del_Equal_To && test.comparison != VariableComparisonType::_not__set__del_Not_Equal_to)) {
+    return {};
+  }
+
+  return test.constant; // NOLINT(cppcoreguidelines-pro-type-union-access) The comparison source selects this member.
+}
+
+bool ReferenceSearch::matchesTarget(IEventCommand& row, const IEventCommand* previous, int id, SearchType type) {
+  if (row.hasRowReference(id, type)) {
+    return true;
+  }
+
+  if (id <= 0 || previous == nullptr || (type != SearchType::Map && type != SearchType::Event) || row.code() != EventCode::Conditional_Branch || row.indent().value_or(-1) < 0 ||
+      row.indent() != previous->indent()) {
+    return false;
+  }
+
+  const auto* branch = dynamic_cast<const ConditionalBranchCommand*>(&row);
+  if (branch == nullptr) {
+    return false;
+  }
+
+  if (type == SearchType::Event) {
+    const auto* location = dynamic_cast<const GetLocationInfoCommand*>(previous);
+    return location != nullptr && location->type == TileType::Event_ID && location->source == LocationSource::Direct_designation && location->x >= 0 && location->y >= 0 &&
+           comparedConstant(*branch, location->variable) == id;
+  }
+
+  const auto* control = dynamic_cast<const ControlVariables*>(previous);
+  if (control == nullptr || control->operation != VariableControlOperation::_set__del_Set || control->start != control->end || control->operand != VariableControlOperand::Game_Data ||
+      control->gameData.type != GameDataType::Other) {
+    return false;
+  }
+
+  // Game Data stores the Other selector as an integer operand.
+  const int selector = control->gameData.value; // NOLINT(cppcoreguidelines-pro-type-union-access) Active member set by ControlVariables.
+  return selector == std::to_underlying(OtherDataSource::Map_ID) && comparedConstant(*branch, control->start) == id;
+}
 
 void ReferenceSearch::findAllReferences(int targetId, SearchType type) {
   m_results.clear();
@@ -137,14 +206,14 @@ void ReferenceSearch::findAllReferences(const std::string& text, SearchType type
 }
 
 void ReferenceSearch::searchAllListsByTarget(int id, SearchType type) {
-  findCommands(m_data.get(), m_list, [&](auto& command) {
-    return command.hasRowReference(id, type);
+  findCommands(m_data.get(), m_list, [&](auto& command, const IEventCommand* previous) {
+    return matchesTarget(command, previous, id, type);
   });
   attach(m_list);
 }
 
 void ReferenceSearch::searchAllListsByText(const std::string& text, SearchType type) {
-  findCommands(m_data.get(), m_list, [&](auto& command) {
+  findCommands(m_data.get(), m_list, [&](auto& command, const IEventCommand*) {
     return command.hasRowReference(text, type);
   });
   attach(m_list);
@@ -156,8 +225,8 @@ void ReferenceSearch::searchAllCommonByTarget(int id, SearchType type) {
       [&](auto& object) {
         return object.hasReference(id, type);
       },
-      [&](auto& command) {
-        return command.hasRowReference(id, type);
+      [&](auto& command, const IEventCommand* previous) {
+        return matchesTarget(command, previous, id, type);
       },
       -2);
   attach(m_common);
@@ -169,7 +238,7 @@ void ReferenceSearch::searchAllCommonByText(const std::string& text, SearchType 
       [&](auto& object) {
         return object.hasStringReference(text, type);
       },
-      [&](auto& command) {
+      [&](auto& command, const IEventCommand*) {
         return command.hasRowReference(text, type);
       },
       -1);
@@ -179,7 +248,7 @@ void ReferenceSearch::searchAllCommonByText(const std::string& text, SearchType 
 void ReferenceSearch::searchAllEffectsByTarget(int id, SearchType type) {
   m_effects.clear();
   auto* db = Database::instance();
-  if (!db || (m_data && m_data->owner.lock().get() != db) || (type != SearchType::CommonEvent && type != SearchType::Skill && type != SearchType::State)) {
+  if (db == nullptr || (m_data && m_data->owner.lock().get() != db) || (type != SearchType::CommonEvent && type != SearchType::Skill && type != SearchType::State)) {
     return;
   }
 
@@ -202,7 +271,7 @@ void ReferenceSearch::searchAllEffectsByTarget(int id, SearchType type) {
 void ReferenceSearch::searchAllTraitsByTarget(int id, SearchType type) {
   m_traits.clear();
   auto* db = Database::instance();
-  if (!db || (m_data && m_data->owner.lock().get() != db) || (type != SearchType::Skill && type != SearchType::State)) {
+  if (db == nullptr || (m_data && m_data->owner.lock().get() != db) || (type != SearchType::Skill && type != SearchType::State)) {
     return;
   }
 

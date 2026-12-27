@@ -1,7 +1,9 @@
 #include "Database/ReferenceSearch.hpp"
 #include "Database/CommandParser.hpp"
 #include "Database/CommandRows.hpp"
+#include "Database/CommonEvent.hpp"
 #include "Database/Database.hpp"
+#include "Database/Event.hpp"
 #include "Database/EventCommands/ChangeEquipment.hpp"
 #include "Database/EventCommands/ChangeHP.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
@@ -22,6 +24,7 @@
 #include "Database/EventCommands/ShowPicture.hpp"
 #include "Database/EventCommands/ShowText.hpp"
 #include "Database/EventCommands/TransferPlayer.hpp"
+#include "Database/Globals.hpp"
 #include "Database/SearchResult.hpp"
 #include "Database/Serializable/FileQueue.hpp"
 #include "Database/TrackedVector.hpp"
@@ -265,6 +268,51 @@ void roundtrip() {
   check(result == source, "Serialized child order, IDs, message escapes and indentation");
 }
 
+void comparisons(ReferenceSearch& refs, Event& event, CommonEvent& common) {
+  using Json = nlohmann::ordered_json;
+  auto& list = event.pages().front().list();
+  list.clear();
+  auto& commands = common.commands();
+  commands.clear();
+  const auto location = std::make_shared<GetLocationInfoCommand>(0, Json::array({4, 1, 0, 2, 1}));
+  const auto map = std::make_shared<ControlVariables>(0, Json::array({4, 4, 0, 3, 7, 0, 0}));
+  const auto equal = std::make_shared<ConditionalBranchCommand>(0, Json::array({1, 4, 0, 7, 0}));
+  const auto unequal = std::make_shared<ConditionalBranchCommand>(0, Json::array({1, 4, 0, 7, 5}));
+  list.push_back(location);
+  list.push_back(equal);
+  list.push_back(map);
+  list.push_back(unequal);
+  commands.push_back(map->clone());
+  commands.push_back(equal->clone());
+  refs.findAllReferences(7, SearchType::Map);
+  check(refs.getListSize() == 1 && refs.getCommonSize() == 1 && refs.getCommands().at(0).getStep() == 3 && refs.getCommons().at(0).getStep() == 1, "Map ID comparisons in pages and common events");
+  refs.searchAllListsByTarget(7, SearchType::Event);
+  check(refs.getListSize() == 1 && refs.getCommands().front().getCommand() == equal, "Event ID comparison points at the conditional branch");
+  list.at(0) = nullptr;
+  list.push_back(location);
+  list.push_back(nullptr);
+  list.push_back(equal);
+  list.push_back(location);
+  list.push_back(std::make_shared<ConditionalBranchCommand>(1, Json::array({1, 4, 0, 7, 0})));
+  list.push_back(location);
+  list.push_back(std::make_shared<ConditionalBranchCommand>(0, Json::array({1, 5, 0, 7, 0})));
+  list.push_back(location);
+  list.push_back(std::make_shared<ConditionalBranchCommand>(0, Json::array({1, 4, 1, 7, 0})));
+  list.push_back(location);
+  list.push_back(std::make_shared<ConditionalBranchCommand>(0, Json::array({1, 4, 0, 7, 1})));
+  list.push_back(std::make_shared<GetLocationInfoCommand>(0, Json::array({4, 6, 0, 2, 1})));
+  list.push_back(equal);
+  refs.searchAllListsByTarget(7, SearchType::Event);
+  check(refs.getListSize() == 0, "Do not infer targets across holes, indents, other variables, ranges or region queries");
+  map->end = 5;
+  refs.searchAllListsByTarget(7, SearchType::Map);
+  check(refs.getListSize() == 0, "Do not infer a map from a variable range");
+  map->end = 4;
+  map->operation = VariableControlOperation::_pl__del_Add;
+  refs.searchAllListsByTarget(7, SearchType::Map);
+  check(refs.getListSize() == 0, "Arithmetic does not assign a map ID");
+}
+
 void search(ReferenceSearch& refs) {
   Database db("", "", "");
   refs.findAllReferences(7, SearchType::State);
@@ -380,6 +428,11 @@ void search(ReferenceSearch& refs) {
 
   refs.findAllReferences(7, SearchType::Switch);
   check(refs.getListSize() == 2 && refs.getCommands()[1].getStep() == 7, "Continue counting after attached rows");
+  if (auto& common = commons.at(2); common) {
+    comparisons(refs, event, *common);
+  }
+
+  refs.findAllReferences(7, SearchType::Switch);
 }
 
 void reopenProject() {

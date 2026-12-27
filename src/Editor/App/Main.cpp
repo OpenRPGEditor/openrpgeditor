@@ -25,6 +25,7 @@
 #include "Editor/Map/PreviewStatePanel.hpp"
 #include "Editor/Map/ReferenceSearchDialog.hpp"
 #include "Editor/Map/SmallEventMarker.hpp"
+#include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Map/Tilemap/TilePainter.hpp"
 #include "glacier/core/Action.hpp"
 #include "glacier/core/Keyboard.hpp"
@@ -179,6 +180,7 @@ public:
   std::vector<Cell> shadows;
   std::vector<Cell> tableEdges;
   std::array<int, 4> visibleRange{};
+  editor::MapTileCoverage coverage;
   std::filesystem::path batchedMap;
   editor::RegionOverlay regionOverlay;
   double mapMicros{};
@@ -515,7 +517,7 @@ protected:
     // Cells within a layer never overlap, so they can share a sheet draw.
     // Shadows, table edges, upper layers and events remain ordering barriers.
     const std::array range{firstX, firstY, lastX, lastY};
-    if (range != visibleRange || batchedMap != path) {
+    if (coverage.update(tiles) || range != visibleRange || batchedMap != path) {
       visibleRange = range;
       batchedMap = path;
       for (auto& pass : batches) {
@@ -541,7 +543,7 @@ protected:
 
           for (int layer = 0; layer < 4; ++layer) {
             const int id = layers[layer].cells()[i];
-            const int sheet = editor::MapTiles::sheet(id);
+            const int sheet = coverage.visibleSheet(id);
             if (sheet >= 0 && sheet < int(tiles.images.size())) {
               batches[tiles.isUpper(id)][layer][sheet].push_back({x, y, id});
             }

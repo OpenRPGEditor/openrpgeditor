@@ -2238,7 +2238,7 @@ int main(int argc, char** argv) {
 
   load.triggered.connect([&](bool) {
     if (databaseActive) {
-      if (!databaseEditor.hasActiveDocument()) {
+      if (!databaseEditor.canChangeDocument()) {
         return;
       }
 
@@ -3308,7 +3308,7 @@ int main(int argc, char** argv) {
   std::string undoLabel;
   std::string redoLabel;
   const auto refreshDocumentActions = [&] {
-    load.setEnabled(hasProject() && (!databaseActive || databaseEditor.hasActiveDocument()));
+    load.setEnabled(hasProject() && (!databaseActive || databaseEditor.canChangeDocument()));
     const bool painting = hasProject() && !databaseActive && !canvas.events;
     const auto historyLabel = [&](bool forward) -> std::string_view {
       if (!painting || treeHistory(forward)) {
@@ -3608,7 +3608,12 @@ int main(int argc, char** argv) {
       // Multiple history shortcuts may arrive in one frame.
       refreshDocumentActions();
       if (event.type == InputEventType::KeyUndo || event.type == InputEventType::KeyRedo) {
-        (event.type == InputEventType::KeyUndo ? undo : redo).trigger();
+        if (databaseActive && databaseEditor.editingOverlay()) {
+          databaseEditor.handle(renderer, event);
+        } else {
+          (event.type == InputEventType::KeyUndo ? undo : redo).trigger();
+        }
+
         continue;
       }
 

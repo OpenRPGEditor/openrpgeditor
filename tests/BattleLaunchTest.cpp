@@ -142,7 +142,7 @@ void checkActorCatalogues(editor::DatabaseEditor& panel, editor::DatabasePageEdi
 
   require(actors != nullptr);
   const auto* job = dynamic_cast<glacier::ComboBox*>(actors->findChild("classId"));
-  const auto* equipment = dynamic_cast<glacier::TableView*>(actors->findChild("equips"));
+  auto* const equipment = dynamic_cast<glacier::TableView*>(actors->findChild("equips"));
   require(job != nullptr && equipment != nullptr);
   const auto check = [&](std::string_view label, std::string_view weapon, std::string_view armor) {
     panel.showActors(true);
@@ -160,6 +160,17 @@ void checkActorCatalogues(editor::DatabaseEditor& panel, editor::DatabasePageEdi
   auto hero = actors->document().records().front();
   hero.name = "Draft Hero";
   require(actors->document().update(0, hero));
+  require(panel.canUndo());
+  equipment->setFocused(true);
+  equipment->setSelectedRow(0);
+  panel.handle(renderer, {.type = glacier::render::InputEventType::KeyEnter});
+  require(actors->editingOverlay() && panel.editingOverlay() && !panel.canUndo());
+  panel.undo();
+  require(actors->document().records().front().name == "Draft Hero");
+  require(!panel.showReference(2, 1, 0) && !panel.reload());
+  panel.handle(renderer, {.type = glacier::render::InputEventType::KeyEscape});
+  require(!panel.editingOverlay() && panel.canUndo());
+
   const auto rename = [&](int category, std::string_view label) {
     panel.showCategory(category);
     require(page.pages().category() == category && page.pages().set("/1/name", std::string(label)));
@@ -899,15 +910,27 @@ int main() {
   }
 
   require(page != nullptr);
+  require(page->pages().set("/1/name", "Draft opening"));
+  page->refresh();
+  require(editor.canUndo());
   auto* commands = dynamic_cast<glacier::TableView*>(page->findChild("list"));
   require(commands != nullptr);
   commands->setFocused(true);
   commands->setSelectedRow(0);
   page->handle({.type = KeyEnter}, {});
   require(page->editingEffects());
+  editor.handle(renderer, {.type = KeyUndo});
+  editor.handle(renderer, {.type = KeyRedo});
+  require(page->editingEffects() && !editor.canChangeDocument());
+  editor.undo();
+  require(page->pages().document().at(1).at("name") == "Draft opening");
+  require(editor.editingOverlay() && !editor.canUndo() && !editor.canRedo());
+  require(!editor.reload() && page->editingEffects());
   require(!editor.showReference(2, 1, 0) && editor.currentCategory() == editor::DatabasePages::COMMON_EVENTS_CATEGORY && page->editingEffects());
   editor.handle(renderer, {.type = KeyEscape});
-  require(!page->editingEffects() && !editor.isModified());
+  require(!page->editingEffects() && !editor.editingOverlay() && editor.canUndo());
+  editor.undo();
+  require(!editor.isModified() && editor.canRedo());
   require(editor.showReference(2, 1, 0) && editor.name().contains("Heal"));
 
   filter->setText("");
@@ -974,11 +997,13 @@ int main() {
     editor.handle(renderer, {.type = KeyEnter});
     require(!editor.editingOverlay() && editor.isModified());
     editor.undo();
-    require(!editor.isModified());
+    require(!editor.isModified() && editor.canRedo());
     click(*maximum);
-    require(editor.editingOverlay());
+    require(editor.editingOverlay() && !editor.canRedo());
+    editor.undo(true);
+    require(!editor.isModified() && !editor.reload() && editor.editingOverlay());
     editor.handle(renderer, {.type = KeyEscape});
-    require(!editor.editingOverlay() && !editor.isModified());
+    require(!editor.editingOverlay() && !editor.isModified() && editor.canRedo());
   }
 
   const auto* resize = dynamic_cast<glacier::PushButton*>(editor.findChild("tilesetMaximum"));

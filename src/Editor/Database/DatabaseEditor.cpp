@@ -454,8 +454,24 @@ void DatabaseEditor::activateCategory(int category) {
   m_tiles->activate(category == TILESETS_CATEGORY);
 }
 
+bool DatabaseEditor::editingOverlay() const {
+  if (m_limitPicker.isOpen() || m_systemImages.isOpen() || (m_tiles != nullptr && m_tiles->editingOverlay())) {
+    return true;
+  }
+
+  if (showingActors()) {
+    return m_actors != nullptr && m_actors->editingOverlay();
+  }
+
+  if (showingItems()) {
+    return m_items != nullptr && m_items->editingOverlay();
+  }
+
+  return showingPage() && m_databasePage != nullptr && m_databasePage->editingEffects();
+}
+
 bool DatabaseEditor::showReference(int category, int id, int entry) {
-  if (!categoryAvailable(category) || id <= 0 || editingOverlay() || (showingPage() && m_databasePage != nullptr && m_databasePage->editingEffects())) {
+  if (!categoryAvailable(category) || id <= 0 || editingOverlay()) {
     return false;
   }
 
@@ -654,7 +670,7 @@ void DatabaseEditor::openMaximum() {
 }
 
 void DatabaseEditor::undo(bool redo) {
-  if (!hasActiveDocument() || editingOverlay()) {
+  if (!canChangeDocument()) {
     return;
   }
 
@@ -1068,17 +1084,8 @@ void DatabaseEditor::bindDatabase(const std::filesystem::path& file, const nlohm
 }
 
 bool DatabaseEditor::reload() {
-  if (!hasActiveDocument()) {
+  if (!canChangeDocument()) {
     return false;
-  }
-
-  m_tiles->closePicker();
-  if (m_limitPicker.isOpen()) {
-    m_limitPicker.reject();
-  }
-
-  if (m_systemImages.isOpen()) {
-    m_systemImages.reject();
   }
 
   m_error.clear();

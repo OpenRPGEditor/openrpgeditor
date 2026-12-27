@@ -53,6 +53,7 @@ public:
     m_watch = m_pages->watchSystem();
     m_title.reset();
     m_vehicle.reset();
+    m_editingTone = false;
   }
 
   [[nodiscard]] const Json& document() const {
@@ -174,6 +175,53 @@ public:
     return std::nullopt;
   }
 
+  using Tone = std::array<int, 3>;
+
+  [[nodiscard]] std::optional<Tone> windowTone() const {
+    const auto* value = find(Path("/windowTone"));
+    Tone tone{};
+    if (category() != SYSTEM || value == nullptr || !value->is_array() || value->size() < tone.size()) {
+      return std::nullopt;
+    }
+
+    for (std::size_t index = 0; index < tone.size(); ++index) {
+      const auto& channel = value->at(index);
+      if (!channel.is_number_integer() || channel < -255 || channel > 255) {
+        return std::nullopt;
+      }
+
+      tone.at(index) = channel.get<int>();
+    }
+
+    return tone;
+  }
+
+  [[nodiscard]] std::optional<Tone> requestTone() {
+    m_vehicle.reset();
+    m_title.reset();
+    auto tone = current() ? windowTone() : std::nullopt;
+    m_editingTone = tone.has_value();
+    return tone;
+  }
+
+  [[nodiscard]] bool acceptTone(const Tone& tone) {
+    if (!std::exchange(m_editingTone, false) || !current()) {
+      return false;
+    }
+
+    auto next = document().at("windowTone");
+    for (std::size_t index = 0; index < tone.size(); ++index) {
+      const int channel = tone.at(index);
+      if (channel < -255 || channel > 255) {
+        return false;
+      }
+
+      next.at(index) = channel;
+    }
+
+    return set("/windowTone", std::move(next));
+  }
+
   [[nodiscard]] std::optional<VehicleImage> vehicleImage(std::size_t slot) const {
     if (category() != SYSTEM || slot >= VEHICLES.size()) {
       return std::nullopt;
@@ -195,6 +243,7 @@ public:
 
   [[nodiscard]] std::optional<VehicleImage> requestVehicle(std::size_t slot) {
     m_vehicle.reset();
+    m_editingTone = false;
     m_title.reset();
     if (!current()) {
       return std::nullopt;
@@ -233,6 +282,7 @@ public:
   [[nodiscard]] std::optional<Images> requestImages(bool title) {
     m_title.reset();
     m_vehicle.reset();
+    m_editingTone = false;
     if (!current() || m_category != SYSTEM || !hasImages(title)) {
       return std::nullopt;
     }
@@ -271,6 +321,7 @@ private:
   int m_category{-1};
   std::optional<bool> m_title;
   std::optional<std::size_t> m_vehicle;
+  bool m_editingTone{};
 };
 } // namespace editor
 

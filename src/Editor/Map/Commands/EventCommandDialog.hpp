@@ -39,6 +39,12 @@ public:
 
   using CommitHandler = std::function<CommitResult(const rpgm::CommandSequence::Json&, rpgm::CommandSequence::Edit)>;
 
+  void setChangeCommandVisible(bool visible) {
+    if (m_change != nullptr) {
+      m_change->setVisible(visible);
+    }
+  }
+
   void setCommitHandler(CommitHandler handler) {
     m_commit = std::move(handler);
   }

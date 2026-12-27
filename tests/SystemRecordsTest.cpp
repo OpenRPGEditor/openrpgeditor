@@ -13,6 +13,7 @@
 #include <png.h>
 #include <vector>
 
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -51,6 +52,7 @@ void exercise(bool mz) {
     "battleback1Name":"Sea","battleback2Name":"Sky","title1Name":"Clouds","title2Name":"Castle","titleBgm":{"name":"Theme","pitch":100},
     "elements":["","Fire","Ice"],"armorTypes":["","Shield"],"skillTypes":["","Magic"],"weaponTypes":["","Sword"],"equipTypes":["","Weapon"],
     "terms":{"basic":["Level","Lv"],"params":["Max HP","Max MP"],"commands":["Fight",null],"messages":{"a/b~c":"Value %1"}},
+    "windowTone":[-3,15,5,47,91],
     "boat":{"characterName":"Vehicle","characterIndex":0,"startMapId":7,"bgm":{"name":"Theme"},"extra":42},
     "ship":{"characterName":"Vehicle","characterIndex":5},
     "airship":{"characterName":"!$Solo","characterIndex":3},
@@ -126,6 +128,26 @@ void exercise(bool mz) {
   require(boat->geometry().height > 0 && boat->geometry().bottom() <= tone->geometry().y);
   require(boat->source().x == 1.F / 12 && ship->source().y == .5F && airship->source().width == 1.F / 3);
 
+  const auto* color = find.operator()<editor::CheckerboardButton>("windowColor");
+  require(color->isEnabled() && !color->image().isNull() && color->geometry().bottom() <= tone->geometry().y);
+  const auto original = color->image();
+  editor.refresh();
+  require(color->image() == original);
+  int requests = 0;
+  editor.toneRequested.connect([&requests](std::array<int, 3> rgb) {
+    require(rgb == std::array{-3, 15, 5});
+    ++requests;
+  });
+
+  click(color->geometry());
+  require(requests == 1 && !pages.isModified());
+  require(editor.setWindowTone({255, -255, 12}));
+  auto recolored = document;
+  recolored.at("windowTone") = {255, -255, 12, 47, 91};
+  require(pages.document() == recolored && color->image() != original);
+  require(pages.undo() && pages.document() == document && !pages.isModified());
+  editor.refresh();
+
   for (const auto* button : {boat, ship, airship}) {
     click(button->geometry());
     auto* picker = editor.activeImage();
@@ -147,6 +169,16 @@ void exercise(bool mz) {
   editor.refresh();
 
   editor::SystemController controller(pages);
+  controller.refresh();
+  require(controller.requestTone().has_value() && !controller.acceptTone({-256, 0, 1}));
+  require(!controller.acceptTone({0, 0, 0}));
+  require(controller.requestTone().has_value() && pages.set("/windowTone/0", 5));
+  require(!controller.acceptTone({0, 0, 0}) && pages.document().at("windowTone").at(0) == 5);
+  require(pages.undo() && pages.set("/windowTone", Json::array({2, 3})));
+  editor.refresh();
+  require(!color->isEnabled() && color->image().isNull());
+  require(pages.undo() && pages.document() == document);
+  editor.refresh();
   controller.refresh();
   require(controller.requestVehicle(1).has_value() && !controller.acceptVehicle("../escape", 2));
   require(!controller.acceptVehicle("Vehicle", 2));

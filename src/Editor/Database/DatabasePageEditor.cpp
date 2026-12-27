@@ -4,12 +4,14 @@
 
 #include "Database/CommandSequence.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/EventCode.hpp"
 #include "Editor/Database/DatabaseCommandController.hpp"
 #include "Editor/Database/DatabaseFieldController.hpp"
 #include "Editor/Database/DatabaseFieldTree.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/RecordCommands.hpp"
 #include "Editor/Map/Commands/CommandMenu.hpp"
+#include <array>
 #include <set>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -511,6 +513,29 @@ void DatabasePageEditor::choosePanel() {
     if (system) {
       if (!m_system) {
         m_system = emplaceChild<SystemRecords>(m_pages);
+        m_system->toneRequested.connect([this](std::array<int, 3> tone) {
+          m_command = std::make_unique<EventCommandDialog>();
+          m_command->setMZ(m_mz);
+          m_command->setChangeCommandVisible(false);
+          m_command->setCommitHandler([this](const Json& command, rpgm::CommandSequence::Edit) {
+            using enum EventCommandDialog::CommitResult;
+            const Path path("/parameters/0");
+            if (!m_open || m_panel != m_system || !command.contains(path)) {
+              return Stale;
+            }
+
+            const auto& rgb = command.at(path);
+            if (!rgb.is_array() || rgb.size() != 3 || !std::ranges::all_of(rgb, [](const Json& channel) {
+                  return channel.is_number_integer() && channel >= -255 && channel <= 255;
+                })) {
+              return Retry;
+            }
+
+            return m_system->setWindowTone(rgb.get<std::array<int, 3>>()) ? Applied : Stale;
+          });
+          m_command->open({{"code", static_cast<int>(EventCode::Change_Window_Color)}, {"indent", 0}, {"parameters", Json::array({tone})}});
+        });
+
         m_system->imagePairRequested.connect([this](std::string a, std::string b, std::string first, std::string second) {
           imagePairRequested.emit(a, b, first, second);
         });

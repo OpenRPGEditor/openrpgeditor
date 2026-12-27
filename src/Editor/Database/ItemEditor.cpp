@@ -12,7 +12,9 @@
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Math.hpp"
+#include "glacier/widgets/buttons/AbstractButton.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
@@ -446,8 +448,8 @@ struct ItemEditor::Impl {
   }
 
   void closePicker() {
-    if (preview != nullptr && preview->isPressed()) {
-      general.form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
+    if (const auto* active = glacier::FocusChain(*form).current(); active != nullptr && active->isPressed()) {
+      form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
     }
 
     if (icons.isOpen()) {
@@ -745,8 +747,12 @@ bool ItemEditor::handle(glacier::render::Renderer& renderer, const glacier::rend
 
   // Keep the press with the form until release, even if the pointer
   // moves onto the record list or another section.
-  if (m->preview->isPressed()) {
-    return m->general.form->handleEvent(event);
+  glacier::FocusChain focus(*m->form);
+  const auto controls = focus.tabStops();
+  if (std::ranges::any_of(controls, [](const auto* control) {
+        return control->isPressed() && control->isFocused();
+      })) {
+    return m->form->handleEvent(event);
   }
 
   if (m->controller.slot() >= 0 && m->effects->handle(renderer, event, cursor)) {
@@ -765,15 +771,17 @@ bool ItemEditor::handle(glacier::render::Renderer& renderer, const glacier::rend
     m->list->handleMouseMove(cursor);
   }
 
-  if (event.type == MouseDown && event.button == 1 && m->list->handleClick(cursor)) {
-    return true;
+  if (event.type == MouseDown && event.button == 1 && m->list->geometry().contains(cursor)) {
+    // Finish the old row's spin edit before selection repopulates its controls.
+    focus.handleEvent(renderer, event);
+    return m->list->handleClick(cursor, event.clicks);
   }
 
   if (m->controller.slot() < 0) {
     return false;
   }
 
-  for (auto* widget : glacier::FocusChain(*this).tabStops()) {
+  for (auto* widget : controls) {
     if (event.type == MouseWheel) {
       if (auto* spin = dynamic_cast<glacier::SpinBox*>(widget); spin && spin->handleWheel(event.y, cursor)) {
         return true;
@@ -789,21 +797,13 @@ bool ItemEditor::handle(glacier::render::Renderer& renderer, const glacier::rend
 
     if (event.type == MouseDown && event.button == 1 && widget->geometry().contains(cursor)) {
       if (auto* combo = dynamic_cast<glacier::ComboBox*>(widget)) {
+        focus.handleEvent(renderer, event);
         combo->showPopup(renderer);
         return true;
       }
 
-      if (auto* spin = dynamic_cast<glacier::SpinBox*>(widget)) {
-        return spin->handleClick(cursor);
-      }
-
-      if (widget == m->preview) {
-        return m->general.form->handleEvent(event);
-      }
-
-      if (auto* button = dynamic_cast<glacier::AbstractButton*>(widget)) {
-        button->click();
-        return true;
+      if (dynamic_cast<glacier::SpinBox*>(widget) != nullptr || dynamic_cast<glacier::AbstractButton*>(widget) != nullptr) {
+        return m->form->handleEvent(event);
       }
     }
 

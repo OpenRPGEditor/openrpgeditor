@@ -4,11 +4,18 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Editor/Database/EffectList.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <cstddef>
 #include <filesystem>
 #include <format>
@@ -228,6 +235,114 @@ int checkSharedItems(const fs::path& temp) {
   return 0;
 }
 
+bool checkItemInput(editor::ItemEditor& panel, glacier::render::Renderer& renderer) {
+  using enum glacier::render::InputEventType;
+  const auto* list = dynamic_cast<glacier::TableView*>(panel.findChild("items"));
+  const auto* price = dynamic_cast<glacier::SpinBox*>(panel.findChild("price"));
+  const auto* consumable = dynamic_cast<glacier::CheckBox*>(panel.findChild("consumable"));
+  const auto* critical = dynamic_cast<glacier::CheckBox*>(panel.findChild("critical"));
+  auto* type = dynamic_cast<glacier::ComboBox*>(panel.findChild("type"));
+  if (list == nullptr || price == nullptr || consumable == nullptr || critical == nullptr || type == nullptr) {
+    return false;
+  }
+
+  const auto original = panel.items();
+  glacier::FocusChain focus(panel);
+  const auto send = [&](const glacier::render::InputEvent& event) {
+    if (!panel.handle(renderer, event, {.x = event.x, .y = event.y})) {
+      focus.handleEvent(renderer, event);
+    }
+  };
+
+  const auto click = [&](glacier::Rect rect) {
+    const auto point = glacier::util::rectCenter(rect);
+    for (const auto action : {MouseMove, MouseDown, MouseUp}) {
+      send({.type = action, .x = point.x, .y = point.y, .button = 1, .clicks = 1, .leftButtonHeld = action == MouseDown});
+    }
+  };
+
+  click(price->geometry());
+  send({.type = KeySelectAll, .control = true});
+  send({.type = TextInput, .text = "412"});
+  click(list->rowRect(1));
+  auto expected = original;
+  expected.at(1).at("price") = 412;
+  if (!list->isFocused() || price->isFocused() || panel.selectedId() != 3 || panel.items() != expected) {
+    return false;
+  }
+
+  send({.type = KeyUp});
+  if (panel.selectedId() != 1 || price->value() != 412) {
+    return false;
+  }
+
+  click(price->plusButtonRect());
+  if (price->value() != 413) {
+    return false;
+  }
+
+  click(price->minusButtonRect());
+  if (price->value() != 412) {
+    return false;
+  }
+
+  panel.undo();
+  panel.undo();
+  panel.undo();
+  if (panel.items() != original || panel.isModified()) {
+    return false;
+  }
+
+  type->setCurrentIndex(1);
+  if (!critical->isEnabled()) {
+    return false;
+  }
+
+  for (const auto* box : {consumable, critical}) {
+    const auto before = panel.items();
+    const auto center = glacier::util::rectCenter(box->geometry());
+    const float outside = box->geometry().bottom() + 5;
+    send({.type = MouseDown, .x = center.x, .y = center.y, .button = 1, .leftButtonHeld = true});
+    if (!box->isPressed() || panel.items() != before) {
+      return false;
+    }
+
+    send({.type = MouseMove, .x = center.x, .y = outside, .leftButtonHeld = true});
+    send({.type = MouseUp, .x = center.x, .y = outside, .button = 1, .leftButtonHeld = false});
+    if (box->isPressed() || panel.items() != before) {
+      return false;
+    }
+
+    const bool checked = box->isChecked();
+    click(box->geometry());
+    auto changed = before;
+    if (box == critical) {
+      changed.at(1).at("damage").at("critical") = !checked;
+    } else {
+      changed.at(1).emplace("consumable", !checked);
+    }
+
+    if (!box->isFocused() || panel.items() != changed) {
+      return false;
+    }
+
+    panel.undo();
+    if (panel.items() != before) {
+      return false;
+    }
+
+    send({.type = KeySpace});
+    if (panel.items() != changed) {
+      return false;
+    }
+
+    panel.undo();
+  }
+
+  panel.undo();
+  return panel.items() == original && !panel.isModified();
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -287,6 +402,11 @@ int main(int argc, char** argv) {
   panel.setGeometry({0, 0, 1040, 680});
   if (!panel.load(file) || panel.selectedId() != 1 || panel.isModified()) {
     return 4;
+  }
+
+  glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null});
+  if (!checkItemInput(panel, renderer)) {
+    return 101;
   }
 
   auto* name = dynamic_cast<glacier::LineEdit*>(panel.findChild("name"));
@@ -442,7 +562,6 @@ int main(int argc, char** argv) {
     return 12;
   }
 
-  glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null});
   const auto area = effects->geometry();
   const glacier::Vec2 add{area.x + area.width / 6, area.bottom() - 12};
   using enum glacier::render::InputEventType;

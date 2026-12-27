@@ -194,6 +194,37 @@ int main(int argc, char** argv) {
   }
 
   if (argc == 1) {
+    if (!click("previous") || table->selectedRow() != 3 || right->text() != "四" || !click("next") || table->selectedRow() != 1 || left->text() != "Second") {
+      return 53;
+    }
+
+    if (!click("right") || !panel.handle({.type = TextInput, .text = "二"}, area) || !click("next") || table->selectedRow() != 3 || !click("previous") || table->selectedRow() != 3) {
+      return 54;
+    }
+
+    if (!click("right") || !pages.undo()) {
+      return 55;
+    }
+
+    panel.refresh();
+    if (!click("missing") || table->rowCount() != 2 || !click("previous") || left->text() != "Second" || !click("missing") || table->rowCount() != 4) {
+      return 58;
+    }
+
+    panel.filter("SECOND", false);
+    auto* search = dynamic_cast<glacier::LineEdit*>(item("search"));
+    if (search == nullptr || table->rowCount() != 1 || left->text() != "Second" || !right->text().empty()) {
+      return 56;
+    }
+
+    search->setText("THIRD");
+    if (table->rowCount() != 0 || left->isEnabled() || !click("next") || table->selectedRow() != -1) {
+      return 57;
+    }
+
+    search->setText({});
+    panel.filter("first", true);
+    panel.filter("", true);
     if (!click("left") || !panel.handle({.type = KeyTab}, area) || !right->isFocused() || left->text() != "First" || pages.file().parent_path().filename() != "ja") {
       return 41;
     }

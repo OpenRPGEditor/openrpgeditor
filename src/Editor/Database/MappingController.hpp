@@ -6,10 +6,16 @@
 #include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/ImportMappings.hpp"
 #include "Editor/Database/RecordSelection.hpp"
+#include "Editor/Database/SystemController.hpp"
+#include "glacier/core/Translation.hpp"
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -37,8 +43,36 @@ public:
   explicit MappingController(DatabasePages& pages)
   : m_pages(&pages) {}
 
+  static constexpr int VARIABLE_TAB = 0;
+  static constexpr int SWITCH_TAB = 1;
   static constexpr int IMPORT_TAB = 3;
   static constexpr int EVENT_TAB = 2;
+
+  [[nodiscard]] bool active() const {
+    return m_pages->category() == DatabasePages::MAPPINGS_CATEGORY;
+  }
+
+  [[nodiscard]] const std::string& error() const {
+    return m_pages->error();
+  }
+
+  [[nodiscard]] bool open(int tab) const {
+    constexpr std::array categories{SystemController::SYSTEM, SystemController::SYSTEM, DatabasePages::COMMON_EVENTS_CATEGORY, DatabasePages::MAPPINGS_CATEGORY};
+    return active() && tab >= 0 && std::cmp_less(tab, categories.size()) && m_pages->selectMapping(categories.at(static_cast<std::size_t>(tab)));
+  }
+
+  [[nodiscard]] int tabForDocument(int previous) const {
+    const auto file = m_pages->file().filename();
+    if (file == extensionFiles::MAPPINGS) {
+      return IMPORT_TAB;
+    }
+
+    if (file == rpgm::files::COMMON_EVENTS) {
+      return EVENT_TAB;
+    }
+
+    return previous == SWITCH_TAB ? SWITCH_TAB : VARIABLE_TAB;
+  }
 
   [[nodiscard]] static std::string_view catalogue(int tab) {
     constexpr std::array names{"variables", "switches", "commonEvents"};
@@ -97,21 +131,99 @@ public:
     return m_pages->set(path, std::string(name)) ? Result::Applied : Result::Failed;
   }
 
-  [[nodiscard]] std::vector<Entry> imports(const imports::Group& group) const {
-    std::vector<Entry> rows;
-    const auto& entries = record::field(m_pages->document(), group.key);
-    rows.reserve(entries.size());
-    if (group.catalogue != nullptr) {
-      for (const auto& pair : entries) {
-        rows.push_back({.sourceId = record::number(pair.at(0)), .targetId = record::number(pair.at(1)), .sourceName = {}, .targetName = {}});
+  void filter(std::string_view query, bool byName) {
+    m_filter = query;
+    m_byName = byName;
+  }
+
+  [[nodiscard]] const Entry* entry(int row) const {
+    return row >= 0 && std::cmp_less(row, m_visible.size()) ? &m_visible.at(static_cast<std::size_t>(row)) : nullptr;
+  }
+
+  void select(int row) {
+    if (const auto* item = entry(row)) {
+      m_selection.at(m_section) = *item;
+      if (m_section == EVENT_TAB) {
+        const auto owner = m_pages->watchRecord(std::format("/{}", item->sourceId)).document.lock();
+        m_document = std::shared_ptr<const Json>(owner, &m_pages->document());
+      }
+    }
+  }
+
+  // The three catalogues and each LCF group have independent source keys.
+  template <typename Append>
+  [[nodiscard]] int rebuild(int tab, std::size_t groupIndex, const Entry* preferred, Append append) {
+    cancelResize();
+    const auto& group = imports::GROUPS.at(groupIndex);
+    const bool importing = tab == IMPORT_TAB;
+    const bool files = importing && group.catalogue == nullptr;
+    m_section = importing ? IMPORT_TAB + groupIndex : static_cast<std::size_t>(tab);
+    m_visible.clear();
+    const auto& previous = m_selection.at(m_section);
+    const auto* target = preferred;
+    if (target == nullptr && previous) {
+      target = &*previous;
+    }
+
+    const auto owner = m_pages->watchField(Json::json_pointer{}).document.lock();
+    m_document = std::shared_ptr<const Json>(owner, &m_pages->document());
+    int selected = -1;
+    const auto include = [&](const Entry& item, bool visible) {
+      const bool match = target != nullptr && (files ? item.sourceName == target->sourceName : item.sourceId == target->sourceId);
+      if (!visible && (!match || preferred == nullptr)) {
+        return false;
+      }
+
+      if (match) {
+        selected = static_cast<int>(m_visible.size());
+      }
+
+      return true;
+    };
+
+    if (!importing) {
+      const auto names = m_pages->constantNames(catalogue(tab));
+      m_visible.reserve(names.size());
+      for (const auto& [id, name] : names) {
+        Entry item{.sourceId = id, .sourceName = {}, .targetName = {}};
+        auto label = std::format("#{:04}", id);
+        if (include(item, m_byName || m_filter.empty() ? matches(name) : matches(std::format("{} {}", label, name)))) {
+          append(std::vector<std::string>{std::move(label), name});
+          m_visible.push_back(std::move(item));
+        }
       }
     } else {
-      for (const auto& [key, value] : entries.items()) {
-        rows.push_back({.sourceName = key, .targetName = value.get<std::string>()});
+      const auto& entries = record::field(m_pages->document(), group.key);
+      m_visible.reserve(entries.size());
+      if (files) {
+        for (const auto& [key, value] : entries.items()) {
+          Entry item{.sourceName = key, .targetName = value.get<std::string>()};
+          if (include(item, m_filter.empty() || matches(std::format("{} {}", item.sourceName, item.targetName)))) {
+            append(std::vector<std::string>{item.sourceName, item.targetName});
+            m_visible.push_back(std::move(item));
+          }
+        }
+      } else {
+        const auto names = m_pages->constantNames(group.catalogue);
+        for (const auto& pair : entries) {
+          Entry item{.sourceId = record::number(pair.at(0)), .targetId = record::number(pair.at(1)), .sourceName = {}, .targetName = {}};
+          const auto found = names.find(item.targetId);
+          auto label = item.targetId == 0 ? glacier::tr("Unassigned") : glacier::tr("Missing target");
+          if (item.targetId != 0 && found != names.end()) {
+            label = found->second;
+          }
+
+          const auto source = std::to_string(item.sourceId);
+          const auto destination = std::to_string(item.targetId);
+          if (include(item, m_byName || m_filter.empty() ? matches(label) : matches(std::format("{} {} {}", label, source, destination)))) {
+            append(std::vector<std::string>{source, destination, std::move(label)});
+            m_visible.push_back(std::move(item));
+          }
+        }
       }
     }
 
-    return rows;
+    return m_visible.empty() ? -1 : std::max(selected, 0);
   }
 
   Result edit(const imports::Group& group, const Entry* original, const Entry* replacement) const {
@@ -127,8 +239,14 @@ public:
 private:
   using Json = DatabasePages::Json;
 
+  [[nodiscard]] bool matches(std::string_view text) const {
+    return m_filter.empty() || std::ranges::contains_subrange(text, m_filter, [](unsigned char left, unsigned char right) {
+             return std::tolower(left) == std::tolower(right);
+           });
+  }
+
   [[nodiscard]] bool active(std::string_view file) const {
-    return m_pages->category() == DatabasePages::MAPPINGS_CATEGORY && m_pages->file().filename() == file;
+    return active() && m_document.lock().get() == &m_pages->document() && m_pages->file().filename() == file;
   }
 
   [[nodiscard]] Result write(std::string_view key, Json entries) const {
@@ -199,6 +317,12 @@ private:
   }
 
   DatabasePages* m_pages;
+  std::weak_ptr<const Json> m_document;
+  std::array<std::optional<Entry>, IMPORT_TAB + imports::GROUPS.size()> m_selection;
+  std::size_t m_section{};
+  std::vector<Entry> m_visible;
+  std::string m_filter;
+  bool m_byName{};
   Json m_pending;
   int m_count{};
 };

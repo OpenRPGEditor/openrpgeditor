@@ -1,41 +1,29 @@
 #include "Editor/Database/MappingEditor.hpp"
-#include "Database/DatabaseFiles.hpp"
-#include "Editor/Database/ExtensionFiles.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/ImportMappings.hpp"
 #include "Editor/Database/MappingController.hpp"
+#include "Editor/Database/RecordForm.hpp"
+#include "glacier/core/Translation.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/ProjectMappings.ui.hpp"
 #endif
-#include <algorithm>
-#include <cctype>
+#include <array>
 #include <cstddef>
 #include <limits>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace editor {
-using glacier::tr;
-using glacier::trFormat;
 
 namespace {
 constexpr std::array TABS{trNoop("Variables"), trNoop("Switches"), trNoop("Common Events"), trNoop("LCF Import")};
 using Controller = MappingController;
 
-bool matches(std::string text, std::string_view query) {
-  if (query.empty()) {
-    return true;
-  }
-
-  for (auto& c : text) {
-    c = char(std::tolower(static_cast<unsigned char>(c)));
-  }
-
-  return text.contains(query);
-}
 } // namespace
 
 MappingEditor::MappingEditor(DatabasePages& pages)
-: m_pages(pages)
+: m_controller(pages)
 , m_form(*this) {
 #if ORE_COMPILE_LAYOUTS
   if (!m_form.load("ProjectMappings", &glacier::generated::PROJECT_MAPPINGS)) {
@@ -67,7 +55,7 @@ MappingEditor::MappingEditor(DatabasePages& pages)
   });
 
   m_importTabs->currentChanged.connect([this](int) {
-    if (!m_sync && m_tab == 3) {
+    if (!m_sync && m_tab == Controller::IMPORT_TAB) {
       rebuild();
     }
   });
@@ -124,8 +112,7 @@ MappingEditor::MappingEditor(DatabasePages& pages)
 }
 
 void MappingEditor::filter(std::string_view text, bool byName) {
-  m_filter = text;
-  m_byName = byName;
+  m_controller.filter(text, byName);
 }
 
 void MappingEditor::message(std::string value) {
@@ -133,15 +120,15 @@ void MappingEditor::message(std::string value) {
 }
 
 void MappingEditor::changeTab(int tab) {
-  if (tab < 0 || tab >= int(TABS.size()) || m_pages.category() != 17) {
+  if (tab < 0 || std::cmp_greater_equal(tab, TABS.size()) || !m_controller.active()) {
     return;
   }
 
-  if (!m_pages.selectMapping(tab == 3 ? 17 : tab == 2 ? 11 : 12)) {
+  if (!m_controller.open(tab)) {
     m_sync = true;
     m_tabs->setCurrentIndex(m_tab);
     m_sync = false;
-    message(m_pages.error());
+    message(m_controller.error());
     return;
   }
 
@@ -151,19 +138,11 @@ void MappingEditor::changeTab(int tab) {
 }
 
 void MappingEditor::refresh() {
-  if (!m_tabs || m_pages.category() != 17) {
+  if (m_tabs == nullptr || !m_controller.active()) {
     return;
   }
 
-  const auto file = m_pages.file().filename();
-  if (file == extensionFiles::MAPPINGS) {
-    m_tab = 3;
-  } else if (file == rpgm::files::COMMON_EVENTS) {
-    m_tab = 2;
-  } else if (m_tab != 1) {
-    m_tab = 0;
-  }
-
+  m_tab = m_controller.tabForDocument(m_tab);
   m_sync = true;
   m_tabs->setCurrentIndex(m_tab);
   for (int i = 0; i < int(TABS.size()); ++i) {
@@ -179,87 +158,42 @@ void MappingEditor::refresh() {
 }
 
 void MappingEditor::rebuild(const Controller::Entry* preferred) {
-  m_controller.cancelResize();
-  const bool importing = m_tab == 3;
+  const bool importing = m_tab == Controller::IMPORT_TAB;
   const auto& group = imports::GROUPS.at(static_cast<std::size_t>(m_importTabs->currentIndex()));
   m_sync = true;
-  int row = m_table->selectedRow();
   m_table->clearRows();
-  m_entries.clear();
-  m_rows.clear();
   for (auto id : {"importTabs", "newMapping", "applyMapping", "deleteMapping"}) {
     m_form.layout->widget(id)->setVisible(importing);
   }
 
   m_form.layout->widget("names")->setVisible(!importing);
-  m_form.layout->widget("sizeRow")->setVisible(m_tab < 2);
+  m_form.layout->widget("sizeRow")->setVisible(m_tab < Controller::EVENT_TAB);
   m_form.layout->widget("ids")->setVisible(importing && group.catalogue);
   m_form.layout->widget("files")->setVisible(importing && !group.catalogue);
   if (!importing) {
     m_table->setHeaders({glacier::tr("ID"), glacier::tr("Name")});
     m_table->setFirstColumnWidth(92);
-    auto names = m_pages.constantNames(Controller::catalogue(m_tab));
-    for (auto& [id, name] : names) {
-      const auto label = std::format("#{:04}", id);
-      if (!matches(m_byName ? name : label + " " + name, m_filter)) {
-        continue;
-      }
-
-      m_rows.push_back(id);
-      m_table->addRow({label, name});
-    }
-
-    if (m_tab < 2) {
+    if (m_tab < Controller::EVENT_TAB) {
       m_form.spin("maximum")->setValue(m_controller.maximum(m_tab));
     }
+  } else if (group.catalogue != nullptr) {
+    m_table->setHeaders({glacier::tr("Source ID"), glacier::tr("Target ID"), glacier::tr("Name")});
+    m_table->setFirstColumnWidth(140);
+    m_table->setColumnWidth(1, 140);
   } else {
-    auto entries = m_controller.imports(group);
-    m_entries.reserve(entries.size());
-    if (group.catalogue != nullptr) {
-      const auto names = m_pages.constantNames(group.catalogue);
-      m_table->setHeaders({glacier::tr("Source ID"), glacier::tr("Target ID"), glacier::tr("Name")});
-      m_table->setFirstColumnWidth(140);
-      m_table->setColumnWidth(1, 140);
-      for (auto& entry : entries) {
-        const auto found = names.find(entry.targetId);
-        auto label = entry.targetId == 0 ? glacier::tr("Unassigned") : glacier::tr("Missing target");
-        if (entry.targetId != 0 && found != names.end()) {
-          label = found->second;
-        }
-
-        const auto source = std::to_string(entry.sourceId);
-        const auto target = std::to_string(entry.targetId);
-        if (!matches(m_byName ? label : label + " " + source + " " + target, m_filter)) {
-          continue;
-        }
-
-        if (preferred != nullptr && entry.sourceId == preferred->sourceId) {
-          row = m_table->rowCount();
-        }
-
-        m_entries.push_back(std::move(entry));
-        m_table->addRow({source, target, label});
-      }
-    } else {
-      m_table->setHeaders({glacier::tr("Source"), glacier::tr("Target")});
-      m_table->setFirstColumnWidth(0);
-      m_table->setColumnWidth(1, 0);
-      for (auto& entry : entries) {
-        if (!matches(entry.sourceName + " " + entry.targetName, m_filter)) {
-          continue;
-        }
-
-        if (preferred != nullptr && entry.sourceName == preferred->sourceName) {
-          row = m_table->rowCount();
-        }
-
-        m_table->addRow({entry.sourceName, entry.targetName});
-        m_entries.push_back(std::move(entry));
-      }
-    }
+    m_table->setHeaders({glacier::tr("Source"), glacier::tr("Target")});
+    m_table->setFirstColumnWidth(0);
+    m_table->setColumnWidth(1, 0);
   }
 
-  m_table->setSelectedRow(m_table->rowCount() ? glacier::util::clamp(row, 0, m_table->rowCount() - 1) : -1);
+  const int row = m_controller.rebuild(m_tab, static_cast<std::size_t>(m_importTabs->currentIndex()), preferred, [this](std::vector<std::string> columns) {
+    m_table->addRow(std::move(columns));
+  });
+  m_table->setSelectedRow(row);
+  if (row >= 0) {
+    m_table->scrollToRow(row);
+  }
+
   m_sync = false;
   select(m_table->selectedRow());
   setGeometry(geometry());
@@ -267,9 +201,11 @@ void MappingEditor::rebuild(const Controller::Entry* preferred) {
 
 void MappingEditor::select(int row) {
   m_sync = true;
-  bool valid = row >= 0 && row < m_table->rowCount();
-  message(glacier::trFormat("{} entries", m_table->rowCount()));
-  if (m_tab != 3) {
+  m_controller.select(row);
+  const auto* item = m_controller.entry(row);
+  const bool valid = item != nullptr;
+  message(m_table->rowCount() == 1 ? glacier::tr("1 entry") : glacier::trFormat("{} entries", m_table->rowCount()));
+  if (m_tab != Controller::IMPORT_TAB) {
     auto* name = m_form.edit("entryName");
     name->setEnabled(valid);
     name->setText(valid ? std::string(m_table->cellText(row, 1)) : "");
@@ -279,7 +215,7 @@ void MappingEditor::select(int row) {
   } else {
     const auto& group = imports::GROUPS.at(static_cast<std::size_t>(m_importTabs->currentIndex()));
     m_form.button("deleteMapping")->setEnabled(valid);
-    const auto entry = valid ? m_entries.at(static_cast<std::size_t>(row)) : Controller::Entry{};
+    const auto entry = valid ? *item : Controller::Entry{};
     if (group.catalogue != nullptr) {
       m_form.spin("sourceId")->setValue(entry.sourceId);
       m_form.spin("targetId")->setValue(entry.targetId);
@@ -310,7 +246,7 @@ bool MappingEditor::applied(Controller::Result result) {
     message(glacier::tr("The mapping changed. Review the updated entry and try again."));
     break;
   case Controller::Result::Failed:
-    message(m_pages.error());
+    message(m_controller.error());
     break;
   }
 
@@ -319,12 +255,12 @@ bool MappingEditor::applied(Controller::Result result) {
 
 void MappingEditor::rename(std::string_view name) {
   const int row = m_table->selectedRow();
-  if (m_tab >= Controller::IMPORT_TAB || row < 0 || std::cmp_greater_equal(row, m_rows.size())) {
+  const auto* entry = m_controller.entry(row);
+  if (m_tab >= Controller::IMPORT_TAB || entry == nullptr) {
     return;
   }
 
-  const int id = m_rows.at(static_cast<std::size_t>(row));
-  if (applied(m_controller.rename(m_tab, id, m_table->cellText(row, 1), name))) {
+  if (applied(m_controller.rename(m_tab, entry->sourceId, m_table->cellText(row, 1), name))) {
     m_table->setCellText(row, 1, std::string(name));
   }
 }
@@ -342,7 +278,7 @@ void MappingEditor::editMapping(bool remove) {
 
   const auto& group = imports::GROUPS.at(static_cast<std::size_t>(m_importTabs->currentIndex()));
   const int row = m_table->selectedRow();
-  const auto* original = row >= 0 ? &m_entries.at(static_cast<std::size_t>(row)) : nullptr;
+  const auto* original = m_controller.entry(row);
   if (remove && original == nullptr) {
     return;
   }
@@ -367,7 +303,7 @@ void MappingEditor::setGeometry(const glacier::Rect& rect) {
 
 bool MappingEditor::handle(const glacier::render::InputEvent& e, glacier::Rect viewport) {
   using enum glacier::render::InputEventType;
-  if (!isVisible() || !m_tabs || m_pages.category() != 17) {
+  if (!isVisible() || m_tabs == nullptr || !m_controller.active()) {
     return false;
   }
 
@@ -379,16 +315,16 @@ bool MappingEditor::handle(const glacier::render::InputEvent& e, glacier::Rect v
     return false;
   }
 
-  if (m_tabs->handleEvent(e) || (m_tab == 3 && m_importTabs->handleEvent(e)) || m_form.tableInput(*m_table, e, m_pointer)) {
+  if (m_tabs->handleEvent(e) || (m_tab == Controller::IMPORT_TAB && m_importTabs->handleEvent(e)) || m_form.tableInput(*m_table, e, m_pointer)) {
     return true;
   }
 
-  if (m_tab == 3 && e.type == KeyEnter) {
+  if (m_tab == Controller::IMPORT_TAB && e.type == KeyEnter) {
     editMapping(false);
     return true;
   }
 
-  if (m_tab == 3 && m_table->isFocused() && e.type == KeyDelete) {
+  if (m_tab == Controller::IMPORT_TAB && m_table->isFocused() && e.type == KeyDelete) {
     editMapping(true);
     return true;
   }

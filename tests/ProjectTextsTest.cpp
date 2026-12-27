@@ -1,4 +1,5 @@
 #include "Editor/Database/ProjectTexts.hpp"
+#include "Database/Database.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
@@ -194,6 +195,44 @@ int main(int argc, char** argv) {
   }
 
   if (argc == 1) {
+    {
+      Database database(root.string(), "", "");
+      panel.refresh();
+      if (maps->items().size() != 2 || maps->currentText().contains("Inn")) {
+        return 62;
+      }
+
+      auto& entries = database.mapInfos.emplace().mapInfos();
+      entries.resize(4);
+      auto& inn = entries.at(1).emplace();
+      inn.setId(1);
+      inn.setName("Renamed Inn");
+      auto& port = entries.at(3).emplace();
+      port.setId(3);
+      port.setName("New Port");
+      panel.refresh();
+      if (maps->items().size() != 3 || !maps->currentText().contains("Renamed Inn") || !maps->items().at(1).contains("New Port")) {
+        return 59;
+      }
+
+      maps->setCurrentIndex(1);
+      auto& dock = entries.at(2).emplace();
+      dock.setId(2);
+      dock.setName("Restored Dock");
+      port.setName("Updated Port");
+      panel.refresh();
+      if (maps->currentIndex() != 2 || !maps->currentText().contains("Updated Port") || pages.file().filename() != "Map0003.json") {
+        return 60;
+      }
+
+      maps->setCurrentIndex(0);
+    }
+
+    panel.refresh();
+    if (!maps->currentText().contains("Inn") || maps->currentText().contains("Renamed") || maps->items().size() != 4) {
+      return 61;
+    }
+
     if (!click("previous") || table->selectedRow() != 3 || right->text() != "四" || !click("next") || table->selectedRow() != 1 || left->text() != "Second") {
       return 53;
     }

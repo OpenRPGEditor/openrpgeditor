@@ -9,6 +9,7 @@
 #include "Editor/Database/RecordSelection.hpp"
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -30,6 +31,7 @@ public:
   void load() {
     const auto& object = m_selected->value();
     m_binding = RecordBinding(*m_selected);
+    m_learnings = field(object, "learnings");
     m_parameters = rpgm::curves::parameters(field(object, "params"));
     m_experience = rpgm::curves::experience(field(object, "expParams"));
   }
@@ -62,22 +64,22 @@ public:
     return merge(values, m_experience, draft) && (draft == m_experience || m_selected->set("expParams", rpgm::curves::writeExperience(source, values)));
   }
 
-  [[nodiscard]] Class::Learning openLearning(int index) {
-    m_index = index;
-    const auto& object = m_selected->value();
-    if (index < 0) {
-      m_original = {};
-      return {};
+  [[nodiscard]] std::optional<Class::Learning> openLearning(int index) {
+    if (!currentLearning(index)) {
+      return std::nullopt;
     }
 
-    const auto slot = static_cast<std::size_t>(index);
-    m_original = at(field(object, "learnings"), slot);
-    return rpgm::ClassLearnings(object).at(slot);
+    m_index = index;
+    if (index == -1) {
+      return Class::Learning{};
+    }
+
+    return rpgm::ClassLearnings(m_selected->value()).at(static_cast<std::size_t>(index));
   }
 
   [[nodiscard]] bool applyLearning(int level, int skill, const std::string& note) {
     const auto& object = m_selected->value();
-    if (!m_binding.matches(*m_selected) || (m_index >= 0 && m_original != at(field(object, "learnings"), static_cast<std::size_t>(m_index)))) {
+    if (!currentLearning(m_index)) {
       return false;
     }
 
@@ -105,7 +107,7 @@ public:
   }
 
   [[nodiscard]] bool removeLearning(int index) const {
-    if (!m_binding.matches(*m_selected)) {
+    if (index < 0 || !currentLearning(index)) {
       return false;
     }
 
@@ -114,6 +116,25 @@ public:
   }
 
 private:
+  // Compare only the displayed slot. Other skills and class fields can change independently.
+  [[nodiscard]] bool currentLearning(int index) const {
+    if (!m_binding.matches(*m_selected)) {
+      return false;
+    }
+
+    if (index == -1) {
+      return true;
+    }
+
+    const auto& rows = field(m_selected->value(), "learnings");
+    if (index < 0 || !m_learnings.is_array() || !rows.is_array()) {
+      return false;
+    }
+
+    const auto slot = static_cast<std::size_t>(index);
+    return slot < m_learnings.size() && slot < rows.size() && m_learnings.at(slot) == rows.at(slot);
+  }
+
   // A graph edit owns just the levels it changed. Never write a partial curve on conflict.
   template <std::size_t Size>
   static bool merge(std::array<int, Size>& values, const std::array<int, Size>& original, const std::array<int, Size>& draft) {
@@ -135,7 +156,7 @@ private:
   Selection* m_selected;
   RecordBinding m_binding;
   int m_index{-1};
-  Json m_original;
+  Json m_learnings;
   rpgm::curves::Parameters m_parameters{};
   rpgm::curves::Experience m_experience{};
 };

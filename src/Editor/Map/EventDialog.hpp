@@ -2,6 +2,7 @@
 #include "Database/CommandSequence.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
+#include "Editor/Map/Commands/CommandSelection.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/EventExtensions.hpp"
 #include "Editor/Map/EventPageController.hpp"
@@ -136,10 +137,7 @@ private:
   void selectCommand(int visualRow, bool extend, bool whole, bool alt = false);
   std::vector<int> m_visibleCommands;
   std::set<int> m_folded;
-  std::set<int> m_reversed;
-  int m_anchor = -1;
-  int m_selectionFirst = -1;
-  int m_selectionLast = -1;
+  CommandSelection m_selection;
   EventCommandDialog::CommitResult commitCommand(int row, const nlohmann::ordered_json& command, rpgm::CommandSequence::Edit edit);
   EventPageExtras* m_extras{};
   glacier::TabWidget* m_tabs{};

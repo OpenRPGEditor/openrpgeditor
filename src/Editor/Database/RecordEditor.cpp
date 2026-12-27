@@ -6,6 +6,7 @@
 #include "Database/Globals.hpp"
 #include "Database/StateRemoval.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/Database/EffectController.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/EnemyDraft.hpp"
 #include "Editor/Database/IconSheet.hpp"
@@ -109,6 +110,7 @@ struct RecordEditor::Impl {
   record::Form main, action, drop;
   record::Form* active{};
   EffectList* effects{};
+  record::EffectController effectController;
   std::unique_ptr<record::RecordCommands> commands;
   bool syncing{}, sideView{};
   int iconSize{IconSheet::STANDARD_SIZE};
@@ -247,8 +249,8 @@ struct RecordEditor::Impl {
     effects = main.get<EffectList>(selected.category == std::to_underlying(Skill) ? "effects" : "traits");
     if (effects) {
       effects->changed.connect([this](record::Json entries) {
-        if (!syncing && active == &main) {
-          controller.setEffects(std::move(entries));
+        if (!syncing && active == &main && !effectController.apply(selected, std::move(entries))) {
+          refresh();
         }
       });
     }
@@ -587,6 +589,10 @@ struct RecordEditor::Impl {
     const auto page = selected.pages.category();
     const int index = formIndex(page);
     if (index < 0 || selected.path.empty()) {
+      if (effects != nullptr) {
+        effects->setEntries(false, record::Json::array(), true);
+      }
+
       return;
     }
 
@@ -608,6 +614,10 @@ struct RecordEditor::Impl {
     }
 
     if (!object().is_object()) {
+      if (effects != nullptr) {
+        effects->setEntries(false, record::Json::array(), true);
+      }
+
       return;
     }
 
@@ -675,7 +685,9 @@ struct RecordEditor::Impl {
     }
 
     if (effects) {
-      effects->setEntries(page != std::to_underlying(Skill), record::field(object(), page == std::to_underlying(Skill) ? "effects" : "traits"));
+      const bool traits = page != std::to_underlying(Skill);
+      const bool reset = effectController.bind(selected, traits ? "traits" : "effects");
+      effects->setEntries(traits, effectController.entries(), reset);
     }
 
     if (commands) {

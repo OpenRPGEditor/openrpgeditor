@@ -223,6 +223,13 @@ int main() {
   require(pages.document()[1]["learnings"].size() == 1);
   view.effects()->changed.emit(Json::array({{{"code", 21}, {"dataId", 1}, {"value", 1.5}}}));
   require(pages.document()[1]["traits"][0]["code"] == 21);
+  const auto replacement = Json::array({{{"code", 22}, {"dataId", 0}, {"value", 0.2}}});
+  require(pages.set("/1/traits", replacement));
+  view.effects()->changed.emit(Json::array());
+  require(pages.document().at(1).at("traits") == replacement);
+  view.effects()->changed.emit(Json::array());
+  require(pages.document().at(1).at("traits").empty());
+  require(pages.undo() && pages.document().at(1).at("traits") == replacement);
   require(pages.save() && pages.reload() && pages.document()[1]["extra"] == 123 && pages.document()[1]["params"][0] == row);
   fs::remove_all(root, ec);
 }

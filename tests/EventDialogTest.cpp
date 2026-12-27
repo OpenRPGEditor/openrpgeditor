@@ -7,6 +7,7 @@
 #include "Editor/Map/Commands/MovementRoutePreview.hpp"
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Map/EventDefaults.hpp"
+#include "Editor/Map/EventImageBox.hpp"
 #include "Editor/Map/EventMapInput.hpp"
 #include "Editor/Map/EventPageController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
@@ -889,6 +890,65 @@ bool checkEventSessions(glacier::render::Renderer& renderer, const glacier::Them
   return !editors.isOpen();
 }
 
+bool checkEventImage() {
+  using enum glacier::render::InputEventType;
+  constexpr glacier::Rect viewport{.width = 1440, .height = 1000};
+  auto original = editor::defaultEvent(1, 4, 5);
+  auto& pages = original.at("pages");
+  pages.at(0).at("image").at("characterName") = "Missing character";
+  pages.at(0).at("image").emplace("custom", "keep");
+  pages.push_back(editor::defaultEventPage());
+
+  editor::EventDialog dialog;
+  dialog.open(original, 20, 20);
+  dialog.handle({.type = MouseMove}, viewport);
+  const auto* image = dynamic_cast<const editor::EventImageBox*>(dialog.findChild("image"));
+  const auto* button = dynamic_cast<const glacier::PushButton*>(dialog.findChild("imageButton"));
+  if (image == nullptr || button == nullptr) {
+    return false;
+  }
+
+  const auto chooseNone = [&] {
+    const auto center = glacier::util::rectCenter(button->geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      dialog.handle({.type = type, .x = center.x, .y = center.y, .button = 1}, viewport);
+    }
+
+    if (!image->pickerOpen()) {
+      return false;
+    }
+
+    dialog.handle({.type = KeyHome}, viewport);
+    return !dialog.selectReference(1, -1) && image->pickerOpen() && dialog.event() == original;
+  };
+
+  if (!chooseNone()) {
+    return false;
+  }
+
+  dialog.handle({.type = KeyEscape}, viewport);
+  if (!dialog.isOpen() || image->pickerOpen() || dialog.event() != original || !chooseNone()) {
+    return false;
+  }
+
+  dialog.handle({.type = KeyEnter}, viewport);
+  auto edited = original;
+  auto& graphic = edited.at("pages").at(0).at("image");
+  graphic.at("characterName") = "";
+  graphic.at("pattern") = 0;
+  if (image->pickerOpen() || dialog.event() != edited || !dialog.modified()) {
+    return false;
+  }
+
+  dialog.handle({.type = KeyUndo}, viewport);
+  if (dialog.event() != original || dialog.modified()) {
+    return false;
+  }
+
+  dialog.handle({.type = KeyRedo}, viewport);
+  return dialog.event() == edited && dialog.selectReference(1, -1) && dialog.event() == edited;
+}
+
 bool checkEventFooter() {
   using enum glacier::render::InputEventType;
   constexpr glacier::Rect viewport{.width = 1100, .height = 850};
@@ -1407,7 +1467,7 @@ bool checkPageConditions(glacier::render::Renderer& renderer, const glacier::The
 
     click(*value);
     draw();
-    if (!extras->pickerOpen()) {
+    if (!extras->pickerOpen() || dialog.selectReference(0, -1)) {
       return false;
     }
 
@@ -1750,6 +1810,10 @@ int main() {
   }
 
   theme = glacier::Theme::glacier();
+  if (!checkEventImage()) {
+    return 523;
+  }
+
   if (!checkEventFooter()) {
     return 522;
   }
@@ -2432,7 +2496,7 @@ int main() {
 
   send(KeyUndo);
   click(reset->geometry());
-  if (dialog.event() != original) {
+  if (dialog.selectReference(1, -1) || dialog.event() != original) {
     return 304;
   }
 

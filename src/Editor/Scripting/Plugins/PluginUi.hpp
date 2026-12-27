@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Editor/Map/DungeonGenerator.hpp"
+#include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include "Editor/Scripting/Plugins/PluginMapTools.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
@@ -81,6 +82,8 @@ public:
 
   // A command form runs in a fresh module. Discard the target to cancel the edit.
   bool openCommandEditor(const nlohmann::ordered_json& command, PluginUi& target) const;
+  [[nodiscard]] std::vector<CommandRegistration> commandEditors(CommandEngine engine) const;
+  void retireCommandEditors();
   void cancelCommandEditor() noexcept;
   bool applyCommandEditor(nlohmann::ordered_json& draft) const;
   bool loadLayout(std::string_view json);
@@ -103,6 +106,7 @@ public:
   }
 
 private:
+  friend struct CommandEditors;
   class Session;
   ProjectRoot m_projectRoot;
   std::function<void(std::string_view)> m_log;

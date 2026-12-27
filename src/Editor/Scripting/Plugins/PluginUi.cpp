@@ -1,4 +1,5 @@
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "Database/EventCode.hpp"
 #include "Database/MapData.hpp"
 #include "Database/TileHelper.hpp"
 #include "Editor/Map/DungeonGenerator.hpp"
@@ -7,8 +8,10 @@
 #include <algorithm>
 #include <angelscript.h>
 #include <cstddef>
+#include <format>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -21,17 +24,30 @@
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 
 #include "CoreScript.hpp"
+#include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include <chrono>
 #include <cstring>
 #include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <scriptarray/scriptarray.h>
 #include <scriptbuilder/scriptbuilder.h>
 #include <scriptdictionary/scriptdictionary.h>
 #include <scriptstdstring/scriptstdstring.h>
+#include <set>
 
 namespace ore::script {
+template <>
+struct Type<CommandEngine> {
+  static constexpr auto NAME = "ui::CommandEngine";
+};
+
+template <>
+struct Type<CScriptDictionary> {
+  static constexpr auto NAME = "dictionary";
+};
+
 namespace {
 using Json = nlohmann::ordered_json;
 using Clock = std::chrono::steady_clock;
@@ -69,8 +85,14 @@ using Command = std::pair<std::string, std::string>;
 struct Callbacks {
   std::string build;
   std::string apply;
+  CommandRegistration registration;
+  bool requiresResult{};
+  bool available{};
 };
 
+constexpr int MV_COMMAND = std::to_underlying(EventCode::Plugin_Command_del_MV);
+constexpr int MZ_COMMAND = std::to_underlying(EventCode::Plugin_Command_del_MZ);
+constexpr size_t REGISTRATION_LIMIT = 1024;
 constexpr std::string_view WHITESPACE = " \t\r\n\v\f";
 
 Command commandKey(const Json& command) {
@@ -84,12 +106,12 @@ Command commandKey(const Json& command) {
   }
 
   const auto& name = args[0].get_ref<const std::string&>();
-  if (command["code"] == 356) {
+  if (command.at("code") == MV_COMMAND) {
     return {"", name.substr(0, name.find_first_of(WHITESPACE))};
   }
 
-  if (command["code"] == 357 && !name.empty() && args.size() >= 4 && args[1].is_string() && args[3].is_object()) {
-    return {name, args[1].get<std::string>()};
+  if (command.at("code") == MZ_COMMAND && !name.empty() && args.size() >= 4 && args.at(1).is_string() && args.at(3).is_object()) {
+    return {name, args.at(1).get<std::string>()};
   }
 
   return {};
@@ -108,6 +130,35 @@ void checkDeadline(asIScriptContext* context, void* param) {
   }
 }
 } // namespace
+
+bool CommandRegistration::matches(const Json& item) const {
+  const auto [owner, token] = commandKey(item);
+  if (token.empty() || token != command) {
+    return false;
+  }
+
+  return owner.empty() ? supports(CommandEngine::MV) : supports(CommandEngine::MZ) && owner == plugin;
+}
+
+Json CommandRegistration::draft(const Json& item, CommandEngine engine) const {
+  if (!supports(engine)) {
+    return nullptr;
+  }
+
+  const bool mz = engine == CommandEngine::MZ;
+  const int code = mz ? MZ_COMMAND : MV_COMMAND;
+  if (matches(item) && item.at("code") == code) {
+    return item;
+  }
+
+  auto result = item.is_object() ? item : Json::object();
+  result.update(Json{{"code", code}, {"parameters", mz ? Json::array({plugin, command, name, Json::object()}) : Json::array({command})}});
+  return result;
+}
+
+// Child modules own their script state. Their permission to call the host
+// ends when the source plugin is stopped or successfully replaced.
+struct CommandSource {};
 
 class PluginUi::Session {
 public:
@@ -177,6 +228,11 @@ public:
         .method("loadTranslations", *this, &Session::loadTranslations)
         .method("imageButton", *this, &Session::imageButton)
         .method("setImage", *this, &Session::setImage)
+        .enumeration<CommandEngine>("CommandEngine", {{"None", CommandEngine::None}, {"MV", CommandEngine::MV}, {"MZ", CommandEngine::MZ}, {"Both", CommandEngine::Both}})
+        .method("registerCommand", *this, &Session::registerEditor)
+        .method("commandEngine", *this, &Session::commandEngine)
+        .method("finishCommand", *this, &Session::finishLine)
+        .method("finishCommand", *this, &Session::finishProperties)
         .method("registerDatabaseTab", *this, &Session::registerDatabaseTab)
         .method("registerMvCommand", *this, &Session::registerMvCommand)
         .method("registerMzCommand", *this, &Session::registerMzCommand)
@@ -231,6 +287,7 @@ public:
     }
 
     if (callbacks != nullptr && !callbacks->apply.empty()) {
+      m_requiresResult = callbacks->requiresResult;
       m_apply = module->GetFunctionByDecl(std::format("bool {}()", callbacks->apply).c_str());
       if (!m_apply) {
         return fail(glacier::tr("Expected a bool command apply callback without parameters"));
@@ -375,9 +432,34 @@ public:
     return true;
   }
 
+  [[nodiscard]] std::vector<CommandRegistration> commandEditors(CommandEngine engine) const {
+    std::vector<CommandRegistration> result;
+    if (m_broken) {
+      return result;
+    }
+
+    for (const auto& [key, editor] : m_commands) {
+      if (editor.available && key.first.empty() == (engine == CommandEngine::MV) && editor.registration.supports(engine)) {
+        result.push_back(editor.registration);
+      }
+    }
+
+    return result;
+  }
+
+  [[nodiscard]] bool provides(const Command& key) const {
+    const auto found = m_commands.find(key);
+    return !m_broken && found != m_commands.end() && found->second.available;
+  }
+
+  void retireCommandEditors() {
+    m_source.reset();
+    m_commands.clear();
+  }
+
   std::unique_ptr<Session> open(const Json& command, PluginUi& target) const {
     const auto it = m_commands.find(commandKey(command));
-    if (it == m_commands.end()) {
+    if (m_broken || it == m_commands.end() || !it->second.available) {
       return {};
     }
 
@@ -424,7 +506,7 @@ public:
     }
 
     m_translationChange = glacier::translations().changed.connectScoped([this] {
-      if (m_panel.m_running || m_broken) {
+      if (m_panel.m_running || !canDispatch()) {
         return;
       }
 
@@ -450,7 +532,11 @@ public:
     }
   }
 
-  void cancelCommand() {
+  [[nodiscard]] bool canDispatch() const {
+    return !m_broken && (m_apply == nullptr || !m_owner.expired());
+  }
+
+  void cancelCommand() noexcept {
     if (m_apply) {
       m_broken = true;
     }
@@ -461,7 +547,12 @@ public:
       return false;
     }
 
+    if (m_owner.expired()) {
+      return fail(glacier::tr("The plugin stopped or reloaded. Use the standard editor or reopen the command."));
+    }
+
     m_draft = draft;
+    m_finalized = false;
     m_applying = true;
     const bool success = m_context->Prepare(m_apply) >= 0 && execute();
     m_applying = false;
@@ -469,7 +560,7 @@ public:
       m_broken = true;
     }
 
-    const bool accepted = success && m_context->GetReturnByte() != 0;
+    const bool accepted = success && !m_owner.expired() && m_context->GetReturnByte() != 0 && (!m_requiresResult || m_finalized);
     if (accepted) {
       draft = std::move(m_draft);
     }
@@ -492,7 +583,7 @@ public:
   }
 
   void dispatch(glacier::JsonLayoutEvent event) {
-    if (!m_handler) {
+    if (m_handler == nullptr || !canDispatch()) {
       return;
     }
 
@@ -632,6 +723,7 @@ private:
   std::unique_ptr<Session> openForm(const Callbacks& callbacks, PluginUi& target, const Json* command = nullptr) const {
     auto session = std::make_unique<Session>(target, m_directory, m_project);
     if (command != nullptr) {
+      session->m_owner = callbacks.registration.source;
       session->m_original = *command;
     }
 
@@ -815,36 +907,122 @@ private:
     setImage(id, path);
   }
 
-  void registerCommand(Command key, const std::string& build, const std::string& apply) {
-    if (!m_building || m_childForm || key.second.empty() || build.empty() || apply.empty() || build.contains('\0') || apply.contains('\0')) {
-      fail(glacier::tr("Register named command callbacks only in buildUi"));
+  void registerEditor(CommandEngine engines, const std::string& plugin, const std::string& command, const std::string& name, const std::string& build, const std::string& apply) {
+    registerCommand({.engines = engines, .plugin = plugin, .command = command, .name = name, .source = {}}, build, apply, true);
+  }
+
+  void registerMvCommand(const std::string& token, const std::string& build, const std::string& apply) {
+    registerCommand({.engines = CommandEngine::MV, .plugin = {}, .command = token, .name = token, .source = {}}, build, apply, false);
+  }
+
+  void registerMzCommand(const std::string& plugin, const std::string& command, const std::string& build, const std::string& apply) {
+    registerCommand({.engines = CommandEngine::MZ, .plugin = plugin, .command = command, .name = command, .source = {}}, build, apply, false);
+  }
+
+  void registerCommand(const CommandRegistration& entry, const std::string& build, const std::string& apply, bool requiresResult) {
+    const auto valid = [](const std::string& text) {
+      return !text.empty() && text.find_first_of("\r\n\0", 0, 3) == std::string::npos;
+    };
+    if (!m_building || m_childForm || !valid(entry.command) || !valid(entry.name) || !valid(build) || !valid(apply)) {
+      fail(glacier::tr("Register named command callbacks only in buildUi or onLoad."));
       return;
     }
 
-    if (m_commands.size() >= 1024) {
+    const bool mv = entry.supports(CommandEngine::MV);
+    const bool mz = entry.supports(CommandEngine::MZ);
+    if ((!mv && !mz) || (mz && !valid(entry.plugin)) || (mv && entry.command.find_first_of(WHITESPACE) != std::string::npos)) {
+      fail(glacier::tr("Choose MV, MZ or both. MV needs a single command token and MZ needs a plugin ID."));
+      return;
+    }
+
+    const Command mvKey{"", entry.command};
+    const Command mzKey{entry.plugin, entry.command};
+    if ((mv && m_commands.contains(mvKey)) || (mz && m_commands.contains(mzKey))) {
+      fail(glacier::tr("Duplicate command editor registration"));
+      return;
+    }
+
+    if (m_commands.size() + static_cast<size_t>(mv) + static_cast<size_t>(mz) > REGISTRATION_LIMIT) {
       fail(glacier::tr("Plugin command editor registration limit exceeded"));
       return;
     }
 
-    if (!m_commands.emplace(std::move(key), Callbacks{build, apply}).second) {
-      fail(glacier::tr("Duplicate command editor registration"));
+    const auto* module = m_entry->GetModule();
+    const bool available =
+        module != nullptr && module->GetFunctionByDecl(std::format("void {}()", build).c_str()) != nullptr && module->GetFunctionByDecl(std::format("bool {}()", apply).c_str()) != nullptr;
+    if (requiresResult && !available) {
+      fail(glacier::tr("A command editor needs a void builder and a bool save callback with no arguments."));
+      return;
+    }
+
+    if (!m_source) {
+      m_source = std::make_shared<CommandSource>();
+    }
+
+    Callbacks callbacks{.build = build, .apply = apply, .registration = entry, .requiresResult = requiresResult, .available = available};
+    callbacks.registration.source = m_source;
+    if (mv) {
+      m_commands.emplace(mvKey, callbacks);
+    }
+
+    if (mz) {
+      m_commands.emplace(mzKey, callbacks);
     }
   }
 
-  void registerMvCommand(const std::string& token, const std::string& build, const std::string& apply) {
-    if (token.find_first_of(WHITESPACE) != std::string::npos) {
-      fail(glacier::tr("Expected a single MV command token"));
-    } else {
-      registerCommand({"", token}, build, apply);
+  [[nodiscard]] CommandEngine commandEngine() const {
+    if (m_apply == nullptr) {
+      return CommandEngine::None;
     }
+
+    return m_original.at("code") == MV_COMMAND ? CommandEngine::MV : CommandEngine::MZ;
   }
 
-  void registerMzCommand(const std::string& plugin, const std::string& command, const std::string& build, const std::string& apply) {
-    if (plugin.empty()) {
-      fail(glacier::tr("Expected an MZ plugin identifier"));
-    } else {
-      registerCommand({plugin, command}, build, apply);
+  bool finishLine(const std::string& line) {
+    if (!m_applying || m_finalized || commandEngine() != CommandEngine::MV || line.find_first_of("\r\n\0", 0, 3) != std::string::npos) {
+      return false;
     }
+
+    const auto token = line.substr(0, line.find_first_of(WHITESPACE));
+    if (token != commandKey(m_original).second) {
+      return false;
+    }
+
+    m_draft.at("parameters").at(0) = line;
+    m_finalized = true;
+    return true;
+  }
+
+  bool finishProperties(const CScriptDictionary& properties) {
+    if (!m_applying || m_finalized || commandEngine() != CommandEngine::MZ) {
+      return false;
+    }
+
+    // Dictionaries have no insertion order. Keep the existing argument order
+    // and append new keys deterministically so saving twice gives the same file.
+    auto& args = m_draft.at("parameters").at(3);
+    std::map<std::string, std::string> updates;
+    const int stringType = m_engine->GetTypeIdByDecl("string");
+    for (auto it = properties.begin(); it != properties.end(); ++it) {
+      const auto& key = it.GetKey();
+      if (key.empty() || key.contains('\0') || it.GetTypeId() != stringType || (args.contains(key) && !args.at(key).is_string())) {
+        return false;
+      }
+
+      std::string value;
+      if (!it.GetValue(&value, stringType)) {
+        return false;
+      }
+
+      updates.emplace(key, std::move(value));
+    }
+
+    for (const auto& [key, value] : updates) {
+      args.update(Json{{key, value}});
+    }
+
+    m_finalized = true;
+    return true;
   }
 
   std::string argument(const std::string& key) const {
@@ -853,7 +1031,7 @@ private:
     }
 
     const auto& args = (m_applying ? m_draft : m_original)["parameters"];
-    if (m_original["code"] == 356) {
+    if (m_original.at("code") == MV_COMMAND) {
       const auto& line = args[0].get_ref<const std::string&>();
       const auto start = line.find_first_of(WHITESPACE);
       return key.empty() && start != std::string::npos ? line.substr(start + 1) : std::string{};
@@ -864,12 +1042,12 @@ private:
   }
 
   bool setArgument(const std::string& key, const std::string& value) {
-    if (!m_applying) {
+    if (!m_applying || m_finalized || m_requiresResult) {
       return false;
     }
 
-    auto& args = m_draft["parameters"];
-    if (m_draft["code"] == 356) {
+    auto& args = m_draft.at("parameters");
+    if (m_draft.at("code") == MV_COMMAND) {
       if (!key.empty()) {
         return false;
       }
@@ -1016,6 +1194,8 @@ private:
   asIScriptFunction* m_handler{};
   asIScriptFunction* m_apply{};
   std::map<Command, Callbacks> m_commands;
+  std::shared_ptr<CommandSource> m_source;
+  std::weak_ptr<const CommandSource> m_owner;
   std::vector<std::string> m_fileExtensions;
   std::vector<TabBuilder> m_databaseTabs;
   bool m_childForm{};
@@ -1024,6 +1204,8 @@ private:
   Json m_original;
   Json m_draft;
   bool m_applying{};
+  bool m_requiresResult{};
+  bool m_finalized{};
   bool m_broken{};
   Clock::time_point m_deadline{};
   std::string m_json;
@@ -1244,6 +1426,14 @@ bool PluginUi::loadScript(std::string_view source, const RegisterBindings& regis
   return install(std::move(next));
 }
 
+std::vector<CommandRegistration> PluginUi::commandEditors(CommandEngine engine) const {
+  if (m_running || !m_session) {
+    return {};
+  }
+
+  return m_session->commandEditors(engine);
+}
+
 std::vector<std::string> PluginUi::fileExtensions() const {
   if (!m_session || m_running) {
     return {};
@@ -1271,6 +1461,50 @@ bool PluginUi::openDatabaseTab(std::string_view id, PluginUi& target) const {
   const bool loaded = target.install(m_session->openDatabaseTab(id, target));
   m_running = false;
   return loaded;
+}
+
+CommandEditors CommandEditors::resolve(Providers providers) {
+  return {
+      .open =
+          [providers](const Json& item, PluginUi& form) {
+            const auto key = commandKey(item);
+            for (const auto* runtime : providers()) {
+              if (runtime && runtime->m_session && runtime->m_session->provides(key)) {
+                // The chooser shows the first provider. A failed builder must not
+                // silently invoke another plugin claiming the same command.
+                return runtime->openCommandEditor(item, form);
+              }
+            }
+
+            form.cancelCommandEditor();
+            return false;
+          },
+      .list =
+          [providers = std::move(providers)](CommandEngine engine) {
+            std::vector<CommandRegistration> result;
+            std::set<Command> seen;
+            for (const auto* runtime : providers()) {
+              if (!runtime) {
+                continue;
+              }
+
+              for (auto& entry : runtime->commandEditors(engine)) {
+                const auto owner = engine == CommandEngine::MV ? std::string{} : entry.plugin;
+                if (seen.emplace(owner, entry.command).second) {
+                  result.push_back(std::move(entry));
+                }
+              }
+            }
+
+            return result;
+          },
+  };
+}
+
+void PluginUi::retireCommandEditors() {
+  if (m_session) {
+    m_session->retireCommandEditors();
+  }
 }
 
 void PluginUi::cancelCommandEditor() noexcept {

@@ -9,6 +9,7 @@
 #include "glacier/core/Translation.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <cstdint>
 #include <limits>
 #if ORE_COMPILE_LAYOUTS
@@ -202,6 +203,10 @@ struct ClassEditor::Impl {
     }
 
     main.table("learnings")->setFirstColumnWidth(64);
+    main.table("learnings")->rowSelected.connect([this](int row) {
+      updateLearningButtons(row);
+    });
+
     main.table("learnings")->dummyRowActivated.connect([this] {
       editLearning(-1);
     });
@@ -211,7 +216,7 @@ struct ClassEditor::Impl {
     });
 
     main.button("editSkill")->clicked.connect([this] {
-      editLearning(main.table("learnings")->selectedRow());
+      editSelectedLearning();
     });
 
     main.button("removeSkill")->clicked.connect([this] {
@@ -342,14 +347,11 @@ struct ClassEditor::Impl {
       table->addRow({std::to_string(entry.level()), id >= 0 && static_cast<std::size_t>(id) < names.size() ? names.at(id) : std::format("#{}", id), entry.note()});
     }
 
-    for (auto* id : {"editSkill", "removeSkill"}) {
-      main.button(id)->setEnabled(table->rowCount() > 0);
-    }
-
     if (table->rowCount() > 0) {
       table->setSelectedRow(glacier::util::clamp(position, 0, table->rowCount() - 1));
     }
 
+    updateLearningButtons(table->selectedRow());
     updating = false;
   }
 
@@ -413,18 +415,35 @@ struct ClassEditor::Impl {
     }
   }
 
+  void updateLearningButtons(int row) const {
+    main.button("editSkill")->setEnabled(row >= 0);
+    main.button("removeSkill")->setEnabled(row >= 0);
+  }
+
+  void editSelectedLearning() {
+    const int row = main.table("learnings")->selectedRow();
+    if (row >= 0) {
+      editLearning(row);
+    }
+  }
+
   void editLearning(int index) {
     const auto entry = controller.openLearning(index);
+    if (!entry) {
+      refresh(index);
+      return;
+    }
+
     updating = true;
     learning.edit("search")->setText("");
     auto* const level = learning.spin("skillLevel");
-    const int value = index < 0 ? 1 : entry.level();
+    const int value = index < 0 ? 1 : entry->level();
     level->setRange(glacier::util::min(1, value), glacier::util::max(99, value));
     level->setValue(value);
-    learning.edit("skillNote")->setText(entry.note());
+    learning.edit("skillNote")->setText(entry->note());
     updating = false;
     show(learning);
-    originalSkill = entry.skillId();
+    originalSkill = entry->skillId();
     preferredSkill = originalSkill;
     showSkills(preferredSkill);
   }
@@ -481,7 +500,9 @@ struct ClassEditor::Impl {
 
   void removeLearning() {
     const int index = main.table("learnings")->selectedRow();
-    if (controller.removeLearning(index)) {
+    if (index >= 0) {
+      // A stale selection needs the current list just as a successful removal does.
+      static_cast<void>(controller.removeLearning(index));
       refresh(index);
     }
   }
@@ -573,7 +594,7 @@ bool ClassEditor::handle(const glacier::render::InputEvent& event, glacier::Rect
     if (f->tableInput(*table, event, m->pointer)) {
       if (m->active == f && event.type == MouseDown && event.clicks >= 2 && table->selectedRow() >= 0) {
         if (f == &m->main) {
-          m->editLearning(table->selectedRow());
+          m->editSelectedLearning();
         }
 
         if (f == &m->learning) {
@@ -591,7 +612,7 @@ bool ClassEditor::handle(const glacier::render::InputEvent& event, glacier::Rect
       }
 
       if (event.type == KeyEnter) {
-        m->editLearning(table->selectedRow());
+        m->editSelectedLearning();
         return true;
       }
     }

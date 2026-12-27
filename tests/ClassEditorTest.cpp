@@ -3,6 +3,7 @@
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -78,6 +79,40 @@ int main() {
   };
 
   require(view.effects() && !pages.isModified());
+  auto* const table = find.operator()<glacier::TableView>("learnings");
+  const auto enabled = [&](std::string_view id) {
+    return find.operator()<glacier::PushButton>(id)->isEnabled();
+  };
+
+  require(pages.set("/1/learnings/0/skillId", 2));
+  click("removeSkill");
+  require(table->cellText(0, 1) == "Spark");
+  require(pages.document().at(1).at("learnings").size() == 1);
+  require(pages.undo() && pages.document() == doc);
+  click("editSkill");
+  require(find.operator()<glacier::TableView>("learnings")->cellText(0, 1) == "Heal");
+
+  table->setSelectedRow(-1);
+  require(!enabled("editSkill") && !enabled("removeSkill") && enabled("addSkill"));
+  table->setFocused(true);
+  require(view.handle({.type = KeyEnter}, bounds));
+  require(find.operator()<glacier::TableView>("learnings") == table);
+  require(view.handle({.type = KeyDelete}, bounds));
+  require(table->selectedRow() == -1 && pages.document() == doc);
+  table->setSelectedRow(0);
+  require(enabled("editSkill") && enabled("removeSkill"));
+  require(pages.reload());
+  require(view.handle({.type = KeyDelete}, bounds));
+  require(pages.document() == doc && !pages.isModified());
+  require(pages.set("/1/note", "New note"));
+  table->setFocused(true);
+  require(view.handle({.type = KeyDelete}, bounds));
+  require(pages.document().at(1).at("learnings").empty());
+  require(pages.document().at(1).at("note") == "New note");
+  require(!enabled("editSkill") && !enabled("removeSkill"));
+  require(pages.undo() && pages.undo() && pages.document() == doc);
+  view.refresh();
+
   const auto rejectReloadedDraft = [&] {
     require(pages.reload());
     click("accept");

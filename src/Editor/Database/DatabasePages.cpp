@@ -14,6 +14,7 @@
 #include "Database/Skill.hpp"
 #include "Database/State.hpp"
 #include "Database/Troop.hpp"
+#include "Database/TroopPages.hpp"
 #include "Database/Weapon.hpp"
 #include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
@@ -127,16 +128,14 @@ Json blankRecord(std::string_view file, bool mz) {
     return animation;
   }
 
-  const Json end{{"code", std::to_underlying(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}};
   if (file == rpgm::files::TROOPS) {
     Json row = Troop{};
-    Json page = Troop::Page{};
-    page["list"] = Json::array({end});
-    row["pages"] = Json::array({page});
+    row.update(Json{{"pages", Json::array({rpgm::TroopPages::blank()})}});
     return row;
   }
 
   if (file == rpgm::files::COMMON_EVENTS) {
+    const Json end{{"code", std::to_underlying(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}};
     Json row = CommonEvent{};
     row["list"] = Json::array({end});
     row["switchId"] = 1;

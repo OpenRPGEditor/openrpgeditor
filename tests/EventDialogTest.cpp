@@ -272,7 +272,7 @@ bool checkCommandPages(editor::EventCommandDialog& dialog, glacier::render::Rend
   using enum glacier::render::InputEventType;
   auto& picker = dialog.commandPicker();
   const auto* tabs = dynamic_cast<const glacier::TabWidget*>(picker.findChild("commandTabs"));
-  if (tabs == nullptr || tabs->count() != 6) {
+  if (tabs == nullptr || tabs->count() != 6 || tabs->scrollButtonsVisible()) {
     return false;
   }
 

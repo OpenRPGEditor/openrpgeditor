@@ -609,6 +609,144 @@
           "stretch": 1,
           "children": [
             {
+              "type": "HBox",
+              "id": "sizes",
+              "height": 166,
+              "padding": 0,
+              "spacing": 5,
+              "children": [
+                {
+                  "type": "GroupBox",
+                  "id": "tileSizeOptions",
+                  "text": "Tile Size",
+                  "translatable": true,
+                  "padding": 5,
+                  "spacing": 2,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "type": "RadioButton",
+                      "text": "48×48",
+                      "id": "tileSize48",
+                      "height": 24
+                    },
+                    {
+                      "type": "RadioButton",
+                      "text": "32×32",
+                      "id": "tileSize32",
+                      "height": 24
+                    },
+                    {
+                      "type": "RadioButton",
+                      "text": "24×24",
+                      "id": "tileSize24",
+                      "height": 24
+                    },
+                    {
+                      "type": "RadioButton",
+                      "text": "16×16",
+                      "id": "tileSize16",
+                      "height": 24
+                    },
+                    {
+                      "type": "Spring",
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "GroupBox",
+                  "id": "iconSizeOptions",
+                  "text": "Icon Size",
+                  "translatable": true,
+                  "padding": 5,
+                  "spacing": 2,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "type": "RadioButton",
+                      "text": "32×32",
+                      "id": "iconSize32",
+                      "height": 24
+                    },
+                    {
+                      "type": "RadioButton",
+                      "text": "24×24",
+                      "id": "iconSize24",
+                      "height": 24
+                    },
+                    {
+                      "type": "RadioButton",
+                      "text": "16×16",
+                      "id": "iconSize16",
+                      "height": 24
+                    },
+                    {
+                      "type": "RadioButton",
+                      "text": "12×12",
+                      "id": "iconSize12",
+                      "height": 24
+                    },
+                    {
+                      "type": "RadioButton",
+                      "text": "8×8",
+                      "id": "iconSize8",
+                      "height": 24
+                    },
+                    {
+                      "type": "Spring",
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "GroupBox",
+                  "id": "faceSizeOptions",
+                  "text": "Face Size",
+                  "translatable": true,
+                  "padding": 5,
+                  "spacing": 2,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "type": "RadioButton",
+                      "text": "144×144",
+                      "id": "faceSize144",
+                      "height": 24
+                    },
+                    {
+                      "type": "RadioButton",
+                      "text": "96×96",
+                      "id": "faceSize96",
+                      "height": 24
+                    },
+                    {
+                      "type": "RadioButton",
+                      "text": "48×48",
+                      "id": "faceSize48",
+                      "height": 24
+                    },
+                    {
+                      "type": "RadioButton",
+                      "text": "40×40",
+                      "id": "faceSize40",
+                      "height": 24
+                    },
+                    {
+                      "type": "RadioButton",
+                      "text": "32×32",
+                      "id": "faceSize32",
+                      "height": 24
+                    },
+                    {
+                      "type": "Spring",
+                      "stretch": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
               "type": "GroupBox",
               "text": "Editor Settings",
               "translatable": true,

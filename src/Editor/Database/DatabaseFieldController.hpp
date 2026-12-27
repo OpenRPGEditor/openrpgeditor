@@ -84,8 +84,8 @@ public:
     return m_field;
   }
 
-  [[nodiscard]] std::string selected() const {
-    return m_path.to_string();
+  [[nodiscard]] const Path& selected() const {
+    return m_path;
   }
 
   [[nodiscard]] Result apply(std::string_view text) {

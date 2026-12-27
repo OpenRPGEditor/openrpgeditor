@@ -5,7 +5,9 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Editor/Database/DatabaseCommandController.hpp"
 #include "Editor/Database/DatabaseFieldController.hpp"
+#include "Editor/Database/DatabaseFieldTree.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
+#include <set>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -191,36 +193,27 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   m_fields->setBranchRadius(4);
   m_records->rowSelected.connect([this](int row) {
     if (!m_updating) {
+      m_tree.forget();
       showRecord(row);
     }
   });
 
   m_fields->selectionChanged.connect([this](int row) {
     if (!m_updating) {
+      m_tree.forget();
       showValue(row);
     }
   });
 
   m_fields->expansionChanged.connect([this](int row, bool expanded) {
-    if (m_updating || row < 0 || row >= int(m_paths.size())) {
+    if (m_updating) {
       return;
     }
 
-    const auto key = m_paths[row].to_string();
-    if (key.starts_with("/#")) {
-      auto title = m_fields->rowLabel(row);
-      if (expanded) {
-        m_collapsed.erase(std::string(title));
-      } else {
-        m_collapsed.insert(std::string(title));
-      }
-    } else if (expanded) {
-      m_expanded.insert(key);
-    } else {
-      m_expanded.erase(key);
+    if (const auto selected = m_tree.toggle(row, expanded)) {
+      m_tree.forget();
+      showFields(*selected);
     }
-
-    showFields(key);
   });
 
   m_apply->clicked.connect([this] {
@@ -243,7 +236,7 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
     }
 
     if (field.constants) {
-      m_expanded.insert(m_fieldController.selected());
+      m_tree.expand(m_fieldController.selected());
       finishEdit(m_fieldController.change(DatabaseFieldController::Action::AddConstant, glacier::tr("New constant")));
       return;
     }
@@ -261,11 +254,13 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
       finishEdit(m_fieldController.create(m_value->text()));
       break;
     case DatabasePages::DOCUMENTATION_CATEGORY:
-      m_expanded.insert({"/docs", "/docs/0", "/docs/0/names"});
+      m_tree.expand(Path("/docs"));
+      m_tree.expand(Path("/docs/0"));
+      m_tree.expand(Path("/docs/0/names"));
       finishEdit(m_fieldController.create(glacier::tr("New topic")));
       break;
     case DatabasePages::TEMPLATES_CATEGORY:
-      m_expanded.insert("/templates");
+      m_tree.expand(Path("/templates"));
       finishEdit(m_fieldController.create(glacier::tr("New template")));
       break;
     default:
@@ -338,7 +333,7 @@ void DatabasePageEditor::open(int category) {
 
   m_record = -1;
   m_fieldController = DatabaseFieldController(m_pages);
-  m_expanded.clear();
+  m_tree = {};
   m_name.clear();
   showTimeline(nullptr);
   m_open = m_pages.select(category);
@@ -371,6 +366,10 @@ void DatabasePageEditor::open(int category) {
 }
 
 void DatabasePageEditor::filter(std::string_view text, bool byName) {
+  if (m_rows.query().empty() && !text.empty() && m_rows.valid(m_record)) {
+    m_tree.remember(m_rows.path(m_record), m_fieldController.selected());
+  }
+
   m_rows.filter(text, byName);
   if (isVisible()) {
     refresh();
@@ -552,6 +551,7 @@ void DatabasePageEditor::refresh() {
   m_fields->clear();
   m_rows.clear();
   choosePanel();
+  m_rows.watchSearchSource(m_panel == nullptr ? m_pages.watchDocumentation() : DatabasePages::RecordWatch{});
   if (m_panel && (!data.is_array() || m_panel == m_mappings)) {
     m_record = -1;
     m_name = m_pages.file().filename().string();
@@ -597,10 +597,13 @@ void DatabasePageEditor::refresh() {
     }
   }
 
-  const int row = m_rows.restore(old);
+  const int row = m_rows.restore(m_tree.recordOr(old));
   m_records->setSelectedRow(row);
   m_updating = false;
   showRecord(row);
+  if (m_rows.query().empty()) {
+    m_tree.forget();
+  }
 }
 
 bool DatabasePageEditor::selectReference(int id, int entry) {
@@ -664,7 +667,7 @@ void DatabasePageEditor::showRecord(int row) {
   }
 
   m_heading->setText(title);
-  showFields(m_fieldController.selected());
+  showFields(m_tree.fieldOr(m_rows.path(row), m_fieldController.selected()));
 }
 
 EffectList* DatabasePageEditor::activeEffects() const {
@@ -889,23 +892,23 @@ void DatabasePageEditor::selectTiming(const std::string& track, int index) {
 
   for (const auto& section : databaseSections(9, m_mz, track == "timings")) {
     if (std::ranges::contains(section.keys, track)) {
-      m_collapsed.erase(section.title);
+      m_tree.expandSection(section.title);
     }
   }
 
-  m_expanded.insert(path.to_string());
-  m_expanded.insert(key.to_string());
-  showFields((key / "frame").to_string());
+  m_tree.expand(path);
+  m_tree.expand(key);
+  showFields(key / "frame");
 }
 
 void DatabasePageEditor::append(glacier::TreeNode& node, const Path& path, const Json& value) {
-  m_paths.push_back(path);
+  m_tree.addField(path);
   node.columns = {display(value)};
   if (!value.is_structured() || value.empty()) {
     return;
   }
 
-  node.expanded = m_expanded.contains(path.to_string());
+  node.expanded = m_tree.expanded(path);
   if (!node.expanded) {
     node.children.emplace_back();
     return;
@@ -922,14 +925,14 @@ void DatabasePageEditor::append(glacier::TreeNode& node, const Path& path, const
   }
 }
 
-void DatabasePageEditor::showFields(std::string selected) {
+void DatabasePageEditor::showFields(const DatabaseFieldTree::Row& selected) {
   if (!m_rows.valid(m_record)) {
     return;
   }
 
   m_updating = true;
   m_fields->clear();
-  m_paths.clear();
+  m_tree.clearRows();
   const auto& root = m_pages.document();
   const auto& path = m_rows.path(m_record);
   const auto& obj = root[path];
@@ -950,7 +953,6 @@ void DatabasePageEditor::showFields(std::string selected) {
 
     const auto sections = databaseSections(category, m_mz, category == ANIMATIONS_CATEGORY && animationType(obj) == AnimationType::Cells);
     for (const auto& section : sections) {
-      auto group = Path{} / ("#" + section.title);
       glacier::TreeNode* parent = nullptr;
       for (const auto& key : section.keys) {
         if (!obj.contains(key) || !used.insert(key).second) {
@@ -960,8 +962,7 @@ void DatabasePageEditor::showFields(std::string selected) {
         if (!parent) {
           parent = &m_fields->addRootItem(section.title);
           parent->columns = {""};
-          m_paths.push_back(group);
-          parent->expanded = !m_collapsed.contains(section.title);
+          parent->expanded = m_tree.addSection(section.title);
           if (!parent->expanded) {
             parent->children.emplace_back();
           }
@@ -988,25 +989,14 @@ void DatabasePageEditor::showFields(std::string selected) {
     }
   }
 
-  const auto found = std::ranges::find(m_paths, Path(selected));
-  int index = found == m_paths.end() ? -1 : int(found - m_paths.begin());
-  if (index < 0) {
-    for (size_t i = 0; i < m_paths.size(); ++i) {
-      if (root.contains(m_paths[i])) {
-        index = int(i);
-        break;
-      }
-    }
-  }
-
+  const int index = m_tree.indexOf(selected);
   m_fields->setSelectedRow(index);
   m_updating = false;
   showValue(index);
 }
 
 void DatabasePageEditor::showValue(int row) {
-  const auto* path = row >= 0 && std::cmp_less(row, m_paths.size()) ? &m_paths.at(static_cast<std::size_t>(row)) : nullptr;
-  const auto& field = m_fieldController.select(path);
+  const auto& field = m_fieldController.select(m_tree.field(row));
   const bool locale = m_pages.category() == DatabasePages::LOCALES_CATEGORY;
   m_value->setText(field.value);
   m_value->setEnabled(field.editable || locale);
@@ -1045,6 +1035,7 @@ void DatabasePageEditor::finishEdit(DatabaseFieldController::Result result) {
   using enum DatabaseFieldController::Result;
   switch (result) {
   case Applied:
+    m_tree.forget();
     refreshChoices();
     refresh();
     break;

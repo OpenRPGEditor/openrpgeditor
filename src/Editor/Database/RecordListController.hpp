@@ -1,10 +1,12 @@
 #ifndef ORE_EDITOR_DATABASE_RECORD_LIST_CONTROLLER_HPP
 #define ORE_EDITOR_DATABASE_RECORD_LIST_CONTROLLER_HPP
 
+#include "Editor/Database/DatabasePages.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
 #include <format>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
@@ -29,6 +31,17 @@ public:
 
   [[nodiscard]] bool byName() const {
     return m_byName;
+  }
+
+  // Keep the folded text across keystrokes only while the model still
+  // owns the same unchanged document. Never retain a copy of the JSON.
+  void watchSearchSource(DatabasePages::RecordWatch source) {
+    if (!m_source.valid() || m_source.unchanged != source.unchanged) {
+      m_text.clear();
+      m_bytes = 0;
+    }
+
+    m_source = std::move(source);
   }
 
   void clear() {
@@ -65,7 +78,7 @@ public:
   }
 
   bool append(Path key, const Json& value, const std::string& title) {
-    if (!m_query.empty() && !folded(title).contains(m_query) && (m_byName || !folded(value.dump()).contains(m_query))) {
+    if (!m_query.empty() && !folded(title).contains(m_query) && (m_byName || !matches(key, value))) {
       return false;
     }
 
@@ -95,6 +108,25 @@ public:
   }
 
 private:
+  bool matches(const Path& key, const Json& value) {
+    if (!m_source.valid()) {
+      return folded(value.dump()).contains(m_query);
+    }
+
+    if (const auto found = m_text.find(key); found != m_text.end()) {
+      return found->second.contains(m_query);
+    }
+
+    auto text = folded(value.dump());
+    const bool matched = text.contains(m_query);
+    if (text.capacity() <= MAX_SEARCH_BYTES - m_bytes) {
+      m_bytes += text.capacity();
+      m_text.emplace(key, std::move(text));
+    }
+
+    return matched;
+  }
+
   static std::string folded(std::string text) {
     for (auto& letter : text) {
       letter = static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
@@ -103,6 +135,10 @@ private:
     return text;
   }
 
+  static constexpr std::size_t MAX_SEARCH_BYTES = 1024UZ * 1024UZ;
+  DatabasePages::RecordWatch m_source;
+  std::map<Path, std::string> m_text;
+  std::size_t m_bytes{};
   std::vector<Path> m_paths;
   std::string m_query;
   bool m_byName{};

@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -52,7 +53,6 @@ void EventFieldController::reset() {
 
 void EventFieldController::load(int code) {
   m_code = code;
-  m_operands.clear();
   rebuild();
 }
 
@@ -81,12 +81,12 @@ void EventFieldController::select(size_t row, size_t option) {
     m_conditions[value.get<int>()] = args;
     const auto saved = m_conditions.find(next);
     args = saved != m_conditions.end() ? saved->second : CONDITION_DEFAULTS.at(next);
-    m_operands.clear();
     rebuild();
     return;
   }
 
   // Keep each source's draft independent, including zero coordinates and the entire party.
+  const int condition = m_code == std::to_underlying(EventCode::Conditional_Branch) ? args.at(0).get<int>() : 0;
   const size_t first = field.index + 1;
   const size_t limit = std::min(args.size(), first + field.dependents);
   for (size_t index = first; index < limit; ++index) {
@@ -95,8 +95,8 @@ void EventFieldController::select(size_t row, size_t option) {
       continue;
     }
 
-    m_operands[{index, value.get<int>()}] = operand;
-    const auto saved = m_operands.find({index, next});
+    m_operands.insert_or_assign(std::tuple{m_code, condition, index, value.get<int>()}, operand);
+    const auto saved = m_operands.find({m_code, condition, index, next});
     if (saved != m_operands.end()) {
       operand = saved->second;
     } else if (next == 1 && (operand < 1 || operand > 9999)) {

@@ -1,7 +1,9 @@
 #pragma once
 
+#include "Editor/Map/DungeonGenerator.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
 #include "glacier/Glacier.hpp"
+#include <cstdint>
 
 namespace editor {
 struct MapTiles;
@@ -26,6 +28,7 @@ public:
     return m_wide->isChecked();
   }
 
+  [[nodiscard]] DungeonGenerator::Options options(std::uint32_t seed) const;
   [[nodiscard]] int roofTile() const;
   [[nodiscard]] int wallTile() const;
   [[nodiscard]] int floorTile() const;
@@ -37,6 +40,7 @@ private:
     glacier::Image image;
     int selected{};
     int hovered{-1};
+    int pressed{-1};
     int tileSize{};
     bool wall{};
 

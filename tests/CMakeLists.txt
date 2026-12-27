@@ -727,7 +727,7 @@ list(APPEND editor_targets ore_dungeon_generator_test)
 add_test(NAME dungeon_generator COMMAND ore_dungeon_generator_test)
 
 add_executable(ore_map_dungeon_test ${CMAKE_CURRENT_LIST_DIR}/MapDungeonDialogTest.cpp)
-target_link_libraries(ore_map_dungeon_test PRIVATE ore_project)
+target_link_libraries(ore_map_dungeon_test PRIVATE ore_dungeon_generator)
 if(NOT ORE_COMPILE_LAYOUTS)
   glacier_add_resources(ore_map_dungeon_test assets/editor.grc)
 endif()

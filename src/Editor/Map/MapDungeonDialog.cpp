@@ -1,12 +1,21 @@
 #include "Editor/Map/MapDungeonDialog.hpp"
+#include "Database/TileHelper.hpp"
 #include "Editor/App/FormBindings.hpp"
+#include "Editor/Map/DungeonGenerator.hpp"
 #include "Editor/Map/MapDungeonDialog.ui.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
+#include <cstdint>
+#include <utility>
 
 namespace editor {
 namespace {
 constexpr int COLUMNS = 8;
 constexpr int ROWS = 3;
+
+// Each selectable row skips one row of wall sides or alternate floor tiles.
+int sheetOffset(int cell) {
+  return ((cell / COLUMNS) * 2 * COLUMNS) + (cell % COLUMNS);
+}
 } // namespace
 
 MapDungeonDialog::MapDungeonDialog()
@@ -54,6 +63,7 @@ MapDungeonDialog::MapDungeonDialog()
 
 void MapDungeonDialog::Sheet::reset(const glacier::Image& source, int size) {
   selected = 0;
+  pressed = -1;
   hovered = -1;
   tileSize = size;
   const bool available = size > 0 && !source.isNull() && source.width() / size >= (wall ? 16u : 8u) && source.height() / size >= (wall ? 15u : 7u);
@@ -123,10 +133,15 @@ bool MapDungeonDialog::Sheet::handle(const glacier::render::InputEvent& event) {
   }
 
   if (event.type == MouseDown && event.button == 1) {
-    int hit = cellAt({event.x, event.y});
-    if (hit >= 0) {
-      selected = hit;
+    pressed = cellAt({.x = event.x, .y = event.y});
+  } else if (event.type == MouseUp && event.button == 1) {
+    // The layout captures the entire sheet, but each tile is a separate target.
+    const int cell = std::exchange(pressed, -1);
+    if (cell >= 0 && button->isPressed() && button->isFocused() && cell == cellAt({.x = event.x, .y = event.y})) {
+      selected = cell;
     }
+  } else if (event.type == FocusLost || ((event.type == MouseMove || event.type == MouseLeave) && event.leftButtonHeld == false)) {
+    pressed = -1;
   }
 
   if (!button->isFocused()) {
@@ -160,6 +175,7 @@ bool MapDungeonDialog::Sheet::handle(const glacier::render::InputEvent& event) {
     break;
   case KeyHome:
     selected = 0;
+    pressed = -1;
     break;
   case KeyEnd:
     selected = COLUMNS * ROWS - 1;
@@ -188,16 +204,20 @@ void MapDungeonDialog::open(const MapTiles& tiles) {
   setOpen(true);
 }
 
+DungeonGenerator::Options MapDungeonDialog::options(std::uint32_t seed) const {
+  return {.maze = maze(), .margins = margins(), .wide = wide(), .roofTile = roofTile(), .wallTile = wallTile(), .floorTile = floorTile(), .seed = seed == 0 ? 1U : seed};
+}
+
 int MapDungeonDialog::roofTile() const {
-  return 5888 + 48 * ((m_walls.selected / COLUMNS) * 16 + m_walls.selected % COLUMNS);
+  return TileHelper::makeAutoTileId(TileHelper::getAutoTileKind(TileHelper::TILE_ID_A4) + sheetOffset(m_walls.selected), 0);
 }
 
 int MapDungeonDialog::wallTile() const {
-  return roofTile() + 48 * COLUMNS;
+  return roofTile() + DungeonGenerator::WALL_OFFSET;
 }
 
 int MapDungeonDialog::floorTile() const {
-  return 1552 + (m_floors.selected / COLUMNS) * 16 + m_floors.selected % COLUMNS;
+  return DungeonGenerator::FIRST_FLOOR + sheetOffset(m_floors.selected);
 }
 
 void MapDungeonDialog::layout(glacier::Rect area) {

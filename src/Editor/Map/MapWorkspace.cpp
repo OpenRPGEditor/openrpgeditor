@@ -722,18 +722,8 @@ struct MapWorkspace::Impl {
 
     Json generated = *source;
     const auto seed = static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count());
-    const DungeonGenerator::Options options{
-        .maze = dungeon.maze(),
-        .margins = dungeon.margins(),
-        .wide = dungeon.wide(),
-        .roofTile = dungeon.roofTile(),
-        .wallTile = dungeon.wallTile(),
-        .floorTile = dungeon.floorTile(),
-        .seed = seed != 0 ? seed : 1U,
-    };
-
     std::string detail;
-    if (!DungeonGenerator::generate(generated, options, detail)) {
+    if (!DungeonGenerator::generate(generated, dungeon.options(seed), detail)) {
       fail(std::move(detail));
       return;
     }

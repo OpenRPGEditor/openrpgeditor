@@ -20,7 +20,16 @@ public:
   // For contiguous, one-based catalogues only. The host owns undo and
   // persistence and may reject edits if the source changed while open.
   using Commit = std::function<bool(const Objects& before, const Objects& after)>;
+
+  struct Position {
+    int mapId{};
+    int x{};
+    int y{};
+  };
+
+  using CommitPosition = std::function<std::string(Position)>;
   ObjectPicker();
+  void openPosition(std::string title, Objects maps, Position start, bool grouped, CommitPosition commit);
   void open(std::string title, Objects objects, int current, bool grouped, Commit commit = {});
 
   // Resize an indexed catalogue without exposing name changes. The host may
@@ -47,9 +56,17 @@ private:
   void modified();
   void commit(bool close);
   void filter();
+  void showCoordinates(bool enabled);
+  [[nodiscard]] bool commitPosition();
+  [[nodiscard]] glacier::LineEdit* focusedCoordinate() const;
   void showGroup(int group);
   void step(int direction);
   Commit m_commit;
+  CommitPosition m_position;
+  Position m_start;
+  glacier::Widget* m_coordinates{};
+  glacier::LineEdit* m_x{};
+  glacier::LineEdit* m_y{};
   CheckMaximum m_check;
   // Zero is valid for an empty type list and still requires shrink confirmation.
   std::optional<int> m_limit;

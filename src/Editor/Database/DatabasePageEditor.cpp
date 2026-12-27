@@ -190,8 +190,8 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
       }
 
       showTimeline(nullptr);
-      if (m_system != nullptr && m_system->activeImage() != nullptr) {
-        m_system->activeImage()->reject();
+      if (m_system != nullptr && m_system->activeDialog() != nullptr) {
+        m_system->activeDialog()->reject();
       }
 
       if (m_pickers) {
@@ -396,8 +396,8 @@ void DatabasePageEditor::choosePanel() {
     menu->closeMenus();
   }
 
-  if (m_system != nullptr && m_system->activeImage() != nullptr) {
-    m_system->activeImage()->reject();
+  if (m_system != nullptr && m_system->activeDialog() != nullptr) {
+    m_system->activeDialog()->reject();
   }
 
   if (m_animations != nullptr && m_panel == m_animations) {
@@ -513,6 +513,7 @@ void DatabasePageEditor::choosePanel() {
     if (system) {
       if (!m_system) {
         m_system = emplaceChild<SystemRecords>(m_pages);
+        m_system->setStartMaps(m_startMaps, m_groupedObjects);
         m_system->toneRequested.connect([this](std::array<int, 3> tone) {
           m_command = std::make_unique<EventCommandDialog>();
           m_command->setMZ(m_mz);
@@ -793,7 +794,18 @@ void DatabasePageEditor::editCommand(std::string path, int row, bool insert) {
   m_command->open(transaction->command(), transaction->hasElse(), transaction->dialogue());
 }
 
+void DatabasePageEditor::setStartMaps(StartMaps maps) {
+  m_startMaps = std::move(maps);
+  if (m_system != nullptr) {
+    m_system->setStartMaps(m_startMaps, m_groupedObjects);
+  }
+}
+
 void DatabasePageEditor::setGroupedObjects(bool grouped) {
+  if (m_system != nullptr && m_groupedObjects != grouped) {
+    m_system->setStartMaps(m_startMaps, grouped);
+  }
+
   m_groupedObjects = grouped;
   if (m_pickers) {
     m_pickers->setGroupedObjects(grouped);
@@ -801,7 +813,7 @@ void DatabasePageEditor::setGroupedObjects(bool grouped) {
 }
 
 bool DatabasePageEditor::editingEffects() const {
-  if (m_system != nullptr && m_panel == m_system && m_system->activeImage() != nullptr) {
+  if (m_system != nullptr && m_panel == m_system && m_system->activeDialog() != nullptr) {
     return true;
   }
 
@@ -846,8 +858,8 @@ void DatabasePageEditor::renderOverlay(glacier::render::Renderer& renderer, cons
     return;
   }
 
-  if (m_system != nullptr && m_panel == m_system && m_system->activeImage() != nullptr) {
-    m_system->activeImage()->render(renderer, theme);
+  if (m_system != nullptr && m_panel == m_system && m_system->activeDialog() != nullptr) {
+    m_system->activeDialog()->render(renderer, theme);
     return;
   }
 
@@ -875,8 +887,7 @@ bool DatabasePageEditor::handleEffects(glacier::render::Renderer& renderer, cons
     return m_animations->handle(event, {.x = 0, .y = 0, .width = metrics.logicalViewportWidth(), .height = metrics.logicalViewportHeight()});
   }
 
-  if (m_system != nullptr && m_panel == m_system && m_system->activeImage() != nullptr) {
-    m_system->activeImage()->handle(event);
+  if (m_system != nullptr && m_panel == m_system && m_system->handleDialog(event)) {
     return true;
   }
 

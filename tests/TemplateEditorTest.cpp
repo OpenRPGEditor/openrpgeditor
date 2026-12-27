@@ -1,8 +1,17 @@
 #include "Editor/Database/TemplateEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Map/Commands/CommandPicker.hpp"
+#include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "glacier/core/Application.hpp"
 #include "glacier/core/Keyboard.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #include <chrono>
 #include <cstdio>
@@ -23,6 +32,10 @@ void require(bool passed, std::source_location loc = std::source_location::curre
 } // namespace
 
 int main() {
+  using enum glacier::render::InputEventType;
+  const glacier::Application app("Project templates");
+  glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null, .initialWidth = 960, .initialHeight = 665});
+  const auto theme = glacier::Theme::glacier();
   std::error_code ec;
   const auto root = fs::temp_directory_path(ec) / std::format("ore-templates-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   const auto data = root / "data";
@@ -44,9 +57,64 @@ int main() {
   auto* add = dynamic_cast<glacier::PushButton*>(templates->parent()->findChild("add"));
   auto* remove = dynamic_cast<glacier::PushButton*>(templates->parent()->findChild("remove"));
   require(add && remove && !remove->isEnabled());
-  add->click();
+  const auto draw = [&] {
+    renderer.beginFrame(theme);
+    host.render(renderer, theme);
+    renderer.endFrame(false);
+  };
+
+  const auto pointer = [&](glacier::render::InputEventType type, glacier::Vec2 point) {
+    host.handle({.type = type, .x = point.x, .y = point.y, .button = 1, .clicks = 1, .leftButtonHeld = type == MouseDown}, point);
+  };
+
+  const auto click = [&](glacier::Rect bounds) {
+    const auto point = glacier::util::rectCenter(bounds);
+    require(host.geometry().contains(point));
+    pointer(MouseMove, point);
+    pointer(MouseDown, point);
+    pointer(MouseUp, point);
+    draw();
+  };
+
+  const auto cancel = [&](const glacier::PushButton& button) {
+    const auto point = glacier::util::rectCenter(button.geometry());
+    pointer(MouseMove, point);
+    pointer(MouseDown, point);
+    require(button.isPressed());
+    pointer(MouseUp, {});
+    require(!button.isPressed());
+  };
+
+  draw();
+  cancel(*add);
+  require(!pages.isModified() && pages.document().at("templates").empty());
+  click(add->geometry());
   auto& records = pages.document()["templates"];
   require(records.size() == 1 && records[0]["id"] == 1);
+  cancel(*remove);
+  require(records.size() == 1);
+
+  const auto beforeFold = records.front();
+  const auto* commands = find.operator()<editor::CommandView>("commands");
+  constexpr auto branch = R"([{"code":111,"indent":0,"parameters":[0,1,0]},
+    {"code":230,"indent":1,"parameters":[15]},{"code":0,"indent":1,"parameters":[]},
+    {"code":411,"indent":0,"parameters":[]},{"code":230,"indent":1,"parameters":[90]},
+    {"code":0,"indent":1,"parameters":[]},{"code":412,"indent":0,"parameters":[]},{"code":0,"indent":0,"parameters":[]}])";
+  require(pages.set("/templates/0/commands", branch));
+  host.refresh();
+  draw();
+  require(commands->rowCount() == 8);
+  const auto fold = commands->buttonRect(0);
+  pointer(MouseDown, glacier::util::rectCenter(fold));
+  pointer(MouseUp, {});
+  require(commands->rowCount() == 8);
+  click(fold);
+  require(commands->rowCount() == 6 && commands->cellText(1, 0) == "4");
+  click(fold);
+  require(commands->rowCount() == 8 && records.front().at("commands") == branch);
+  require(pages.undo() && records.front() == beforeFold);
+  host.refresh();
+
   find.operator()<glacier::LineEdit>("name")->setText("Tint");
   find.operator()<glacier::TextEdit>("note")->setText("Note");
   auto* type = find.operator()<glacier::ComboBox>("type");
@@ -67,7 +135,7 @@ int main() {
   require(green->value() == 0 && records.at(0).at("parameters").at(1) == 0);
 
   host.filter("Tint", true);
-  add->click();
+  click(add->geometry());
   require(records.size() == 2 && templates->currentIndex() == 1);
   auto* name = find.operator()<glacier::LineEdit>("name");
   name->setText("New entry");
@@ -83,15 +151,15 @@ int main() {
   host.open(16);
   require(!host.editingEffects());
   templates->setCurrentIndex(0);
-  remove->click();
+  click(remove->geometry());
   require(records.size() == 1 && records[0]["id"] == 1 && records[0]["type"] == 0);
   require(pages.undo() && records.size() == 2);
   require(fs::remove(root / "oreconfig", ec) && !pages.save() && !fs::exists(data / "Templates.json"));
   require(fs::create_directory(root / "oreconfig", ec) && pages.save() && pages.reload());
   const Json saved = pages.document();
   require(saved.at("templates").front().at("parameters").at(1) == 0);
-  remove->click();
-  add->click();
+  click(remove->geometry());
+  click(add->geometry());
   require(pages.document() == saved && !pages.currentModified());
   auto event = Json::parse(
       R"({"id":9,"unknown":true,"pages":[{"list":[{"code":0,"indent":0,"parameters":[]}]},{"list":[{"code":108,"indent":0,"parameters":["test"]},{"code":0,"indent":0,"parameters":[]}]}]})", nullptr,

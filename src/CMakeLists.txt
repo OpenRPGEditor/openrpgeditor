@@ -59,6 +59,7 @@ add_library(ore_project STATIC
     Editor/Project/ProjectFonts.cpp
     Editor/Project/ProjectMigration.cpp
     Editor/Map/EventPageExtras.cpp
+    Editor/Map/Commands/CommandController.cpp
     Editor/Map/Commands/CommandDocument.cpp
     Editor/Map/Commands/EventCommands.cpp
     Editor/Map/Commands/EventLocale.cpp

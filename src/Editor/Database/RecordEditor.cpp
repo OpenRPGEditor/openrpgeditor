@@ -14,6 +14,7 @@
 #include "Editor/Database/RecordController.hpp"
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/ScopeChoices.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"

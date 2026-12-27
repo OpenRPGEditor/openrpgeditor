@@ -813,6 +813,9 @@ int main(int argc, char* const* argv) {
     require(host.handle({.type = KeyHome}, {}) && host.handle({.type = KeyLeft}, {}));
     const int folded = commands->rowCount();
     require(folded < 8);
+    require(host.handle({.type = KeyPaste}, {}) && commands->rowCount() == folded + 7);
+    require(host.handle({.type = KeyCut}, {}) && commands->rowCount() == folded && target == branch);
+    require(host.handle({.type = KeyHome}, {}));
     require(host.handle({.type = KeySelectAll, .control = true}, {}));
     require(commands->rowCount() == folded);
     checkRange(0, folded - 2);
@@ -826,6 +829,7 @@ int main(int argc, char* const* argv) {
     require(host.handle({.type = KeySelectAll, .control = true}, {}));
     require(host.handle({.type = KeyCopy}, {}) && clipboard.getJson({"application/rpgmz-EventCommand"}) == block);
     require(host.handle({.type = KeyPaste}, {}) && target == branch);
+    require(pages.undo() && pages.undo());
     require(pages.undo() && pages.undo());
     require(pages.undo() && !pages.isModified());
     host.refresh();

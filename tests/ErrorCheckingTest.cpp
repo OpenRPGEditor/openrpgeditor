@@ -2,8 +2,13 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/Plugins.hpp"
 #include "Editor/Project/ErrorCheckingDialog.hpp"
+#include "glacier/core/Application.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
@@ -14,6 +19,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
 #include <memory>
 #include <source_location>
 #include <string_view>
@@ -104,8 +110,8 @@ void capture(render::Renderer& renderer, const char* variable = "ORE_ERROR_CHECK
 
 int main() {
   using enum render::InputEventType;
-  glacier::Application app("Error checking test");
-  constexpr glacier::Rect desktop{0, 0, 1280, 720};
+  const glacier::Application app("Error checking test");
+  constexpr glacier::Rect desktop{.width = 1280, .height = 720};
   render::Renderer renderer({.vsync = false, .initialWidth = 1280, .initialHeight = 720});
   auto theme = glacier::Theme::glacier();
   theme.metrics.transitionMs = 0;
@@ -113,10 +119,10 @@ int main() {
   std::error_code error;
   const auto root = fs::temp_directory_path(error) / std::format("ore-check-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   require(!error && fs::create_directory(root, error));
-  Project project{root};
+  const Project project{.root = root};
   populate(root);
   const auto actors = root / "data" / rpgm::files::ACTORS;
-  auto documents = std::make_shared<rpgm::DatabaseDocuments>(root / "data");
+  const auto documents = std::make_shared<rpgm::DatabaseDocuments>(root / "data");
   editor::ErrorCheckingDialog dialog;
   auto plugins = Plugins::load(root / "js/plugins.js");
   require(plugins.valid() && plugins.plugins.size() == 2);
@@ -129,14 +135,13 @@ int main() {
   dialog.check().rescan();
   require(dialog.open());
 
-  const auto wait = [&]() {
+  const auto wait = [&] {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    do {
+    dialog.poll();
+    while (dialog.check().busy() && std::chrono::steady_clock::now() < deadline) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(2));
       dialog.poll();
-      if (dialog.check().busy()) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
-      }
-    } while (dialog.check().busy() && std::chrono::steady_clock::now() < deadline);
+    }
 
     require(!dialog.check().busy());
     dialog.layout(desktop);
@@ -145,7 +150,7 @@ int main() {
     renderer.endFrame(false);
   };
 
-  const auto send = [&](render::InputEvent event) {
+  const auto send = [&](const render::InputEvent& event) {
     dialog.handle(renderer, event, desktop);
     dialog.layout(desktop);
   };
@@ -170,10 +175,18 @@ int main() {
   const auto hit = [&](std::string_view id) {
     click(control(id)->geometry());
   };
-  auto* tabs = dynamic_cast<glacier::TabWidget*>(control("tabs"));
+  const auto* tabs = dynamic_cast<glacier::TabWidget*>(control("tabs"));
   auto* results = dynamic_cast<glacier::TableView*>(control("issues"));
-  auto* replacement = dynamic_cast<glacier::LineEdit*>(control("replacement"));
-  require(tabs && results && replacement && tabs->currentIndex() == 0);
+  const auto* replacement = dynamic_cast<glacier::LineEdit*>(control("replacement"));
+  require(tabs != nullptr && results != nullptr && replacement != nullptr && tabs->currentIndex() == 0);
+  const auto abandon = [&](std::string_view id) {
+    const auto point = util::rectCenter(control(id)->geometry());
+    send({.type = MouseDown, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = true});
+    send({.type = MouseMove, .x = 1, .y = 1, .leftButtonHeld = true});
+    send({.type = MouseUp, .x = 1, .y = 1, .button = 1});
+  };
+  abandon("showFilenames");
+  require(tabs->currentIndex() == 0);
   hit("showFilenames");
   wait();
   require(tabs->currentIndex() == 1 && results->rowCount() >= 3);
@@ -204,10 +217,55 @@ int main() {
   wait();
   capture(renderer);
 
+  abandon("apply");
+  require(results->rowCount() == count && !dialog.check().changed());
+  click(results->rowRect(findRow("People/guard")));
+  hit("replacement");
+  send({.type = KeySelectAll});
+  send({.type = TextInput, .text = "People/Healer"});
+  const auto renameAsset = [&](const fs::path& from, const fs::path& to) {
+    const auto staging = root / "case-change";
+    fs::rename(root / from, staging, error);
+    require(!error);
+    fs::rename(staging, root / to, error);
+    require(!error);
+  };
+
+  const int previous = results->selectedRow();
+  renameAsset("img/faces/Party", "img/faces/party");
+  hit("rescan");
+  wait();
+  require(results->selectedRow() != previous);
+  require(results->selectedRow() == findRow("People/guard") && replacement->text() == "People/Healer");
+  capture(renderer, "ORE_DRAFT_SCREENSHOT");
+  click(tabs->tabRect(2));
+  hit("scanPlugins");
+  wait();
+  click(tabs->tabRect(1));
+  require(replacement->text() == "People/Healer");
+  renameAsset("img/faces/party", "img/faces/Party");
+  renameAsset("img/characters/People/Guard.png", "img/characters/People/guard.png");
+  hit("rescan");
+  wait();
+  require(findRow("People/guard") == -1 && replacement->text() != "People/Healer");
+  renameAsset("img/characters/People/guard.png", "img/characters/People/Guard.png");
+  hit("rescan");
+  wait();
+  require(results->rowCount() == count && findRow("People/guard") >= 0);
+  click(results->rowRect(hero));
   hit("replacement");
   send({.type = KeySelectAll});
   send({.type = KeyBackspace});
   require(replacement->text().empty() && !control("apply")->isEnabled());
+  send({.type = KeyTab, .control = true});
+  require(tabs->currentIndex() == 2);
+  send({.type = KeyTab, .control = true});
+  require(tabs->currentIndex() == 0);
+  send({.type = KeyTab, .shift = true, .control = true});
+  require(tabs->currentIndex() == 2);
+  send({.type = KeyTab, .shift = true, .control = true});
+  require(tabs->currentIndex() == 1 && replacement->text().empty());
+  hit("replacement");
   send({.type = TextInput, .text = "People/Hero"});
   require(control("apply")->isEnabled());
   hit("apply");
@@ -230,8 +288,8 @@ int main() {
   require(tabs->currentIndex() == 2);
   hit("scanPlugins");
   wait();
-  auto* candidates = dynamic_cast<glacier::TableView*>(control("candidates"));
-  require(candidates && candidates->rowCount() == 3 && dialog.check().registered(".terrain"));
+  const auto* candidates = dynamic_cast<glacier::TableView*>(control("candidates"));
+  require(candidates != nullptr && candidates->rowCount() == 3 && dialog.check().registered(".terrain"));
   click(candidates->rowRect(0));
   require(!control("toggleRegistration")->isEnabled());
   click(candidates->rowRect(1));
@@ -261,6 +319,8 @@ int main() {
 
   click(tabs->tabRect(0));
   require(tabs->currentIndex() == 0);
+  abandon("close");
+  require(dialog.isOpen());
   hit("close");
   require(!dialog.isOpen() && dialog.open());
   send({.type = KeyEscape});

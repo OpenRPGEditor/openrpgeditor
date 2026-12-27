@@ -1,12 +1,17 @@
 #include "Editor/Project/ErrorCheckingDialog.hpp"
 
 #include "Editor/App/FormBindings.hpp"
+#include "Editor/Project/ErrorCheckingController.hpp"
 #include "Editor/Project/ErrorCheckingDialog.ui.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Math.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <cstddef>
@@ -19,9 +24,9 @@ using glacier::tr;
 using glacier::trFormat;
 
 ErrorCheckingDialog::ErrorCheckingDialog()
-: Dialog(tr("Error Checking")) {
+: Dialog(tr("Error Checking"))
+, m_ready(setup()) {
   setOpen(false);
-  m_ready = setup();
   if (!m_ready) {
     return;
   }
@@ -40,9 +45,12 @@ ErrorCheckingDialog::ErrorCheckingDialog()
     updateRegistration();
   });
   m_toggle->clicked.connect([this] {
-    toggleRegistration();
+    rememberSelection();
+    ErrorCheckingController::toggleRegistration(m_check, m_candidates->selectedRow());
+    refresh();
   });
   m_scanPlugins->clicked.connect([this] {
+    rememberSelection();
     m_check.scanPlugins();
     updateActions();
   });
@@ -64,6 +72,7 @@ ErrorCheckingDialog::ErrorCheckingDialog()
     apply();
   });
   m_rescan->clicked.connect([this] {
+    rememberSelection();
     m_check.rescan();
     refresh();
   });
@@ -77,9 +86,8 @@ ErrorCheckingDialog::ErrorCheckingDialog()
     m_tabs->setTabText(1, tr("Filenames"));
     m_tabs->setTabText(2, tr("Extensions"));
     if (isOpen()) {
-      const std::string draft(m_replacement->text());
+      rememberSelection();
       refresh();
-      m_replacement->setText(draft);
     }
   });
 }
@@ -120,6 +128,7 @@ bool ErrorCheckingDialog::open() {
   }
 
   m_form->handleEvent({.type = render::InputEventType::FocusLost});
+  m_controller.reset();
   m_tabs->setCurrentIndex(0);
   m_issues->setSelectedRow(-1);
   m_candidates->setSelectedRow(-1);
@@ -149,7 +158,7 @@ void ErrorCheckingDialog::showPage(int index) {
 
 void ErrorCheckingDialog::refresh() {
   refreshCandidates();
-  const int previous = m_issues->selectedRow();
+  const auto selection = m_controller.restore(m_check, m_issues->selectedRow());
   m_issues->clearRows();
   m_issues->setColumnsResizable(true);
   m_issues->setHeaders({tr("File"), tr("Field"), tr("Current reference"), tr("Suggested spelling"), tr("Status")});
@@ -165,8 +174,11 @@ void ErrorCheckingDialog::refresh() {
   m_total->setText(m_check.busy() ? tr("Checking filenames…") : trFormat("Issues found: {}", issues.size()));
   m_editable->setText(trFormat("Available fixes: {}", editable));
   m_manual->setText(trFormat("Require manual review: {}", issues.size() - editable));
-  m_issues->setSelectedRow(issues.empty() ? -1 : glacier::util::clamp(previous, 0, m_issues->rowCount() - 1));
+  m_issues->setSelectedRow(selection.row);
   selectIssue();
+  if (selection.draft) {
+    m_replacement->setText(*selection.draft);
+  }
 }
 
 void ErrorCheckingDialog::refreshCandidates() {
@@ -191,21 +203,8 @@ void ErrorCheckingDialog::updateRegistration() {
   m_toggle->setEnabled(selected && !m_check.busy() && m_check.canRegister(entries.at(static_cast<std::size_t>(row)).extension));
 }
 
-void ErrorCheckingDialog::toggleRegistration() {
-  const int row = m_candidates->selectedRow();
-  const auto& entries = m_check.candidates();
-  if (m_check.busy() || row < 0 || !std::cmp_less(row, entries.size())) {
-    return;
-  }
-
-  const auto extension = entries.at(static_cast<std::size_t>(row)).extension;
-  const bool registered = m_check.registered(extension);
-  m_check.setRegistered(extension, !registered);
-  if (m_check.registered(extension) != registered) {
-    m_check.rescan();
-  }
-
-  refresh();
+void ErrorCheckingDialog::rememberSelection() {
+  m_controller.remember(m_check, m_issues->selectedRow(), m_replacement->text());
 }
 
 void ErrorCheckingDialog::selectIssue() {
@@ -261,12 +260,12 @@ void ErrorCheckingDialog::apply() {
 
 void ErrorCheckingDialog::layout(glacier::Rect area) {
   if (isOpen()) {
-    layoutIn(area, {1080, 600});
-    m_form->setGeometry(contentsRect().inset({12, 8, 12, 10}));
+    layoutIn(area, {.width = 1080, .height = 600});
+    m_form->setGeometry(contentsRect().inset({.left = 12, .top = 8, .right = 12, .bottom = 10}));
   }
 }
 
-void ErrorCheckingDialog::handle(render::Renderer&, const render::InputEvent& event, glacier::Rect area) {
+void ErrorCheckingDialog::handle([[maybe_unused]] render::Renderer& renderer, const render::InputEvent& event, glacier::Rect area) {
   using enum render::InputEventType;
   if (!isOpen()) {
     return;
@@ -282,7 +281,16 @@ void ErrorCheckingDialog::handle(render::Renderer&, const render::InputEvent& ev
     return;
   }
 
-  const glacier::Vec2 point{event.x, event.y};
+  if (event.type == KeyTab && event.control) {
+    m_form->handleEvent({.type = FocusLost});
+    const int count = m_tabs->count();
+    m_tabs->setCurrentIndex((m_tabs->currentIndex() + (event.shift ? count - 1 : 1)) % count);
+    m_tabs->setFocused(true);
+    layout(area);
+    return;
+  }
+
+  const glacier::Vec2 point{.x = event.x, .y = event.y};
   if (event.type == MouseMove) {
     m_pointer = point;
   }

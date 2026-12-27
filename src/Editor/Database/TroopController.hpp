@@ -89,6 +89,15 @@ public:
     return true;
   }
 
+  [[nodiscard]] bool removeMember(int index) const {
+    if (!current() || m_members != field(m_selected->value(), "members")) {
+      return false;
+    }
+
+    auto troop = m_selected->value();
+    return ProjectFiles::TroopFormation::removeMember(troop, index) && m_selected->pages.set(m_path, std::move(troop));
+  }
+
   [[nodiscard]] int count() const {
     return pages().count();
   }

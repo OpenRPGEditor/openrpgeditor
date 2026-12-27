@@ -412,8 +412,8 @@ struct TroopEditor::Impl {
       return;
     }
 
-    formation.remove(member);
-    storeMembers();
+    static_cast<void>(controller.removeMember(member));
+    refresh();
   }
 
   void align() {
@@ -614,7 +614,7 @@ struct TroopEditor::Impl {
 
       if (!values.contains(current)) {
         keys.push_back(current);
-        labels.push_back(glacier::trFormat("Missing #{}", current));
+        labels.push_back(glacier::trFormat("Missing #{}", index == 0 ? static_cast<long long>(current) + 1 : current));
       }
 
       option(index)->setItems(std::move(labels));

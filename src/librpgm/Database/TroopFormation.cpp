@@ -1,5 +1,7 @@
 #include "Database/TroopFormation.hpp"
 
+#include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
 #include "Database/Troop.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -23,7 +25,84 @@ int integer(const TroopFormation::Json& record, std::string_view key) {
   const auto number = value->get<std::int64_t>();
   return std::in_range<int>(number) ? static_cast<int>(number) : 0;
 }
+
+using Json = TroopFormation::Json;
+
+Json* memberOperand(Json& command) {
+  const auto params = command.find("parameters");
+  if (params == command.end() || !params->is_array() || params->empty()) {
+    return nullptr;
+  }
+
+  switch (static_cast<EventCode>(integer(command, "code"))) {
+  case EventCode::Change_Enemy_HP:
+  case EventCode::Change_Enemy_MP:
+  case EventCode::Change_Enemy_TP:
+  case EventCode::Change_Enemy_State:
+  case EventCode::Enemy_Recover_All:
+  case EventCode::Enemy_Appear:
+  case EventCode::Enemy_Transform:
+    return &params->front();
+  case EventCode::Show_Battle_Animation:
+    return params->size() > 2 && params->at(2) == true ? nullptr : &params->front();
+  case EventCode::Conditional_Branch:
+    return params->size() > 1 && params->front() == std::to_underlying(ConditionType::Enemy) ? &params->at(1) : nullptr;
+  case EventCode::Control_Variables:
+    if (params->size() > 5 && params->at(3) == std::to_underlying(VariableControlOperand::Game_Data) && params->at(4) == std::to_underlying(GameDataType::Enemy)) {
+      return &params->at(5);
+    }
+
+    return nullptr;
+  case EventCode::Force_Action:
+    // The skill determines the target side. Only the subject is unambiguous here.
+    return params->size() > 1 && params->front() == std::to_underlying(SubjectComparisonSource::Enemy) ? &params->at(1) : nullptr;
+  default:
+    return nullptr;
+  }
+}
 } // namespace
+
+bool TroopFormation::removeMember(Json& troop, int index) {
+  const auto members = troop.find("members");
+  if (members == troop.end() || !members->is_array() || index < 0 || std::cmp_greater_equal(index, members->size())) {
+    return false;
+  }
+
+  members->erase(static_cast<std::size_t>(index));
+  const auto pages = troop.find("pages");
+  if (pages == troop.end() || !pages->is_array()) {
+    return true;
+  }
+
+  const auto shift = [index, vacant = members->size()](Json& target) {
+    if (!target.is_number_integer() || target < index || target > vacant) {
+      return;
+    }
+
+    // A negative index means every enemy. Leave deleted targets on the vacant slot.
+    target = target == index ? vacant : target.get<std::size_t>() - 1;
+  };
+
+  for (auto& page : *pages) {
+    const auto conditions = page.find("conditions");
+    if (conditions != page.end() && conditions->contains("enemyIndex")) {
+      shift(conditions->at("enemyIndex"));
+    }
+
+    const auto commands = page.find("list");
+    if (commands == page.end() || !commands->is_array()) {
+      continue;
+    }
+
+    for (auto& command : *commands) {
+      if (auto* target = memberOperand(command)) {
+        shift(*target);
+      }
+    }
+  }
+
+  return true;
+}
 
 void TroopFormation::load(const Json& troop) {
   clear();

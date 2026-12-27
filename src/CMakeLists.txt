@@ -64,6 +64,9 @@ add_library(ore_project STATIC
     Editor/Map/Commands/EventLocale.cpp
     Editor/Map/EventLocaleDialog.cpp
     Editor/Map/Tilemap/MapTiles.cpp
+    Editor/App/Managers/DownloadDialog.cpp
+    Editor/App/Managers/DownloadView.cpp
+    Editor/App/Managers/NWJSRuntime.cpp
     Editor/App/Managers/DownloadManager.cpp
     Editor/App/Managers/DownloadTransport.cpp
     Editor/App/Managers/ClipboardManager.cpp

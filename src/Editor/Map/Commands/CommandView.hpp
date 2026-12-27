@@ -6,6 +6,7 @@
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/containers/WidgetType.hpp"
 #include "glacier/widgets/views/RowSelection.hpp"
+#include <utility>
 
 namespace editor {
 class FoldButton final : public glacier::PushButton {
@@ -42,10 +43,14 @@ public:
   : TableView(parent) {
     setFirstColumnWidth(58);
     setPreserveRunColors(true);
-    setCommandFont(defaultCommandFont());
-    m_fontChange = s_fontChanged.connectScoped([this](const glacier::FontDescriptor& font) {
+    m_fontChange = bindCommandFont([this](const glacier::FontDescriptor& font) {
       setCommandFont(font);
     });
+  }
+
+  [[nodiscard]] static glacier::ScopedConnection bindCommandFont(glacier::Signal<const glacier::FontDescriptor&>::Slot apply) {
+    apply(defaultCommandFont());
+    return s_fontChanged.connectScoped(std::move(apply));
   }
 
   static void setDefaultCommandFont(const glacier::FontDescriptor& font) {

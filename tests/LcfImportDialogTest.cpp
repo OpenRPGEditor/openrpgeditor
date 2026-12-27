@@ -157,6 +157,8 @@ bool exercise() {
   CHECK(commands->rowHeight() == reference.rowHeight());
   CHECK(source->rowHeight() == listHeight && events->rowHeight() == listHeight);
   editor::CommandView::setDefaultCommandFont(original);
+  CHECK(reference.setFont(original) && commands->rowHeight() == reference.rowHeight());
+  CHECK(source->rowHeight() == listHeight && events->rowHeight() == listHeight);
 
   CHECK(click("load"));
   CHECK(click("folder"));

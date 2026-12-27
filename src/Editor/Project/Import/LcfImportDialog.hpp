@@ -4,6 +4,7 @@
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Project/Import/LcfImport.hpp"
 #include "Editor/Project/Import/LcfProject.hpp"
+#include "glacier/core/Signal.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -80,6 +81,7 @@ private:
   std::vector<int> m_targetIds;
   glacier::FileDialog m_picker;
   glacier::JsonLayout* m_form{};
+  glacier::ScopedConnection m_commandFont;
   glacier::PushButton* m_browse{};
   glacier::LineEdit* m_folder{};
   glacier::PushButton* m_load{};

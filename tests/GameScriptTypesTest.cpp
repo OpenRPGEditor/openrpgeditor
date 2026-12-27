@@ -1,4 +1,5 @@
 #include "Editor/Scripting/GameScriptTypes.hpp"
+#include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
@@ -9,6 +10,7 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/display/MultiLineLabel.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
+#include "glacier/widgets/views/ListWidget.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -118,6 +120,21 @@ void commandFields(bool mz) {
   editor::MoveRouteDialog route;
   route.setMZ(mz);
   route.open({{"list", Json::array({{{"code", 45}, {"parameters", {"this.moveS"}}}})}});
+  const auto* steps = dynamic_cast<glacier::ListWidget*>(route.findChild("routeSteps"));
+  const auto* palette = dynamic_cast<glacier::ListWidget*>(route.findChild("movementCommands"));
+  check(steps != nullptr && palette != nullptr);
+  const auto original = editor::CommandView::defaultCommandFont();
+  const auto paletteHeight = palette->rowHeight();
+  const auto selection = steps->currentRow();
+  glacier::ListWidget reference;
+  auto larger = original;
+  larger.pointSize = 24;
+  editor::CommandView::setDefaultCommandFont(larger);
+  check(reference.setFont(larger) && steps->rowHeight() == reference.rowHeight());
+  check(steps->currentRow() == selection && palette->rowHeight() == paletteHeight);
+  editor::CommandView::setDefaultCommandFont(original);
+  check(reference.setFont(original) && steps->rowHeight() == reference.rowHeight());
+
   auto* script = dynamic_cast<glacier::ScriptEditor*>(route.findChild("parameters"));
   check(script && offers(script->resolveAt(script->text().size()), "moveStraight"));
   route.reject();

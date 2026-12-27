@@ -13,12 +13,14 @@
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/ClipboardManager.hpp"
 #include "glacier/core/LayoutDirection.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
@@ -60,6 +62,29 @@ void click(Send send, glacier::Rect box, bool dragOff = false) {
   }
 
   send({.type = MouseUp, .x = dragOff ? 1 : x, .y = dragOff ? 1 : y, .button = 1, .leftButtonHeld = false});
+}
+
+template <class Send>
+bool cancelsPress(glacier::PushButton& button, Send send) {
+  int clicks = 0;
+  const auto connection = button.clicked.connectScoped([&clicks] {
+    ++clicks;
+  });
+
+  click(send, button.geometry(), true);
+  const auto point = glacier::util::rectCenter(button.geometry());
+  const auto interrupted = [&](glacier::render::InputEventType cancel) {
+    send({.type = MouseDown, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = true});
+    if (!button.isPressed() || clicks != 0) {
+      return false;
+    }
+
+    send({.type = cancel, .x = point.x, .y = point.y, .leftButtonHeld = false});
+    send({.type = MouseUp, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = false});
+    return !button.isPressed() && clicks == 0;
+  };
+
+  return interrupted(MouseMove) && interrupted(MouseLeave) && interrupted(FocusLost);
 }
 
 template <class T>
@@ -697,7 +722,7 @@ int main() {
   browseObjects({.type = TextInput, .text = "gAtE 41"});
   frame(objects);
   CHECK(!ranges->isVisible() && results->rowCount() == 1 && objects.selectedId() == 41);
-  click(browseObjects, clearQuery->geometry(), true);
+  CHECK(cancelsPress(*clearQuery, browseObjects));
   CHECK(!ranges->isVisible());
   click(browseObjects, clearQuery->geometry());
   frame(objects);
@@ -709,12 +734,14 @@ int main() {
   click(browseObjects, rename->geometry());
   browseObjects({.type = TextInput, .text = "New name"});
   CHECK(results->cellText(19, 1) == "New name" && labels[20] == "Gate 20");
+  CHECK(cancelsPress(*resize, browseObjects));
   click(browseObjects, resize->geometry());
   frame(objects);
   browseObjects({.type = TextInput, .text = "42"});
   browseObjects({.type = KeyEnter});
   frame(objects);
   CHECK(objects.isOpen() && applyNames->isEnabled());
+  CHECK(cancelsPress(*applyNames, browseObjects) && edits == 0);
   click(browseObjects, applyNames->geometry());
   CHECK(edits == 1 && labels.size() == 42 && labels[20] == "New name" && objects.isOpen());
   click(browseObjects, rename->geometry());
@@ -732,6 +759,20 @@ int main() {
   objects.open("Items", {{0, "None"}, {88, "Staff"}}, 0, false);
   frame(objects);
   CHECK(!applyNames->isVisible() && !ranges->isVisible());
+  for (const auto* id : {"ok", "cancel"}) {
+    auto* button = child<glacier::PushButton>(objects, id);
+    CHECK(button != nullptr && cancelsPress(*button, browseObjects) && objects.isOpen());
+  }
+
+  click(browseObjects, child<glacier::PushButton>(objects, "cancel")->geometry());
+  CHECK(!objects.isOpen() && objects.result() == glacier::DialogCode::Rejected);
+  objects.open("Items", {{0, "None"}, {88, "Staff"}}, 0, false);
+  frame(objects);
+  click(browseObjects, results->rowRect(1));
+  click(browseObjects, child<glacier::PushButton>(objects, "ok")->geometry());
+  CHECK(!objects.isOpen() && objects.selectedId() == 88 && objects.result() == glacier::DialogCode::Accepted);
+  objects.open("Items", {{0, "None"}, {88, "Staff"}}, 0, false);
+  frame(objects);
   const auto staff = glacier::util::rectCenter(results->rowRect(1));
   browseObjects({.type = MouseDown, .x = staff.x, .y = staff.y, .button = 1, .clicks = 2});
   CHECK(!objects.isOpen() && objects.selectedId() == 88 && objects.result() == glacier::DialogCode::Accepted);
@@ -756,6 +797,18 @@ int main() {
   CHECK(scrollToEnd(sounds, listen) && sounds->currentRow() == 0);
   click(listen, sounds->rowRect(80));
   CHECK(picker.audio()["name"] == "test79");
+  for (const auto* id : {"play", "stop", "ok", "cancel"}) {
+    auto* button = child<glacier::PushButton>(picker, id);
+    CHECK(button != nullptr && cancelsPress(*button, listen) && picker.isOpen());
+  }
+
+  click(listen, child<glacier::PushButton>(picker, "cancel")->geometry());
+  CHECK(!picker.isOpen() && picker.result() == glacier::DialogCode::Rejected);
+  picker.open(editor::AudioCategory::Se, {{"name", "test79"}});
+  frame(picker);
+  click(listen, child<glacier::PushButton>(picker, "ok")->geometry());
+  CHECK(!picker.isOpen() && picker.result() == glacier::DialogCode::Accepted && picker.audio().at("name") == "test79");
+
   editor::ImagePicker images;
   images.open("pictures", {}, [](std::string_view) {
     return glacier::Image{};
@@ -792,6 +845,7 @@ int main() {
   browse({.type = TextInput, .text = "TEST79"});
   CHECK(files->count() == 2 && files->currentRow() == -1 && images.selectedImage() == "test02");
   click(browse, files->rowRect(1));
+  CHECK(cancelsPress(*clear, browse) && search->text() == "TEST79");
   click(browse, clear->geometry());
   CHECK(search->text().empty() && files->count() == 81 && images.selectedImage() == "test79" && files->currentRow() == 80);
   images.openPair("pictures", "pictures", "test07", "test13");
@@ -800,6 +854,18 @@ int main() {
   CHECK(overlay->count() == 2 && files->count() == 2);
   click(browse, overlay->rowRect(1));
   CHECK(images.selectedImage() == "test07" && images.selectedImage2() == "test22");
+
+  for (const auto* id : {"ok", "cancel"}) {
+    auto* button = child<glacier::PushButton>(images, id);
+    CHECK(button != nullptr && cancelsPress(*button, browse) && images.isOpen());
+  }
+
+  click(browse, child<glacier::PushButton>(images, "ok")->geometry());
+  CHECK(!images.isOpen() && images.result() == glacier::DialogCode::Accepted && images.selectedImage2() == "test22");
+  images.open("pictures", "test02");
+  frame(images);
+  click(browse, child<glacier::PushButton>(images, "cancel")->geometry());
+  CHECK(!images.isOpen() && images.result() == glacier::DialogCode::Rejected);
 
   const auto writeSheet = [&](const fs::path& path, unsigned width, unsigned height) {
     png_image image{};

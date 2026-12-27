@@ -7,7 +7,9 @@
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/Picker/MediaInputPriv.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -194,6 +196,7 @@ void ImagePicker::filter(Layer& layer) {
 }
 
 void ImagePicker::setup(bool paired) {
+  m_form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
   m_filtering = true;
   m_search->setText({});
   m_filtering = false;
@@ -516,6 +519,10 @@ bool ImagePicker::handle(const glacier::render::InputEvent& event) {
   }
 
   using enum glacier::render::InputEventType;
+  if (handleMediaButton(*m_form, event, {m_clear, m_buttons.at(0), m_buttons.at(1)})) {
+    return true;
+  }
+
   for (auto* layer : {&m_back, &m_front}) {
     if (!layer->names->isFocused() || (layer == &m_front && !m_paired)) {
       continue;
@@ -617,8 +624,6 @@ bool ImagePicker::handle(const glacier::render::InputEvent& event) {
           accept();
         }
       }
-    } else if (auto* button = dynamic_cast<glacier::AbstractButton*>(focus.current())) {
-      button->click();
     }
   } else if (event.type == KeyEnter) {
     accept();

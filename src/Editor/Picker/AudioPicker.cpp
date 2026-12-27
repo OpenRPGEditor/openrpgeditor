@@ -4,7 +4,9 @@
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Picker/AudioPicker.ui.hpp"
+#include "Editor/Picker/MediaInputPriv.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -122,6 +124,7 @@ void AudioPicker::open(AudioCategory category, const nlohmann::ordered_json& aud
   }
 
   m_loading = false;
+  m_form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
   m_baseline = m_audio;
   setOpen(true);
   for (auto* item : glacier::FocusChain(*this).tabStops()) {
@@ -233,6 +236,10 @@ void AudioPicker::handle(const glacier::render::InputEvent& event, glacier::Rect
   }
 
   using enum glacier::render::InputEventType;
+  if (handleMediaButton(*m_form, event, {m_play, m_stop, m_buttons.at(0), m_buttons.at(1)})) {
+    return;
+  }
+
   if (m_list->isFocused()) {
     if (event.type == KeyBackspace || event.type == KeyLeft) {
       navigate(true);
@@ -296,8 +303,6 @@ void AudioPicker::handle(const glacier::render::InputEvent& event, glacier::Rect
       if (m_list->handleClick(point) && event.clicks >= 2 && !navigate(false)) {
         play();
       }
-    } else if (auto* button = dynamic_cast<glacier::AbstractButton*>(item)) {
-      button->click();
     } else if (auto* spin = dynamic_cast<glacier::SpinBox*>(item)) {
       spin->handleClick(point);
     } else if (auto* dial = dynamic_cast<glacier::Dial*>(item)) {

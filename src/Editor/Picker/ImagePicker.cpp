@@ -7,8 +7,8 @@
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
-#include "Editor/Picker/MediaInputPriv.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "Editor/Widgets/FormInputPriv.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -519,7 +519,7 @@ bool ImagePicker::handle(const glacier::render::InputEvent& event) {
   }
 
   using enum glacier::render::InputEventType;
-  if (handleMediaButton(*m_form, event, {m_clear, m_buttons.at(0), m_buttons.at(1)})) {
+  if (handleFormButton(*m_form, event, {m_clear, m_buttons.at(0), m_buttons.at(1)})) {
     return true;
   }
 

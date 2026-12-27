@@ -6,6 +6,7 @@
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/ConditionalForm.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.ui.hpp"
+#include "Editor/Map/Commands/EventCommandDraft.hpp"
 #include "Editor/Map/Commands/EventCommandField.ui.hpp"
 #include "Editor/Map/Commands/MessageInputForm.hpp"
 #include "Editor/Map/Commands/PluginCommandDialog.hpp"
@@ -38,8 +39,6 @@ constexpr float SELECTOR_HEADER = 36.F;
 constexpr float MV_SELECTOR_WIDTH = 280.F;
 constexpr float MZ_SELECTOR_WIDTH = 440.F;
 
-const Json DEFAULT_AUDIO = {{"name", ""}, {"volume", 90}, {"pitch", 100}, {"pan", 0}};
-
 std::optional<AudioCategory> category(int code) {
   switch (code) {
   case 132:
@@ -61,144 +60,6 @@ std::optional<AudioCategory> category(int code) {
 
 size_t audioIndex(int code) {
   return code == 140 ? 1 : 0;
-}
-
-struct Command {
-  int code;
-  const char* name;
-  Json defaults;
-};
-
-// Only the parameters change when switching types. The owning event list
-// manages indentation and the continuation records of multiline commands.
-const Command COMMANDS[] = {
-    {127, trNoop("Change Weapons"), {1, 0, 0, 1, false}},
-    {128, trNoop("Change Armors"), {1, 0, 0, 1, false}},
-    {129, trNoop("Change Party Member"), {1, 0, false}},
-    {134, trNoop("Change Save Access"), {0}},
-    {135, trNoop("Change Menu Access"), {0}},
-    {136, trNoop("Change Encounter"), {0}},
-    {137, trNoop("Change Formation Access"), {0}},
-    {138, trNoop("Change Window Color"), Json::array({Json::array({0, 0, 0})})},
-    {202, trNoop("Set Vehicle Location"), {0, 0, 1, 0, 0}},
-    {203, trNoop("Set Event Location"), {0, 0, 0, 0, 0}},
-    {204, trNoop("Scroll Map"), {2, 1, 4}},
-    {206, trNoop("Get on/off Vehicle"), Json::array()},
-    {211, trNoop("Change Transparency"), {0}},
-    {212, trNoop("Show Animation"), {0, 1, false}},
-    {213, trNoop("Show Balloon Icon"), {0, 1, false}},
-    {216, trNoop("Change Player Followers"), {0}},
-    {217, trNoop("Gather Followers"), Json::array()},
-    {223, trNoop("Tint Screen"), {{0, 0, 0, 0}, 60, true}},
-    {224, trNoop("Flash Screen"), {{255, 255, 255, 170}, 60, true}},
-    {225, trNoop("Shake Screen"), {5, 5, 60, true}},
-    {231, trNoop("Show Picture"), {1, "", 0, 0, 0, 0, 100, 100, 255, 0}},
-    {232, trNoop("Move Picture"), {1, 0, 0, 0, 0, 0, 100, 100, 255, 0, 60, true}},
-    {233, trNoop("Rotate Picture"), {1, 0}},
-    {234, trNoop("Tint Picture"), {1, {0, 0, 0, 0}, 60, true}},
-    {235, trNoop("Erase Picture"), {1}},
-    {236, trNoop("Set Weather Effect"), {"none", 5, 60, true}},
-    {261, trNoop("Play Movie"), {""}},
-    {281, trNoop("Change Map Display Name"), {0}},
-    {282, trNoop("Change Tileset"), {1}},
-    {283, trNoop("Change Battle Back"), {"", ""}},
-    {284, trNoop("Change Parallax"), {"", false, false, 0, 0}},
-    {302, trNoop("Shop Processing"), {0, 1, 0, 0, false}},
-    {303, trNoop("Name Input Processing"), {1, 8}},
-    {311, trNoop("Change HP"), {0, 1, 0, 0, 1, false}},
-    {312, trNoop("Change MP"), {0, 1, 0, 0, 1}},
-    {313, trNoop("Change State"), {0, 1, 0, 1}},
-    {314, trNoop("Recover All"), {0, 1}},
-    {315, trNoop("Change EXP"), {0, 1, 0, 0, 1, false}},
-    {316, trNoop("Change Level"), {0, 1, 0, 0, 1, false}},
-    {317, trNoop("Change Parameter"), {0, 1, 0, 0, 0, 1}},
-    {318, trNoop("Change Skill"), {0, 1, 0, 1}},
-    {319, trNoop("Change Equipment"), {1, 1, 0}},
-    {320, trNoop("Change Name"), {1, ""}},
-    {321, trNoop("Change Class"), {1, 1, false}},
-    {322, trNoop("Change Actor Images"), {1, "", 0, "", 0, ""}},
-    {323, trNoop("Change Vehicle Image"), {0, "", 0}},
-    {324, trNoop("Change Nickname"), {1, ""}},
-    {325, trNoop("Change Profile"), {1, ""}},
-    {326, trNoop("Change TP"), {0, 1, 0, 0, 1}},
-    {331, trNoop("Change Enemy HP"), {0, 0, 0, 1, false}},
-    {332, trNoop("Change Enemy MP"), {0, 0, 0, 1}},
-    {333, trNoop("Change Enemy State"), {0, 0, 1}},
-    {334, trNoop("Enemy Recover All"), {0}},
-    {335, trNoop("Enemy Appear"), {0}},
-    {336, trNoop("Enemy Transform"), {0, 1}},
-    {337, trNoop("Show Battle Animation"), {0, 1, false}},
-    {340, trNoop("Abort Battle"), Json::array()},
-    {342, trNoop("Change Enemy TP"), {0, 0, 0, 1}},
-    {101, trNoop("Show Text"), {"", 0, 0, 2}},
-    {401, trNoop("Text"), {""}},
-    {102, trNoop("Show Choices"), {{"Yes", "No"}, 1, 0, 2, 0}},
-    {103, trNoop("Input Number"), {1, 1}},
-    {104, trNoop("Select Item"), {1, 2}},
-    {105, trNoop("Show Scrolling Text"), {2, false}},
-    {405, trNoop("Scrolling Text"), {""}},
-    {108, trNoop("Comment"), {""}},
-    {111, trNoop("Conditional Branch"), {0, 1, 0}},
-    {112, trNoop("Loop"), Json::array()},
-    {113, trNoop("Break Loop"), Json::array()},
-    {115, trNoop("Exit Event Processing"), Json::array()},
-    {117, trNoop("Common Event"), {1}},
-    {118, trNoop("Label"), {""}},
-    {119, trNoop("Jump to Label"), {""}},
-    {121, trNoop("Control Switches"), {1, 1, 0}},
-    {122, trNoop("Control Variables"), {1, 1, 0, 0, 0}},
-    {123, trNoop("Control Self Switch"), {"A", 0}},
-    {124, trNoop("Control Timer"), {0, 0}},
-    {125, trNoop("Change Gold"), {0, 0, 0}},
-    {126, trNoop("Change Items"), {1, 0, 0, 1}},
-    {132, trNoop("Change Battle BGM"), Json::array({DEFAULT_AUDIO})},
-    {133, trNoop("Change Victory ME"), Json::array({DEFAULT_AUDIO})},
-    {139, trNoop("Change Defeat ME"), Json::array({DEFAULT_AUDIO})},
-    {140, trNoop("Change Vehicle BGM"), Json::array({0, DEFAULT_AUDIO})},
-    {201, trNoop("Transfer Player"), {0, 1, 0, 0, 0, 0}},
-    {205, trNoop("Set Movement Route"), Json::array({-1, {{"list", Json::array({{{"code", 0}, {"parameters", Json::array()}}})}, {"repeat", false}, {"skippable", false}, {"wait", true}}})},
-    {214, trNoop("Erase Event"), Json::array()},
-    {221, trNoop("Fadeout Screen"), Json::array()},
-    {222, trNoop("Fadein Screen"), Json::array()},
-    {230, trNoop("Wait"), {60}},
-    {241, trNoop("Play BGM"), Json::array({DEFAULT_AUDIO})},
-    {242, trNoop("Fadeout BGM"), {10}},
-    {243, trNoop("Save BGM"), Json::array()},
-    {244, trNoop("Resume BGM"), Json::array()},
-    {245, trNoop("Play BGS"), Json::array({DEFAULT_AUDIO})},
-    {246, trNoop("Fadeout BGS"), {10}},
-    {249, trNoop("Play ME"), Json::array({DEFAULT_AUDIO})},
-    {250, trNoop("Play SE"), Json::array({DEFAULT_AUDIO})},
-    {251, trNoop("Stop SE"), Json::array()},
-    {301, trNoop("Battle Processing"), {0, 1, false, false}},
-    {351, trNoop("Open Menu Screen"), Json::array()},
-    {352, trNoop("Open Save Screen"), Json::array()},
-    {353, trNoop("Game Over"), Json::array()},
-    {354, trNoop("Return to Title Screen"), Json::array()},
-    {355, trNoop("Script"), {""}},
-    {.code = MV_PLUGIN, .name = trNoop("Plugin Command (MV)"), .defaults = {""}},
-    {.code = MZ_PLUGIN, .name = trNoop("Plugin Command (MZ)"), .defaults = {"", "", "", Json::object()}},
-};
-
-const Command* definition(int code) {
-  const auto it = std::ranges::find(COMMANDS, code, &Command::code);
-  return it == std::end(COMMANDS) ? nullptr : it;
-}
-
-std::string caption(int code) {
-  if (const auto* command = definition(code)) {
-    return glacier::tr(command->name);
-  }
-
-  if (code == 408) {
-    return glacier::tr("Comment");
-  }
-
-  if (code == 655) {
-    return glacier::tr("Script");
-  }
-
-  return glacier::trFormat("Command {}", code);
 }
 
 bool plainText(int code) {
@@ -442,8 +303,7 @@ bool EventCommandDialog::loadForm() {
 EventCommandDialog::EventCommandDialog()
 : glacier::Dialog(glacier::tr("Event Command"))
 , m_window([](int code) {
-  const auto* item = definition(code);
-  return caption(code) + (item && !item->defaults.empty() ? "…" : "");
+  return EventCommandDraft::caption(code) + (EventCommandDraft::hasSettings(code) ? "…" : "");
 }) {
   setOpen(false);
   m_ready = loadForm();
@@ -460,11 +320,11 @@ EventCommandDialog::EventCommandDialog()
   });
 
   m_change->clicked.connect([this] {
-    m_window.open(m_mz, m_code);
+    m_window.open(m_mz, m_draft.code());
   });
 
   m_window.presetSelected.connect([this](const Json& commands) {
-    if (m_initial) {
+    if (m_draft.picking()) {
       m_command = commands;
       accept();
     }
@@ -475,7 +335,7 @@ EventCommandDialog::EventCommandDialog()
   });
 
   m_window.rejected.connect([this] {
-    if (m_initial) {
+    if (m_draft.picking()) {
       reject();
     }
   });
@@ -486,11 +346,11 @@ EventCommandDialog::EventCommandDialog()
     }
 
     const auto& args = m_command.at("parameters");
-    if (m_code == 283) {
+    if (m_draft.type() == EventCode::Change_Battle_Back) {
       m_images.openPair("battlebacks1", "battlebacks2", args[0].get<std::string>(), args[1].get<std::string>());
-    } else if (m_code == 284) {
+    } else if (m_draft.type() == EventCode::Change_Parallax) {
       m_images.open("parallaxes", args[0].get<std::string>());
-    } else if (m_code == 231) {
+    } else if (m_draft.type() == EventCode::Show_Picture) {
       m_images.open("pictures", args[1].get<std::string>());
     }
   });
@@ -520,8 +380,8 @@ EventCommandDialog::EventCommandDialog()
     }
 
     auto& args = m_command["parameters"];
-    args[m_code == 231 ? 1 : 0] = m_images.selectedImage();
-    if (m_code == 283) {
+    args.at(m_draft.type() == EventCode::Show_Picture ? 1 : 0) = m_images.selectedImage();
+    if (m_draft.type() == EventCode::Change_Battle_Back) {
       args[1] = m_images.selectedImage2();
     }
 
@@ -529,13 +389,13 @@ EventCommandDialog::EventCommandDialog()
   });
 
   m_chooseAudio->clicked.connect([this] {
-    if (auto type = category(m_code); type && m_chooseAudio->isEnabled()) {
-      m_picker.open(*type, m_command["parameters"][audioIndex(m_code)]);
+    if (auto type = category(m_draft.code()); type && m_chooseAudio->isEnabled()) {
+      m_picker.open(*type, m_command.at("parameters").at(audioIndex(m_draft.code())));
     }
   });
 
   m_picker.accepted.connect([this] {
-    m_command["parameters"][audioIndex(m_code)] = m_picker.audio();
+    m_command.at("parameters").at(audioIndex(m_draft.code())) = m_picker.audio();
     populate();
   });
 
@@ -985,11 +845,11 @@ std::string_view EventCommandDialog::dialogue() const {
 }
 
 bool EventCommandDialog::isScript() const {
-  return m_mode == Mode::Text && (m_code == std::to_underlying(EventCode::Script) || m_code == std::to_underlying(EventCode::Next_Script));
+  return m_mode == Mode::Text && (m_draft.type() == EventCode::Script || m_draft.type() == EventCode::Next_Script);
 }
 
 void EventCommandDialog::previewScript() {
-  if (!isOpen() || m_loading || m_initial || !isScript() || m_window.isOpen() || (m_plugin && m_plugin->isOpen()) || !m_body->isVisible()) {
+  if (!isOpen() || m_loading || m_draft.picking() || !isScript() || m_window.isOpen() || (m_plugin && m_plugin->isOpen()) || !m_body->isVisible()) {
     return;
   }
 
@@ -1103,11 +963,11 @@ void EventCommandDialog::refreshPlugins() {
   m_commands.clear();
   m_plugins->setItems({});
   m_registered->setItems({});
-  if ((m_code != MV_PLUGIN && m_code != MZ_PLUGIN) || !m_pluginEditors.open || !m_pluginEditors.list) {
+  if ((m_draft.code() != MV_PLUGIN && m_draft.code() != MZ_PLUGIN) || !m_pluginEditors.open || !m_pluginEditors.list) {
     return;
   }
 
-  const auto engine = m_code == MV_PLUGIN ? CommandEngine::MV : CommandEngine::MZ;
+  const auto engine = m_draft.code() == MV_PLUGIN ? CommandEngine::MV : CommandEngine::MZ;
   m_registrations = m_pluginEditors.list(engine);
   std::erase_if(m_registrations, [engine](const auto& entry) {
     return !entry.supports(engine);
@@ -1152,7 +1012,7 @@ void EventCommandDialog::refreshCommands() {
   int selected = 0;
   for (size_t index = 0; index < m_registrations.size(); ++index) {
     const auto& entry = m_registrations.at(index);
-    if (m_code == MZ_PLUGIN && entry.plugin != m_plugins->currentText()) {
+    if (m_draft.code() == MZ_PLUGIN && entry.plugin != m_plugins->currentText()) {
       continue;
     }
 
@@ -1176,7 +1036,7 @@ void EventCommandDialog::choosePluginCommand() {
     return;
   }
 
-  const auto engine = m_code == MV_PLUGIN ? CommandEngine::MV : CommandEngine::MZ;
+  const auto engine = m_draft.code() == MV_PLUGIN ? CommandEngine::MV : CommandEngine::MZ;
   const auto entry = m_registrations.at(m_commands.at(static_cast<size_t>(index)));
   const auto available = m_pluginEditors.list ? m_pluginEditors.list(engine) : std::vector<ore::script::CommandRegistration>{};
   const bool current = std::ranges::any_of(available, [&](const auto& candidate) {
@@ -1218,13 +1078,8 @@ void EventCommandDialog::open(const Json& command, bool hasElse, std::string dia
     m_route.reject();
   }
 
-  m_command = command.is_object() ? command : Json::object();
-  auto code = m_command.find("code");
-  m_baseline = m_command;
+  m_draft.open(command);
   m_hadElse = hasElse;
-  m_code = code != m_command.end() && code->is_number_integer() && *code > 0 && *code <= std::numeric_limits<int>::max() ? code->get<int>() : -1;
-  m_initial = code == m_command.end() || *code == 0;
-  m_drafts.clear();
   m_controller.reset();
   m_window.setOpen(false);
   if (m_plugin && m_plugin->isOpen()) {
@@ -1232,15 +1087,11 @@ void EventCommandDialog::open(const Json& command, bool hasElse, std::string dia
   }
 
   setOpen(true);
-  if ((m_code == MV_PLUGIN || m_code == MZ_PLUGIN) && openPlugin(m_command, false)) {
+  if ((m_draft.code() == MV_PLUGIN || m_draft.code() == MZ_PLUGIN) && openPlugin(m_command, false)) {
     return;
   }
 
-  if (m_initial) {
-    if (!m_command.contains("indent")) {
-      m_command["indent"] = 0;
-    }
-
+  if (m_draft.picking()) {
     m_window.open(m_mz);
     return;
   }
@@ -1249,41 +1100,17 @@ void EventCommandDialog::open(const Json& command, bool hasElse, std::string dia
 }
 
 void EventCommandDialog::choose(int code) {
-  const auto* command = definition(code);
-  if (!command) {
+  if (code == m_draft.code()) {
     return;
   }
 
-  if (!m_initial && code == m_code) {
-    return;
-  }
-
-  if (!m_initial) {
-    m_drafts[m_code] = m_command;
-  }
-
+  // Closing the direct form reads the selected row from the previous command.
   useForm(false);
-  m_initial = false;
-  m_code = code;
-  if (const auto it = m_drafts.find(code); it != m_drafts.end()) {
-    m_command = it->second;
-  } else {
-    m_command["code"] = code;
-    m_command["parameters"] = command->defaults;
-    if (code == 102) {
-      m_command["parameters"][0] = Json::array({glacier::tr("Yes"), glacier::tr("No")});
-    }
-
-    if (m_mz && code == 232) {
-      m_command["parameters"].push_back(0);
-    }
-
-    if (m_mz && code == 204) {
-      m_command["parameters"].push_back(false);
-    }
+  if (!m_draft.select(code, m_mz)) {
+    return;
   }
 
-  if (command->defaults.empty()) {
+  if (EventCommandDraft::immediate(code)) {
     accept();
   } else {
     populate();
@@ -1295,31 +1122,55 @@ void EventCommandDialog::populate() {
   refreshPlugins();
   m_loading = true;
   const Json args = m_command.contains("parameters") ? m_command.at("parameters") : Json::array();
-  if (m_code == 205 && args.is_array() && args.size() >= 2 && args[0].is_number_integer() && args[0] >= -1 && args[0] <= std::numeric_limits<int>::max() && args[1].is_object() &&
-      (!args[1].contains("list") || args[1]["list"].is_array())) {
+  if (m_draft.type() == EventCode::Set_Movement_Route && args.is_array() && args.size() >= 2 && args.at(0).is_number_integer() && args.at(0) >= -1 && args.at(0) <= std::numeric_limits<int>::max() &&
+      args.at(1).is_object() && (!args.at(1).contains("list") || args.at(1).at("list").is_array())) {
     m_loading = false;
     m_route.setMZ(m_mz);
-    m_route.open(args[1], args[0].get<int>());
+    m_route.open(args.at(1), args.at(0).get<int>());
     return;
   }
 
-  const bool branch = m_code == 111 && m_branch->load(args, m_switchSource, m_mz);
+  const bool branch = m_draft.type() == EventCode::Conditional_Branch && m_branch->load(args, m_switchSource, m_mz);
   m_branch->setVisible(branch);
-  const bool input = m_input->load(m_code, args, m_switchSource);
+  const bool input = m_input->load(m_draft.code(), args, m_switchSource);
   m_input->setVisible(input);
-  const bool available = input || branch || supported(m_code, args);
-  m_mode = input           ? Mode::MessageInput
-           : branch        ? Mode::Conditional
-           : !available    ? Mode::Fields
-           : m_code == 105 ? Mode::Scrolling
-           : m_code == 101 ? Mode::Message
-           : m_code == 122 ? Mode::Variables
-           : m_code == 121 ? Mode::Switches
-           : m_code == 123 ? Mode::SelfSwitch
-           : m_code == 124 ? Mode::Timer
-           : m_code == 230 ? Mode::Wait
-                           : Mode::Text;
-  m_controller.load(available ? -1 : m_code);
+  const bool available = input || branch || supported(m_draft.code(), args);
+  if (input) {
+    m_mode = Mode::MessageInput;
+  } else if (branch) {
+    m_mode = Mode::Conditional;
+  } else if (!available) {
+    m_mode = Mode::Fields;
+  } else {
+    switch (m_draft.type()) {
+    case EventCode::Show_Scrolling_Text:
+      m_mode = Mode::Scrolling;
+      break;
+    case EventCode::Show_Text:
+      m_mode = Mode::Message;
+      break;
+    case EventCode::Control_Variables:
+      m_mode = Mode::Variables;
+      break;
+    case EventCode::Control_Switches:
+      m_mode = Mode::Switches;
+      break;
+    case EventCode::Control_Self_Switch:
+      m_mode = Mode::SelfSwitch;
+      break;
+    case EventCode::Control_Timer:
+      m_mode = Mode::Timer;
+      break;
+    case EventCode::Wait:
+      m_mode = Mode::Wait;
+      break;
+    default:
+      m_mode = Mode::Text;
+      break;
+    }
+  }
+
+  m_controller.load(available ? -1 : m_draft.code());
   m_table->setEnabled(true);
   m_options->setVisible(false);
   m_table->clearRows();
@@ -1329,8 +1180,9 @@ void EventCommandDialog::populate() {
     m_table->addRow({"", ""});
   }
 
-  m_chooseImage->setVisible(args.is_array() && ((m_code == 283 && args.size() >= 2 && args[0].is_string() && args[1].is_string()) || (m_code == 284 && !args.empty() && args[0].is_string()) ||
-                                                (m_code == 231 && args.size() >= 2 && args[1].is_string())));
+  m_chooseImage->setVisible(args.is_array() && ((m_draft.type() == EventCode::Change_Battle_Back && args.size() >= 2 && args.at(0).is_string() && args.at(1).is_string()) ||
+                                                (m_draft.type() == EventCode::Change_Parallax && !args.empty() && args.at(0).is_string()) ||
+                                                (m_draft.type() == EventCode::Show_Picture && args.size() >= 2 && args.at(1).is_string())));
   const bool message = m_mode == Mode::Message;
   m_scrollGroup->setVisible(isScrolling());
   m_speedGroup->setVisible(isScrolling());
@@ -1404,7 +1256,7 @@ void EventCommandDialog::populate() {
     }
   }
 
-  m_elseBranch->setVisible(m_code == 111);
+  m_elseBranch->setVisible(m_draft.type() == EventCode::Conditional_Branch);
   m_valid = true;
   if (m_mode == Mode::Fields) {
     m_table->setSelectedRow(0);
@@ -1472,20 +1324,20 @@ void EventCommandDialog::edit(std::string_view text) {
 }
 
 void EventCommandDialog::translate() {
-  if (m_initial || m_route.isOpen()) {
+  if (m_draft.picking() || m_route.isOpen()) {
     return;
   }
 
   useForm(false);
-  setTitle(caption(m_code));
+  setTitle(EventCommandDraft::caption(m_draft.code()));
   m_change->setText(glacier::tr("Change Command…"));
-  m_heading->setVisible(category(m_code).has_value() || m_chooseImage->isVisible());
+  m_heading->setVisible(category(m_draft.code()).has_value() || m_chooseImage->isVisible());
   m_heading->setText(glacier::tr("Audio"));
   if (m_chooseImage->isVisible()) {
-    m_heading->setText(m_code == 283 ? glacier::tr("Battle Background") : glacier::tr("Image"));
+    m_heading->setText(m_draft.type() == EventCode::Change_Battle_Back ? glacier::tr("Battle Background") : glacier::tr("Image"));
   }
 
-  m_chooseImage->setText(m_code == 283 ? glacier::tr("Choose Images") : glacier::tr("Choose Image"));
+  m_chooseImage->setText(m_draft.type() == EventCode::Change_Battle_Back ? glacier::tr("Choose Images") : glacier::tr("Choose Image"));
   m_chooseAudio->setText(glacier::tr("Choose Audio"));
   if (m_mode == Mode::Fields) {
     updateFields();
@@ -1547,8 +1399,8 @@ void EventCommandDialog::validate() {
   m_change->setEnabled(m_mode == Mode::Fields ? m_table->isEnabled() : m_valid);
 
   const auto args = m_command.find("parameters");
-  const auto index = audioIndex(m_code);
-  m_chooseAudio->setVisible(category(m_code).has_value());
+  const auto index = audioIndex(m_draft.code());
+  m_chooseAudio->setVisible(category(m_draft.code()).has_value());
   m_chooseAudio->setEnabled(m_chooseAudio->isVisible() && m_valid && args != m_command.end() && args->is_array() && args->size() > index && (*args)[index].is_object());
   std::string hint;
   if (!m_valid) {
@@ -1557,7 +1409,7 @@ void EventCommandDialog::validate() {
     hint = trNoop("60 frames = 1 second");
   } else if (isScript()) {
     hint = trNoop("Press F5 to preview the script.");
-  } else if (m_mode == Mode::Text && m_code != 118 && m_code != 119 && m_code != 356) {
+  } else if (m_mode == Mode::Text && m_draft.type() != EventCode::Label && m_draft.type() != EventCode::Jump_To_Label && m_draft.type() != EventCode::Plugin_Command_del_MV) {
     hint = trNoop("Enter starts a new line.");
   }
 
@@ -1571,10 +1423,10 @@ void EventCommandDialog::validate() {
     }
 
     if (m_controller.fields().empty()) {
-      hint = definition(m_code) && definition(m_code)->defaults.empty() ? trNoop("No settings are required.") : trNoop("Unsupported settings are preserved.");
+      hint = EventCommandDraft::immediate(m_draft.code()) ? trNoop("No settings are required.") : trNoop("Unsupported settings are preserved.");
     }
 
-    if (m_code == 102) {
+    if (m_draft.type() == EventCode::Show_Choices) {
       hint = trNoop("Choices start at 0. Use −1 for none and −2 for a cancel branch.");
     }
   }
@@ -1764,7 +1616,7 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
 
   if (m_pluginRow->isVisible()) {
     m_pluginRow->setFixedHeight(control + SELECTOR_HEADER);
-    const float fields = m_code == MV_PLUGIN ? MV_SELECTOR_WIDTH : MZ_SELECTOR_WIDTH;
+    const float fields = m_draft.code() == MV_PLUGIN ? MV_SELECTOR_WIDTH : MZ_SELECTOR_WIDTH;
     width = glacier::util::max(width, fields + m_openPlugin->sizeHint().width + (2 * gap));
   }
 
@@ -1780,7 +1632,7 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
     m_message->setFixedHeight(glacier::util::max(268.f, 6 * line + 3 * control + 4 * gap));
   } else if (m_mode == Mode::Text) {
     const bool script = isScript();
-    const bool single = m_code == 118 || m_code == 119 || m_code == MV_PLUGIN;
+    const bool single = m_draft.type() == EventCode::Label || m_draft.type() == EventCode::Jump_To_Label || m_draft.code() == MV_PLUGIN;
     int minLines = 4;
     float minWidth = 440.F;
     if (script) {
@@ -1789,7 +1641,7 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
     } else if (single) {
       minLines = 1;
       minWidth = 400.F;
-    } else if (m_code == 108 || m_code == 408) {
+    } else if (m_draft.type() == EventCode::Comment || m_draft.type() == EventCode::Next_Comment) {
       minLines = 6;
       minWidth = 400.F;
     }
@@ -1853,7 +1705,8 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
       if (m_body->isVisible() && m_table->selectedRow() >= 0) {
         const auto& field = m_controller.fields().at(m_table->selectedRow());
         const auto& value = m_controller.fieldValue(field);
-        const int minimum = value.is_array() || field.label == "Script" ? 6 : m_code == 325 ? 3 : 1;
+        const int lines = m_draft.type() == EventCode::Change_Profile ? 3 : 1;
+        const int minimum = value.is_array() || field.label == "Script" ? 6 : lines;
         bodyHeight = input + (glacier::util::clamp(1 + int(std::ranges::count(m_body->text(), '\n')), minimum, 10) - 1) * line;
       }
     }
@@ -1864,11 +1717,11 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
   }
 
   if (m_mode == Mode::MessageInput) {
-    if (m_code == 102) {
+    if (m_draft.type() == EventCode::Show_Choices) {
       width = glacier::util::max(width, 660.f);
     }
 
-    m_input->setFixedHeight(m_code == 102 ? 320.f : 138.f);
+    m_input->setFixedHeight(m_draft.type() == EventCode::Show_Choices ? 320.F : 138.F);
   }
 
   if (m_mode == Mode::Conditional) {
@@ -1972,8 +1825,8 @@ void EventCommandDialog::render(glacier::render::Renderer& renderer, const glaci
   const auto viewport = renderer.currentClipRect();
   layout(viewport);
   renderer.drawRectFilled(viewport, glacier::Color::fromHex(0, .3f));
-  setModifiedTitle(*this, m_command != m_baseline || (isScrolling() && dialogue() != m_originalScroll) || (isMessage() && (m_message->edited() || (batchEntry() && m_message->multiplePages()))) ||
-                              (m_code == 111 && wantsElseBranch() != m_hadElse));
+  setModifiedTitle(*this, m_draft.modified() || (isScrolling() && dialogue() != m_originalScroll) || (isMessage() && (m_message->edited() || (batchEntry() && m_message->multiplePages()))) ||
+                              (m_draft.type() == EventCode::Conditional_Branch && wantsElseBranch() != m_hadElse));
   glacier::Dialog::render(renderer, theme);
   if (isScrolling() && m_stage->isVisible()) {
     renderScroll(renderer, theme);

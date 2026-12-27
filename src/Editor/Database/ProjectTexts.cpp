@@ -11,8 +11,10 @@
 #include <charconv>
 #include <format>
 #include <map>
+#include <memory>
 #include <ranges>
 #include <unordered_set>
+#include <utility>
 
 namespace editor {
 namespace {
@@ -276,7 +278,8 @@ private:
 };
 
 ProjectTexts::ProjectTexts(DatabasePages& pages)
-: m_pages(pages) {
+: m_pages(pages)
+, m_controller(pages) {
   m_docs = emplaceChild<glacier::JsonLayout>();
   m_locales = emplaceChild<glacier::JsonLayout>();
   m_docs->factory().registerType<ProjectArticle>("ProjectArticle", "Display", "Widget");
@@ -490,7 +493,7 @@ std::string label(const Json& object, std::string_view key) {
   return it != object.end() && it->is_string() ? it->get<std::string>() : std::string{};
 }
 
-std::string_view translation(const Json* doc, std::string_view key) {
+std::string_view translation(const std::shared_ptr<const Json>& doc, std::string_view key) {
   if (!doc) {
     return {};
   }
@@ -667,7 +670,7 @@ void ProjectTexts::readCatalog() {
   static const Json empty;
   const auto& info = mapNames ? mapNames->value() : empty;
   if (info.is_array()) {
-    for (size_t i = 1; i < info.size() && i <= 9999; ++i) {
+    for (size_t i = 1; i < info.size() && std::in_range<int>(i); ++i) {
       if (info[i].is_object()) {
         maps[int(i)] = label(info[i], "name");
       }
@@ -682,13 +685,13 @@ void ProjectTexts::readCatalog() {
 
     for (fs::directory_iterator it(m_project / "locales" / code, ec); !ec && it != fs::directory_iterator{}; it.increment(ec)) {
       const auto file = it->path().filename().string();
-      if (file.size() != 12 || !file.starts_with("Map") || !file.ends_with(".json")) {
+      if (file.size() < 12 || (file.size() > 12 && file.at(3) == '0') || !file.starts_with("Map") || !file.ends_with(".json")) {
         continue;
       }
 
       int id{};
-      const auto [end, error] = std::from_chars(file.data() + 3, file.data() + 7, id);
-      if (error == std::errc{} && end == file.data() + 7 && id > 0) {
+      const auto [end, error] = std::from_chars(file.data() + 3, file.data() + file.size() - 5, id);
+      if (error == std::errc{} && end == file.data() + file.size() - 5 && id > 0) {
         maps.try_emplace(id);
       }
     }
@@ -710,17 +713,12 @@ void ProjectTexts::readCatalog() {
 }
 
 bool ProjectTexts::activateLanguage(int side) {
-  if (!m_documents[side]) {
-    return false;
-  }
-
-  const auto& code = m_codes[m_languages[side]->currentIndex()];
-  if (!m_pages.selectLocale(code, m_mapIds[m_maps->currentIndex()])) {
+  if (!m_controller.activate(side)) {
     return false;
   }
 
   m_active = side;
-  m_locales->widget("removeKey")->setEnabled(m_documents[side]->contains(m_key));
+  m_locales->widget("removeKey")->setEnabled(m_strings->selectedRow() >= 0 && m_controller.contains(side));
   return true;
 }
 
@@ -734,10 +732,11 @@ void ProjectTexts::selectLanguages(int changed) {
   for (int side = 0; side < 2; ++side) {
     auto* combo = m_languages[side];
     const bool available = side == 0 || m_codes.size() > 1;
-    m_documents[side] = available ? m_pages.localeDocument(m_codes[combo->currentIndex()], m_mapIds[m_maps->currentIndex()]) : nullptr;
+    const auto code = available ? std::string_view(m_codes.at(combo->currentIndex())) : std::string_view{};
+    const bool bound = m_controller.bind(side, code, m_mapIds.at(m_maps->currentIndex()));
     if (!available) {
       headers.push_back(glacier::tr("No comparison language"));
-    } else if (!m_documents[side]) {
+    } else if (!bound) {
       headers.push_back(m_pages.error());
     } else {
       headers.emplace_back(combo->currentText());
@@ -757,7 +756,7 @@ void ProjectTexts::selectLanguages(int changed) {
   showStrings();
 }
 
-void ProjectTexts::showStrings() {
+void ProjectTexts::showStrings(bool requireKey) {
   if (m_updating) {
     return;
   }
@@ -767,8 +766,9 @@ void ProjectTexts::showStrings() {
   m_keys.clear();
   const auto query = folded(m_search->text());
   std::unordered_set<std::string_view> seen;
-  int selected = 0;
-  for (const auto* doc : m_documents) {
+  int selected = requireKey ? -1 : 0;
+  const auto documents = m_controller.documents();
+  for (const auto& doc : documents) {
     if (!doc) {
       continue;
     }
@@ -778,8 +778,8 @@ void ProjectTexts::showStrings() {
         continue;
       }
 
-      const auto left = translation(m_documents[0], key);
-      const auto right = translation(m_documents[1], key);
+      const auto left = translation(documents.front(), key);
+      const auto right = translation(documents.back(), key);
       if (m_missing->isChecked() && !left.empty() && !right.empty()) {
         continue;
       }
@@ -808,7 +808,9 @@ void ProjectTexts::showStrings() {
 void ProjectTexts::selectString(int row) {
   m_updating = true;
   const bool valid = row >= 0 && row < int(m_keys.size());
-  m_key = valid ? m_keys[row] : "";
+  m_key = valid ? m_keys.at(row) : "";
+  m_controller.select(m_key);
+  const auto documents = m_controller.documents();
   m_keyLabel->setText(valid ? m_key : glacier::tr("No matching translations"));
   m_strings->setSelectedRow(row);
   if (valid) {
@@ -817,23 +819,24 @@ void ProjectTexts::selectString(int row) {
 
   for (int side = 0; side < 2; ++side) {
     auto* text = m_translations[side];
-    text->setEnabled(valid && m_documents[side]);
-    const auto value = valid ? translation(m_documents[side], m_key) : std::string_view{};
+    text->setEnabled(valid && documents.at(side));
+    const auto value = valid ? translation(documents.at(side), m_key) : std::string_view{};
     if (text->text() != value) {
       text->setText(std::string(value));
     }
   }
 
-  m_locales->widget("removeKey")->setEnabled(valid && m_documents[m_active] && m_documents[m_active]->contains(m_key));
-  m_locales->widget("insert")->setEnabled(valid && m_documents[m_active]);
+  m_locales->widget("removeKey")->setEnabled(valid && m_controller.contains(m_active));
+  m_locales->widget("insert")->setEnabled(valid && documents.at(m_active));
   m_updating = false;
 }
 
 void ProjectTexts::navigate(int direction) {
+  const auto documents = m_controller.documents();
   const int size = int(m_keys.size());
   for (int offset = 1; offset <= size; ++offset) {
     const auto row = (m_strings->selectedRow() + direction * offset + size) % size;
-    if (translation(m_documents[0], m_keys[row]).empty() || translation(m_documents[1], m_keys[row]).empty()) {
+    if (translation(documents.front(), m_keys.at(row)).empty() || translation(documents.back(), m_keys.at(row)).empty()) {
       selectString(row);
       break;
     }
@@ -841,49 +844,37 @@ void ProjectTexts::navigate(int direction) {
 }
 
 void ProjectTexts::changeKey(bool add) {
-  if (!activateLanguage(m_active)) {
+  if (add) {
+    auto key = m_controller.add(m_active, std::string(m_newKey->text()));
+    if (key.empty()) {
+      refresh();
+      return;
+    }
+
+    m_key = std::move(key);
+    m_newKey->setText({});
+  } else if (!m_controller.remove(m_active)) {
+    refresh();
     return;
   }
 
-  auto next = m_pages.document();
-  if (add) {
-    std::string key(m_newKey->text());
-    if (key.empty()) {
-      for (size_t i = 1;; ++i) {
-        key = std::to_string(i);
-        if (!next.contains(key) && (!m_documents[1 - m_active] || !m_documents[1 - m_active]->contains(key))) {
-          break;
-        }
-      }
-    }
-
-    if (!next.contains(key)) {
-      next[key] = "";
-    }
-
-    m_key = key;
-    m_newKey->setText({});
-  } else {
-    next.erase(m_key);
-  }
-
-  if (m_pages.set("", std::move(next))) {
-    showStrings();
-  }
+  showStrings(add);
 }
 
 void ProjectTexts::editString(int side, std::string_view value) {
   const int row = m_strings->selectedRow();
-  if (row < 0 || !activateLanguage(side)) {
+  if (row < 0) {
     return;
   }
 
-  Json::json_pointer path;
-  path /= m_key;
-  if (m_pages.set(path.to_string(), value)) {
-    m_strings->setCellText(row, side, oneLine(value));
-    m_locales->widget("removeKey")->setEnabled(true);
+  if (!m_controller.edit(side, value)) {
+    refresh();
+    return;
   }
+
+  m_active = side;
+  m_strings->setCellText(row, side, oneLine(value));
+  m_locales->widget("removeKey")->setEnabled(true);
 }
 
 void ProjectTexts::insertTag() {

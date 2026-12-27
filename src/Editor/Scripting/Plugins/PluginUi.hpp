@@ -81,6 +81,7 @@ public:
 
   // A command form runs in a fresh module. Discard the target to cancel the edit.
   bool openCommandEditor(const nlohmann::ordered_json& command, PluginUi& target) const;
+  void cancelCommandEditor() noexcept;
   bool applyCommandEditor(nlohmann::ordered_json& draft) const;
   bool loadLayout(std::string_view json);
   bool handleEvent(const glacier::render::InputEvent& event);

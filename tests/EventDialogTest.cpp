@@ -1944,6 +1944,48 @@ int main() {
     }
   }
 
+  const auto* down = dynamic_cast<const glacier::PushButton*>(dialog.findChild("cmdDown"));
+  if (down == nullptr) {
+    return 551;
+  }
+
+  for (const bool reverse : {false, true}) {
+    auto event = original;
+    auto& rows = event.at("pages").front().at("list");
+    rows = Json::array({command(230, 0), command(101, 0), command(401, 0), command(230, 0), command(0, 0)});
+    rows.at(0).at("parameters") = {10};
+    rows.at(1).at("parameters") = {"", 0, 0, 2};
+    rows.at(2).at("parameters") = {"Open the gate."};
+    rows.at(3).at("parameters") = {20};
+    auto moved = event;
+    moved.at("pages").front().at("list") = Json::array({rows.at(1), rows.at(2), rows.at(3), rows.at(0), rows.at(4)});
+    dialog.open(event, 20, 20);
+    frame();
+    select(reverse ? 3 : 1);
+    select(reverse ? 1 : 3, false, true);
+    click(up->geometry());
+    if (dialog.event() != moved || !table->isRowSelected(0) || !table->isRowSelected(1) || !table->isRowSelected(2) || table->isRowSelected(3)) {
+      return 552;
+    }
+
+    click(up->geometry());
+    click(down->geometry());
+    if (dialog.event() != event || !table->isRowSelected(3) || table->isRowSelected(0)) {
+      return 553;
+    }
+
+    click(down->geometry());
+    send(KeyUndo);
+    if (dialog.event() != moved) {
+      return 554;
+    }
+
+    send(KeyUndo);
+    if (dialog.event() != event) {
+      return 555;
+    }
+  }
+
   ore::script::PluginUi plugin;
   if (!plugin.loadScript(R"(
     void buildUi(){

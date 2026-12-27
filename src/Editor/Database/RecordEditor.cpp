@@ -1079,12 +1079,17 @@ bool RecordEditor::handle(const glacier::render::InputEvent& event, glacier::Rec
 
   auto* form = m->active;
   if (form != &m->main) {
+    // A field can cancel an unfinished edit without discarding the rest of the draft.
+    if (form->handle(event, m->pointer)) {
+      return true;
+    }
+
     if (event.type == KeyEscape) {
       m->cancelDraft();
       return true;
     }
 
-    return form->handle(event, m->pointer);
+    return false;
   }
 
   if (m->commands && m->commands->handle(event, m->pointer)) {

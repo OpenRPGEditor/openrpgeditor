@@ -400,6 +400,93 @@ int main(int argc, char* const* argv) {
 
   require(button("dropItems/0")->text().contains("Potion"));
   const auto enemy = snapshot();
+  const auto typeNumber = [&](std::string_view field, int value) {
+    click(field);
+    require(view.handle({.type = KeySelectAll, .control = true}, bounds));
+    require(view.handle({.type = TextInput, .text = std::to_string(value)}, bounds));
+  };
+
+  const auto enterNumber = [&](std::string_view field, int value) {
+    typeNumber(field, value);
+    require(view.handle({.type = KeyEnter}, bounds));
+    require(spin(field)->value() == value);
+  };
+
+  click("edit");
+  enterNumber("rating", 8);
+  typeNumber("hpStart", 76);
+  require(view.handle({.type = KeyEscape}, bounds));
+  require(spin("hpStart")->value() == 29 && spin("rating")->value() == 8);
+  require(record() == enemy);
+  require(view.handle({.type = KeyEscape}, bounds));
+  require(button("edit")->isEnabled() && record() == enemy);
+
+  click("dropItems/0");
+  typeNumber("denominator", 7);
+  require(view.handle({.type = KeyEscape}, bounds));
+  require(spin("denominator")->value() == 2);
+  require(view.handle({.type = KeyEscape}, bounds));
+  require(button("dropItems/0")->isEnabled() && record() == enemy);
+
+  const auto applyCondition = [&](ActionCondition condition, double first, double second) {
+    require(record() == enemy);
+    click("accept");
+    auto expected = enemy;
+    auto& action = expected.at("actions").front();
+    action.at("conditionType") = std::to_underlying(condition);
+    action.at("conditionParam1") = first;
+    action.at("conditionParam2") = second;
+    require(record() == expected);
+    require(pages.undo() && record() == enemy);
+    view.refresh();
+  };
+
+  click("edit");
+  click("always");
+  applyCondition(ActionCondition::Always, 0, 0);
+
+  click("edit");
+  click("turn");
+  enterNumber("turnStart", 7);
+  enterNumber("turnEnd", 3);
+  applyCondition(ActionCondition::Turn, 7, 3);
+
+  click("edit");
+  click("mp");
+  enterNumber("mpStart", 25);
+  enterNumber("mpEnd", 80);
+  applyCondition(ActionCondition::MP, .25, .80);
+
+  click("edit");
+  click("party");
+  enterNumber("level", 42);
+  applyCondition(ActionCondition::Party_Level, 42, 0);
+
+  click("edit");
+  click("state");
+  click("stateId");
+  require(kind == "states");
+  view.setObject(9);
+  applyCondition(ActionCondition::State, 9, 0);
+
+  click("edit");
+  click("switch");
+  click("switchId");
+  require(kind == "switches");
+  view.setObject(17);
+  applyCondition(ActionCondition::Switch, 17, 0);
+
+  click("edit");
+  click("skillId");
+  require(kind == "skills");
+  view.setObject(12);
+  click("accept");
+  auto changedSkill = enemy;
+  changedSkill.at("actions").front().at("skillId") = 12;
+  require(record() == changedSkill);
+  require(pages.undo() && record() == enemy);
+  view.refresh();
+
   click("dropItems/0");
   spin("denominator")->setValue(9);
   require(pages.set("/1/dropItems/0/dataId", 73));

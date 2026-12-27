@@ -4,16 +4,20 @@
 
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/StartMaps.hpp"
 #include "Editor/Database/SystemController.hpp"
 #include "Editor/Database/SystemRecords.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
+#include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/core/Image.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/layout/SizePolicy.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/RenderTypes.hpp"
 #include "glacier/util/Math.hpp"
 #include <cstddef>
@@ -43,6 +47,7 @@ namespace editor {
 namespace {
 using Json = DatabasePages::Json;
 using Path = Json::json_pointer;
+constexpr std::array START_BUTTONS{"playerStart", "boatStart", "shipStart", "airshipStart"};
 constexpr std::array AUDIO_KEYS{"volume", "pitch", "pan"};
 constexpr std::array TYPE_KEYS{"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"};
 constexpr std::array TERM_SECTIONS{"basic", "params", "commands", "messages"};
@@ -142,6 +147,9 @@ struct SystemRecords::Impl {
   SystemRecords& owner;
   SystemController controller;
   std::unique_ptr<ImagePicker> vehiclePicker;
+  std::unique_ptr<ObjectPicker> startPicker;
+  StartMaps maps;
+  bool grouped{};
   glacier::Image windowSheet;
   std::optional<SystemController::Tone> previewTone;
   glacier::JsonLayout* form{};
@@ -161,6 +169,7 @@ struct SystemRecords::Impl {
   , controller(data)
   , form(view.emplaceChild<glacier::JsonLayout>()) {
     form->factory().registerNative<CheckerboardButton>();
+    form->factory().registerNative<EllipsisButton>();
     translation = glacier::translations().changed.connectScoped([this] {
       refresh();
     });
@@ -248,6 +257,18 @@ struct SystemRecords::Impl {
           button->setSizePolicy(glacier::SizePolicy::ignored());
           button->clicked.connect([this, slot] {
             chooseVehicle(slot);
+          });
+        }
+
+        for (std::size_t slot = 0; slot < START_BUTTONS.size(); ++slot) {
+          auto* button = get<EllipsisButton>(START_BUTTONS.at(slot));
+          if (button == nullptr) {
+            return false;
+          }
+
+          button->setSizePolicy(glacier::SizePolicy::ignored());
+          button->clicked.connect([this, slot] {
+            chooseStart(slot);
           });
         }
 
@@ -460,6 +481,24 @@ struct SystemRecords::Impl {
     return get<CheckerboardButton>(std::string(SystemController::VEHICLES.at(slot)) + "Image");
   }
 
+  [[nodiscard]] bool handledStart(std::string_view key, std::string_view field) const {
+    if (!maps.dimensions || !maps.names || !query.empty() || (field != "startMapId" && field != "startX" && field != "startY")) {
+      return false;
+    }
+
+    if (key.empty()) {
+      return controller.start(0).has_value();
+    }
+
+    for (std::size_t slot = 0; slot < SystemController::VEHICLES.size(); ++slot) {
+      if (SystemController::VEHICLES.at(slot) == key) {
+        return controller.start(slot + 1).has_value();
+      }
+    }
+
+    return false;
+  }
+
   [[nodiscard]] bool vehicleImageAvailable(const std::string& key) const {
     for (std::size_t slot = 0; slot < SystemController::VEHICLES.size(); ++slot) {
       if (SystemController::VEHICLES.at(slot) == key) {
@@ -494,6 +533,51 @@ struct SystemRecords::Impl {
     }
   }
 
+  void showStarts() const {
+    const auto names = maps.names ? maps.names() : ObjectPicker::Objects{};
+    for (std::size_t slot = 0; slot < START_BUTTONS.size(); ++slot) {
+      auto* button = get<EllipsisButton>(START_BUTTONS.at(slot));
+      const auto position = controller.start(slot);
+      button->setEnabled(position && maps.names && maps.dimensions);
+      auto label = position ? glacier::tr("None") : glacier::tr("Unavailable");
+      if (position && position->mapId > 0) {
+        const auto found = names.find(position->mapId);
+        const auto name = found == names.end() || found->second.empty() ? glacier::trFormat("Map {}", position->mapId) : found->second;
+        label = std::format("{} ({}, {})", name, position->x, position->y);
+      }
+
+      button->setText(label);
+      button->setToolTip(label);
+    }
+  }
+
+  void chooseStart(std::size_t slot) {
+    if (!maps.names || !maps.dimensions || owner.activeDialog() != nullptr) {
+      return;
+    }
+
+    const auto position = controller.requestStart(slot);
+    if (!position) {
+      return;
+    }
+
+    auto names = maps.names();
+    names.insert_or_assign(0, glacier::tr("None"));
+    names.try_emplace(position->mapId, glacier::trFormat("Missing ID {}", position->mapId));
+    if (!startPicker) {
+      startPicker = std::make_unique<ObjectPicker>();
+      startPicker->accepted.connect([this] {
+        refresh();
+      });
+    }
+
+    const std::array titles{glacier::tr("Player Starting Position"), glacier::tr("Boat Starting Position"), glacier::tr("Ship Starting Position"), glacier::tr("Airship Starting Position")};
+    startPicker->setLayoutDirection(owner.layoutDirection());
+    startPicker->openPosition(titles.at(slot), std::move(names), {.mapId = position->mapId, .x = position->x, .y = position->y}, grouped, [this](ObjectPicker::Position target) {
+      return controller.acceptStart({.mapId = target.mapId, .x = target.x, .y = target.y}, maps);
+    });
+  }
+
   void showTone() {
     auto* color = get<CheckerboardButton>("windowColor");
     const auto tone = controller.windowTone();
@@ -517,7 +601,7 @@ struct SystemRecords::Impl {
   }
 
   void chooseVehicle(std::size_t slot) {
-    if (owner.activeImage() != nullptr) {
+    if (owner.activeDialog() != nullptr) {
       return;
     }
 
@@ -561,6 +645,7 @@ struct SystemRecords::Impl {
 
     showVehicles();
     showTone();
+    showStarts();
     get<glacier::PushButton>("titleImages")->setEnabled(controller.hasImages(true));
     get<glacier::PushButton>("battleImages")->setEnabled(controller.hasImages(false));
     get<glacier::GroupBox>("categories")->setVisible(controller.document().contains("itemCategories"));
@@ -573,11 +658,15 @@ struct SystemRecords::Impl {
       const auto path = Path{} / key;
       if (key == "boat" || key == "ship" || key == "airship") {
         for (const auto& [field, item] : value.items()) {
-          if ((field == "characterName" || field == "characterIndex") && query.empty() && vehicleImageAvailable(key)) {
+          if (handledStart(key, field) || ((field == "characterName" || field == "characterIndex") && query.empty() && vehicleImageAvailable(key))) {
             continue;
           }
 
-          const auto* group = field == "bgm" ? "music" : field.starts_with("start") ? "positions" : "vehicles";
+          const auto* group = field.starts_with("start") ? "advanced" : "vehicles";
+          if (field == "bgm") {
+            group = "music";
+          }
+
           append(*get<glacier::TableView>(group), path / field, item, caption(key) + (field == "bgm" ? "" : " · " + caption(field)));
         }
 
@@ -589,8 +678,8 @@ struct SystemRecords::Impl {
         target = key;
       } else if (key == "titleBgm" || key == "battleBgm" || key == "victoryMe" || key == "defeatMe" || key == "gameoverMe") {
         target = "music";
-      } else if (key.starts_with("start")) {
-        target = "positions";
+      } else if (handledStart({}, key)) {
+        continue;
       } else if (key.starts_with("title") || key.starts_with("battle")) {
         target = "screens";
       } else if (key.starts_with("test")) {
@@ -723,7 +812,7 @@ struct SystemRecords::Impl {
       return;
     }
 
-    if (auto* picker = owner.activeImage(); picker != nullptr) {
+    if (auto* picker = owner.activeDialog(); picker != nullptr) {
       picker->reject();
     }
 
@@ -806,6 +895,35 @@ SystemRecords::SystemRecords(DatabasePages& pages)
 : m(std::make_unique<Impl>(*this, pages)) {}
 
 SystemRecords::~SystemRecords() = default;
+
+void SystemRecords::setStartMaps(StartMaps maps, bool grouped) {
+  m->maps = std::move(maps);
+  m->grouped = grouped;
+  if (m->category == SystemController::SYSTEM) {
+    refresh();
+  }
+}
+
+ObjectPicker* SystemRecords::activeStart() const {
+  return m->startPicker && m->startPicker->isOpen() ? m->startPicker.get() : nullptr;
+}
+
+glacier::Dialog* SystemRecords::activeDialog() const {
+  if (auto* picker = activeStart(); picker != nullptr) {
+    return picker;
+  }
+
+  return activeImage();
+}
+
+bool SystemRecords::handleDialog(const glacier::render::InputEvent& event) const {
+  if (auto* picker = activeStart(); picker != nullptr) {
+    return picker->handle(event);
+  }
+
+  auto* image = activeImage();
+  return image != nullptr && image->handle(event);
+}
 
 ImagePicker* SystemRecords::activeImage() const {
   return m->vehiclePicker && m->vehiclePicker->isOpen() ? m->vehiclePicker.get() : nullptr;

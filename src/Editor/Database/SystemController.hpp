@@ -2,11 +2,14 @@
 #define ORE_SYSTEM_CONTROLLER_HPP
 
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/StartMaps.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/core/Translation.hpp"
 #include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -51,9 +54,7 @@ public:
   void refresh() {
     m_category = category();
     m_watch = m_pages->watchSystem();
-    m_title.reset();
-    m_vehicle.reset();
-    m_editingTone = false;
+    cancelPicker();
   }
 
   [[nodiscard]] const Json& document() const {
@@ -175,6 +176,78 @@ public:
     return std::nullopt;
   }
 
+  struct Start {
+    int mapId{};
+    int x{};
+    int y{};
+  };
+
+  [[nodiscard]] std::optional<Start> start(std::size_t slot) const {
+    if (category() != SYSTEM || slot > VEHICLES.size()) {
+      return std::nullopt;
+    }
+
+    const auto* data = find(startPath(slot));
+    if (data == nullptr) {
+      return std::nullopt;
+    }
+
+    for (const auto* key : {"startMapId", "startX", "startY"}) {
+      if (!data->contains(key)) {
+        return std::nullopt;
+      }
+
+      const auto& value = data->at(key);
+      if (!value.is_number_integer() || value < 0 || value > std::numeric_limits<int>::max()) {
+        return std::nullopt;
+      }
+    }
+
+    return Start{.mapId = data->at("startMapId").get<int>(), .x = data->at("startX").get<int>(), .y = data->at("startY").get<int>()};
+  }
+
+  [[nodiscard]] std::optional<Start> requestStart(std::size_t slot) {
+    cancelPicker();
+    const auto position = current() ? start(slot) : std::nullopt;
+    if (position) {
+      m_start = slot;
+    }
+
+    return position;
+  }
+
+  [[nodiscard]] std::string acceptStart(Start target, const StartMaps& maps) {
+    const auto before = m_start && current() ? start(*m_start) : std::nullopt;
+    if (!before || !maps.dimensions) {
+      return glacier::tr("The starting position changed. Reopen the picker.");
+    }
+
+    if (before->mapId == target.mapId && (target.mapId == 0 || (before->x == target.x && before->y == target.y))) {
+      m_start.reset();
+      return {};
+    }
+
+    if (target.mapId == 0) {
+      target = {};
+    } else {
+      const auto size = maps.dimensions(target.mapId);
+      if (size.width <= 0 || size.height <= 0) {
+        return glacier::tr("That map is unavailable. Choose another map.");
+      }
+
+      if (target.x < 0 || target.y < 0 || target.x >= size.width || target.y >= size.height) {
+        return glacier::trFormat("Choose X from 0 to {} and Y from 0 to {}.", size.width - 1, size.height - 1);
+      }
+    }
+
+    const auto path = startPath(*m_start);
+    auto next = document().at(path);
+    next.at("startMapId") = target.mapId;
+    next.at("startX") = target.x;
+    next.at("startY") = target.y;
+    return set(path.to_string(), std::move(next)) ? std::string{} : glacier::tr("Could not update the starting position.");
+  }
+
   using Tone = std::array<int, 3>;
 
   [[nodiscard]] std::optional<Tone> windowTone() const {
@@ -197,8 +270,7 @@ public:
   }
 
   [[nodiscard]] std::optional<Tone> requestTone() {
-    m_vehicle.reset();
-    m_title.reset();
+    cancelPicker();
     auto tone = current() ? windowTone() : std::nullopt;
     m_editingTone = tone.has_value();
     return tone;
@@ -242,9 +314,7 @@ public:
   }
 
   [[nodiscard]] std::optional<VehicleImage> requestVehicle(std::size_t slot) {
-    m_vehicle.reset();
-    m_editingTone = false;
-    m_title.reset();
+    cancelPicker();
     if (!current()) {
       return std::nullopt;
     }
@@ -280,9 +350,7 @@ public:
   }
 
   [[nodiscard]] std::optional<Images> requestImages(bool title) {
-    m_title.reset();
-    m_vehicle.reset();
-    m_editingTone = false;
+    cancelPicker();
     if (!current() || m_category != SYSTEM || !hasImages(title)) {
       return std::nullopt;
     }
@@ -304,6 +372,17 @@ public:
   }
 
 private:
+  void cancelPicker() {
+    m_title.reset();
+    m_vehicle.reset();
+    m_editingTone = false;
+    m_start.reset();
+  }
+
+  [[nodiscard]] static Path startPath(std::size_t slot) {
+    return slot == 0 ? Path{} : Path{} / VEHICLES.at(slot - 1);
+  }
+
   [[nodiscard]] bool current() const {
     return category() == m_category && m_watch.valid();
   }
@@ -322,6 +401,7 @@ private:
   std::optional<bool> m_title;
   std::optional<std::size_t> m_vehicle;
   bool m_editingTone{};
+  std::optional<std::size_t> m_start;
 };
 } // namespace editor
 

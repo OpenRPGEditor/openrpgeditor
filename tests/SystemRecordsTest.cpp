@@ -1,9 +1,12 @@
 #include "Editor/Database/SystemRecords.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/StartMaps.hpp"
 #include "Editor/Database/SystemController.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
+#include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/render/RenderTypes.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
@@ -53,9 +56,10 @@ void exercise(bool mz) {
     "elements":["","Fire","Ice"],"armorTypes":["","Shield"],"skillTypes":["","Magic"],"weaponTypes":["","Sword"],"equipTypes":["","Weapon"],
     "terms":{"basic":["Level","Lv"],"params":["Max HP","Max MP"],"commands":["Fight",null],"messages":{"a/b~c":"Value %1"}},
     "windowTone":[-3,15,5,47,91],
-    "boat":{"characterName":"Vehicle","characterIndex":0,"startMapId":7,"bgm":{"name":"Theme"},"extra":42},
-    "ship":{"characterName":"Vehicle","characterIndex":5},
-    "airship":{"characterName":"!$Solo","characterIndex":3},
+    "startMapId":7,"startX":2,"startY":4,
+    "boat":{"characterName":"Vehicle","characterIndex":0,"startMapId":7,"startX":2,"startY":1,"bgm":{"name":"Theme"},"extra":42},
+    "ship":{"startMapId":0,"startX":0,"startY":0,"characterName":"Vehicle","characterIndex":5},
+    "airship":{"startMapId":99,"startX":0,"startY":0,"characterName":"!$Solo","characterIndex":3},
     "extension":{"keep":23}
   })",
                               nullptr, false);
@@ -118,7 +122,75 @@ void exercise(bool mz) {
     require(editor.handle({.type = TextInput, .text = std::move(text)}, area));
   };
 
+  const editor::StartMaps maps{
+      .names =
+          [] {
+            return editor::DatabasePages::Names{{7, "Forest"}, {42, "Port"}};
+          },
+      .dimensions =
+          [](int id) {
+            return id == 7 || id == 42 ? editor::StartMaps::Size{.width = 10, .height = 6} : editor::StartMaps::Size{};
+          },
+  };
+
+  editor.setStartMaps(maps, false);
   open(12);
+  const auto* player = find.operator()<editor::EllipsisButton>("playerStart");
+  require(player->text() == "Forest (2, 4)");
+  for (const auto* id : {"playerStart", "boatStart", "shipStart", "airshipStart"}) {
+    const auto* button = find.operator()<editor::EllipsisButton>(id);
+    require(button->isEnabled() && button->geometry().height > 0);
+    click(button->geometry());
+    require(editor.activeStart() != nullptr && editor.handleDialog({.type = KeyEscape}));
+    require(editor.activeDialog() == nullptr && !pages.isModified());
+  }
+
+  click(player->geometry());
+  auto* start = editor.activeStart();
+  require(start != nullptr && start->selectedId() == 7);
+  require(start->handle({.type = KeyDown}) && start->selectedId() == 42);
+  auto* xField = dynamic_cast<glacier::LineEdit*>(start->findChild("positionX"));
+  auto* yField = dynamic_cast<glacier::LineEdit*>(start->findChild("positionY"));
+  require(xField != nullptr && yField != nullptr);
+  xField->setText("bad");
+  require(start->handle({.type = KeyEnter}) && xField->isFocused());
+  for (const auto key : {KeyHome, KeyEnd, KeyDown, KeyUp}) {
+    require(start->handle({.type = key}) && start->selectedId() == 42);
+  }
+
+  require(start->handle({.type = KeyEscape}));
+  click(player->geometry());
+  require(editor.activeStart() == start && !xField->isFocused());
+  require(start->handle({.type = TextInput, .text = "Port"}) && start->selectedId() == 42 && xField->text() == "2");
+  for (const auto* invalid : {"-1", "3x", "999999999999999999", "10"}) {
+    xField->setText(invalid);
+    require(start->handle({.type = KeyEnter}) && start->isOpen() && !pages.isModified());
+  }
+
+  require(start->handle({.type = KeySelectAll}));
+  require(start->handle({.type = TextInput, .text = "9"}) && xField->text() == "9");
+  yField->setText("6");
+  require(start->handle({.type = KeyEnter}) && start->isOpen() && !pages.isModified());
+  yField->setText("5");
+  require(start->handle({.type = KeyEnter}) && !start->isOpen());
+  auto moved = document;
+  moved.at("startMapId") = 42;
+  moved.at("startX") = 9;
+  moved.at("startY") = 5;
+  require(pages.document() == moved && player->text() == "Port (9, 5)");
+  require(pages.undo() && pages.document() == document);
+  editor.refresh();
+  click(find.operator()<editor::EllipsisButton>("boatStart")->geometry());
+  require(editor.handleDialog({.type = KeyHome}) && editor.activeStart()->selectedId() == 0);
+  require(!xField->isEnabled() && !yField->isEnabled() && editor.handleDialog({.type = KeyEnter}));
+  moved = document;
+  for (const auto* key : {"startMapId", "startX", "startY"}) {
+    moved.at("boat").at(key) = 0;
+  }
+
+  require(pages.document() == moved && pages.undo());
+  editor.refresh();
+
   require(!pages.isModified());
   const auto* boat = find.operator()<editor::CheckerboardButton>("boatImage");
   const auto* ship = find.operator()<editor::CheckerboardButton>("shipImage");
@@ -170,6 +242,12 @@ void exercise(bool mz) {
 
   editor::SystemController controller(pages);
   controller.refresh();
+  require(controller.requestStart(0).has_value() && pages.set("/startX", 3));
+  require(!controller.acceptStart({.mapId = 42}, maps).empty() && pages.document().at("startX") == 3);
+  require(pages.undo());
+  controller.refresh();
+  require(controller.requestStart(2).has_value() && !controller.acceptStart({.mapId = 99}, maps).empty());
+  require(!pages.isModified());
   require(controller.requestTone().has_value() && !controller.acceptTone({-256, 0, 1}));
   require(!controller.acceptTone({0, 0, 0}));
   require(controller.requestTone().has_value() && pages.set("/windowTone/0", 5));

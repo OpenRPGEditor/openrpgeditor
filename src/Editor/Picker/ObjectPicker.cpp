@@ -71,6 +71,9 @@ bool ObjectPicker::loadForm() {
   bind(m_name, "objectName");
   bind(m_changeMaximum, "changeMaximum");
   bind(m_maximum, "maximum");
+  bind(m_coordinates, "coordinates");
+  bind(m_x, "positionX");
+  bind(m_y, "positionY");
   bind(m_message, "message");
   bind(m_buttonRow, "footer");
   bind(m_buttons[0], "ok");
@@ -157,6 +160,7 @@ ObjectPicker::ObjectPicker()
   finished.connect([this](glacier::DialogCode) {
     m_commit = {};
     m_check = {};
+    m_position = {};
     m_pending.reset();
   });
 }
@@ -173,6 +177,10 @@ void ObjectPicker::open(std::string title, Objects objects, int current, bool gr
   m_confirm.reset();
   m_pending.reset();
   m_check = {};
+  m_position = {};
+  m_x->setFocused(false);
+  m_y->setFocused(false);
+  m_coordinates->setVisible(false);
   m_changeMaximum->setVisible(true);
   m_maximum->setEnabled(true);
   m_selected = m_initial = current;
@@ -194,6 +202,74 @@ void ObjectPicker::open(std::string title, Objects objects, int current, bool gr
   filter();
   setOpen(true);
   focus(m_search);
+}
+
+void ObjectPicker::openPosition(std::string title, Objects maps, Position start, bool grouped, CommitPosition commit) {
+  if (!m_ready || !commit || !maps.contains(start.mapId)) {
+    return;
+  }
+
+  open(std::move(title), std::move(maps), start.mapId, grouped);
+  m_start = start;
+  m_position = std::move(commit);
+  m_x->setText(std::to_string(start.x));
+  m_y->setText(std::to_string(start.y));
+  m_coordinates->setVisible(true);
+  showCoordinates(start.mapId > 0);
+}
+
+void ObjectPicker::showCoordinates(bool enabled) {
+  if (!enabled) {
+    m_x->setFocused(false);
+    m_y->setFocused(false);
+  }
+
+  m_x->setEnabled(enabled);
+  m_y->setEnabled(enabled);
+  m_message->setVisible(false);
+}
+
+bool ObjectPicker::commitPosition() {
+  Position target{.mapId = m_selected};
+  if (m_selected > 0) {
+    const auto read = [this](glacier::LineEdit* field, int& value) {
+      const auto text = field->text();
+      const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
+      if (result.ec == std::errc{} && result.ptr == text.data() + text.size() && value >= 0 && !text.starts_with('-')) {
+        return true;
+      }
+
+      m_message->setText(glacier::tr("Enter a non-negative whole number for each coordinate."));
+      m_message->setVisible(true);
+      focus(field);
+      return false;
+    };
+
+    if (!read(m_x, target.x) || !read(m_y, target.y)) {
+      return false;
+    }
+  }
+
+  const auto error = m_position(target);
+  if (!error.empty()) {
+    m_message->setText(error);
+    m_message->setVisible(true);
+    return false;
+  }
+
+  return true;
+}
+
+glacier::LineEdit* ObjectPicker::focusedCoordinate() const {
+  if (m_position) {
+    for (auto* field : {m_x, m_y}) {
+      if (field->isEnabled() && field->isFocused()) {
+        return field;
+      }
+    }
+  }
+
+  return nullptr;
 }
 
 void ObjectPicker::openMaximum(std::string title, Objects objects, int current, bool grouped, int maximum, CheckMaximum check, int minimum, int ceiling) {
@@ -229,6 +305,9 @@ void ObjectPicker::focus(glacier::Widget* widget) {
   }
 
   m_replaceText = widget == m_name || widget == m_maximum;
+  if (auto* coordinate = focusedCoordinate(); coordinate != nullptr) {
+    coordinate->selectAll();
+  }
 }
 
 void ObjectPicker::select(int row) {
@@ -238,6 +317,10 @@ void ObjectPicker::select(int row) {
   }
 
   m_buttons[0]->setEnabled(m_limit ? !m_pending : valid && !m_editingMaximum);
+  if (m_position) {
+    showCoordinates(valid && m_selected > 0);
+  }
+
   m_name->setEnabled(valid);
   if (m_commit) {
     m_rebuilding = true;
@@ -340,6 +423,10 @@ void ObjectPicker::resizeCatalogue() {
 
 void ObjectPicker::commit(bool close) {
   if (m_editingMaximum || (close && m_results->selectedRow() < 0)) {
+    return;
+  }
+
+  if (m_position && !commitPosition()) {
     return;
   }
 
@@ -465,6 +552,8 @@ bool ObjectPicker::handle(const glacier::render::InputEvent& event) {
     } else {
       commit(true);
     }
+  } else if (auto* coordinate = focusedCoordinate(); coordinate != nullptr && (event.type == KeyUp || event.type == KeyDown || (event.type != MouseDown && coordinate->handleEvent(event)))) {
+    return true;
   } else if (event.type == TextInput || event.type == KeyBackspace || event.type == KeyDelete) {
     if (m_pending) {
       return true;
@@ -534,12 +623,18 @@ bool ObjectPicker::handle(const glacier::render::InputEvent& event) {
   } else if (event.type == MouseDown && event.button == 1) {
     focus.handleEvent(event);
     m_replaceText = m_maximum->isFocused() || m_name->isFocused();
+    if (auto* coordinate = focusedCoordinate(); coordinate != nullptr) {
+      coordinate->selectAll();
+    }
+
     if (m_groups->isVisible() && m_groups->handleClick(point)) {
       return true;
     }
 
     if (m_results->handleClick(point)) {
-      if (event.clicks >= 2) {
+      if (event.clicks >= 2 && m_position && m_selected > 0) {
+        this->focus(m_x);
+      } else if (event.clicks >= 2) {
         commit(true);
       }
     } else if (auto* button = dynamic_cast<glacier::PushButton*>(focus.current()); button && button->geometry().contains(point)) {
@@ -557,6 +652,9 @@ bool ObjectPicker::handle(const glacier::render::InputEvent& event) {
     focus.handleEvent(event);
     if (event.type == KeyTab) {
       m_replaceText = m_maximum->isFocused() || m_name->isFocused();
+      if (auto* coordinate = focusedCoordinate(); coordinate != nullptr) {
+        coordinate->selectAll();
+      }
     }
   }
 
@@ -576,12 +674,13 @@ void ObjectPicker::render(glacier::render::Renderer& renderer, const glacier::Th
   }
 
   m_viewport = renderer.currentClipRect();
-  layoutIn(m_viewport, {540, (m_commit || m_limit) ? 652.F : 610.F});
+  layoutIn(m_viewport, {.width = 540, .height = (m_commit || m_limit || m_position) ? 652.F : 610.F});
   const auto area = contentsRect().inset(glacier::Margins::uniform(12));
   m_form->setGeometry(area);
   m_footer.layout(m_buttonRow->geometry(), m_buttons);
   renderer.drawRectFilled(m_viewport, glacier::Color::fromHex(0, .3f));
-  setModifiedTitle(*this, m_limit ? m_maximum->text() != std::to_string(*m_limit) : m_dirty || m_selected != m_initial);
+  const bool moved = m_position && m_selected > 0 && (m_x->text() != std::to_string(m_start.x) || m_y->text() != std::to_string(m_start.y));
+  setModifiedTitle(*this, m_limit ? m_maximum->text() != std::to_string(*m_limit) : moved || m_dirty || m_selected != m_initial);
   glacier::Dialog::render(renderer, theme);
 }
 } // namespace editor

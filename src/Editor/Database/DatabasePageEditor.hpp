@@ -5,6 +5,7 @@
 #include "Editor/Database/EffectController.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordListController.hpp"
+#include "Editor/Database/StartMaps.hpp"
 #include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include "glacier/Glacier.hpp"
 #include <functional>
@@ -63,6 +64,7 @@ public:
     return m_command.get();
   }
 
+  void setStartMaps(StartMaps maps);
   void setGroupedObjects(bool grouped);
 
   [[nodiscard]] bool groupedObjects() const {
@@ -115,6 +117,7 @@ private:
   TemplateEditor* m_templates{};
   TroopEditor* m_troops{};
   bool m_groupedObjects{};
+  StartMaps m_startMaps;
   RecordEditor* m_recordsPanel{};
   std::unique_ptr<RecordPickers> m_pickers;
   ore::script::CommandEditors m_pluginEditors;

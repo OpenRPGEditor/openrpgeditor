@@ -6,9 +6,10 @@
 #include "Editor/Database/RecordSelection.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <format>
+#include <memory>
 #include <set>
 #include <string>
 #include <string_view>
@@ -18,7 +19,7 @@
 namespace editor {
 class GameConstantsController {
 public:
-  static constexpr int CATEGORY = 15;
+  static constexpr int CATEGORY = DatabasePages::CONSTANTS_CATEGORY;
 
   struct Entry {
     int id{};
@@ -44,8 +45,25 @@ public:
 
   void load(const constants::Group& group) {
     m_group = &group;
-    m_file = m_pages->file();
+    const auto owner = m_pages->watchField(Json::json_pointer{}).document.lock();
+    m_document = std::shared_ptr<const Json>(owner, &m_pages->document());
+    m_exportId = 0;
+    m_candidateId = 0;
+    m_reveal = 0;
+    m_adding = false;
     m_names = m_pages->constantNames(group.key);
+  }
+
+  [[nodiscard]] const std::string& error() const {
+    return m_pages->error();
+  }
+
+  [[nodiscard]] bool generate() const {
+    return current() && m_pages->generateConstants();
+  }
+
+  [[nodiscard]] bool save() const {
+    return current() && m_pages->saveConstants();
   }
 
   [[nodiscard]] bool automatic() const {
@@ -61,50 +79,85 @@ public:
       return false;
     }
 
+    m_reveal = 0;
     m_query = text;
     m_byName = byName;
     return true;
   }
 
-  [[nodiscard]] std::vector<Entry> rows(bool adding, std::string_view missing) const {
-    std::vector<Entry> result;
+  [[nodiscard]] bool adding() const {
+    return m_adding;
+  }
+
+  void toggleAdd() {
+    m_adding = !m_adding;
+    m_candidateId = 0;
+  }
+
+  [[nodiscard]] const Entry* select(int row) {
+    if (row < 0 || !std::cmp_less(row, m_rows.size())) {
+      return nullptr;
+    }
+
+    const auto& entry = m_rows.at(static_cast<std::size_t>(row));
+    if (m_adding) {
+      m_candidateId = entry.id;
+    } else {
+      m_exportId = entry.id;
+    }
+
+    return &entry;
+  }
+
+  [[nodiscard]] const std::vector<Entry>& rows() const {
+    return m_rows;
+  }
+
+  [[nodiscard]] int rebuild(std::string_view missing) {
+    m_rows.clear();
     if (!current()) {
-      return result;
+      return -1;
     }
 
     const auto& list = entries();
     std::set<int> used;
     for (const auto& pair : list) {
       const int id = record::number(pair.at(0));
-      if (adding) {
+      if (m_adding) {
         used.insert(id);
       } else {
         const auto found = m_names.find(id);
         const std::string_view name = found == m_names.end() ? missing : std::string_view(found->second);
-        append(result, id, name, pair.at(1).get_ref<const std::string&>());
+        append(id, name, pair.at(1).get_ref<const std::string&>());
       }
     }
 
-    if (adding) {
+    if (m_adding) {
       const int width = std::string_view(m_group->key) == "maps" ? 3 : 4;
       for (const auto& [id, name] : m_names) {
         if (!used.contains(id)) {
-          append(result, id, name, std::format("{}_{:0{}}", m_group->fallback, id, width));
+          append(id, name, std::format("{}_{:0{}}", m_group->fallback, id, width));
         }
       }
     }
 
-    return result;
+    if (m_rows.empty()) {
+      return -1;
+    }
+
+    const auto selected = std::ranges::find(m_rows, m_adding ? m_candidateId : m_exportId, &Entry::id);
+    return selected == m_rows.end() ? 0 : static_cast<int>(selected - m_rows.begin());
   }
 
-  [[nodiscard]] Result commit(const Entry& entry, std::string_view alias, bool adding, bool remove) const {
-    if (!current() || (adding && remove)) {
+  [[nodiscard]] Result commit(int row, std::string_view alias, bool remove) {
+    if (!current() || (m_adding && remove) || row < 0 || !std::cmp_less(row, m_rows.size())) {
       return Result::Stale;
     }
 
+    const auto& entry = m_rows.at(static_cast<std::size_t>(row));
     auto list = entries();
     auto selected = list.end();
-    if (!adding) {
+    if (!m_adding) {
       // A filtered row number no longer identifies an export after a reorder.
       selected = std::ranges::find_if(list, [&entry](const Json& pair) {
         return pair.at(0) == entry.id && pair.at(1) == entry.alias;
@@ -127,21 +180,29 @@ public:
         }
       }
 
-      if (adding) {
+      if (m_adding) {
         list.push_back(Json::array({entry.id, std::string(alias)}));
       } else {
         selected->at(1) = std::string(alias);
       }
     }
 
-    return m_pages->set(std::format("/{}", m_group->key), std::move(list)) ? Result::Applied : Result::Failed;
+    if (!m_pages->set(std::format("/{}", m_group->key), std::move(list))) {
+      return Result::Failed;
+    }
+
+    // Keep Apply on the edited export even if the new alias stops matching the search.
+    m_adding = false;
+    m_exportId = remove ? 0 : entry.id;
+    m_reveal = m_exportId;
+    return Result::Applied;
   }
 
 private:
   using Json = DatabasePages::Json;
 
   [[nodiscard]] bool current() const {
-    return m_group != nullptr && active() && m_pages->file() == m_file;
+    return m_group != nullptr && active() && m_document.lock().get() == &m_pages->document();
   }
 
   [[nodiscard]] const Json& entries() const {
@@ -156,16 +217,21 @@ private:
     });
   }
 
-  void append(std::vector<Entry>& result, int id, std::string_view name, std::string_view alias) const {
+  void append(int id, std::string_view name, std::string_view alias) {
     auto number = std::format("{:04}", id);
-    if (m_query.empty() || matches(name) || (!m_byName && (matches(alias) || matches(number)))) {
-      result.push_back({.id = id, .number = std::move(number), .name = std::string(name), .alias = std::string(alias)});
+    if ((!m_adding && m_reveal == id) || m_query.empty() || matches(name) || (!m_byName && (matches(alias) || matches(number)))) {
+      m_rows.push_back({.id = id, .number = std::move(number), .name = std::string(name), .alias = std::string(alias)});
     }
   }
 
   DatabasePages* m_pages;
   const constants::Group* m_group{};
-  std::filesystem::path m_file;
+  std::weak_ptr<const Json> m_document;
+  std::vector<Entry> m_rows;
+  int m_exportId{};
+  int m_candidateId{};
+  int m_reveal{};
+  bool m_adding{};
   DatabasePages::Names m_names;
   std::string m_query;
   bool m_byName{};

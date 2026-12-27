@@ -81,10 +81,45 @@ void exercise() {
   };
 
   require(table->rowCount() == 2 && alias->text() == "ONE");
+  alias->setText("STALE");
+  require(pages.reload());
+  press("apply");
+  require(!pages.currentModified() && alias->text() == "ONE");
   editor.filter("two", false);
   require(table->rowCount() == 1 && alias->text() == "TWO");
   editor.filter("", false);
   require(table->selectedRow() == 1 && alias->text() == "TWO");
+
+  press("add");
+  require(alias->text() == "VARIABLE_0003");
+  press("add");
+  require(table->selectedRow() == 1 && alias->text() == "TWO");
+  press("add");
+  require(editor.handle({.type = KeyEscape}, area));
+  require(table->selectedRow() == 1 && alias->text() == "TWO");
+
+  // Both aliases match O. After renaming the second, Remove must still target it.
+  editor.filter("O", false);
+  require(table->rowCount() == 2 && alias->text() == "TWO");
+  alias->setText("NEXT_KEY");
+  press("apply");
+  require(table->rowCount() == 2 && alias->text() == "NEXT_KEY");
+  press("remove");
+  require(pages.document().at("variables") == Json::array({Json::array({1, "ONE"})}));
+  require(pages.undo() && pages.undo() && !pages.currentModified());
+
+  editor.filter("", false);
+  editor.refresh();
+  press("add");
+  editor.filter("VARIABLE_", false);
+  require(alias->text() == "VARIABLE_0003");
+  alias->setText("THIRD");
+  press("apply");
+  require(table->rowCount() == 1 && alias->text() == "THIRD");
+  editor.filter("one", false);
+  require(table->rowCount() == 1 && alias->text() == "ONE");
+  require(pages.undo() && !pages.currentModified());
+  editor.refresh();
 
   constexpr std::string_view variables = "/variables";
   const auto reordered = Json::parse(R"([[2,"TWO"],[1,"ONE"]])", nullptr, false);

@@ -1,9 +1,13 @@
 #include "AnimationTimeline.hpp"
 
 #include "Editor/App/Translation.hpp"
+#include "Editor/Graphics/CellAnimation.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
+#include <chrono>
 #include <cmath>
+#include <cstdint>
+#include <ratio>
 
 namespace editor {
 using Json = nlohmann::ordered_json;
@@ -74,7 +78,7 @@ void AnimationTimeline::setRecord(const Json& record, std::string_view slot) {
   const auto frames = record.find("frames");
   const bool cells = frames != record.end() && frames->is_array();
   const auto id = record.find("id");
-  const Json identity = id == record.end() ? Json(slot) : *id;
+  const Json identity = !slot.empty() || id == record.end() ? Json(slot) : *id;
   const int length = cells ? int(glacier::util::clamp<size_t>(frames->size(), 1, 1000000)) : 999;
   const bool reset = !m_count || m_id != identity || m_cells != cells;
   bool changed = reset || length != m_length;
@@ -151,6 +155,21 @@ void AnimationTimeline::setGeometry(const glacier::Rect& rect) {
 }
 
 void AnimationTimeline::setFrame(int frame) {
+  if (m_finished || m_playing) {
+    playbackCancelled.emit();
+  }
+
+  m_finished = false;
+  m_resume = false;
+  movePlayhead(frame);
+
+  if (m_playing) {
+    m_from = m_frame;
+    m_start = {};
+  }
+}
+
+void AnimationTimeline::movePlayhead(int frame) {
   const int old = m_frame;
   m_frame = glacier::util::clamp(frame, 0, m_length - 1);
   m_first = glacier::util::clamp(m_first, m_frame - visibleFrames() + 1, m_frame);
@@ -164,18 +183,25 @@ void AnimationTimeline::setPlaying(bool playing) {
     return;
   }
 
-  m_playing = playing;
   m_play->setText(playing ? glacier::tr("Pause") : glacier::tr("Play"));
   if (!playing) {
+    m_playing = false;
+    m_resume = true;
+    playbackCancelled.emit();
     return;
   }
 
-  if (m_frame == m_length - 1) {
+  if (m_finished || (!m_resume && m_frame == m_length - 1)) {
     setFrame(0);
   }
 
+  m_playing = true;
   m_from = m_frame;
   m_start = {};
+
+  if (!m_resume) {
+    framesPlayed.emit(m_frame, m_frame);
+  }
 }
 
 void AnimationTimeline::advance(std::chrono::steady_clock::time_point now) {
@@ -183,16 +209,31 @@ void AnimationTimeline::advance(std::chrono::steady_clock::time_point now) {
     return;
   }
 
-  if (m_start == std::chrono::steady_clock::time_point{}) {
+  if (!m_start) {
     m_start = now;
   }
 
-  const double ticks = std::chrono::duration<double>(now - m_start).count() * (m_cells ? 15 : 60);
-  if (ticks >= m_length - m_from) {
-    setFrame(m_length - 1);
-    setPlaying(false);
-  } else if (ticks >= 0) {
-    setFrame(m_from + int(ticks));
+  using Ticks = std::chrono::duration<std::int64_t, std::ratio<1, 60>>;
+  const auto ticks = std::chrono::duration_cast<Ticks>(now - *m_start).count();
+  const auto elapsed = ticks / (m_cells ? CellAnimation::TICKS_PER_FRAME : 1);
+  if (elapsed < 0) {
+    return;
+  }
+
+  const int remaining = m_length - m_from;
+  const int target = elapsed >= remaining ? m_length - 1 : m_from + static_cast<int>(elapsed);
+  if (target > m_frame) {
+    const int first = m_frame + 1;
+    movePlayhead(target);
+    framesPlayed.emit(first, target);
+  }
+
+  // Let a final-frame sound finish naturally until the user seeks or restarts.
+  if (elapsed >= remaining) {
+    m_finished = true;
+    m_playing = false;
+    m_resume = false;
+    m_play->setText(glacier::tr("Play"));
   }
 }
 
@@ -316,7 +357,13 @@ bool AnimationTimeline::handleEvent(const glacier::render::InputEvent& event) {
   }
 
   if (event.type == FocusLost || event.type == KeyEscape) {
-    const bool active = m_drag != Drag::None || m_pressed;
+    const bool stop = event.type == KeyEscape && (m_playing || m_finished);
+    if (stop) {
+      setPlaying(false);
+      setFrame(m_frame);
+    }
+
+    const bool active = stop || m_drag != Drag::None || m_pressed != nullptr;
     cancelDrag();
     setFocused(false);
     return active;

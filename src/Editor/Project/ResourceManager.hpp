@@ -51,6 +51,7 @@ public:
   SoundBuffer loadBGM(std::string_view path) const;
   SoundBuffer loadBGS(std::string_view path) const;
   SoundBuffer loadSE(std::string_view path) const;
+  [[nodiscard]] SoundBuffer loadSE(const std::filesystem::path& project, std::string_view name) const;
   SoundBuffer loadME(std::string_view path) const;
   glacier::Image loadImage(std::string_view path);
   glacier::Image loadAnimationImage(std::string_view path);
@@ -72,6 +73,8 @@ public:
     const auto name = slash == path.npos ? path : path.substr(slash + 1);
     return name.substr(0, name.find_first_not_of("!$"));
   }
+
+  [[nodiscard]] static bool validSoundName(std::string_view name);
 
   static bool validSheetName(std::string_view name) {
     if (name.empty()) {

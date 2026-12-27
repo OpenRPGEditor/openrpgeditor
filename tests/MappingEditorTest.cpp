@@ -1,5 +1,10 @@
 #include "Editor/Database/MappingEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -53,6 +58,20 @@ int main() {
     find.operator()<glacier::PushButton>(id)->click();
   };
 
+  using enum glacier::render::InputEventType;
+  const auto focus = [&](auto* control) {
+    const auto point = glacier::util::rectCenter(control->geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      host.handle({.type = type, .x = point.x, .y = point.y, .button = 1}, point);
+    }
+
+    require(control->isFocused());
+  };
+
+  const auto key = [&](glacier::render::InputEventType type) {
+    require(host.handle({.type = type}, {}));
+  };
+
   require(tabs->currentIndex() == 3 && list->rowCount() == 0);
   tabs->setCurrentIndex(2);
   require(tabs->currentIndex() == 3 && pages.file() == input);
@@ -64,6 +83,16 @@ int main() {
   spin("sourceId")->setValue(11);
   click("applyMapping");
   require(list->rowCount() == 1 && pages.document()["variable_mapping"][0][1] == 930);
+
+  list->setSelectedRow(0);
+  focus(spin("targetId"));
+  key(KeySelectAll);
+  require(host.handle({.type = TextInput, .text = "931"}, {}));
+  key(KeyEnter);
+  require(pages.document().at("variable_mapping").at(0) == Json::array({11, 931}));
+  require(pages.undo());
+  host.refresh();
+  require(spin("targetId")->value() == 930);
 
   // Another import can insert a row before the one that is still selected.
   constexpr std::string_view variables = "/variable_mapping";
@@ -122,6 +151,28 @@ int main() {
   require(list->rowCount() == 1 && name("sourceName")->text() == "Hero");
   host.filter("", true);
   require(list->selectedRow() == 1 && name("sourceName")->text() == "Hero");
+  // Add starts a new mapping without applying the pending target to Hero.
+  focus(name("targetName"));
+  name("targetName")->setText("Draft");
+  key(KeyTab);
+  require(find.operator()<glacier::PushButton>("newMapping")->isFocused());
+  key(KeyEnter);
+  require(list->selectedRow() == -1 && name("sourceName")->text().empty());
+  require(pages.document().at("characterName_mapping").at("Hero") == "Actor1");
+  name("sourceName")->setText("Guest");
+  name("targetName")->setText("Actor2");
+  key(KeyTab);
+  require(find.operator()<glacier::PushButton>("applyMapping")->isFocused());
+  key(KeyEnter);
+  require(pages.document().at("characterName_mapping").at("Guest") == "Actor2");
+  key(KeyTab);
+  require(find.operator()<glacier::PushButton>("deleteMapping")->isFocused());
+  key(KeyEnter);
+  require(!pages.document().at("characterName_mapping").contains("Guest"));
+  require(pages.undo() && pages.undo());
+  host.refresh();
+  list->setSelectedRow(1);
+  require(name("sourceName")->text() == "Hero");
   click("deleteMapping");
   require(pages.document().at("characterName_mapping").contains("folder/~asset") && !pages.document().at("characterName_mapping").contains("Hero"));
   require(pages.undo());

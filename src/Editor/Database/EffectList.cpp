@@ -5,11 +5,16 @@
 
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/EffectEntry.hpp"
+#include "Database/Globals.hpp"
+#include "Editor/App/TranslationKey.hpp"
+#include "Editor/Database/EffectEntryControllerPriv.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <format>
 #include <iterator>
@@ -38,63 +43,62 @@
 namespace editor {
 namespace {
 using Json = nlohmann::ordered_json;
-enum class Unit {
-  None,
-  Percent,
-  Points,
-  Turns
+using effect::display;
+using effect::Type;
+using effect::Unit;
+
+constexpr std::array EFFECTS{
+    Type{.category = 0, .code = std::to_underlying(EffectCode::Recover_HP), .title = trNoop("Recover HP"), .source = {}, .unit = Unit::Percent, .min = -100, .max = 100, .initial = 0, .fixed = 999999},
+    Type{.category = 0, .code = std::to_underlying(EffectCode::Recover_MP), .title = trNoop("Recover MP"), .source = {}, .unit = Unit::Percent, .min = -100, .max = 100, .initial = 0, .fixed = 9999},
+    Type{.category = 0, .code = std::to_underlying(EffectCode::Gain_TP), .title = trNoop("Gain TP"), .source = {}, .unit = Unit::Points},
+    Type{.category = 1, .code = std::to_underlying(EffectCode::Add_State), .title = trNoop("Add State"), .source = "states", .unit = Unit::Percent, .min = 0, .max = 100, .initial = 100},
+    Type{.category = 1, .code = std::to_underlying(EffectCode::Remove_State), .title = trNoop("Remove State"), .source = "states", .unit = Unit::Percent, .min = 0, .max = 100, .initial = 100},
+    Type{.category = 2, .code = std::to_underlying(EffectCode::Add_Buff), .title = trNoop("Add Buff"), .source = "params", .unit = Unit::Turns, .min = 1, .max = 1000, .initial = 5},
+    Type{.category = 2, .code = std::to_underlying(EffectCode::Add_Debuff), .title = trNoop("Add Debuff"), .source = "params", .unit = Unit::Turns, .min = 1, .max = 1000, .initial = 5},
+    Type{.category = 2, .code = std::to_underlying(EffectCode::Remove_Buff), .title = trNoop("Remove Buff"), .source = "params"},
+    Type{.category = 2, .code = std::to_underlying(EffectCode::Remove_Debuff), .title = trNoop("Remove Debuff"), .source = "params"},
+    Type{.category = 3, .code = std::to_underlying(EffectCode::Special_Effect), .title = trNoop("Special Effect"), .source = "special"},
+    Type{.category = 3, .code = std::to_underlying(EffectCode::Grow), .title = trNoop("Grow"), .source = "params", .unit = Unit::Points, .min = 1, .max = 9999, .initial = 1},
+    Type{.category = 3, .code = std::to_underlying(EffectCode::Learn_Skill), .title = trNoop("Learn Skill"), .source = "skills"},
+    Type{.category = 3, .code = std::to_underlying(EffectCode::Common_Event), .title = trNoop("Common Event"), .source = "commonEvents"},
 };
 
-struct Type {
-  int category;
-  int code;
-  const char* title;
-  std::string_view source{};
-  Unit unit = Unit::None;
-  int min = 0;
-  int max = 100;
-  int initial = 0;
-  int fixed = 0;
+constexpr std::array TRAITS{
+    Type{.category = 0, .code = std::to_underlying(TraitCode::Element_Rate), .title = trNoop("Element Rate"), .source = "elements", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
+    Type{.category = 0, .code = std::to_underlying(TraitCode::Debuff_Rate), .title = trNoop("Debuff Rate"), .source = "params", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
+    Type{.category = 0, .code = std::to_underlying(TraitCode::State_Rate), .title = trNoop("State Rate"), .source = "states", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
+    Type{.category = 0, .code = std::to_underlying(TraitCode::State_Resist), .title = trNoop("State Resist"), .source = "states"},
+    Type{.category = 1, .code = std::to_underlying(TraitCode::Parameter), .title = trNoop("Parameter"), .source = "params", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
+    Type{.category = 1, .code = std::to_underlying(TraitCode::Ex_daa_Parameter), .title = trNoop("Ex-Parameter"), .source = "extra", .unit = Unit::Percent, .min = -1000, .max = 1000},
+    Type{
+        .category = 1,
+        .code = std::to_underlying(TraitCode::Sp_daa_Parameter),
+        .title = trNoop("Sp-Parameter"),
+        .source = "specialParams",
+        .unit = Unit::Percent,
+        .min = 0,
+        .max = 1000,
+        .initial = 100,
+    },
+    Type{.category = 2, .code = std::to_underlying(TraitCode::Attack_Element), .title = trNoop("Attack Element"), .source = "elements"},
+    Type{.category = 2, .code = std::to_underlying(TraitCode::Attack_State), .title = trNoop("Attack State"), .source = "states", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
+    Type{.category = 2, .code = std::to_underlying(TraitCode::Attack_Speed), .title = trNoop("Attack Speed"), .source = {}, .unit = Unit::Points, .min = -1000, .max = 1000},
+    Type{.category = 2, .code = std::to_underlying(TraitCode::Attack_Times__plu_), .title = trNoop("Attack Times +"), .source = {}, .unit = Unit::Points, .min = -9, .max = 9, .initial = 1},
+    Type{.category = 2, .code = std::to_underlying(TraitCode::Attack_Skill), .title = trNoop("Attack Skill"), .source = "skills"},
+    Type{.category = 3, .code = std::to_underlying(TraitCode::Add_Skill_Type), .title = trNoop("Add Skill Type"), .source = "skillTypes"},
+    Type{.category = 3, .code = std::to_underlying(TraitCode::Seal_Skill_Type), .title = trNoop("Seal Skill Type"), .source = "skillTypes"},
+    Type{.category = 3, .code = std::to_underlying(TraitCode::Add_Skill), .title = trNoop("Add Skill"), .source = "skills"},
+    Type{.category = 3, .code = std::to_underlying(TraitCode::Seal_Skill), .title = trNoop("Seal Skill"), .source = "skills"},
+    Type{.category = 4, .code = std::to_underlying(TraitCode::Equip_Weapon), .title = trNoop("Equip Weapon"), .source = "weaponTypes"},
+    Type{.category = 4, .code = std::to_underlying(TraitCode::Equip_Armor), .title = trNoop("Equip Armor"), .source = "armorTypes"},
+    Type{.category = 4, .code = std::to_underlying(TraitCode::Lock_Equip), .title = trNoop("Lock Equip"), .source = "equipTypes"},
+    Type{.category = 4, .code = std::to_underlying(TraitCode::Seal_Equip), .title = trNoop("Seal Equip"), .source = "equipTypes"},
+    Type{.category = 4, .code = std::to_underlying(TraitCode::Slot_Type), .title = trNoop("Slot Type"), .source = "slot"},
+    Type{.category = 5, .code = std::to_underlying(TraitCode::Action_Times__plu_), .title = trNoop("Action Times +"), .source = {}, .unit = Unit::Percent, .min = 0, .max = 100},
+    Type{.category = 5, .code = std::to_underlying(TraitCode::Special_Flag), .title = trNoop("Special Flag"), .source = "flag"},
+    Type{.category = 5, .code = std::to_underlying(TraitCode::Collapse_Effect), .title = trNoop("Collapse Effect"), .source = "collapse"},
+    Type{.category = 5, .code = std::to_underlying(TraitCode::Party_Ability), .title = trNoop("Party Ability"), .source = "ability"},
 };
-
-constexpr Type EFFECTS[]{{0, 11, trNoop("Recover HP"), {}, Unit::Percent, -100, 100, 0, 999999},
-                         {0, 12, trNoop("Recover MP"), {}, Unit::Percent, -100, 100, 0, 9999},
-                         {0, 13, trNoop("Gain TP"), {}, Unit::Points},
-                         {1, 21, trNoop("Add State"), "states", Unit::Percent, 0, 100, 100},
-                         {1, 22, trNoop("Remove State"), "states", Unit::Percent, 0, 100, 100},
-                         {2, 31, trNoop("Add Buff"), "params", Unit::Turns, 1, 1000, 5},
-                         {2, 32, trNoop("Add Debuff"), "params", Unit::Turns, 1, 1000, 5},
-                         {2, 33, trNoop("Remove Buff"), "params"},
-                         {2, 34, trNoop("Remove Debuff"), "params"},
-                         {3, 41, trNoop("Special Effect"), "special"},
-                         {3, 42, trNoop("Grow"), "params", Unit::Points, 1, 9999, 1},
-                         {3, 43, trNoop("Learn Skill"), "skills"},
-                         {3, 44, trNoop("Common Event"), "commonEvents"}};
-constexpr Type TRAITS[]{{0, 11, trNoop("Element Rate"), "elements", Unit::Percent, 0, 1000, 100},
-                        {0, 12, trNoop("Debuff Rate"), "params", Unit::Percent, 0, 1000, 100},
-                        {0, 13, trNoop("State Rate"), "states", Unit::Percent, 0, 1000, 100},
-                        {0, 14, trNoop("State Resist"), "states"},
-                        {1, 21, trNoop("Parameter"), "params", Unit::Percent, 0, 1000, 100},
-                        {1, 22, trNoop("Ex-Parameter"), "extra", Unit::Percent, -1000, 1000},
-                        {1, 23, trNoop("Sp-Parameter"), "specialParams", Unit::Percent, 0, 1000, 100},
-                        {2, 31, trNoop("Attack Element"), "elements"},
-                        {2, 32, trNoop("Attack State"), "states", Unit::Percent, 0, 1000, 100},
-                        {2, 33, trNoop("Attack Speed"), {}, Unit::Points, -1000, 1000},
-                        {2, 34, trNoop("Attack Times +"), {}, Unit::Points, -9, 9, 1},
-                        {2, 35, trNoop("Attack Skill"), "skills"},
-                        {3, 41, trNoop("Add Skill Type"), "skillTypes"},
-                        {3, 42, trNoop("Seal Skill Type"), "skillTypes"},
-                        {3, 43, trNoop("Add Skill"), "skills"},
-                        {3, 44, trNoop("Seal Skill"), "skills"},
-                        {4, 51, trNoop("Equip Weapon"), "weaponTypes"},
-                        {4, 52, trNoop("Equip Armor"), "armorTypes"},
-                        {4, 53, trNoop("Lock Equip"), "equipTypes"},
-                        {4, 54, trNoop("Seal Equip"), "equipTypes"},
-                        {4, 55, trNoop("Slot Type"), "slot"},
-                        {5, 61, trNoop("Action Times +"), {}, Unit::Percent, 0, 100},
-                        {5, 62, trNoop("Special Flag"), "flag"},
-                        {5, 63, trNoop("Collapse Effect"), "collapse"},
-                        {5, 64, trNoop("Party Ability"), "ability"}};
 
 const Json& field(const Json& value, std::string_view name) {
   static const Json missing;
@@ -104,14 +108,6 @@ const Json& field(const Json& value, std::string_view name) {
 
 int id(const Json& value) {
   return value.is_number_integer() && value >= INT_MIN && value <= INT_MAX ? value.get<int>() : 0;
-}
-
-double number(const Json& value) {
-  return value.is_number() ? value.get<double>() : 0;
-}
-
-std::string display(double v) {
-  return std::format("{:.10g}", v);
 }
 
 void fit(glacier::Widget& root) {
@@ -316,6 +312,7 @@ struct EffectList::Impl {
   Json entries;
   int index = -1;
   const Type* selected{};
+  effect::EntryController controller;
   bool isTrait = false;
   bool updating = false;
   bool ready = false;
@@ -466,7 +463,7 @@ struct EffectList::Impl {
       return {};
     }
 
-    if (!isTrait && type.code == 21 && dataId == 0) {
+    if (!isTrait && type.code == std::to_underlying(EffectCode::Add_State) && dataId == 0) {
       return glacier::tr("Normal Attack");
     }
 
@@ -488,7 +485,8 @@ struct EffectList::Impl {
       text += "  ";
     }
 
-    const auto value = number(field(entry, isTrait ? "value" : "value1"));
+    const rpgm::EffectEntry data(entry, isTrait);
+    const auto value = data.amount();
     if (type.unit == Unit::Percent) {
       text += display(value * 100) + "%";
     } else if (type.unit == Unit::Turns) {
@@ -497,8 +495,8 @@ struct EffectList::Impl {
       text += display(value);
     }
 
-    if (type.fixed) {
-      const auto points = number(field(entry, "value2"));
+    if (type.fixed != 0) {
+      const auto points = data.fixed();
       text += points < 0 ? " - " : " + ";
       text += display(std::abs(points));
     }
@@ -587,7 +585,7 @@ struct EffectList::Impl {
         continue;
       }
 
-      if (isTrait && type.code == 35 && !project->isMZ() && choice != &type) {
+      if (isTrait && type.code == std::to_underlying(TraitCode::Attack_Skill) && !project->isMZ() && choice != &type) {
         continue;
       }
 
@@ -616,7 +614,8 @@ struct EffectList::Impl {
     };
 
     if (!source.empty()) {
-      const bool oneBased = (source == "states" && (isTrait || type.code != 21)) || source == "elements" || source.ends_with("Types") || source == "skills" || source == "commonEvents";
+      const bool oneBased = (source == "states" && (isTrait || type.code != std::to_underlying(EffectCode::Add_State))) || source == "elements" || source.ends_with("Types") || source == "skills" ||
+                            source == "commonEvents";
       const int first = oneBased ? 1 : 0;
       const auto& values = choiceNames(source);
       for (int slot = first; slot < std::ssize(values); ++slot) {
@@ -650,7 +649,9 @@ struct EffectList::Impl {
     const Json empty;
     const auto& entry = existing ? entries.at(index) : empty;
     const auto source = type->source;
-    updateTargets(*type, existing ? std::optional{id(field(entry, "dataId"))} : std::nullopt);
+    const auto current = existing ? std::optional{id(field(entry, "dataId"))} : std::nullopt;
+    controller.begin(*type, rpgm::EffectEntry(entry, isTrait), current);
+    updateTargets(*type, current);
     target->setVisible(!source.empty());
     edit.widget("targetLabel")->setVisible(!source.empty());
     edit.setValue("targetLabel", glacier::tr(type->title));
@@ -662,85 +663,59 @@ struct EffectList::Impl {
     const auto label = type->unit == Unit::Percent ? glacier::tr("Rate (%)") : type->unit == Unit::Turns ? glacier::tr("Turns") : glacier::tr("Value");
     edit.setValue("amountLabel", glacier::trFormat("{}  ({} to {})", label, type->min, type->max));
     edit.setValue("fixedLabel", glacier::tr("Fixed amount"));
-    const double scale = type->unit == Unit::Percent ? 100. : 1.;
-    edit.setValue("amount", display(existing ? number(field(entry, isTrait ? "value" : "value1")) * scale : type->initial));
-    edit.setValue("fixed", display(number(field(entry, "value2"))));
+    edit.setValue("amount", controller.amount());
+    edit.setValue("fixed", controller.fixed());
     edit.setValue("error", "");
   }
 
-  bool read(std::string_view key, double& result) const {
-    const auto text = edit.value(key);
-    const auto end = text.data() + text.size();
-    auto parsed = std::from_chars(text.data(), end, result);
-    return parsed.ec == std::errc{} && parsed.ptr == end && std::isfinite(result);
-  }
-
   void step(std::string_view key, int delta) {
-    if (!selected) {
-      return;
+    if (selected != nullptr) {
+      edit.setValue(key, effect::EntryController::step(*selected, key == "fixed", edit.value(key), delta));
     }
-
-    double v = 0;
-    if (!read(key, v)) {
-      v = 0;
-    }
-
-    const int min = key == "fixed" ? -selected->fixed : selected->min;
-    const int max = key == "fixed" ? selected->fixed : selected->max;
-    edit.setValue(key, display(glacier::util::clamp(v + delta, double(min), double(max))));
   }
 
   void accept() {
-    if (!selected) {
+    if (selected == nullptr || !dialog.isOpen()) {
       return;
     }
 
     const auto& type = *selected;
-    double amount = 0;
-    if (type.unit != Unit::None && (!read("amount", amount) || amount < type.min || amount > type.max || (type.unit != Unit::Percent && amount != std::trunc(amount)))) {
+    const int choice = target->currentIndex();
+    std::optional<int> targetId;
+    if (choice >= 0 && choice < std::ssize(ids)) {
+      targetId = ids.at(static_cast<std::size_t>(choice));
+    }
+
+    rpgm::EffectEntry::Changes changes;
+    const auto error = controller.validate(type, targetId, edit.value("amount"), edit.value("fixed"), changes);
+    if (error == effect::EntryController::Error::Amount) {
       edit.setValue("error", glacier::trFormat("Enter a value from {} to {}.", type.min, type.max));
       return;
     }
 
-    double fixed = 0;
-    if (type.fixed && (!read("fixed", fixed) || std::abs(fixed) > type.fixed || std::trunc(fixed) != fixed)) {
+    if (error == effect::EntryController::Error::Fixed) {
       edit.setValue("error", glacier::trFormat("Enter a whole number from {} to {}.", -type.fixed, type.fixed));
       return;
     }
 
-    Json updated = index < 0 ? Json::object() : entries[index];
-    const bool replace = index < 0 || typeOf(updated) != selected;
-    const int choice = target->currentIndex();
-    updated["code"] = type.code;
-    if (choice >= 0 && choice < int(ids.size())) {
-      updated["dataId"] = ids[choice];
-    } else if (replace) {
-      updated["dataId"] = 0;
+    if (changes.empty()) {
+      dialog.accept();
+      return;
     }
 
-    const auto key = isTrait ? "value" : "value1";
-    if (type.unit == Unit::Percent) {
-      if (replace || display(number(field(updated, key)) * 100) != edit.value("amount")) {
-        updated[key] = amount / 100.;
-      }
-    } else if (replace || type.unit != Unit::None) {
-      updated[key] = int(amount);
-    }
-
-    if (!isTrait && (replace || type.fixed)) {
-      updated["value2"] = int(fixed);
-    }
-
+    const Json empty;
+    const auto& original = index < 0 ? empty : entries.at(static_cast<std::size_t>(index));
+    auto updated = rpgm::EffectEntry(original, isTrait).updated(type.code, changes);
     dialog.accept();
-    if (index >= 0 && entries[index] == updated) {
+    if (original == updated) {
       return;
     }
 
     if (index < 0) {
-      index = int(entries.size());
+      index = static_cast<int>(entries.size());
       entries.push_back(std::move(updated));
     } else {
-      entries[index] = std::move(updated);
+      entries.at(static_cast<std::size_t>(index)) = std::move(updated);
     }
 
     refresh(index);

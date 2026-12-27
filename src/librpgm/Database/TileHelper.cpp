@@ -124,13 +124,13 @@ bool shouldCreateBorder(const int currentTileId, const int adjacentTileId) {
     return true;
   }
 
-  if (!isWaterTile(currentTileId) || !isWaterTile(adjacentTileId)) {
-    if (!isWaterfallTile(currentTileId) && !isWaterfallTile(adjacentTileId)) {
-      return !isSameKindTile(currentTileId, adjacentTileId);
-    }
+  // Waterfalls flow into adjacent water. Different still-water kinds keep
+  // their banks, and a waterfall still borders non-water tiles.
+  if (isWaterTile(currentTileId) && isWaterTile(adjacentTileId) && (isWaterfallTile(currentTileId) || isWaterfallTile(adjacentTileId))) {
+    return false;
   }
 
-  return false;
+  return !isSameKindTile(currentTileId, adjacentTileId);
 }
 
 int floorDirToShape(const int dir) {

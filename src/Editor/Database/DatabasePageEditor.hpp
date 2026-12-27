@@ -8,6 +8,7 @@
 #include "Editor/Database/StartMaps.hpp"
 #include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include <functional>
 #include <utility>
 
@@ -39,6 +40,7 @@ public:
   void setGeometry(const glacier::Rect& bounds) override;
   ~DatabasePageEditor() override;
 
+  [[nodiscard]] glacier::LineEdit* propertyInput() const;
   [[nodiscard]] bool editingProperty() const;
   [[nodiscard]] bool hasPendingProperty() const;
   bool commitProperty();

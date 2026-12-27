@@ -36,6 +36,10 @@ public:
   bool editInput(const glacier::render::InputEvent& event, glacier::Vec2 cursor);
   [[nodiscard]] bool editing() const;
 
+  [[nodiscard]] glacier::LineEdit* activeInput() const {
+    return editing() ? m_input : nullptr;
+  }
+
   [[nodiscard]] bool hasPendingEdit() const {
     return editing() && m_input->text() != m_initialText;
   }

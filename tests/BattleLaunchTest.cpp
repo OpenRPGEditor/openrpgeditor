@@ -84,6 +84,7 @@ void checkTimelineSave(editor::DatabaseEditor& editor, editor::DatabasePageEdito
   require(timeline != nullptr && panel != nullptr && toggle != nullptr);
   toggle->click();
   const auto edit = [&](std::string value) {
+    const bool modified = editor.isModified();
     int row = 0;
     while (row < panel->rowCount() && panel->rowLabel(row) != "Duration") {
       ++row;
@@ -95,7 +96,7 @@ void checkTimelineSave(editor::DatabaseEditor& editor, editor::DatabasePageEdito
       editor.handle(renderer, {.type = type, .x = point.x, .y = point.y, .button = 1});
     }
 
-    require(page.editingProperty() && !editor.isModified());
+    require(page.editingProperty() && editor.isModified() == modified);
     editor.handle(renderer, {.type = TextInput, .text = std::move(value)});
   };
 
@@ -124,6 +125,25 @@ void checkTimelineSave(editor::DatabaseEditor& editor, editor::DatabasePageEdito
   require(!editor.showCategory(2) && !editor.showItems(1));
   require(editor.currentCategory() == 9 && page.editingProperty());
   editor.handle(renderer, {.type = KeyEscape});
+
+  edit("23");
+  require(editor.canUndo() && !editor.canRedo() && !editor.reload());
+  editor.undo();
+  require(page.editingProperty() && !editor.isModified() && !editor.canUndo() && editor.canRedo());
+  editor.undo(true);
+  require(page.editingProperty() && editor.isModified() && editor.canUndo() && !editor.canRedo());
+  editor.handle(renderer, {.type = KeyEnter});
+  require(!page.editingProperty() && editor.canUndo());
+
+  // A reused field starts clean even if the last draft has identical text.
+  edit("31");
+  editor.undo();
+  require(page.editingProperty() && !page.hasPendingProperty() && editor.isModified() && !editor.canUndo());
+  editor.undo();
+  require(page.editingProperty() && editor.isModified() && editor.canRedo());
+  editor.handle(renderer, {.type = KeyEscape});
+  editor.undo();
+  require(!editor.isModified() && editor.canRedo() && read(file) == expected);
 
   edit("23");
   require(!editor.showReference(2, 3, 0) && page.editingProperty());

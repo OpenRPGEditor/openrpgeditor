@@ -675,12 +675,48 @@ void DatabaseEditor::openMaximum() {
   });
 }
 
+bool DatabaseEditor::canRestore(bool redo) const {
+  if (!hasActiveDocument() || editingOverlay()) {
+    return false;
+  }
+
+  if (showingPage()) {
+    if (const auto* field = m_databasePage->propertyInput()) {
+      return redo ? field->canRedo() : field->canUndo();
+    }
+
+    const auto& pages = m_databasePage->pages();
+    return redo ? pages.canRedo() : pages.canUndo();
+  }
+
+  if (showingItems()) {
+    return redo ? m_items->canRedo() : m_items->canUndo();
+  }
+
+  if (showingActors()) {
+    const auto& actors = m_actors->document();
+    return redo ? actors.canRedo() : actors.canUndo();
+  }
+
+  return redo ? m_tiles->canRedo() : m_tiles->canUndo();
+}
+
 void DatabaseEditor::undo(bool redo) {
-  if (!canChangeDocument()) {
+  if (!canRestore(redo)) {
     return;
   }
 
   if (showingPage()) {
+    if (auto* field = m_databasePage->propertyInput()) {
+      if (redo) {
+        field->redo();
+      } else {
+        field->undo();
+      }
+
+      return;
+    }
+
     if (m_databasePage->pages().undo(redo)) {
       m_databasePage->refreshChoices();
       m_databasePage->refresh();

@@ -611,6 +611,8 @@ bool AnimationDetails::activate(int row, int direction) {
   }
 
   m_initialText = std::move(value);
+  // Two different properties can have the same displayed value.
+  m_input->clearHistory();
   m_input->setText(m_initialText);
   m_input->selectAll();
   m_input->setVisible(true);

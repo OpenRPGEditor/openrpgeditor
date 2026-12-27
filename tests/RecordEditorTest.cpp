@@ -6,6 +6,7 @@
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "glacier/core/ClipboardManager.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/render/Renderer.hpp"
@@ -675,6 +676,60 @@ int main(int argc, char* const* argv) {
   require(!host.selectReference(1, 99) && advanced->isChecked());
   require(host.selectReference(3, 1) && !advanced->isChecked());
   require(commands->selectedRow() == 0 && commands->isRowSelected(1));
+  {
+    auto& clipboard = glacier::ClipboardManager::instance();
+    auto& pages = host.pages();
+    const auto original = pages.document().at(1).at("list");
+    const auto& source = pages.document().at(3).at("list");
+    const auto group = Json::array({source.front(), source.at(1)});
+    commands->setFocused(true);
+    require(host.handle({.type = KeyCopy}, {}));
+    require(clipboard.getJson({"application/rpgmv-EventCommand"}) == group && clipboard.getJson({"application/rpgmz-EventCommand"}) == group);
+    require(!pages.isModified() && host.selectReference(1, 0));
+    commands->setFocused(true);
+    require(host.handle({.type = KeyPaste}, {}));
+    const auto& target = pages.document().at(1).at("list");
+    require(original.size() == 1);
+    const auto pasted = Json::array({group.front(), group.back(), original.back()});
+    require(target == pasted && commands->isFocused() && commands->isRowSelected(0) && commands->isRowSelected(1));
+    require(host.handle({.type = KeyCut}, {}) && target == original);
+    require(pages.undo() && target == pasted && pages.undo(true) && target == original);
+    require(pages.undo() && pages.undo() && !pages.isModified());
+
+    host.refresh();
+    require(host.selectReference(1, 0));
+    commands->setFocused(true);
+    require(clipboard.setText("Not a command"));
+    require(host.handle({.type = KeyPaste}, {}) && !pages.isModified());
+    require(clipboard.setJson({"application/rpgmz-EventCommand"}, Json::array({group.back()})));
+    require(host.handle({.type = KeyPaste}, {}) && !pages.isModified());
+    require(clipboard.setJson({"application/rpgmz-EventCommand"}, group));
+    require(host.handle({.type = KeyCut}, {}) && !pages.isModified());
+    require(clipboard.getJson({"application/rpgmz-EventCommand"}) == group);
+    require(host.handle({.type = KeyPaste}, {}));
+    require(target == pasted);
+    require(pages.undo() && !pages.isModified());
+
+    const auto loop = Json::parse(R"([{"code":112,"indent":0,"parameters":[]},{"code":0,"indent":1,"parameters":[]},
+      {"code":413,"indent":0,"parameters":[]},{"code":0,"indent":0,"parameters":[]}])",
+                                  nullptr, false);
+    require(pages.set("/1/list", loop));
+    host.refresh();
+    require(host.selectReference(1, 1));
+    commands->setFocused(true);
+    require(host.handle({.type = KeyPaste}, {}));
+    auto nested = group;
+    for (auto& line : nested) {
+      line.at("indent") = 1;
+    }
+
+    require(target == Json::array({loop.front(), nested.front(), nested.back(), loop.at(1), loop.at(2), loop.back()}));
+    require(host.handle({.type = KeyCut}, {}) && target == loop);
+    require(clipboard.getJson({"application/rpgmv-EventCommand"}) == nested);
+    require(pages.undo() && pages.undo() && pages.undo() && !pages.isModified());
+    host.refresh();
+  }
+
   require(host.selectReference(1, -2) && commands->rowCount() == 1 && !host.pages().isModified());
   commands->setFocused(true);
   commands->setSelectedRow(0);

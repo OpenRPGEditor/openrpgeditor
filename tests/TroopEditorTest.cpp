@@ -254,6 +254,10 @@ int main() {
   commands->setFocused(true);
   view.handle({.type = KeyEnter}, bounds);
   require(command == "/1/pages/1/list/0");
+  const auto beforeCut = record.at("pages");
+  require(view.handle({.type = KeyCut}, bounds));
+  require(record.at("pages").at(1).at("list").size() == 1 && commands->isFocused());
+  require(view.handle({.type = KeyPaste}, bounds) && record.at("pages") == beforeCut);
   view.handle({.type = KeyDelete}, bounds);
   require(record["pages"][1]["list"].size() == 1);
   click("deletePage");

@@ -16,6 +16,7 @@ public:
   static constexpr int MINIMUM = 1;
   static constexpr int ACTUAL = 4;
   static constexpr int MAXIMUM = 16;
+  static constexpr int PERCENT_PER_STEP = 100 / ACTUAL;
 
   explicit MapZoom(int step = ACTUAL)
   : m_step(glacier::util::clamp(step, MINIMUM, MAXIMUM)) {}
@@ -29,7 +30,7 @@ public:
   }
 
   [[nodiscard]] int percent() const {
-    return m_step * (100 / ACTUAL);
+    return m_step * PERCENT_PER_STEP;
   }
 
   void setStep(int step) {

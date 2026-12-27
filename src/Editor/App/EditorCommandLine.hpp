@@ -1,4 +1,5 @@
 #pragma once
+#include "Editor/Map/MapZoom.hpp"
 #include "glacier/core/CommandLineParser.hpp"
 #include "glacier/core/Translation.hpp"
 #include <array>
@@ -11,6 +12,9 @@ struct EditorCommandLine {
   int category = -1;
   int packagePage = -1;
   int itemId = 0;
+  int windowWidth = 1440;
+  int windowHeight = 900;
+  int zoomPercent{};
   int animation = 0;
   int animationFrame = 5;
   int setupPage = 0;
@@ -22,6 +26,9 @@ struct EditorCommandLine {
 
   EditorCommandLine() {
     args.add({"--snapshot", "Save one frame as PPM and exit", "FILE"});
+    args.add({.name = "--width", .description = glacier::tr("Initial editor window width"), .parameter = "PX"});
+    args.add({.name = "--height", .description = glacier::tr("Initial editor window height"), .parameter = "PX"});
+    args.add({.name = "--zoom", .description = glacier::tr("Set the starting map zoom in 25% steps (25 to 400)"), .parameter = "PERCENT"});
     args.add({"--profile", "Benchmark rendering without VSync", "", false, "run"});
     args.add({"--smoke", "Load a project and run startup checks", "", false, "run"});
     args.add({"--gl", "Use OpenGL", "", false, "renderer"});
@@ -72,6 +79,15 @@ struct EditorCommandLine {
 
     if (args.has("--help")) {
       return true;
+    }
+
+    if (!args.integer("--width", windowWidth, 640, 8192) || !args.integer("--height", windowHeight, 480, 8192) ||
+        !args.integer("--zoom", zoomPercent, MapZoom::MINIMUM * MapZoom::PERCENT_PER_STEP, MapZoom::MAXIMUM * MapZoom::PERCENT_PER_STEP)) {
+      return fail(args.error());
+    }
+
+    if (zoomPercent % MapZoom::PERCENT_PER_STEP != 0) {
+      return fail(glacier::trFormat("Map zoom must be a multiple of {}", MapZoom::PERCENT_PER_STEP));
     }
 
     constexpr int last = std::numeric_limits<int>::max();

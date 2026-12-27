@@ -262,7 +262,8 @@
               "height": 146
             }
           ],
-          "width": 406
+          "width": 406,
+          "id": "pageSettings"
         },
         {
           "type": "GroupBox",
@@ -332,7 +333,8 @@
                   "translatable": true,
                   "stretch": 1
                 }
-              ]
+              ],
+              "id": "commandButtons"
             }
           ],
           "id": "contents",
@@ -340,7 +342,8 @@
         }
       ],
       "type": "HBox",
-      "stretch": 1
+      "stretch": 1,
+      "id": "eventBody"
     }
   ]
 }

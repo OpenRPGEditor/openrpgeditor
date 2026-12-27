@@ -9,6 +9,7 @@
 #include "Editor/Map/MapZoom.hpp"
 #include "Editor/Map/PreviewClock.hpp"
 #include "Editor/Map/PreviewStateController.hpp"
+#include "Editor/Map/PreviewStatePanel.hpp"
 #include "Editor/Map/SmallEventMarker.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
@@ -21,9 +22,13 @@
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/render/RenderTypes.hpp"
+#include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/bars/MenuBar.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/views/TreeView.hpp"
 #include <algorithm>
 #include <cstdint>
 
@@ -49,6 +54,89 @@ bool checkPage(bool valid, int line, const char* condition) {
   if (!checkPage((condition), __LINE__, #condition)) {                                                                                                                                                 \
     return false;                                                                                                                                                                                      \
   }
+
+bool previewControls(editor::MapState& state) {
+  using enum glacier::render::InputEventType;
+  editor::PreviewStatePanel panel(state);
+  panel.sync();
+  constexpr glacier::Rect bounds{.x = 6, .y = 6, .width = 378, .height = 348};
+  panel.setGeometry(bounds);
+  const auto* tabs = dynamic_cast<glacier::TabWidget*>(panel.findChild("categories"));
+  const auto* tree = dynamic_cast<glacier::TreeView*>(panel.findChild("entries"));
+  const auto* filter = dynamic_cast<glacier::LineEdit*>(panel.findChild("filter"));
+  const auto* value = dynamic_cast<glacier::LineEdit*>(panel.findChild("variable"));
+  const auto* apply = dynamic_cast<glacier::PushButton*>(panel.findChild("apply"));
+  CHECK_PAGE(tabs != nullptr && tree != nullptr && filter != nullptr && value != nullptr && apply != nullptr);
+
+  const auto send = [&](glacier::render::InputEventType type, glacier::Rect area, int clicks = 1) {
+    const auto point = glacier::util::rectCenter(area);
+    panel.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1, .clicks = clicks});
+  };
+
+  const auto click = [&](glacier::Rect area, int clicks = 1) {
+    send(MouseMove, area);
+    send(MouseDown, area, clicks);
+    send(MouseUp, area, clicks);
+    panel.setGeometry(bounds);
+  };
+
+  click(filter->geometry());
+  CHECK_PAGE(panel.handleEvent({.type = TextInput, .text = "Show"}));
+  CHECK_PAGE(tree->rowCount() == 1 && apply->isEnabled());
+  send(MouseDown, apply->geometry());
+  CHECK_PAGE(apply->isPressed() && !state.eventActive(2));
+  send(MouseMove, filter->geometry());
+  send(MouseUp, filter->geometry());
+  CHECK_PAGE(!apply->isPressed() && !state.eventActive(2));
+  send(MouseDown, apply->geometry());
+  panel.handleEvent({.type = FocusLost});
+  send(MouseUp, apply->geometry());
+  CHECK_PAGE(!apply->isPressed() && !state.eventActive(2));
+
+  click(apply->geometry());
+  CHECK_PAGE(state.eventActive(2) && state.graphics.at(1).tileId == 4);
+  click(tree->rowRect(0), 2);
+  CHECK_PAGE(!state.eventActive(2) && state.graphics.at(1).tileId == 3);
+  CHECK_PAGE(panel.handleEvent({.type = KeySpace}) && state.eventActive(2));
+  CHECK_PAGE(panel.handleEvent({.type = KeyEnter}) && !state.eventActive(2));
+
+  click(tabs->tabRect(1));
+  CHECK_PAGE(tabs->currentIndex() == 1 && tree->rowCount() == 0 && !apply->isEnabled());
+  CHECK_PAGE(panel.handleEvent({.type = KeyLeft}) && tabs->currentIndex() == 0);
+  CHECK_PAGE(panel.handleEvent({.type = KeyRight}) && tabs->currentIndex() == 1);
+  click(filter->geometry());
+  CHECK_PAGE(panel.handleEvent({.type = KeySelectAll}));
+  CHECK_PAGE(panel.handleEvent({.type = TextInput, .text = "Progress"}));
+  panel.setGeometry(bounds);
+  CHECK_PAGE(tree->rowCount() == 1 && value->isVisible());
+  click(tree->rowRect(0), 2);
+  CHECK_PAGE(value->isFocused() && value->selectedText() == "9");
+  CHECK_PAGE(panel.handleEvent({.type = TextInput, .text = "12a"}) && !apply->isEnabled());
+  panel.handleEvent({.type = KeyEnter});
+  CHECK_PAGE(state.previewState()->variables.at(1).value == 9);
+  CHECK_PAGE(panel.handleEvent({.type = KeyBackspace}) && apply->isEnabled());
+  click(apply->geometry());
+  CHECK_PAGE(state.previewState()->variables.at(1).value == 12 && state.graphics.at(1).tileId == 1);
+  click(value->geometry());
+  CHECK_PAGE(panel.handleEvent({.type = KeySelectAll}));
+  CHECK_PAGE(panel.handleEvent({.type = TextInput, .text = "-9"}));
+  CHECK_PAGE(panel.handleEvent({.type = KeyEnter}));
+  CHECK_PAGE(state.previewState()->variables.at(1).value == -9 && state.graphics.at(1).tileId == 3);
+  click(tabs->tabRect(0));
+  CHECK_PAGE(tabs->currentIndex() == 0 && !value->isVisible() && !apply->isEnabled());
+  CHECK_PAGE(panel.handleEvent({.type = KeyTab}) && filter->isFocused());
+  CHECK_PAGE(panel.handleEvent({.type = KeySelectAll}));
+  CHECK_PAGE(panel.handleEvent({.type = TextInput, .text = "Show"}));
+  panel.setGeometry(bounds);
+  send(MouseDown, apply->geometry());
+  CHECK_PAGE(apply->isPressed());
+  state.setPreviewPages(false);
+  state.setPreviewPages(true);
+  panel.sync();
+  send(MouseUp, apply->geometry());
+  CHECK_PAGE(!apply->isPressed() && !state.eventActive(2));
+  return true;
+}
 
 bool eventPreviewTest() {
   using editor::Json;
@@ -111,7 +199,9 @@ bool eventPreviewTest() {
   blockingTile.at("priorityType") = 0;
 
   events.at(1) = editor::defaultEvent(1, 0, 1);
-  events.at(1).at("pages") = Json::array({first, patrol, hidden});
+  auto advanced = first;
+  advanced.at("conditions") = {{"variableValid", true}, {"variableId", 1}, {"variableValue", 12}};
+  events.at(1).at("pages") = Json::array({first, patrol, hidden, advanced});
   events.at(2) = editor::defaultEvent(2, 1, 1);
   events.at(2).at("pages") = Json::array({hidden});
   events.at(4) = editor::defaultEvent(4, 2, 1);
@@ -156,6 +246,8 @@ bool eventPreviewTest() {
   CHECK_PAGE(state.eventActive(2) && state.graphics.at(1).tileId == 4 && state.motion.at(1).realX == .25F);
   CHECK_PAGE(controller.apply(0, {}));
   CHECK_PAGE(!state.eventActive(2) && state.graphics.at(1).tileId == 3);
+  CHECK_PAGE(state.updated() == map && !state.isModified());
+  CHECK_PAGE(previewControls(state));
   CHECK_PAGE(state.updated() == map && !state.isModified());
   state.setPreviewPages(false);
   CHECK_PAGE(!state.previewState() && !state.setPreviewValue(Kind::Switch, 3, 1));

@@ -1,5 +1,7 @@
 #pragma once
 #include "glacier/Glacier.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
 #include <functional>
 
 namespace editor::debug {
@@ -74,6 +76,10 @@ public:
     // Keep bindings safe when an external form is incomplete. Only the error
     // label is visible and no substitute controls participate in input.
     return m_view->emplaceChild<T>();
+  }
+
+  bool handleEvent(const glacier::render::InputEvent& event) {
+    return m_error == nullptr && m_view->handleEvent(event);
   }
 
   void arrange(PaneLayout::Arrange arrange) {

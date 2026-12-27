@@ -4,6 +4,7 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "glacier/Glacier.hpp"
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -67,6 +68,32 @@ int main(int argc, char** argv) {
     require(choices.names().at("commonEvents").empty());
   }
 
+  {
+    const std::filesystem::path directory("same-folder");
+    editor::EffectChoices choices;
+    int updates = 0;
+    const auto observer = choices.changed.connectScoped([&] {
+      ++updates;
+    });
+
+    for (const auto* name : {"Poison", "Venom"}) {
+      Database database(directory.string(), "", "");
+      database.documents = std::make_shared<rpgm::DatabaseDocuments>(directory);
+      const auto file = rpgm::files::dataFile(directory, rpgm::files::STATES);
+      const auto rows = Json::array({nullptr, {{"id", 1}, {"name", name}}});
+      database.documents->publish(file, std::make_shared<rpgm::JsonTransaction>(rows, rows.dump()));
+      choices.setProject(directory);
+      require(choices.names().at("states").at(1) == name);
+      choices.renameRecord("states", "/1", "Unsaved");
+      choices.setProject(directory);
+      require(choices.names().at("states").at(1) == "Unsaved");
+      choices.setDrafts({.states = &rows});
+      require(choices.names().at("states").at(1) == name);
+    }
+
+    require(updates == 6);
+  }
+
   Json entries = Json::array();
   int commits = 0;
   bool traits = false;
@@ -94,6 +121,27 @@ int main(int argc, char** argv) {
     list.renderOverlay(renderer, theme);
     renderer.endFrame(false);
   };
+
+  {
+    const auto states = Json::array({nullptr, {{"name", "Poison"}}});
+    list.choices()->setDrafts({.states = &states});
+    list.setEntries(false, Json::array({{{"code", 21}, {"dataId", 1}, {"value1", 0.45}, {"value2", 0}}}));
+    paint();
+    require(click(48, 46, 2));
+    paint();
+    require(click(755, 298));
+    list.choices()->renameRecord("states", "/1", "Venom");
+    require(list.isEditing() && commits == 0);
+    const auto removed = Json::array({nullptr});
+    list.choices()->setDrafts({.states = &removed});
+    require(list.isEditing() && commits == 0);
+    list.choices()->setDrafts({.states = &states});
+    require(key(KeyEnter));
+    require(commits == 1 && entries.at(0).at("dataId") == 1 && entries.at(0).at("value1") == 0.46);
+    commits = 0;
+    entries.clear();
+    list.setEntries(false, entries);
+  }
 
   paint();
   require(click(48, 46));
@@ -172,7 +220,12 @@ int main(int argc, char** argv) {
         require(click(46, 46, 2));
         require(list.isEditing());
         require(key(KeyEnter));
-        require(commits == 4);
+        require(!list.isEditing() && commits == 4);
+        for (std::size_t row = 1; row < source.size(); ++row) {
+          require(list.selectEntry(static_cast<int>(row)));
+          require(key(KeyEnter) && list.isEditing());
+          require(key(KeyEnter) && !list.isEditing() && commits == 4);
+        }
       }
     }
   }

@@ -24,6 +24,7 @@
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/AbstractButton.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
@@ -353,6 +354,14 @@ void DatabaseEditor::removePluginTabs(const ore::script::PluginUi& owner) {
     }
 
     auto* button = tab.button;
+    if (m_pressedNavigation == button) {
+      m_pressedNavigation = nullptr;
+    }
+
+    if (m_hoveredFormButton == button) {
+      m_hoveredFormButton = nullptr;
+    }
+
     m_pluginTabs.erase(it);
     m_sideTabs.removeTab(static_cast<int>(std::ssize(m_categories) + index - 1));
     takeChild(button);
@@ -747,9 +756,16 @@ void DatabaseEditor::undo(bool redo) {
 }
 
 void DatabaseEditor::updateFormHover(glacier::Vec2 point, bool clear) {
-  glacier::PushButton* hit = nullptr;
+  glacier::AbstractButton* hit = nullptr;
   if (!clear && m_view.contains(point)) {
-    hit = dynamic_cast<glacier::PushButton*>(m_navigation->widgetAt(point));
+    hit = m_byHeader->geometry().contains(point) ? static_cast<glacier::AbstractButton*>(m_byHeader) : dynamic_cast<glacier::PushButton*>(m_navigation->widgetAt(point));
+    for (const auto& tab : m_pluginTabs) {
+      if (tab.button->geometry().contains(point)) {
+        hit = tab.button;
+        break;
+      }
+    }
+
     if (hit == nullptr && currentCategory() == TILESETS_CATEGORY) {
       hit = dynamic_cast<glacier::PushButton*>(m_tiles->widgetAt(point));
     }
@@ -780,6 +796,24 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
 
   using enum glacier::render::InputEventType;
   ensureLayout();
+  if (m_pressedNavigation != nullptr) {
+    auto* button = m_pressedNavigation;
+    const bool release = event.type == MouseUp && event.button == 1;
+    const bool lost = (event.type == MouseMove || event.type == MouseLeave) && event.leftButtonHeld == false;
+    if (release || lost || event.type == FocusLost || event.type == KeyEscape || event.type == MouseDown) {
+      m_pressedNavigation = nullptr;
+      button->setPressed(false);
+      if (release) {
+        const glacier::Vec2 point{.x = event.x, .y = event.y};
+        if (button->isFocused() && button->isVisible() && button->isEnabled() && m_view.contains(point) && button->geometry().contains(point)) {
+          button->click();
+        }
+
+        return;
+      }
+    }
+  }
+
   if (event.type == MouseLeave || event.type == FocusLost) {
     for (auto* button : m_footer) {
       button->setHovered(false);
@@ -912,7 +946,6 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
 
     if (!m_view.contains(pos)) {
       m_filterGroup->handleEvent({.type = MouseLeave});
-      m_byHeader->setHovered(false);
       m_tiles->clearHover();
       return;
     }
@@ -975,20 +1008,18 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
   }
 
   if (event.type == MouseDown && event.button == 1 && m_hoveredFormButton != nullptr) {
-    m_hoveredFormButton->click();
+    if (m_navigationArea->geometry().contains(pos)) {
+      m_pressedNavigation = m_hoveredFormButton;
+      m_pressedNavigation->setPressed(true);
+    } else {
+      m_hoveredFormButton->click();
+    }
+
     return;
   }
 
   if (showingActors() && m_actors->handle(renderer, event, m_cursor)) {
     return;
-  }
-
-  if (event.type == MouseLeave || event.type == MouseMove || event.type == MouseDown) {
-    m_byHeader->setHovered(event.type != MouseLeave && m_byHeader->isEnabled() && m_byHeader->geometry().contains(pos));
-    if (m_byHeader->isHovered() && event.type == MouseDown && event.button == 1) {
-      m_byHeader->click();
-      return;
-    }
   }
 
   if (event.type == MouseLeave) {
@@ -1031,19 +1062,6 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
   m_cursor = {event.x, event.y};
   if (currentCategory() == TILESETS_CATEGORY) {
     m_tiles->handle(renderer, event, m_cursor);
-  }
-
-  for (auto& child : children()) {
-    auto* button = dynamic_cast<glacier::AbstractButton*>(child.get());
-    if (!button || !button->isVisible()) {
-      continue;
-    }
-
-    button->setHovered(button->geometry().contains(m_cursor));
-    if (event.type == MouseDown && event.button == 1 && button->isHovered()) {
-      button->click();
-      return;
-    }
   }
 }
 

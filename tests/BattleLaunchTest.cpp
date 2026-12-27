@@ -759,6 +759,96 @@ void checkItemDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& re
   require(saves == 4 && !panel.isModified() && read(actors).at(1).at("initialLevel") == 6);
 }
 
+void checkNavigation(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& file) {
+  using enum glacier::render::InputEventType;
+  constexpr std::array categories{
+      "categoryActors", "categoryClasses",       "categorySkills",     "categoryItems",    "categoryWeapons",       "categoryArmors", "categoryEnemies",
+      "categoryTroops", "categoryStates",        "categoryAnimations", "categoryTilesets", "categoryCommonEvents",  "categorySystem", "categoryTypes",
+      "categoryTerms",  "categoryGameConstants", "categoryTemplates",  "categoryMappings", "categoryDocumentation", "categoryLocale",
+  };
+
+  const auto* navigation = dynamic_cast<const glacier::JsonLayout*>(panel.findChild("databaseNavigation"));
+  require(navigation != nullptr);
+  const auto send = [&](glacier::render::InputEventType type, glacier::Vec2 point) {
+    panel.handle(renderer, {.type = type, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = type != MouseUp});
+  };
+
+  const auto press = [&](const glacier::Widget& widget) {
+    const auto center = glacier::util::rectCenter(widget.geometry());
+    send(MouseMove, center);
+    send(MouseDown, center);
+    require(widget.isPressed());
+    return center;
+  };
+
+  const auto outside = glacier::util::rectCenter(panel.geometry());
+  for (const bool extensions : {false, true}) {
+    if (extensions) {
+      std::error_code error;
+      require(fs::create_directory(file.parent_path().parent_path() / "oreconfig", error));
+      panel.bindDatabase(file, nullptr);
+    }
+
+    for (const auto direction : {glacier::LayoutDirection::LeftToRight, glacier::LayoutDirection::RightToLeft}) {
+      panel.setLayoutDirection(direction);
+      panel.setGeometry({.x = 0, .y = 0, .width = 1280, .height = 780});
+      for (std::size_t index = 0; index < categories.size(); ++index) {
+        const auto* tab = dynamic_cast<const glacier::PushButton*>(navigation->widget(categories.at(index)));
+        const int category = static_cast<int>(index);
+        const bool visible = extensions || category < editor::DatabasePages::STANDARD_CATEGORIES;
+        require(tab != nullptr && tab->isVisible() == visible && panel.categoryAvailable(category) == visible);
+        if (!visible) {
+          continue;
+        }
+
+        const int previous = panel.currentCategory();
+        (void)press(*tab);
+        require(panel.currentCategory() == previous);
+        send(MouseMove, outside);
+        send(MouseUp, outside);
+        require(!tab->isPressed() && panel.currentCategory() == previous);
+        const auto hit = press(*tab);
+        send(MouseUp, hit);
+        require(!tab->isPressed() && tab->isChecked() && tab->isFocused() && panel.currentCategory() == category);
+        require(panel.categoryTitle() == tab->text() && !panel.isModified());
+      }
+
+      const auto* header = dynamic_cast<const glacier::CheckBox*>(navigation->widget("byHeader"));
+      require(header != nullptr && !header->isChecked());
+      (void)press(*header);
+      send(MouseUp, outside);
+      require(!header->isChecked() && !header->isPressed());
+      const auto hit = press(*header);
+      panel.handle(renderer, {.type = FocusLost});
+      send(MouseUp, hit);
+      require(!header->isChecked() && !header->isPressed());
+      (void)press(*header);
+      panel.handle(renderer, {.type = KeyEscape});
+      send(MouseUp, hit);
+      require(!header->isChecked() && !header->isPressed());
+      (void)press(*header);
+      panel.handle(renderer, {.type = MouseMove, .x = hit.x, .y = hit.y, .leftButtonHeld = false});
+      send(MouseUp, hit);
+      require(!header->isChecked() && !header->isPressed());
+      send(MouseUp, press(*header));
+      require(header->isChecked());
+      panel.handle(renderer, {.type = KeySpace});
+      require(!header->isChecked());
+
+      const auto* group = dynamic_cast<const glacier::HeaderedGroupBox*>(navigation->widget("filterGroup"));
+      const auto* field = navigation->widget("databaseFilter");
+      require(group != nullptr && field != nullptr && group->isChecked());
+      const auto title = group->geometry();
+      const glacier::Vec2 toggle{.x = title.x + 24, .y = title.y + 10};
+      for (const bool enabled : {false, true}) {
+        send(MouseDown, toggle);
+        send(MouseUp, toggle);
+        require(group->isChecked() == enabled && field->isEnabled() == enabled && header->isEnabled() == enabled);
+      }
+    }
+  }
+}
+
 void checkDatabaseFrame(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer) {
   using enum glacier::render::InputEventType;
   const auto* frame = dynamic_cast<const glacier::JsonLayout*>(panel.findChild("databaseFrame"));
@@ -1085,6 +1175,7 @@ int main() {
     checkSheets(panel, renderer, file);
     checkTilesetForm(panel, renderer, file);
     checkItemDraft(panel, renderer, file);
+    checkNavigation(panel, renderer, file);
     ResourceManager::instance()->setBasepath(root.string());
   }
 
@@ -1349,6 +1440,11 @@ int main() {
   require(tilesetName != nullptr && tilesetName->text() == "Field");
   tilesetName->setText("Meadow");
   require(editor.isModified() && editor.canUndo());
+  const auto weatherTab = glacier::util::rectCenter(tabButton->geometry());
+  editor.handle(renderer, {.type = MouseDown, .x = weatherTab.x, .y = weatherTab.y, .button = 1, .leftButtonHeld = true});
+  require(tabButton->isPressed() && editor.activePluginTab() == nullptr);
+  editor.handle(renderer, {.type = MouseUp, .x = 0, .y = 0, .button = 1});
+  require(!tabButton->isPressed() && editor.activePluginTab() == nullptr);
   click(*tabButton);
   require(editor.activePluginTab() != nullptr);
   require(!editor.hasActiveDocument() && !editor.reload());
@@ -1379,7 +1475,13 @@ int main() {
   require(editor.activePluginTab() != nullptr && editor.activePluginTab()->view().value("state") == "Clear");
   editor.removePluginTabs(other);
   require(editor.activePluginTab() != nullptr && editor.categoryTitle() == "Weather");
+  const auto* refreshed = dynamic_cast<glacier::PushButton*>(editor.findChild("pluginCategory.weather"));
+  require(refreshed != nullptr);
+  const auto location = glacier::util::rectCenter(refreshed->geometry());
+  editor.handle(renderer, {.type = MouseDown, .x = location.x, .y = location.y, .button = 1, .leftButtonHeld = true});
+  require(refreshed->isPressed());
   editor.removePluginTabs(weather);
+  editor.handle(renderer, {.type = MouseUp, .x = location.x, .y = location.y, .button = 1});
   require(editor.activePluginTab() == nullptr && editor.currentCategory() == 10 && !editor.isModified());
 
   editor.showCategory(7);

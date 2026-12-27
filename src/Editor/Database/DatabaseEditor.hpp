@@ -16,6 +16,7 @@
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
+#include "glacier/widgets/buttons/AbstractButton.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
@@ -247,7 +248,8 @@ private:
   glacier::Widget* m_divider{};
   glacier::Widget* m_footerRow{};
   bool m_rtl{};
-  glacier::PushButton* m_hoveredFormButton{};
+  glacier::AbstractButton* m_hoveredFormButton{};
+  glacier::AbstractButton* m_pressedNavigation{};
   glacier::HeaderedGroupBox* m_filterGroup{};
   glacier::LineEdit* m_filter{};
   glacier::CheckBox* m_byHeader{};

@@ -545,6 +545,33 @@ int main(int argc, char** argv) {
     return 35;
   }
 
+  auto secondEvent = state.eventData(2);
+  secondEvent.update(nlohmann::ordered_json{{"name", "Second"}});
+  if (!state.previewEvent(1, edited) || !state.previewEvent(2, secondEvent) || state.finishEventPreview(false) || state.finishEventPreview(3, true) || !state.finishEventPreview(1, false) ||
+      state.eventData(1) != createdEvent || state.eventData(2) != secondEvent || state.undoEvent() != -1 || !state.finishEventPreview(2, false) || state.updated() != beforePreview ||
+      !state.canUndoEvent(true)) {
+    return 135;
+  }
+
+  if (!state.previewEvent(1, edited) || !state.previewEvent(2, secondEvent) || !state.finishEventPreview(2, true) || !state.finishEventPreview(1, false) || state.eventData(2) != secondEvent ||
+      state.canUndoEvent(true) || state.undoEvent() != 2 || state.updated() != beforePreview || state.undoEvent(true) != 2 || state.eventData(2) != secondEvent || state.undoEvent() != 2) {
+    return 136;
+  }
+
+  if (!state.previewEvent(1, edited) || !state.previewEvent(2, secondEvent) || !state.finishEventPreview(2, true) || !state.finishEventPreview(1, true) || state.undoEvent() != 1 ||
+      state.eventData(2) != secondEvent || state.undoEvent() != 2 || state.updated() != beforePreview || state.undoEvent(true) != 2 || state.undoEvent(true) != 1 || state.eventData(1) != edited ||
+      state.undoEvent() != 1 || state.undoEvent() != 2) {
+    return 137;
+  }
+
+  // Cancelling an earlier creation must not truncate a later event or strand a null tail on undo.
+  const auto fourthEvent = editor::defaultEvent(4, 1, 1);
+  if (!state.previewEvent(3, editor::defaultEvent(3, 0, 1)) || !state.previewEvent(4, fourthEvent) || !state.finishEventPreview(3, false) || state.eventRow(4) < 0 ||
+      state.eventData(4) != fourthEvent || !state.finishEventPreview(4, true) || state.undoEvent() != 4 || state.updated() != beforePreview || state.undoEvent(true) != 4 ||
+      state.eventData(4) != fourthEvent || state.undoEvent() != 4 || state.updated() != beforePreview) {
+    return 138;
+  }
+
   if (state.save().hasErrors() || state.load(project, project.maps.front()).hasErrors() || state.eventData(1) != createdEvent || state.canUndoEvent()) {
     return 30;
   }

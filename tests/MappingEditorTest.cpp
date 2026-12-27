@@ -64,6 +64,24 @@ int main() {
   spin("sourceId")->setValue(11);
   click("applyMapping");
   require(list->rowCount() == 1 && pages.document()["variable_mapping"][0][1] == 930);
+
+  // Another import can insert a row before the one that is still selected.
+  constexpr std::string_view variables = "/variable_mapping";
+  host.refresh();
+  require(pages.set(variables, Json::array({Json::array({7, 8}), Json::array({11, 930})})));
+  click("deleteMapping");
+  require(pages.document().at("variable_mapping") == Json::array({Json::array({7, 8})}));
+  require(pages.undo() && pages.undo());
+  host.refresh();
+
+  // An updated target must not be overwritten by the old form.
+  require(pages.set("/variable_mapping/0/1", 54));
+  spin("targetId")->setValue(55);
+  click("applyMapping");
+  require(spin("targetId")->value() == 54 && pages.document().at("variable_mapping").front().at(1) == 54);
+  require(pages.undo());
+  host.refresh();
+
   for (int i = 1; i < 5; ++i) {
     groups->setCurrentIndex(i);
     spin("sourceId")->setValue(71);
@@ -80,6 +98,28 @@ int main() {
   }
 
   require(pages.document()["characterName_mapping"]["folder/~asset"] == "Jump1");
+  click("newMapping");
+  name("sourceName")->setText("Hero");
+  name("targetName")->setText("Actor1");
+  click("applyMapping");
+  require(list->selectedRow() == 1 && name("sourceName")->text() == "Hero");
+  list->setSelectedRow(0);
+  name("sourceName")->setText("Hero");
+  click("applyMapping");
+  require(list->rowCount() == 2 && pages.document().at("characterName_mapping").at("Hero") == "Actor1");
+  name("sourceName")->setText("NPC");
+  click("applyMapping");
+  require(name("sourceName")->text() == "NPC" && name("targetName")->text() == "Jump1");
+  host.filter("NPC", true);
+  require(list->rowCount() == 1 && name("sourceName")->text() == "NPC");
+  require(pages.set("/characterName_mapping/NPC", "Newer"));
+  click("deleteMapping");
+  require(list->rowCount() == 1 && name("targetName")->text() == "Newer");
+  click("deleteMapping");
+  require(list->rowCount() == 0 && pages.document().at("characterName_mapping").at("Hero") == "Actor1");
+  require(pages.undo() && pages.undo() && pages.undo() && pages.undo());
+  host.filter("", false);
+  require(list->rowCount() == 1 && name("sourceName")->text() == "folder/~asset");
   click("deleteMapping");
   require(list->rowCount() == 0 && pages.undo());
   host.refresh();
@@ -95,16 +135,37 @@ int main() {
   name("entryName")->setText("Count");
   click("marker5");
   require(pages.document()["variables"][1] == "Count▼");
+  constexpr int largeCount = 5501;
+  spin("maximum")->setValue(largeCount);
+  click("resize");
+  require(list->rowCount() == largeCount && spin("maximum")->value() == largeCount);
+  require(find.operator()<glacier::PushButton>("resize")->isEnabled());
+  require(pages.undo());
+  host.refresh();
+  require(list->rowCount() == 1);
   spin("maximum")->setValue(4);
   click("resize");
   require(list->rowCount() == 4);
   spin("maximum")->setValue(2);
   click("resize");
   require(list->rowCount() == 4);
+  require(pages.set("/variables/4", "New variable"));
+  click("resize");
+  require(pages.document().at("variables").at(4) == "New variable");
+  spin("maximum")->setValue(3);
+  spin("maximum")->setValue(2);
+  click("resize");
+  require(list->rowCount() == 4);
   click("resize");
   require(list->rowCount() == 2);
+  require(pages.undo() && pages.document().at("variables").at(4) == "New variable");
+  require(pages.undo(true));
   tabs->setCurrentIndex(1);
   require(name("entryName")->text() == "Gate");
+  spin("maximum")->setValue(largeCount);
+  click("resize");
+  require(list->rowCount() == largeCount && pages.document().at("switches").at(1) == "Gate");
+  require(pages.undo());
   tabs->setCurrentIndex(2);
   require(list->rowCount() == 2);
   list->setSelectedRow(1);

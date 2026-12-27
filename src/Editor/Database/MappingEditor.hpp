@@ -1,4 +1,5 @@
 #pragma once
+#include "Editor/Database/MappingController.hpp"
 #include "Editor/Database/RecordForm.hpp"
 
 namespace editor {
@@ -13,7 +14,8 @@ public:
 
 private:
   void changeTab(int tab);
-  void rebuild();
+  void rebuild(const MappingController::Entry* preferred = nullptr);
+  bool applied(MappingController::Result result);
   void select(int row);
   void rename(std::string_view text);
   void resizeList();
@@ -25,10 +27,10 @@ private:
   glacier::TabWidget* m_importTabs{};
   glacier::TableView* m_table{};
   std::vector<int> m_rows;
-  std::vector<std::string> m_keys;
+  MappingController m_controller{m_pages};
+  std::vector<MappingController::Entry> m_entries;
   std::string m_filter;
   int m_tab{};
-  size_t m_pendingSize{};
   bool m_sync{}, m_byName{};
   glacier::Vec2 m_pointer{};
 };

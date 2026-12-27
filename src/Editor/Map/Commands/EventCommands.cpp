@@ -2,6 +2,7 @@
 
 #include "Database/CommandRows.hpp"
 #include "Database/EventCode.hpp"
+#include "Editor/App/Managers/ClipboardManager.hpp"
 #include <algorithm>
 #include <optional>
 #include <utility>
@@ -41,6 +42,29 @@ std::optional<EventCommandEditor::Target> EventCommandEditor::prepare(int row, b
 
   target.hasElse = elseRow(row) >= 0;
   return target;
+}
+
+bool EventCommandEditor::copyToClipboard(Range selection) const {
+  const auto commands = copy(selection);
+  return !commands.empty() && ::ClipboardManager::instance().set(::ClipboardManager::Kind::EventCommand, commands);
+}
+
+int EventCommandEditor::pasteFromClipboard(int before) {
+  const auto commands = ::ClipboardManager::instance().get(::ClipboardManager::Kind::EventCommand);
+  if (!commands || !commands->is_array()) {
+    return -1;
+  }
+
+  // Keep custom command codes and metadata. The model validates grouping
+  // and adjusts indentation relative to the insertion point.
+  for (const auto& command : *commands) {
+    const auto args = command.find("parameters");
+    if (args == command.end() || !args->is_array()) {
+      return -1;
+    }
+  }
+
+  return insert(before, *commands);
 }
 
 int EventCommandEditor::foldEnd(int row) const {

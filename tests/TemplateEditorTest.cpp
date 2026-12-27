@@ -115,6 +115,10 @@ int main() {
   require(list->rowCount() == 2);
   list->setSelectedRow(0);
   list->setFocused(true);
+  require(host.handle({.type = glacier::render::InputEventType::KeyCut}, {}));
+  require(list->rowCount() == 1 && list->isFocused());
+  require(host.handle({.type = glacier::render::InputEventType::KeyPaste}, {}));
+  require(list->rowCount() == 2 && pages.document().at("templates").at(1).at("commands") == event.dump());
   host.handle({.type = glacier::render::InputEventType::KeyDelete}, {});
   const auto& stored = pages.document()["templates"][1]["commands"];
   auto next = Json::parse(stored.get_ref<const std::string&>(), nullptr, false);

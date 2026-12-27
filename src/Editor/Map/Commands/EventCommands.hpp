@@ -24,6 +24,9 @@ public:
 
   [[nodiscard]] std::optional<Target> prepare(int row, bool insert = false) const;
 
+  [[nodiscard]] bool copyToClipboard(Range selection) const;
+  [[nodiscard]] int pasteFromClipboard(int before);
+
   // Returns the final hidden row. Keep separators and closing markers visible.
   [[nodiscard]] int foldEnd(int row) const;
 

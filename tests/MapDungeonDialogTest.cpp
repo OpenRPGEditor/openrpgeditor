@@ -1,5 +1,13 @@
 #include "Editor/Map/MapDungeonDialog.hpp"
+#include "Editor/Map/DungeonGenerator.hpp"
+#include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include <algorithm>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
 
 int main() {
   using enum glacier::render::InputEventType;
@@ -41,9 +49,13 @@ int main() {
     click(glacier::util::rectCenter(form->widget(id)->geometry()));
   };
 
-  auto cell = [&](const char* id, int row, int col) {
+  const auto center = [&](const char* id, int row, int column) {
     const auto grid = form->widget(id)->geometry().inset(glacier::Margins::uniform(4));
-    click({grid.x + grid.width * (col + .5f) / 8, grid.y + grid.height * (row + .5f) / 3});
+    return glacier::Vec2{.x = grid.x + (grid.width * (static_cast<float>(column) + .5F) / 8), .y = grid.y + (grid.height * (static_cast<float>(row) + .5F) / 3)};
+  };
+
+  const auto cell = [&](const char* id, int row, int column) {
+    click(center(id, row, column));
   };
 
   dialog.open(tiles);
@@ -79,10 +91,32 @@ int main() {
       }
 
       hit("maze");
+      hit("rooms");
+      if (dialog.maze()) {
+        return 14;
+      }
+
+      hit("maze");
       hit("margins");
       hit("wide");
       if (!dialog.maze() || !dialog.margins() || !dialog.wide()) {
         return 6;
+      }
+
+      for (const auto* sheet : {"walls", "floors"}) {
+        const auto start = center(sheet, 1, 5);
+        for (const auto end : {glacier::Vec2{.x = 1, .y = 1}, center(sheet, 1, 6), start}) {
+          send({.type = MouseDown, .x = start.x, .y = start.y, .button = 1});
+          if (end == start) {
+            send({.type = FocusLost});
+          }
+
+          send({.type = MouseMove, .x = end.x, .y = end.y, .leftButtonHeld = true});
+          send({.type = MouseUp, .x = end.x, .y = end.y, .button = 1});
+          if (dialog.roofTile() != 5888 || dialog.floorTile() != 1552) {
+            return 15;
+          }
+        }
       }
 
       for (int row = 0; row < 3; ++row) {
@@ -109,10 +143,28 @@ int main() {
         return 9;
       }
 
+      cell("walls", 1, 5);
+      const bool maze = height != 480.F;
+      if (!maze) {
+        hit("rooms");
+      }
+
       const int before = accepted;
       hit("ok");
       if (dialog.isOpen() || accepted != before + 1) {
         return 10;
+      }
+
+      const auto options = dialog.options(12345);
+      if (options.maze != maze || !options.wide || !options.margins || options.seed != 12345 || options.roofTile != 6896 || options.wallTile != 7280 || options.floorTile != 1569 ||
+          dialog.options(0).seed != 1) {
+        return 16;
+      }
+
+      auto map = editor::MapOperations::create(49, 38);
+      std::string error;
+      if (!editor::DungeonGenerator::generate(map, options, error) || !std::ranges::contains(map.at("data"), nlohmann::ordered_json(options.floorTile))) {
+        return 17;
       }
     }
   }

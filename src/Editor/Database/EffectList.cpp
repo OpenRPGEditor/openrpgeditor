@@ -895,6 +895,12 @@ bool EffectList::handle(glacier::render::Renderer& renderer, const glacier::rend
     }
   }
 
+  // The embedded layout has its own tab order. Leave navigation in the
+  // parent form until the user enters the effects list.
+  if (e.type == KeyTab && !isFocused()) {
+    return false;
+  }
+
   return m->list.handleEvent(e);
 }
 

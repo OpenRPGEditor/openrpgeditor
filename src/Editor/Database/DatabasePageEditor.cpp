@@ -1219,6 +1219,11 @@ bool DatabasePageEditor::handle(const glacier::render::InputEvent& event, glacie
       return true;
     }
 
+    // Tab can move focus to the tree, where the next arrow selects another field.
+    if (event.type == KeyTab && !commitProperty()) {
+      return true;
+    }
+
     if (event.type == MouseDown && event.button == 1) {
       // The locale dummy row uses the entry as a new key, not a translation.
       const bool newKey = m_pages.category() == DatabasePages::LOCALES_CATEGORY && m_records->rowRect(m_records->rowCount()).contains(cursor);

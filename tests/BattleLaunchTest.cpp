@@ -84,7 +84,16 @@ void checkAdvancedDraft(editor::DatabaseEditor& editor, const editor::DatabasePa
   require(advanced != nullptr && value != nullptr);
   advanced->setChecked(true);
   require(value->text() == "Heal" && !editor.isModified());
-  value->setFocused(true);
+  const auto focusValue = [&] {
+    const auto point = glacier::util::rectCenter(value->geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      editor.handle(renderer, {.type = type, .x = point.x, .y = point.y, .button = 1});
+    }
+
+    require(value->isFocused());
+  };
+
+  focusValue();
   value->selectAll();
   require(value->handleEvent({.type = TextInput, .text = "Cure"}));
   require(editor.isModified() && editor.canUndo() && !editor.canRedo() && !editor.reload());
@@ -96,7 +105,7 @@ void checkAdvancedDraft(editor::DatabaseEditor& editor, const editor::DatabasePa
   expected.at(1).at("name") = "Cure";
   require(read(file) == expected && !editor.isModified() && !value->canUndo());
 
-  value->setFocused(true);
+  focusValue();
   value->selectAll();
   require(value->handleEvent({.type = TextInput, .text = "Discard"}));
   editor.handle(renderer, {.type = KeyEscape});
@@ -113,15 +122,34 @@ void checkAdvancedDraft(editor::DatabaseEditor& editor, const editor::DatabasePa
 
   fields->setSelectedRow(name + 1);
   require(value->text() == "4" && !value->canRedo());
-  value->setFocused(true);
+  focusValue();
   value->selectAll();
   require(value->handleEvent({.type = TextInput, .text = "invalid"}));
+  for (const bool reverse : {false, true}) {
+    editor.handle(renderer, {.type = KeyTab, .shift = reverse});
+    require(value->isFocused() && value->text() == "invalid" && fields->selectedRow() == name + 1);
+  }
+
   require(!editor.save(db) && read(file) == expected && value->text() == "invalid");
   require(!editor.showCategory(9) && editor.currentCategory() == 2 && editor.isModified());
   editor.handle(renderer, {.type = KeyEscape});
   require(value->text() == "4" && !editor.isModified());
   fields->setSelectedRow(name);
-  value->setFocused(true);
+  focusValue();
+  value->selectAll();
+  require(value->handleEvent({.type = TextInput, .text = "Heal"}));
+  editor.handle(renderer, {.type = KeyTab, .shift = true});
+  require(fields->isFocused() && !value->isFocused() && !page.hasPendingProperty());
+  editor.handle(renderer, {.type = KeyDown});
+  require(fields->selectedRow() == name + 1 && value->text() == "4");
+  editor.handle(renderer, {.type = KeyUp});
+  require(fields->selectedRow() == name && value->text() == "Heal");
+  focusValue();
+  value->selectAll();
+  require(value->handleEvent({.type = TextInput, .text = "Cure"}));
+  editor.handle(renderer, {.type = KeyTab});
+  require(clear->isFocused() && !page.hasPendingProperty() && value->text() == "Cure");
+  focusValue();
   value->selectAll();
   require(value->handleEvent({.type = TextInput, .text = "Heal"}));
   require(editor.showCategory(9) && editor.isModified() && read(file) == expected);

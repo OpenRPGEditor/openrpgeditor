@@ -654,15 +654,7 @@ void DatabaseEditor::openMaximum() {
 }
 
 void DatabaseEditor::undo(bool redo) {
-  if (!m_ready) {
-    return;
-  }
-
-  if (activePluginTab() != nullptr) {
-    return;
-  }
-
-  if (editingOverlay()) {
+  if (!hasActiveDocument() || editingOverlay()) {
     return;
   }
 
@@ -1076,7 +1068,7 @@ void DatabaseEditor::bindDatabase(const std::filesystem::path& file, const nlohm
 }
 
 bool DatabaseEditor::reload() {
-  if (!m_ready) {
+  if (!hasActiveDocument()) {
     return false;
   }
 

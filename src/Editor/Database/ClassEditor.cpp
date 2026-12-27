@@ -8,6 +8,7 @@
 #include "Editor/Database/RPGEquations.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/util/Math.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include <cstdint>
 #include <limits>
 #if ORE_COMPILE_LAYOUTS
@@ -120,7 +121,7 @@ struct ClassEditor::Impl {
       }
     });
 
-    main.get<glacier::ScriptEditor>("note")->textChanged.connect([this](std::string_view text) {
+    main.get<glacier::TextEdit>("note")->textChanged.connect([this](std::string_view text) {
       if (!updating) {
         controller.setNote(text);
       }
@@ -316,7 +317,9 @@ struct ClassEditor::Impl {
     show(main);
     choices->setProject(selected.pages.file().parent_path());
     main.edit("name")->setText(record::text(obj, "name"));
-    main.get<glacier::ScriptEditor>("note")->setText(record::text(obj, "note"));
+    auto* const note = main.get<glacier::TextEdit>("note");
+    note->clearHistory();
+    note->setText(record::text(obj, "note"));
     const bool reset = traitController.bind(selected, "traits");
     traits->setEntries(true, traitController.entries(), reset);
     controller.load();

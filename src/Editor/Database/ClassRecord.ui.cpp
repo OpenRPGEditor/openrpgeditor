@@ -98,7 +98,7 @@ const ::glacier::LayoutDefinition CLASS_RECORD{
     node13.id = "traits";
     node13.stretch = 1;
     auto& node14 = node7.children.at(0);
-    node14.type = "ScriptEditor";
+    node14.type = "TextEdit";
     node14.id = "note";
     node14.stretch = 1;
     auto& node15 = node8.children.at(0);

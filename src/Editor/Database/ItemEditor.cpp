@@ -15,6 +15,7 @@
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #if !ORE_COMPILE_LAYOUTS
 #include "glacier/core/Resource.hpp"
 #include "glacier/core/Translation.hpp"
@@ -88,7 +89,7 @@ bool loadForm(glacier::JsonLayout& form, Form kind, glacier::DiagnosticBag& diag
 }
 
 // The form's stretch factors determine cell sizes independently of the
-// translated captions or the script editor's preferred document size.
+// translated captions or the textBox editor's preferred document size.
 void fitCells(glacier::Widget& parent) {
   for (const auto& child : parent.children()) {
     if (auto* widget = dynamic_cast<glacier::Widget*>(child.get())) {
@@ -150,7 +151,7 @@ struct ItemEditor::Impl {
   Section damage;
   Section effectsForm;
   Section notes;
-  glacier::ScriptEditor* note;
+  glacier::TextEdit* note;
   EffectList* effects{};
   int effectRow{-1};
   IconPicker icons;
@@ -268,14 +269,14 @@ struct ItemEditor::Impl {
       return false;
     }
 
-    note = dynamic_cast<glacier::ScriptEditor*>(notes.form->widget("note"));
+    note = dynamic_cast<glacier::TextEdit*>(notes.form->widget("note"));
     effects = dynamic_cast<EffectList*>(effectsForm.form->widget("itemEffects"));
     if (!note || !effects) {
       return false;
     }
 
     preview = dynamic_cast<CheckerboardButton*>(general.form->widget("iconPreview"));
-    if (preview == nullptr || bind<glacier::LineEdit>(general, "name") == nullptr || bind<glacier::ScriptEditor>(general, "description") == nullptr ||
+    if (preview == nullptr || bind<glacier::LineEdit>(general, "name") == nullptr || bind<glacier::TextEdit>(general, "description") == nullptr ||
         bind<glacier::CheckBox>(general, "consumable") == nullptr || bind<glacier::SpinBox>(general, "price") == nullptr) {
       return false;
     }
@@ -493,8 +494,13 @@ struct ItemEditor::Impl {
         const auto key = control.widget->objectName();
         if (auto* line = dynamic_cast<glacier::LineEdit*>(control.widget)) {
           line->setText(std::string(fields.text(key)));
-        } else if (auto* script = dynamic_cast<glacier::ScriptEditor*>(control.widget)) {
-          script->setText(std::string(fields.text(key)));
+        } else if (auto* textBox = dynamic_cast<glacier::TextEdit*>(control.widget)) {
+          if (reset) {
+            textBox->clearHistory();
+            textBox->setCursorPosition(0);
+          }
+
+          textBox->setText(std::string(fields.text(key)));
         } else if (auto* spin = dynamic_cast<glacier::SpinBox*>(control.widget)) {
           const int shown = fields.number(key, glacier::util::max(0, control.minimum));
           spin->setRange(glacier::util::min(control.minimum, shown), glacier::util::max(control.maximum, shown));
@@ -515,6 +521,11 @@ struct ItemEditor::Impl {
 
     refreshIcon();
     syncDamage();
+    if (reset) {
+      note->clearHistory();
+      note->setCursorPosition(0);
+    }
+
     note->setText(std::string(item.text("note")));
     updating = false;
     const auto& entries = item.effects();
@@ -767,7 +778,7 @@ bool ItemEditor::handle(glacier::render::Renderer& renderer, const glacier::rend
       }
     }
 
-    if (auto* script = dynamic_cast<glacier::ScriptEditor*>(widget); script && script->isFocused() && script->handleEvent(event)) {
+    if (auto* textBox = dynamic_cast<glacier::TextEdit*>(widget); textBox != nullptr && textBox->isFocused() && textBox->handleEvent(event)) {
       return true;
     }
   }

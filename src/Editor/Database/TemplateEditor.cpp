@@ -1,5 +1,6 @@
 #include "Editor/Database/TemplateEditor.hpp"
 #include "Editor/Database/TemplateController.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/ProjectTemplates.ui.hpp"
 #endif
@@ -85,7 +86,7 @@ TemplateEditor::TemplateEditor(DatabasePages& pages)
     m_sync = false;
   });
 
-  m_form.get<glacier::ScriptEditor>("note")->textChanged.connect([this](std::string_view value) {
+  m_form.get<glacier::TextEdit>("note")->textChanged.connect([this](std::string_view value) {
     if (!m_sync) {
       static_cast<void>(m_record.set("note", std::string(value)));
     }
@@ -247,7 +248,9 @@ void TemplateEditor::show() {
   m_form.layout->widget("spacer")->setVisible(!valid || color);
   if (valid) {
     m_form.edit("name")->setText(record::text(item, "name"));
-    m_form.get<glacier::ScriptEditor>("note")->setText(record::text(item, "note"));
+    auto* const note = m_form.get<glacier::TextEdit>("note");
+    note->clearHistory();
+    note->setText(record::text(item, "note"));
     auto* types = m_form.get<glacier::ComboBox>("type");
     types->setItems(event ? std::vector<std::string>{glacier::tr("Event")} : std::vector<std::string>{glacier::tr("Command"), glacier::tr("Tint"), glacier::tr("Flash")});
     types->setEnabled(!event);

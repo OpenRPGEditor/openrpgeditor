@@ -7,6 +7,7 @@
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
 #include "glacier/util/Math.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -99,8 +100,8 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
   m_battler = dynamic_cast<CheckerboardButton*>(m_form->widget("battler"));
   m_name = dynamic_cast<glacier::LineEdit*>(m_form->widget("name"));
   m_nickname = dynamic_cast<glacier::LineEdit*>(m_form->widget("nickname"));
-  m_profile = dynamic_cast<glacier::ScriptEditor*>(m_form->widget("profile"));
-  m_note = dynamic_cast<glacier::ScriptEditor*>(m_form->widget("note"));
+  m_profile = dynamic_cast<glacier::TextEdit*>(m_form->widget("profile"));
+  m_note = dynamic_cast<glacier::TextEdit*>(m_form->widget("note"));
   m_class = dynamic_cast<glacier::ComboBox*>(m_form->widget("classId"));
   m_initial = dynamic_cast<glacier::SpinBox*>(m_form->widget("initialLevel"));
   m_maximum = dynamic_cast<glacier::SpinBox*>(m_form->widget("maxLevel"));
@@ -339,6 +340,13 @@ void ActorEditor::populate() {
   const auto& actor = m_controller.current();
   m_name->setText(actor.name);
   m_nickname->setText(actor.nickname);
+  if (reset) {
+    for (auto* input : {m_profile, m_note}) {
+      input->clearHistory();
+      input->setCursorPosition(0);
+    }
+  }
+
   m_profile->setText(actor.profile);
   m_note->setText(actor.note);
   m_initial->setRange(1, actor.maxLevel);

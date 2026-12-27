@@ -6,7 +6,7 @@ namespace glacier::generated {
 const ::glacier::LayoutDefinition ITEM_NOTE{
   .root = [] {
     ::glacier::LayoutNode root{};
-    root.type = "ScriptEditor";
+    root.type = "TextEdit";
     root.id = "note";
     return root;
   }(),

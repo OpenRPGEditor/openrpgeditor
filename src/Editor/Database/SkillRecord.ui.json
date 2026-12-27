@@ -77,7 +77,7 @@
                   "width": 84
                 },
                 {
-                  "type": "ScriptEditor",
+                  "type": "TextEdit",
                   "id": "description",
                   "stretch": 1
                 }
@@ -579,7 +579,7 @@
           "spacing": 4,
           "children": [
             {
-              "type": "ScriptEditor",
+              "type": "TextEdit",
               "id": "note",
               "stretch": 1
             }

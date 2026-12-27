@@ -136,7 +136,7 @@ const ::glacier::LayoutDefinition EQUIPMENT_RECORD{
     node19.id = "traits";
     node19.stretch = 1;
     auto& node20 = node6.children.at(0);
-    node20.type = "ScriptEditor";
+    node20.type = "TextEdit";
     node20.id = "note";
     node20.stretch = 1;
     auto& node21 = node7.children.at(0);
@@ -164,7 +164,7 @@ const ::glacier::LayoutDefinition EQUIPMENT_RECORD{
     node25.buddy = "description";
     node25.width = 100.0F;
     auto& node26 = node9.children.at(1);
-    node26.type = "ScriptEditor";
+    node26.type = "TextEdit";
     node26.id = "description";
     node26.stretch = 1;
     auto& node27 = node10.children.at(0);

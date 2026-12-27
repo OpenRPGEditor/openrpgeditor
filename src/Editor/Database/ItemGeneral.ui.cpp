@@ -89,7 +89,7 @@ const ::glacier::LayoutDefinition ITEM_GENERAL{
     node14.buddy = "description";
     node14.width = 103.0F;
     auto& node15 = node3.children.at(1);
-    node15.type = "ScriptEditor";
+    node15.type = "TextEdit";
     node15.id = "description";
     node15.stretch = 1;
     auto& node16 = node4.children.at(0);

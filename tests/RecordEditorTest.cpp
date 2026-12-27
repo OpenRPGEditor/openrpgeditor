@@ -14,6 +14,7 @@
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
 #include <cstddef>
@@ -199,6 +200,18 @@ int main(int argc, char* const* argv) {
   };
 
   require(!pages.isModified());
+  for (const auto* field : {"description", "note"}) {
+    click(field);
+    require(view.handle({.type = TextInput, .text = "Alpha"}, bounds));
+    require(view.handle({.type = KeyEnter}, bounds));
+    require(view.handle({.type = TextInput, .text = "Beta"}, bounds));
+    require(record().at(field) == "Alpha\nBeta");
+    require(view.handle({.type = KeyUndo}, bounds));
+    require(record().at(field) == "Alpha\n");
+    require(view.handle({.type = KeyRedo}, bounds));
+    require(find.operator()<glacier::TextEdit>(field)->text() == "Alpha\nBeta");
+  }
+
   require(combo("scope")->currentIndex() == 14 && combo("damage/elementId")->currentIndex() == 0 && combo("stypeId")->currentText() == "Magic");
   combo("damage/type")->setCurrentIndex(0);
   require(!find.operator()<glacier::LineEdit>("damage/formula")->isEnabled() && record()["damage"]["formula"] == "a.atk*2");

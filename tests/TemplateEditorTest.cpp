@@ -1,6 +1,7 @@
 #include "Editor/Database/TemplateEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -45,7 +46,7 @@ int main() {
   auto& records = pages.document()["templates"];
   require(records.size() == 1 && records[0]["id"] == 1);
   find.operator()<glacier::LineEdit>("name")->setText("Tint");
-  find.operator()<glacier::ScriptEditor>("note")->setText("Note");
+  find.operator()<glacier::TextEdit>("note")->setText("Note");
   auto* type = find.operator()<glacier::ComboBox>("type");
   type->setCurrentIndex(1);
   find.operator()<glacier::SpinBox>("green")->setValue(-53);

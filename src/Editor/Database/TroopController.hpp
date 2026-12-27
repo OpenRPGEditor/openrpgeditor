@@ -6,8 +6,10 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include "Editor/Database/TroopLayout.hpp"
+#include <algorithm>
 #include <filesystem>
 #include <format>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string>
@@ -160,10 +162,14 @@ public:
     }
   }
 
+  [[nodiscard]] Json conditions() const {
+    return rpgm::TroopPages::conditions(field(page(), "conditions"));
+  }
+
   [[nodiscard]] Json openConditions() {
     m_original = page();
     m_slot = m_page;
-    return rpgm::TroopPages::conditions(field(m_original, "conditions"));
+    return conditions();
   }
 
   void closeConditions() {
@@ -193,19 +199,29 @@ public:
       }
     }
 
-    // The engine reads both operands when a previously inactive condition becomes enabled.
-    const auto include = [&](std::string_view enabled, const char* key) {
-      if (flag(draft, enabled) && !flag(initial, enabled) && !result.contains(key)) {
+    // An imported condition may be enabled but missing its target or threshold.
+    // Materialize the complete group only when the user edits it.
+    const auto complete = [&](const char* enabled, std::initializer_list<const char*> fields) {
+      if (!flag(draft, enabled)) {
+        return;
+      }
+
+      const bool unchanged = std::ranges::all_of(fields, [&](const char* key) {
+        return draft.at(key) == initial.at(key);
+      });
+      if (flag(initial, enabled) && unchanged) {
+        return;
+      }
+
+      for (const auto* key : fields) {
         result.update(Json{{key, draft.at(key)}});
       }
     };
-    include("turnValid", "turnA");
-    include("turnValid", "turnB");
-    include("actorValid", "actorId");
-    include("actorValid", "actorHp");
-    include("enemyValid", "enemyIndex");
-    include("enemyValid", "enemyHp");
-    include("switchValid", "switchId");
+
+    complete("turnValid", {"turnA", "turnB"});
+    complete("actorValid", {"actorId", "actorHp"});
+    complete("enemyValid", {"enemyIndex", "enemyHp"});
+    complete("switchValid", {"switchId"});
 
     return m_selected->set(std::format("pages/{}/conditions", m_page), std::move(result));
   }

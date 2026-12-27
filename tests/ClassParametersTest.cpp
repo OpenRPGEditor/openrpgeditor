@@ -21,19 +21,33 @@ int main() {
   auto skill = list.at(1);
   skill.setLevel(2);
   skill.setNote("shared level");
-  const auto edited = list.withLearning(1, skill);
+  int position = -1;
+  const auto edited = list.withLearning(1, skill, &position);
+  require(position == 1);
   require(edited && edited->at(0).at("skillId") == 7 && edited->at(1).at("plugin").at("tag") == true);
   require(edited && edited->at(1).at("note") == "shared level" && list.at(1).level() == 9);
   require(!list.withLearning(2, skill) && !list.withoutLearning(-1));
   const auto removed = list.withoutLearning(0);
   require(removed && removed->size() == 1 && removed->front() == source.at("learnings").at(1));
   skill.setLevel(1);
-  const auto added = list.withLearning(-1, skill);
+  const auto added = list.withLearning(-1, skill, &position);
+  require(position == 0);
   require(added && added->size() == 3 && added->front().at("skillId") == 3);
+  const Json invalid = {{"learnings", "extension"}};
+  require(!rpgm::ClassLearnings(invalid).withLearning(-1, skill));
   const Json malformed = {{"learnings", Json::array({nullptr, {{"level", "unknown"}, {"skillId", 5000000000ULL}, {"note", false}}})}};
   const rpgm::ClassLearnings imported(malformed);
   require(!imported.withLearning(0, skill) && imported.at(0).skillId() == 0);
   require(imported.at(1).level() == 0 && imported.at(1).skillId() == 0 && imported.at(1).note().empty());
+
+  auto noteOnly = imported.at(1);
+  noteOnly.setNote("Preserve unrecognized fields");
+  const auto patched = imported.withLearning(1, noteOnly, &position);
+  require(patched && position == 1 && patched->at(1).at("level") == "unknown");
+  require(patched && patched->at(1).at("skillId") == 5000000000ULL && patched->at(1).at("note") == noteOnly.note());
+  const Json duplicates = {{"learnings", Json::array({Json(skill), Json(skill)})}};
+  const auto duplicate = rpgm::ClassLearnings(duplicates).withLearning(-1, skill, &position);
+  require(duplicate && position == 2 && duplicate->size() == 3);
 
   auto params = Json::array();
   for (int i = 0; i < 8; ++i) {

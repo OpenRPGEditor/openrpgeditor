@@ -33,6 +33,7 @@
 #include "Editor/Graphics/AnimationPreview.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "Editor/Picker/ImagePicker.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
@@ -187,6 +188,10 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
       }
 
       showTimeline(nullptr);
+      if (m_system != nullptr && m_system->activeImage() != nullptr) {
+        m_system->activeImage()->reject();
+      }
+
       if (m_pickers) {
         m_pickers->close();
       }
@@ -387,6 +392,10 @@ void DatabasePageEditor::filter(std::string_view text, bool byName) {
 void DatabasePageEditor::choosePanel() {
   if (auto* menu = activeCommandMenu(); menu != nullptr) {
     menu->closeMenus();
+  }
+
+  if (m_system != nullptr && m_system->activeImage() != nullptr) {
+    m_system->activeImage()->reject();
   }
 
   if (m_animations != nullptr && m_panel == m_animations) {
@@ -767,6 +776,10 @@ void DatabasePageEditor::setGroupedObjects(bool grouped) {
 }
 
 bool DatabasePageEditor::editingEffects() const {
+  if (m_system != nullptr && m_panel == m_system && m_system->activeImage() != nullptr) {
+    return true;
+  }
+
   if (activeCommandMenu() != nullptr) {
     return true;
   }
@@ -808,6 +821,11 @@ void DatabasePageEditor::renderOverlay(glacier::render::Renderer& renderer, cons
     return;
   }
 
+  if (m_system != nullptr && m_panel == m_system && m_system->activeImage() != nullptr) {
+    m_system->activeImage()->render(renderer, theme);
+    return;
+  }
+
   if (m_pickers && m_pickers->isOpen()) {
     return m_pickers->render(renderer, theme);
   }
@@ -830,6 +848,11 @@ bool DatabasePageEditor::handleEffects(glacier::render::Renderer& renderer, cons
   if (m_animations != nullptr && m_panel == m_animations && m_animations->editingOverlay()) {
     const auto& metrics = renderer.window().displayMetrics();
     return m_animations->handle(event, {.x = 0, .y = 0, .width = metrics.logicalViewportWidth(), .height = metrics.logicalViewportHeight()});
+  }
+
+  if (m_system != nullptr && m_panel == m_system && m_system->activeImage() != nullptr) {
+    m_system->activeImage()->handle(event);
+    return true;
   }
 
   if (m_pickers && m_pickers->isOpen()) {

@@ -76,6 +76,71 @@
               "stretch": 1,
               "children": [
                 {
+                  "type": "HBox",
+                  "padding": 0,
+                  "spacing": 5,
+                  "children": [
+                    {
+                      "stretch": 1,
+                      "padding": 0,
+                      "spacing": 2,
+                      "children": [
+                        {
+                          "text": "Boat",
+                          "translatable": true,
+                          "height": 19,
+                          "buddy": "boatImage"
+                        },
+                        {
+                          "type": "CheckerboardButton",
+                          "id": "boatImage",
+                          "baseClass": "PushButton",
+                          "stretch": 1
+                        }
+                      ]
+                    },
+                    {
+                      "stretch": 1,
+                      "padding": 0,
+                      "spacing": 2,
+                      "children": [
+                        {
+                          "text": "Ship",
+                          "translatable": true,
+                          "height": 19,
+                          "buddy": "shipImage"
+                        },
+                        {
+                          "type": "CheckerboardButton",
+                          "id": "shipImage",
+                          "baseClass": "PushButton",
+                          "stretch": 1
+                        }
+                      ]
+                    },
+                    {
+                      "stretch": 1,
+                      "padding": 0,
+                      "spacing": 2,
+                      "children": [
+                        {
+                          "text": "Airship",
+                          "translatable": true,
+                          "height": 19,
+                          "buddy": "airshipImage"
+                        },
+                        {
+                          "type": "CheckerboardButton",
+                          "id": "airshipImage",
+                          "baseClass": "PushButton",
+                          "stretch": 1
+                        }
+                      ]
+                    }
+                  ],
+                  "height": 72
+                },
+                {
                   "type": "TableView",
                   "id": "vehicles",
                   "tabStop": true,

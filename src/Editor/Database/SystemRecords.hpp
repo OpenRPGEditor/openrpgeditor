@@ -5,12 +5,14 @@
 
 namespace editor {
 class DatabasePages;
+class ImagePicker;
 
 class SystemRecords final : public glacier::Widget {
 public:
   explicit SystemRecords(DatabasePages& pages);
   ~SystemRecords() override;
   void refresh();
+  [[nodiscard]] ImagePicker* activeImage() const;
   void filter(std::string_view text, bool byName);
   void setGeometry(const glacier::Rect& bounds) override;
   bool handle(const glacier::render::InputEvent& event, glacier::Rect viewport);

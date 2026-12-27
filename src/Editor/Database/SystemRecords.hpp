@@ -1,5 +1,6 @@
 #pragma once
 
+#include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
@@ -23,7 +24,7 @@ public:
   void setStartMaps(StartMaps maps, bool grouped);
   [[nodiscard]] ObjectPicker* activeStart() const;
   [[nodiscard]] glacier::Dialog* activeDialog() const;
-  [[nodiscard]] bool handleDialog(const glacier::render::InputEvent& event) const;
+  [[nodiscard]] bool handleDialog(const glacier::render::InputEvent& event, glacier::Rect viewport = {}) const;
   [[nodiscard]] ImagePicker* activeImage() const;
   void filter(std::string_view text, bool byName);
   void setGeometry(const glacier::Rect& bounds) override;

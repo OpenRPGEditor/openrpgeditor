@@ -9,6 +9,7 @@
 #include "Editor/Database/StartMaps.hpp"
 #include "Editor/Database/SystemController.hpp"
 #include "Editor/Database/SystemRecords.hpp"
+#include "Editor/Picker/AudioPicker.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -150,6 +151,9 @@ struct SystemRecords::Impl {
   SystemRecords& owner;
   SystemController controller;
   std::unique_ptr<ImagePicker> vehiclePicker;
+  std::unique_ptr<AudioPicker> audioPicker;
+  Path audioTarget;
+  Json audioDefaults;
   std::unique_ptr<ObjectPicker> objectPicker;
   std::vector<std::size_t> motionSlots;
   std::vector<SystemController::MotionRow> motions;
@@ -1126,16 +1130,7 @@ struct SystemRecords::Impl {
     updating = false;
   }
 
-  void apply() {
-    if (category != SystemController::SYSTEM || selected.empty()) {
-      return;
-    }
-
-    if (SystemController::isMember(selected)) {
-      chooseMember(false);
-      return;
-    }
-
+  [[nodiscard]] Json mixerValues() const {
     Json audio;
     if (form->widget("audio")->isVisible()) {
       audio = Json::object();
@@ -1147,6 +1142,58 @@ struct SystemRecords::Impl {
       }
     }
 
+    return audio;
+  }
+
+  bool chooseAudio(const glacier::TableView& table) {
+    if (category != SystemController::SYSTEM || owner.activeDialog() != nullptr || table.selectedRow() < 0 || (table.objectName() != "music" && table.objectName() != "sounds") ||
+        !form->widget("audio")->isVisible()) {
+      return false;
+    }
+
+    const auto kind = controller.audioCategory(selected);
+    if (!kind) {
+      return false;
+    }
+
+    if (!audioPicker) {
+      audioPicker = std::make_unique<AudioPicker>();
+      audioPicker->accepted.connect([this] {
+        const auto& cue = audioPicker->audio();
+        Json mixer = Json::object();
+        for (const auto* key : AUDIO_KEYS) {
+          // Opening a sparse cue supplies defaults. Commit only existing or explicitly changed values.
+          if (controller.find(audioTarget.parent_pointer() / key) != nullptr || cue.at(key) != audioDefaults.at(key)) {
+            mixer.emplace(key, Json(cue.at(key)));
+          }
+        }
+
+        if (controller.apply(audioTarget, cue.at("name").get_ref<const std::string&>(), mixer) == SystemController::Result::Applied) {
+          refresh();
+        }
+      });
+    }
+
+    audioTarget = selected;
+    auto draft = *controller.find(selected.parent_pointer());
+    draft.update(mixerValues());
+    draft.at("name") = get<glacier::LineEdit>("value")->text();
+    audioPicker->open(*kind, draft);
+    audioDefaults = audioPicker->audio();
+    return audioPicker->isOpen();
+  }
+
+  void apply() {
+    if (category != SystemController::SYSTEM || selected.empty()) {
+      return;
+    }
+
+    if (SystemController::isMember(selected)) {
+      chooseMember(false);
+      return;
+    }
+
+    const auto audio = mixerValues();
     const auto result = controller.apply(selected, get<glacier::LineEdit>("value")->text(), audio);
     if (result == SystemController::Result::InvalidNumber) {
       get<glacier::Label>("selection")->setText(glacier::tr("Enter a valid number."));
@@ -1207,10 +1254,19 @@ glacier::Dialog* SystemRecords::activeDialog() const {
     return m->objectPicker.get();
   }
 
+  if (m->audioPicker && m->audioPicker->isOpen()) {
+    return m->audioPicker.get();
+  }
+
   return activeImage();
 }
 
-bool SystemRecords::handleDialog(const glacier::render::InputEvent& event) const {
+bool SystemRecords::handleDialog(const glacier::render::InputEvent& event, glacier::Rect viewport) const {
+  if (m->audioPicker && m->audioPicker->isOpen()) {
+    m->audioPicker->handle(event, viewport);
+    return true;
+  }
+
   if (m->objectPicker && m->objectPicker->isOpen()) {
     return m->objectPicker->handle(event);
   }
@@ -1303,8 +1359,12 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
       }
 
       const bool handled = table->handleClick(m->pointer, event.clicks);
-      if (handled && event.clicks == 2 && Impl::memberTable(*table) && table->selectedRow() >= 0 && table->rowRect(table->selectedRow()).contains(m->pointer)) {
-        m->chooseMember(false);
+      if (handled && event.clicks == 2 && table->selectedRow() >= 0 && table->rowRect(table->selectedRow()).contains(m->pointer)) {
+        if (Impl::memberTable(*table)) {
+          m->chooseMember(false);
+        } else {
+          m->chooseAudio(*table);
+        }
       }
 
       if (handled && event.clicks == 2 && table->objectName() == "attackMotions") {
@@ -1325,6 +1385,10 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
         table->setSelectedRow(row);
       }
 
+      return true;
+    }
+
+    if (event.type == KeyEnter && m->chooseAudio(*table)) {
       return true;
     }
 

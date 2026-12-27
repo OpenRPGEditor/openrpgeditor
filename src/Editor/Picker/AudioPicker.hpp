@@ -1,17 +1,11 @@
 #pragma once
 #include "Editor/Picker/MediaDirectory.hpp"
+#include "Editor/Project/AudioCategory.hpp"
 #include "Editor/Project/Sound.hpp"
 #include "glacier/Glacier.hpp"
 #include <nlohmann/json.hpp>
 
 namespace editor {
-enum class AudioCategory {
-  Bgm,
-  Bgs,
-  Me,
-  Se
-};
-
 class AudioPicker final : public glacier::Dialog {
 public:
   AudioPicker();

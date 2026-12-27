@@ -122,7 +122,6 @@ CommandPicker::CommandPicker(Caption caption)
     return;
   }
 
-  m_tabs->setScrollButtonsVisible(true);
   for (const auto& tab : TABS) {
     auto* page = m_tabs->emplaceChild<JsonLayout>();
     FormBindings form(*page, tab.form);

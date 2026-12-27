@@ -5,6 +5,7 @@
 #include "Editor/Database/DocumentationController.hpp"
 #include "Editor/Database/SystemController.hpp"
 #include "Editor/Database/TemplateController.hpp"
+#include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -120,7 +121,12 @@ public:
     }
 
     if (action == Action::AddConstant) {
-      return m_field.constants ? write(m_path / "-", Json::array({0, label})) : Result::Rejected;
+      if (!m_field.constants) {
+        return Result::Rejected;
+      }
+
+      const auto slot = m_pages->document().at(m_path).size();
+      return writeAndSelect(m_path / "-", Json::array({0, label}), m_path / slot / 1);
     }
 
     if (!m_field.member) {
@@ -140,11 +146,12 @@ public:
     if (action == Action::Duplicate) {
       const auto copy = list.at(slot);
       list.insert(list.begin() + static_cast<Json::difference_type>(slot + 1), copy);
-    } else {
-      list.erase(slot);
+      return writeAndSelect(parent, std::move(list), parent / (slot + 1));
     }
 
-    return write(parent, std::move(list));
+    list.erase(slot);
+    const auto next = list.empty() ? parent : parent / std::min(slot, list.size() - 1);
+    return writeAndSelect(parent, std::move(list), next);
   }
 
   [[nodiscard]] Result create(std::string_view text) {
@@ -160,12 +167,7 @@ public:
       }
 
       const auto key = Path{} / std::string(text);
-      const auto result = write(key, "");
-      if (result == Result::Applied) {
-        m_path = key;
-      }
-
-      return result;
+      return writeAndSelect(key, "", key);
     }
     case DatabasePages::DOCUMENTATION_CATEGORY: {
       DocumentationController topics(*m_pages);
@@ -178,8 +180,10 @@ public:
       m_path = Path("/docs/0/names") / std::to_string(index);
       return Result::Applied;
     }
-    case DatabasePages::TEMPLATES_CATEGORY:
-      return write(Path("/templates/-"), TemplateController::newTemplate(doc.at("templates").size(), text));
+    case DatabasePages::TEMPLATES_CATEGORY: {
+      const auto slot = doc.at("templates").size();
+      return writeAndSelect(Path("/templates/-"), TemplateController::newTemplate(slot, text), Path("/templates") / slot / "name");
+    }
     default:
       return Result::Rejected;
     }
@@ -204,6 +208,15 @@ private:
 
   [[nodiscard]] bool current() const {
     return currentPage() && m_watch.valid();
+  }
+
+  Result writeAndSelect(const Path& path, Json value, Path selected) {
+    const auto result = write(path, std::move(value));
+    if (result == Result::Applied) {
+      m_path = std::move(selected);
+    }
+
+    return result;
   }
 
   Result write(const Path& path, Json value) {

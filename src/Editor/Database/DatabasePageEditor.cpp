@@ -252,7 +252,6 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
     }
 
     if (field.constants) {
-      m_tree.expand(m_fieldController.selected());
       finishEdit(m_fieldController.change(DatabaseFieldController::Action::AddConstant, glacier::tr("New constant")));
       return;
     }
@@ -270,13 +269,9 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
       finishEdit(m_fieldController.create(m_value->text()));
       break;
     case DatabasePages::DOCUMENTATION_CATEGORY:
-      m_tree.expand(Path("/docs"));
-      m_tree.expand(Path("/docs/0"));
-      m_tree.expand(Path("/docs/0/names"));
       finishEdit(m_fieldController.create(glacier::tr("New topic")));
       break;
     case DatabasePages::TEMPLATES_CATEGORY:
-      m_tree.expand(Path("/templates"));
       finishEdit(m_fieldController.create(glacier::tr("New template")));
       break;
     default:
@@ -1013,15 +1008,9 @@ void DatabasePageEditor::selectTiming(const std::string& track, int index) {
     return;
   }
 
-  for (const auto& section : databaseSections(9, m_mz, track == "timings")) {
-    if (std::ranges::contains(section.keys, track)) {
-      m_tree.expandSection(section.title);
-    }
-  }
-
-  m_tree.expand(path);
-  m_tree.expand(key);
-  showFields(key / "frame");
+  const auto frame = key / "frame";
+  m_tree.reveal(frame, m_rows.path(m_record), databaseSections(ANIMATIONS_CATEGORY, m_mz, track == "timings"));
+  showFields(frame);
 }
 
 void DatabasePageEditor::append(glacier::TreeNode& node, const Path& path, const Json& value) {
@@ -1121,6 +1110,7 @@ void DatabasePageEditor::showFields(const DatabaseFieldTree::Row& selected) {
 void DatabasePageEditor::showValue(int row) {
   const auto& field = m_fieldController.select(m_tree.field(row));
   const bool locale = m_pages.category() == DatabasePages::LOCALES_CATEGORY;
+  m_value->clearHistory();
   m_value->setText(field.value);
   m_value->setEnabled(field.editable || locale);
   m_value->setPlaceholderText(locale ? glacier::tr("New key or translation") : "");
@@ -1158,6 +1148,13 @@ void DatabasePageEditor::finishEdit(DatabaseFieldController::Result result) {
   using enum DatabaseFieldController::Result;
   switch (result) {
   case Applied:
+    if (m_rows.valid(m_record)) {
+      const auto& record = m_rows.path(m_record);
+      const auto category = m_pages.category();
+      const bool cells = category == ANIMATIONS_CATEGORY && animationType(m_pages.document().at(record)) == AnimationType::Cells;
+      m_tree.reveal(m_fieldController.selected(), record, databaseSections(category, m_mz, cells));
+    }
+
     m_tree.forget();
     refreshChoices();
     refresh();

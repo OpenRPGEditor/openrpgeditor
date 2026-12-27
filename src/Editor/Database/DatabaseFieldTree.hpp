@@ -2,10 +2,12 @@
 #define ORE_DATABASE_FIELD_TREE_HPP
 
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/DatabaseSections.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 #include <variant>
@@ -56,12 +58,12 @@ public:
     const auto& key = m_rows.at(static_cast<std::size_t>(row));
     if (const auto* path = std::get_if<Path>(&key)) {
       if (expanded) {
-        expand(*path);
+        m_expanded.insert(*path);
       } else {
         m_expanded.erase(*path);
       }
     } else if (expanded) {
-      expandSection(std::get<std::string>(key));
+      m_collapsed.erase(std::get<std::string>(key));
     } else {
       m_collapsed.insert(std::get<std::string>(key));
     }
@@ -69,12 +71,25 @@ public:
     return key;
   }
 
-  void expandSection(const std::string& title) {
-    m_collapsed.erase(title);
-  }
+  // Only open ancestors inside the current record. The selected row
+  // keeps its own expansion state, including when it is a collection.
+  void reveal(Path selected, const Path& record, std::span<const DatabaseSection> sections) {
+    while (!selected.empty() && selected != record) {
+      auto parent = selected.parent_pointer();
+      if (parent == record) {
+        for (const auto& section : sections) {
+          if (std::ranges::contains(section.keys, selected.back())) {
+            m_collapsed.erase(section.title);
+            return;
+          }
+        }
 
-  void expand(const Path& path) {
-    m_expanded.insert(path);
+        return;
+      }
+
+      m_expanded.insert(parent);
+      selected = std::move(parent);
+    }
   }
 
   [[nodiscard]] bool expanded(const Path& path) const {

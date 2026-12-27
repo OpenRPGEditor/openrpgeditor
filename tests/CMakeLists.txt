@@ -346,6 +346,7 @@ add_executable(ore_interaction_test ${CMAKE_CURRENT_LIST_DIR}/EditorInteractionT
     Editor/App/Managers/ClipboardManager.cpp
     Editor/App/FirstBoot/FirstBootWizard.cpp
     Editor/App/Settings/SettingsDialog.cpp
+    Editor/App/PackageController.cpp
     Editor/App/PackageDialog.cpp
     Editor/Database/ActorEditor.cpp
     Editor/Database/ItemEditor.cpp)

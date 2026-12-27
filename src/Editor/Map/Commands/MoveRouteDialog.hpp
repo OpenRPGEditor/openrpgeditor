@@ -2,6 +2,7 @@
 
 #include "Editor/Picker/AudioPicker.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
+#include "glacier/core/Signal.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
 #include <deque>
@@ -37,6 +38,7 @@ public:
 private:
   bool loadForm();
   glacier::JsonLayout* m_form{};
+  glacier::ScopedConnection m_commandFont;
   glacier::Widget* m_choiceArea{};
   glacier::Widget* m_parameterArea{};
   glacier::Widget* m_buttonRow{};

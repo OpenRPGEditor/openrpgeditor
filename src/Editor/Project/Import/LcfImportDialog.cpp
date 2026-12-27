@@ -7,6 +7,7 @@
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Project/Import/LcfImport.hpp"
 #include "Editor/Project/Import/LcfImportDialog.ui.hpp"
+#include "glacier/core/Font.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
@@ -92,6 +93,13 @@ LcfImportDialog::LcfImportDialog()
     return;
   }
 
+  m_commandFont = CommandView::bindCommandFont([this](const glacier::FontDescriptor& font) {
+    if (m_commands->setFont(font)) {
+      const auto width = glacier::FontManager::current().shape("00000", font).totalAdvance;
+      m_commands->setFirstColumnWidth(glacier::util::max(68.F, glacier::util::ceil(width) + 12.F));
+    }
+  });
+
   m_status->setReadOnly(true);
   m_tabs->addTab(tr("Maps"));
   m_tabs->addTab(tr("Common Events"));
@@ -174,9 +182,7 @@ bool LcfImportDialog::open(Destination destination) {
   m_tabs->setTabText(1, tr("Common Events"));
   m_tabs->setCurrentIndex(0);
   m_events->setHeaders({tr("Event")});
-  m_commands->setFont(CommandView::defaultCommandFont());
   m_commands->setHeaders({tr("Code"), tr("Commands")});
-  m_commands->setFirstColumnWidth(68);
   m_syncing = false;
   setOpen(true);
   reset();

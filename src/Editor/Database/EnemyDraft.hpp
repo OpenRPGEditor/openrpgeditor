@@ -162,9 +162,26 @@ public:
     return rows && m_selected->set("actions", std::move(*rows)) ? Result::Saved : Result::Invalid;
   }
 
-  [[nodiscard]] bool removeAction(int index) const {
-    auto rows = rpgm::EnemyEntries(m_selected->value()).withoutAction(index);
-    return rows && m_selected->set("actions", std::move(*rows));
+  void bindActions() {
+    m_displayed = RecordBinding(*m_selected);
+    m_actions = field(m_selected->value(), "actions");
+  }
+
+  [[nodiscard]] Result removeAction(int index) const {
+    if (index < 0 || !m_actions.is_array() || static_cast<std::size_t>(index) >= m_actions.size()) {
+      return Result::Invalid;
+    }
+
+    // Never delete a replacement row, even if a reload reused the same path.
+    // Other rows and fields may have changed since the table was populated.
+    const auto slot = static_cast<std::size_t>(index);
+    const auto& enemy = m_selected->value();
+    if (!m_displayed.matches(*m_selected) || at(field(enemy, "actions"), slot) != m_actions.at(slot)) {
+      return Result::Conflict;
+    }
+
+    auto rows = rpgm::EnemyEntries(enemy).withoutAction(index);
+    return rows && m_selected->set("actions", std::move(*rows)) ? Result::Saved : Result::Invalid;
   }
 
 private:
@@ -186,6 +203,8 @@ private:
   }
 
   Selection* m_selected;
+  RecordBinding m_displayed;
+  Json m_actions;
   RecordBinding m_binding;
   std::string m_key;
   int m_index{-1};

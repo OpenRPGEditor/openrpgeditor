@@ -237,6 +237,50 @@ int main(int argc, char* const* argv) {
   view.setImage("Raven");
   require(record().at("battlerName").get_ref<const std::string&>().empty() && !pages.isModified());
 
+  // An independent editor can change the highlighted action between display and removal.
+  view.refresh();
+  auto* actionsTable = find.operator()<glacier::TableView>("actions");
+  actionsTable->setSelectedRow(-1);
+  require(!button("edit")->isEnabled() && !button("remove")->isEnabled());
+  actionsTable->setFocused(true);
+  require(view.handle({.type = KeyEnter}, bounds));
+  require(!button("edit")->isEnabled());
+  actionsTable->setSelectedRow(0);
+  require(button("edit")->isEnabled() && button("remove")->isEnabled());
+  require(pages.set("/1/actions/0/rating", 9));
+  click("remove");
+  require(record().at("actions").size() == 1 && record().at("actions").front().at("rating") == 9);
+  require(actionsTable->selectedRow() == 0);
+  click("remove");
+  require(record().at("actions").empty() && !button("edit")->isEnabled() && !button("remove")->isEnabled());
+  require(pages.undo() && pages.undo() && !pages.isModified());
+
+  view.refresh();
+  require(pages.reload());
+  actionsTable->setFocused(true);
+  require(view.handle({.type = KeyDelete}, bounds));
+  require(record().at("actions").size() == 1 && !pages.isModified());
+  require(pages.set("/1/note", "Keep this note"));
+  require(view.handle({.type = KeyDelete}, bounds));
+  require(record().at("actions").empty() && record().at("note") == "Keep this note");
+  require(pages.undo() && pages.undo() && !pages.isModified());
+
+  const auto firstAction = record().at("actions").front();
+  auto secondAction = firstAction;
+  secondAction.at("rating") = 2;
+  auto lastAction = firstAction;
+  lastAction.at("rating") = 8;
+  require(pages.set("/1/actions", Json::array({firstAction, secondAction, lastAction})));
+  view.refresh();
+  actionsTable->setSelectedRow(1);
+  click("remove");
+  require(actionsTable->selectedRow() == 1);
+  require(record().at("actions") == Json::array({firstAction, lastAction}));
+  click("remove");
+  require(actionsTable->selectedRow() == 0 && record().at("actions") == Json::array({firstAction}));
+  require(pages.undo() && pages.undo() && pages.undo() && !pages.isModified());
+  view.refresh();
+
   const auto originalEnemy = record().dump();
   click("dropItems/0");
   spin("denominator")->setValue(9);

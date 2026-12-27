@@ -664,8 +664,12 @@ struct RecordEditor::Impl {
       openAction(-1);
     });
 
+    table->rowSelected.connect([this](int row) {
+      updateActionButtons(row);
+    });
+
     main.button("edit")->clicked.connect([this, table] {
-      openAction(table->selectedRow());
+      editAction(table->selectedRow());
     });
 
     main.button("remove")->clicked.connect([this] {
@@ -679,7 +683,14 @@ struct RecordEditor::Impl {
     }
   }
 
-  void showEnemy(int row = 0) const {
+  void updateActionButtons(int row) const {
+    const bool selectedRow = row >= 0 && row < main.table("actions")->rowCount();
+    main.button("edit")->setEnabled(selectedRow && rpgm::EnemyEntries(object()).action(row).has_value());
+    main.button("remove")->setEnabled(selectedRow);
+  }
+
+  void showEnemy(int row = 0) {
+    draft.bindActions();
     auto* table = main.table("actions");
     table->clearRows();
     table->setHeaders({glacier::tr("Skill"), glacier::tr("Condition"), glacier::tr("Rating")});
@@ -692,12 +703,9 @@ struct RecordEditor::Impl {
       }
     }
 
-    bool has = table->rowCount() > 0;
-    main.button("edit")->setEnabled(has);
-    main.button("remove")->setEnabled(has);
-    if (has) {
-      table->setSelectedRow(row < 0 ? table->rowCount() - 1 : glacier::util::min(row, table->rowCount() - 1));
-    }
+    const int last = table->rowCount() - 1;
+    table->setSelectedRow(row < 0 ? last : glacier::util::min(row, last));
+    updateActionButtons(table->selectedRow());
 
     for (int index = 0; index < 3; ++index) {
       const auto item = entries.drop(index);
@@ -792,9 +800,16 @@ struct RecordEditor::Impl {
     updateDrop();
   }
 
+  void editAction(int row) {
+    if (row >= 0) {
+      openAction(row);
+    }
+  }
+
   void removeAction() {
-    if (draft.removeAction(main.table("actions")->selectedRow())) {
-      showEnemy();
+    const int row = main.table("actions")->selectedRow();
+    if (draft.removeAction(row) != record::EnemyDraft::Result::Invalid) {
+      showEnemy(row);
     }
   }
 
@@ -1038,7 +1053,7 @@ bool RecordEditor::handle(const glacier::render::InputEvent& event, glacier::Rec
   if (auto* table = form->table("actions")) {
     if (form->tableInput(*table, event, m->pointer)) {
       if (m->active == form && event.type == MouseDown && event.clicks == 2 && table->rowAt(m->pointer) >= 0) {
-        m->openAction(table->selectedRow());
+        m->editAction(table->selectedRow());
       }
 
       return true;
@@ -1051,7 +1066,7 @@ bool RecordEditor::handle(const glacier::render::InputEvent& event, glacier::Rec
       }
 
       if (event.type == KeyEnter) {
-        m->openAction(table->selectedRow());
+        m->editAction(table->selectedRow());
         return true;
       }
     }

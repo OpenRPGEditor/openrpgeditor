@@ -12,7 +12,6 @@ using glacier::trFormat;
 
 namespace {
 constexpr std::array CHANNELS{"red", "green", "blue", "fourth"};
-const record::Json EMPTY;
 
 std::string fold(std::string value) {
   for (auto& c : value) {
@@ -295,10 +294,6 @@ void TemplateEditor::showPage() {
   m_commands->bindEncoded(m_controller.key(), m_controller.list(), [this, path](const record::Json& list) {
     return update(path, list);
   });
-}
-
-const record::Json& TemplateEditor::commands(std::string_view path) const {
-  return m_controller.matches(path) ? m_controller.list() : EMPTY;
 }
 
 bool TemplateEditor::update(std::string_view path, const record::Json& list) {

@@ -1,4 +1,6 @@
 #include "Editor/Database/RecordEditor.hpp"
+#include "Database/EventCode.hpp"
+#include "Editor/Database/DatabaseCommandController.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
@@ -18,6 +20,7 @@
 #include <format>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <source_location>
 #include <string>
 #include <utility>
@@ -620,7 +623,19 @@ int main(int argc, char* const* argv) {
 
     edit()->reject();
     require(current() == original);
+    const auto* stale = edit();
+    auto* apply = dynamic_cast<glacier::PushButton*>(stale->findChild("ok"));
+    require(apply != nullptr && apply->isEnabled());
+    auto imported = host.pages().document();
+    imported.at(1).at("name") = "Imported common event";
+    require(host.pages().set("", imported));
+    apply->click();
+    require(!stale->isOpen() && host.pages().document() == imported);
+    require(host.pages().undo() && current() == original);
+    host.refresh();
+
     const auto* dialog = edit();
+    require(host.pages().set("/3/name", "Other event"));
     auto* ok = dynamic_cast<glacier::PushButton*>(dialog->findChild("ok"));
     require(ok != nullptr && ok->isEnabled());
     ok->click();
@@ -630,7 +645,7 @@ int main(int argc, char* const* argv) {
     require(!dialog->isOpen() && current() == expected);
     require(host.pages().undo() && current() == original);
     require(host.pages().undo(true) && current() == expected);
-    require(host.pages().undo() && host.pages().undo() && !host.pages().isModified());
+    require(host.pages().undo() && host.pages().undo() && host.pages().undo() && !host.pages().isModified());
   };
 
   checkDialogue("dialogue", Json::parse(R"([{"code":101,"indent":0,"parameters":["",0,0,2]},
@@ -641,6 +656,26 @@ int main(int argc, char* const* argv) {
       {"code":405,"indent":0,"parameters":["First"],"extra":1},{"code":405,"indent":0,"parameters":["Second"]},
       {"code":0,"indent":0,"parameters":[]}])",
                                           nullptr, false));
+
+  {
+    auto& drafts = host.pages();
+    const auto& list = drafts.document().at(1).at("list");
+    const auto original = list;
+    require(list.size() == 1 && list.front().at("code") == std::to_underlying(EventCode::Event_Dummy));
+    editor::DatabaseCommandController insert(drafts, "/1/list", 0);
+    require(insert.openRecord("/1") && insert.command().empty());
+    const Json condition = {{"code", std::to_underlying(EventCode::Conditional_Branch)}, {"indent", 0}, {"parameters", Json::array({0, 1, 0})}};
+    require(insert.apply(condition, std::nullopt, false, true));
+    require(list.size() == 6 && list.at(2).at("code") == std::to_underlying(EventCode::Else) && list.at(4).at("code") == std::to_underlying(EventCode::End));
+    require(list.at(1).at("indent") == 1 && list.at(3).at("indent") == 1 && list.back() == original.back());
+    editor::DatabaseCommandController marker(drafts, "/1/list", 2);
+    require(!marker.openRecord("/1"));
+    editor::DatabaseCommandController change(drafts, "/1/list", 0);
+    require(change.openRecord("/1") && change.hasElse());
+    require(change.apply(condition, std::nullopt, false, false));
+    require(list.size() == 4 && list.at(2).at("code") == std::to_underlying(EventCode::End));
+    require(drafts.undo() && drafts.undo() && list == original && !drafts.isModified());
+  }
 
   const auto checkReferences = [&](int category, const char* field, const Json& entries) {
     host.open(category);

@@ -3,7 +3,7 @@
 #endif
 
 #include "Database/DatabaseFiles.hpp"
-#include "Database/EventCode.hpp"
+#include "Editor/Database/DatabaseCommandController.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -26,13 +26,15 @@
 #include "Editor/Graphics/AnimationPreview.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
-#include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <cstddef>
+#include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/DatabasePage.ui.hpp"
@@ -716,82 +718,45 @@ EffectList* DatabasePageEditor::activeEffects() const {
 }
 
 void DatabasePageEditor::editCommand(std::string path, int row) {
-  const bool encoded = m_panel && m_panel == m_templates;
-  if (m_panel == nullptr || row < 0 || (!encoded && (!m_rows.valid(m_record) || !path.starts_with(m_rows.path(m_record).to_string() + "/")))) {
+  if (m_panel == nullptr) {
     return;
   }
 
-  const auto& data = m_pages.document();
-  const auto key = Path(path);
-  if (!encoded && !data.contains(key)) {
-    return;
-  }
-
-  auto list = encoded ? m_templates->commands(path) : data[key];
-  if (!list.is_array() || size_t(row) >= list.size()) {
-    return;
-  }
-
-  EventCommandEditor model(list);
-  if (!list[row].is_object() || !list[row].contains("code") || !list[row]["code"].is_number_integer()) {
-    return;
-  }
-
-  const bool insert = list[row]["code"] == 0;
-  if (!insert && model.generated(row)) {
-    return;
-  }
-
-  const auto command = insert ? Json::object() : model.merged(row);
-  std::string dialogue;
-  const auto& code = list.at(row).at("code");
-  if (code == std::to_underlying(EventCode::Show_Text) || code == std::to_underlying(EventCode::Show_Scrolling_Text)) {
-    auto text = model.messageText(row);
-    if (!text) {
+  const bool encoded = m_panel == m_templates;
+  const auto transaction = std::make_shared<DatabaseCommandController>(m_pages, std::move(path), row);
+  if (encoded) {
+    if (!transaction->openTemplate(m_templates->controller())) {
       return;
     }
-
-    dialogue = std::move(*text);
+  } else if (!m_rows.valid(m_record) || !transaction->openRecord(m_rows.path(m_record).to_string())) {
+    return;
   }
 
-  const bool hasElse = !insert && model.elseRow(row) >= 0;
   m_command = std::make_unique<EventCommandDialog>();
   m_command->setMZ(m_mz);
   m_command->setPluginEditors(m_pluginEditors);
-  m_command->accepted.connect([this, key, path, row, insert, encoded, original = std::move(list), file = m_pages.file()] {
-    const auto& current = m_pages.document();
-    if (!m_open || file != m_pages.file() || (encoded ? m_panel != m_templates || m_templates->commands(path) != original : !current.contains(key) || current[key] != original)) {
+  m_command->accepted.connect([this, transaction, encoded] {
+    if (!m_open || (encoded && m_panel != m_templates)) {
       return;
     }
 
-    auto next = original;
-    EventCommandEditor editor(next);
-    const auto& command = m_command->command();
-    int index = -1;
+    std::optional<std::string_view> message;
     if (m_command->isMessage() || m_command->isScrolling()) {
-      index = editor.setMessage(row, command, m_command->dialogue(), insert, m_command->batchEntry());
-    } else {
-      index = insert ? editor.insert(row, command) : editor.replace(row, command);
+      message = m_command->dialogue();
     }
 
-    if (index < 0) {
+    if (!transaction->apply(m_command->command(), message, m_command->batchEntry(), m_command->wantsElseBranch())) {
       return;
-    }
-
-    if (command.is_object() && next[index].contains("code") && next[index]["code"] == 111) {
-      editor.setElseBranch(index, m_command->wantsElseBranch());
     }
 
     if (encoded) {
-      if (m_templates->update(path, next)) {
-        m_templates->refresh();
-      }
-    } else if (m_pages.set(path, std::move(next))) {
+      m_templates->refresh();
+    } else {
       showRecord(m_record);
     }
   });
 
-  m_command->open(command, hasElse, std::move(dialogue));
+  m_command->open(transaction->command(), transaction->hasElse(), transaction->dialogue());
 }
 
 void DatabasePageEditor::setGroupedObjects(bool grouped) {

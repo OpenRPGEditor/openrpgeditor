@@ -11,6 +11,7 @@
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/RecordCommands.hpp"
 #include "Editor/Map/Commands/CommandMenu.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include <array>
 #include <set>
@@ -237,8 +238,9 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   });
 
   m_clear->clicked.connect([this] {
-    m_value->setText("");
     m_value->setFocused(true);
+    m_value->selectAll();
+    m_value->handleEvent({.type = glacier::render::InputEventType::KeyDelete});
   });
 
   m_add->clicked.connect([this] {
@@ -926,7 +928,17 @@ void DatabasePageEditor::showEffects(const Json* record) {
 }
 
 glacier::LineEdit* DatabasePageEditor::propertyInput() const {
-  return m_timeline != nullptr && m_timeline->isVisible() ? m_timeline->propertyInput() : nullptr;
+  if (m_timeline != nullptr && m_timeline->isVisible() && m_timeline->editingProperty()) {
+    return m_timeline->propertyInput();
+  }
+
+  if (!m_open || m_panel != nullptr || !m_value->isEnabled()) {
+    return nullptr;
+  }
+
+  // After undo returns to the initial text, redo still belongs to this field.
+  const bool history = m_value->isFocused() && (m_value->canUndo() || m_value->canRedo());
+  return history || m_fieldController.hasDraft(m_value->text()) ? m_value : nullptr;
 }
 
 bool DatabasePageEditor::editingProperty() const {
@@ -934,11 +946,21 @@ bool DatabasePageEditor::editingProperty() const {
 }
 
 bool DatabasePageEditor::hasPendingProperty() const {
-  return m_timeline != nullptr && m_timeline->isVisible() && m_timeline->hasPendingProperty();
+  return (m_timeline != nullptr && m_timeline->isVisible() && m_timeline->hasPendingProperty()) || (m_open && m_panel == nullptr && m_fieldController.hasDraft(m_value->text()));
 }
 
 bool DatabasePageEditor::commitProperty() {
-  return !editingProperty() || m_timeline->commitProperty();
+  if (m_timeline != nullptr && m_timeline->isVisible() && !m_timeline->commitProperty()) {
+    return false;
+  }
+
+  if (!m_open || m_panel != nullptr || !m_fieldController.hasDraft(m_value->text())) {
+    return true;
+  }
+
+  const auto result = m_fieldController.apply(m_value->text());
+  finishEdit(result);
+  return result == DatabaseFieldController::Result::Applied;
 }
 
 bool DatabasePageEditor::playingSounds() const {
@@ -1189,6 +1211,22 @@ bool DatabasePageEditor::handle(const glacier::render::InputEvent& event, glacie
 
   if (m_animations != nullptr && m_panel == m_animations && m_animations->editingOverlay()) {
     return m_animations->handle(event, geometry());
+  }
+
+  if (m_panel == nullptr && m_open && propertyInput() == m_value) {
+    if (event.type == KeyEscape) {
+      showValue(m_fields->selectedRow());
+      return true;
+    }
+
+    if (event.type == MouseDown && event.button == 1) {
+      // The locale dummy row uses the entry as a new key, not a translation.
+      const bool newKey = m_pages.category() == DatabasePages::LOCALES_CATEGORY && m_records->rowRect(m_records->rowCount()).contains(cursor);
+      const bool editing = m_value->geometry().contains(cursor) || m_clear->geometry().contains(cursor) || m_apply->geometry().contains(cursor);
+      if (!newKey && !editing && !commitProperty()) {
+        return true;
+      }
+    }
   }
 
   if (m_preview->handle(event, cursor)) {

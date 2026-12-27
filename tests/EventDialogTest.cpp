@@ -20,6 +20,7 @@
 #include "glacier/core/Keyboard.hpp"
 #include "glacier/core/LayoutDirection.hpp"
 #include "glacier/core/Theme.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/dock/WindowManager.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -306,12 +307,49 @@ bool checkRouteControls(const editor::MapState& map) {
     return false;
   }
 
+  const auto center = glacier::util::rectCenter(area);
+  const glacier::Vec2 tile{.x = center.x + 48, .y = center.y + 4.5F};
+  const glacier::Vec2 origin{.x = 10, .y = 10};
+  const auto idle = [&] {
+    return play->text() == glacier::tr("Play") && start->text() == glacier::tr("Set start");
+  };
+
+  if (!idle() || !click(*start) || start->text() != glacier::tr("Cancel") || !click(*start) || !idle() || preview.centerTile() != origin) {
+    return false;
+  }
+
+  if (!click(*start) || !send(MouseDown, tile) || preview.centerTile() != origin || !send(MouseUp, tile) || preview.centerTile() != glacier::Vec2{.x = 11, .y = 10} || !idle()) {
+    return false;
+  }
+
+  if (!click(*in) || preview.zoomPercent() != 125 || !click(*reset) || preview.centerTile() != origin || preview.zoomPercent() != 100) {
+    return false;
+  }
+
+  if (!click(*start) || !click(*play) || start->text() != glacier::tr("Set start") || play->text() != glacier::tr("Pause") || preview.activeStep() != 0 || !click(*play) || !idle()) {
+    return false;
+  }
+
+  int placements = 0;
+  preview.placementRequested.connect([&](int, const std::vector<int>&, glacier::Vec2) {
+    if (idle()) {
+      ++placements;
+    }
+  });
+
+  const auto place = [&] {
+    return preview.handle({.type = MouseDown, .x = tile.x, .y = tile.y, .button = 3}) && preview.handle({.type = MouseUp, .x = tile.x, .y = tile.y, .button = 3});
+  };
+
+  if (!click(*play) || !place() || placements != 1 || !click(*start) || !place() || placements != 2 || preview.centerTile() != origin) {
+    return false;
+  }
+
   preview.setRoute(Json{{"list", Json::array()}}, 0, 0, 0);
   if (play->isEnabled() || !click(*in) || preview.zoomPercent() != 125) {
     return false;
   }
 
-  const auto center = glacier::util::rectCenter(area);
   const auto scroll = [&](float delta, bool horizontal) {
     return preview.handle({.type = MouseWheel, .y = delta, .shift = horizontal});
   };

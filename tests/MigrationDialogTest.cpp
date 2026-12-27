@@ -1,24 +1,43 @@
 #include "Editor/Project/MigrationDialog.hpp"
-#include <cstdio>
+#include "Editor/Project/ProjectMigration.hpp"
+#include "glacier/core/Application.hpp"
+#include "glacier/core/LineDiff.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/views/DiffView.hpp"
+#include "glacier/widgets/views/TableView.hpp"
+#include <chrono>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <ios>
+#include <iostream>
+#include <iterator>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
 
-#define CHECK(test)                                                                                                                                                                                    \
-  do {                                                                                                                                                                                                 \
-    if (!(test)) {                                                                                                                                                                                     \
-      std::fprintf(stderr, "MigrationDialogTest:%d: %s\n", __LINE__, #test);                                                                                                                           \
-      return 1;                                                                                                                                                                                        \
-    }                                                                                                                                                                                                  \
-  } while (false)
+#define CHECK(expr)                                                                                                                                                                                    \
+  if (const auto passed = static_cast<bool>(expr); !passed) {                                                                                                                                          \
+    std::cerr << "Check failed at line " << __LINE__ << " (" << #expr << ")\n";                                                                                                                        \
+    return 1;                                                                                                                                                                                          \
+  }
 
 int main() {
   using enum glacier::render::InputEventType;
-  glacier::Application app("Migration test");
-  constexpr glacier::Rect viewport{0, 0, 1200, 800};
+  const glacier::Application app("Migration test");
+  constexpr glacier::Rect viewport{.width = 1200, .height = 800};
   std::vector<editor::SettingsConflict> conflicts{
       {.relative = "config.json", .comparison = editor::Comparison::Text, .current = "{\n \"x\": 5,\n \"y\": 4,\n \"z\": 9\n}\n", .previous = "{\n \"x\": 8,\n \"y\": 4,\n \"z\": 10\n}\n"},
       {.relative = "nested/regions.dat"},
-      {.relative = "labels", .comparison = editor::Comparison::Directory, .previousFolder = true}};
+      {.relative = "labels", .comparison = editor::Comparison::Directory, .previousFolder = true},
+  };
   std::vector<editor::SettingsDecision> results(conflicts.size());
-  const auto send = [&](editor::MigrationDialog& dialog, glacier::render::InputEvent event) {
+  const auto send = [&](editor::MigrationDialog& dialog, const glacier::render::InputEvent& event) {
     dialog.handle(event, viewport);
     dialog.layout(viewport);
   };
@@ -31,12 +50,12 @@ int main() {
   };
 
   const auto hit = [&](editor::MigrationDialog& dialog, std::string_view id) {
-    if (auto* control = dialog.control(id)) {
+    if (const auto* control = dialog.control(id)) {
       click(dialog, control->geometry());
     }
   };
 
-  for (auto id : {"cancel", "replace", "merge"}) {
+  for (const auto* id : {"cancel", "replace", "merge"}) {
     editor::MigrationDialog dialog(conflicts);
     CHECK(dialog.ready());
     dialog.layout(viewport);
@@ -67,6 +86,12 @@ int main() {
   CHECK(changes->cellText(0, 2) == glacier::tr("Unresolved") && files->cellText(0, 1) == glacier::tr("Unresolved"));
   hit(dialog, "apply");
   CHECK(dialog.isOpen());
+  click(dialog, files->rowRect(0));
+  send(dialog, {.type = KeyUp});
+  CHECK(files->selectedRow() == 0);
+  click(dialog, changes->rowRect(0));
+  send(dialog, {.type = KeyUp});
+  CHECK(changes->selectedRow() == 0 && diff->currentChange() == 0);
   click(dialog, changes->rowRect(1));
   CHECK(diff->currentChange() == 1);
   CHECK(diff->changeActionsVisible() && !diff->resolution(0) && !diff->resolution(1));
@@ -82,7 +107,11 @@ int main() {
   hit(dialog, "rightFile");
   click(dialog, files->rowRect(0));
   CHECK(!backup->isChecked() && diff->currentChange() == 1);
-  diff->setCurrentChange(0);
+  click(dialog, diff->navigationButtonRect(false));
+  CHECK(changes->selectedRow() == 0 && diff->currentChange() == 0);
+  click(dialog, diff->navigationButtonRect(true));
+  CHECK(changes->selectedRow() == 1 && diff->currentChange() == 1);
+  click(dialog, changes->rowRect(0));
   CHECK(changes->selectedRow() == 0 && changes->cellText(1, 2) == "editor");
   CHECK(diff->resolution(1) == glacier::LineDiff::Side::Right && !diff->resolution(0));
   click(dialog, diff->changeActionRect(0, glacier::LineDiff::Side::Right, false));
@@ -106,7 +135,7 @@ int main() {
   CHECK(compare && compare->changeCount() == 2);
   hit(mixed, "rightFile");
   CHECK(mixed.control("apply")->isEnabled() && compare->resolution(0) == glacier::LineDiff::Side::Right && compare->resolution(1) == glacier::LineDiff::Side::Right);
-  compare->changeRequested.emit(1, glacier::LineDiff::Side::Left);
+  click(mixed, compare->changeActionRect(1, glacier::LineDiff::Side::Left, true));
   CHECK(!mixed.control("apply")->isEnabled());
   hit(mixed, "leftFile");
   CHECK(mixed.control("apply")->isEnabled());
@@ -116,5 +145,70 @@ int main() {
   hit(cancel, "rightFile");
   send(cancel, {.type = KeyEscape});
   CHECK(!cancel.isOpen() && !cancel.collect(results));
+  namespace fs = std::filesystem;
+  std::error_code error;
+  const auto temp = fs::temp_directory_path(error);
+  CHECK(!error);
+  const auto root = temp / std::format("ore-migration-dialog-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+  const auto current = root / "oreconfig/config.json";
+  const auto previous = root / "editor/config.json";
+  CHECK(fs::create_directory(root, error));
+  CHECK(fs::create_directory(current.parent_path(), error));
+  CHECK(fs::create_directory(previous.parent_path(), error));
+  const auto read = [](const fs::path& file) {
+    std::ifstream stream(file, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(stream), {});
+  };
+
+  std::ofstream(current, std::ios::binary) << conflicts.front().current;
+  std::ofstream(previous, std::ios::binary) << conflicts.front().previous;
+  const auto resolve = [&](bool commit) {
+    return editor::mergeProjectSettings(root, [&](auto filesToMerge, auto decisions) {
+      editor::MigrationDialog review(filesToMerge);
+      review.layout(viewport);
+      hit(review, "manual");
+      const auto* rows = dynamic_cast<const glacier::TableView*>(review.control("changes"));
+      if (rows == nullptr || rows->rowCount() != 2) {
+        return false;
+      }
+
+      click(review, rows->rowRect(0));
+      send(review, {.type = KeyLeft});
+      send(review, {.type = KeyDown});
+      send(review, {.type = KeyRight});
+      hit(review, commit ? "apply" : "cancel");
+      return !review.isOpen() && review.collect(decisions);
+    });
+  };
+
+  CHECK(resolve(false) == editor::MigrationResult::Cancelled);
+  CHECK(read(current) == conflicts.front().current && read(previous) == conflicts.front().previous);
+  CHECK(resolve(true) == editor::MigrationResult::Completed);
+  CHECK(read(current) == results.front().combined);
+  CHECK(read(root / "oreconfig/config.json.editor.bak") == conflicts.front().previous);
+  CHECK(read(root / "oreconfig/config.json.oreconfig.bak") == conflicts.front().current);
+  CHECK(!fs::exists(previous.parent_path(), error) && !error);
+  const auto quick = [&](std::string_view action) {
+    return editor::mergeProjectSettings(root, [&](auto filesToMerge, auto decisions) {
+      editor::MigrationDialog warning(filesToMerge);
+      warning.layout(viewport);
+      hit(warning, action);
+      return !warning.isOpen() && warning.collect(decisions);
+    });
+  };
+
+  CHECK(fs::create_directory(previous.parent_path(), error));
+  std::ofstream(previous, std::ios::binary) << R"({"version":2})";
+  CHECK(quick("merge") == editor::MigrationResult::Completed);
+  CHECK(read(current) == results.front().combined);
+  CHECK(read(root / "oreconfig/config.json.editor.bak") == conflicts.front().previous);
+  CHECK(read(root / "oreconfig/config.json.editor.bak.2") == R"({"version":2})");
+  CHECK(fs::create_directory(previous.parent_path(), error));
+  std::ofstream(previous, std::ios::binary) << conflicts.front().previous;
+  CHECK(quick("replace") == editor::MigrationResult::Completed);
+  CHECK(read(current) == conflicts.front().previous);
+  CHECK(!fs::exists(root / "oreconfig/config.json.oreconfig.bak.2", error) && !error);
+  fs::remove_all(root, error);
+  CHECK(!error);
   return 0;
 }

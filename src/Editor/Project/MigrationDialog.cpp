@@ -4,9 +4,18 @@
 #include "Editor/Project/MigrationReview.ui.hpp"
 #include "Editor/Project/MigrationWarning.ui.hpp"
 #include "Editor/Project/ProjectMigration.hpp"
+#include "glacier/core/LineDiff.hpp"
 #include "glacier/core/Theme.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/render/Renderer.hpp"
+#include "glacier/util/Math.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/views/DiffView.hpp"
+#include "glacier/widgets/views/TableView.hpp"
+#include <cstddef>
 #include <filesystem>
+#include <span>
 
 #include <algorithm>
 #include <chrono>
@@ -35,7 +44,7 @@ std::string lineNumber(int index) {
 MigrationDialog::MigrationDialog(std::span<const SettingsConflict> conflicts)
 : glacier::Dialog(glacier::tr("Project settings conflict"))
 , m_conflicts(conflicts)
-, m_drafts(conflicts.size()) {
+, m_controller(conflicts) {
   m_ready = !conflicts.empty() && setup();
   setOpen(m_ready);
 }
@@ -125,7 +134,7 @@ bool MigrationDialog::setup() {
       return;
     }
 
-    m_drafts[m_file].selected = row;
+    m_controller.draft(m_file).selected = row;
     m_changes->setSelectedRow(row);
   });
 
@@ -168,7 +177,7 @@ bool MigrationDialog::setup() {
       return;
     }
 
-    m_drafts[m_file].decision.backup = backup;
+    m_controller.draft(m_file).decision.backup = backup;
     update();
   });
 
@@ -186,28 +195,11 @@ glacier::Widget* MigrationDialog::control(std::string_view id) const {
 }
 
 bool MigrationDialog::collect(std::span<SettingsDecision> decisions) const {
-  if (!m_ready || result() != glacier::DialogCode::Accepted || decisions.size() != m_drafts.size()) {
-    return false;
-  }
-
-  if (std::ranges::any_of(m_drafts, [](const Draft& draft) {
-        return !draft.valid || draft.decision.choice == SettingsChoice::Cancel;
-      })) {
-    return false;
-  }
-
-  for (size_t i = 0; i < m_drafts.size(); ++i) {
-    decisions[i] = m_drafts[i].decision;
-  }
-
-  return true;
+  return m_ready && result() == glacier::DialogCode::Accepted && m_controller.collect(decisions);
 }
 
 void MigrationDialog::chooseAll(SettingsChoice choice) {
-  for (auto& file : m_drafts) {
-    file.decision = {choice, choice == SettingsChoice::UseCurrent, {}};
-  }
-
+  m_controller.chooseAll(choice);
   accept();
 }
 
@@ -231,8 +223,8 @@ void MigrationDialog::selectFile(int index) {
 
   m_loading = true;
   m_file = index;
-  const auto& file = m_conflicts[index];
-  auto& draft = m_drafts[index];
+  auto& draft = m_controller.draft(index);
+  const auto& file = draft.conflict.get();
   const bool text = file.comparison == Comparison::Text;
   const auto path = displayPath(file.relative);
   m_diff->setHeaders("oreconfig/" + path, "editor/" + path);
@@ -260,64 +252,30 @@ void MigrationDialog::selectFile(int index) {
 }
 
 void MigrationDialog::updateChange(int index) {
-  const auto choice = m_drafts[m_file].changes[index];
+  const auto choice = m_controller.draft(m_file).changes.at(static_cast<std::size_t>(index));
   m_diff->setResolution(index, choice);
   m_changes->setCellText(index, 2, !choice ? glacier::tr("Unresolved") : *choice == Side::Left ? "oreconfig" : "editor");
 }
 
 void MigrationDialog::choose(Side side, bool whole) {
-  if (m_file < 0) {
+  if (!m_controller.choose(m_file, m_diff->difference(), side, whole)) {
     return;
   }
 
-  auto& draft = m_drafts[m_file];
-  auto& decision = draft.decision;
   if (whole) {
-    for (int i = 0; i < int(draft.changes.size()); ++i) {
-      draft.changes[i] = side;
-      updateChange(i);
+    for (int index = 0; index < m_changes->rowCount(); ++index) {
+      updateChange(index);
     }
   } else {
-    if (draft.selected < 0 || draft.selected >= int(draft.changes.size())) {
-      return;
-    }
-
-    draft.changes[draft.selected] = side;
-    updateChange(draft.selected);
-  }
-
-  draft.valid = true;
-  decision.combined.clear();
-  if (whole) {
-    decision.choice = side == Side::Left ? SettingsChoice::UseCurrent : SettingsChoice::UsePrevious;
-  } else if (std::ranges::any_of(draft.changes, [](const auto& choice) {
-               return !choice;
-             })) {
-    decision.choice = SettingsChoice::Cancel;
-  } else {
-    std::vector<Side> choices;
-    choices.reserve(draft.changes.size());
-    for (auto choice : draft.changes) {
-      choices.push_back(*choice);
-    }
-
-    if (std::ranges::all_of(choices, [side](Side value) {
-          return value == side;
-        })) {
-      decision.choice = side == Side::Left ? SettingsChoice::UseCurrent : SettingsChoice::UsePrevious;
-    } else {
-      decision.choice = SettingsChoice::Combine;
-      decision.combined = m_diff->difference().merged(choices);
-      draft.valid = m_conflicts[m_file].validCombination(decision.combined);
-    }
+    updateChange(m_controller.draft(m_file).selected);
   }
 
   update();
 }
 
 void MigrationDialog::update() {
-  const auto& draft = m_drafts[m_file];
-  const auto& file = m_conflicts[m_file];
+  const auto& draft = m_controller.draft(m_file);
+  const auto& file = draft.conflict.get();
   const auto choice = draft.decision.choice;
   std::string kept;
   switch (choice) {
@@ -337,16 +295,12 @@ void MigrationDialog::update() {
 
   m_files->setCellText(m_file, 1, std::move(kept));
   m_files->setCellText(m_file, 2, draft.decision.backup ? glacier::tr("Yes") : glacier::tr("No"));
-  const auto pending = std::ranges::count_if(m_drafts, [](const Draft& entry) {
-    return entry.decision.choice == SettingsChoice::Cancel;
-  });
-
-  const auto invalid = std::ranges::find(m_drafts, false, &Draft::valid);
-  m_apply->setEnabled(pending == 0 && invalid == m_drafts.end());
-  const auto counts = glacier::trFormat("Unresolved files: {}", pending);
+  const auto summary = m_controller.summary();
+  m_apply->setEnabled(summary.complete());
+  const auto counts = glacier::trFormat("Unresolved files: {}", summary.unresolved);
   std::string status;
-  if (invalid != m_drafts.end()) {
-    status = glacier::trFormat("Invalid merged content in {}. Change the selection.", displayPath(m_conflicts[invalid - m_drafts.begin()].relative));
+  if (summary.invalid != nullptr) {
+    status = glacier::trFormat("Invalid merged content in {}. Change the selection.", displayPath(summary.invalid->relative));
   } else if (file.comparison == Comparison::Directory) {
     status = file.currentFolder ? glacier::tr("Using editor replaces the entire oreconfig folder at this path.") : glacier::tr("Using editor replaces the oreconfig file with a folder.");
   } else if (file.comparison == Comparison::WholeFiles) {
@@ -428,7 +382,11 @@ void MigrationDialog::handle(const glacier::render::InputEvent& event, glacier::
       }
 
       if (table->isFocused() && (event.type == KeyUp || event.type == KeyDown)) {
-        table->setSelectedRow(table->selectedRow() + (event.type == KeyUp ? -1 : 1));
+        if (table->rowCount() > 0) {
+          const int next = table->selectedRow() + (event.type == KeyUp ? -1 : 1);
+          table->setSelectedRow(glacier::util::clamp(next, 0, table->rowCount() - 1));
+        }
+
         return;
       }
     }

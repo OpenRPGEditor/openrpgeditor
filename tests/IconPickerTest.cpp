@@ -259,8 +259,38 @@ void exerciseItems(render::Renderer& renderer, const fs::path& data, bool mz) {
   check(index->handleEvent({.type = KeyEnter}));
   check(index->value() == 76 && items.items().at(1).at("iconIndex") == 76 && preview->source() == start);
 
+  // A pending picker must not overwrite a newer numeric edit.
+  click();
+  check(items.handle(renderer, {.type = KeyRight}, {}));
+  index->setValue(80);
+  check(items.handle(renderer, {.type = KeyEnter}, {}));
+  check(!items.editingOverlay() && index->value() == 80 && items.items().at(1).at("iconIndex") == 80);
+  items.undo();
+  check(index->value() == 76 && preview->source() == start);
+
+  auto* price = dynamic_cast<glacier::SpinBox*>(items.findChild("price"));
+  check(price != nullptr);
+  click();
+  check(items.handle(renderer, {.type = KeyRight}, {}));
+  price->setValue(25);
+  check(items.handle(renderer, {.type = KeyEnter}, {}));
+  check(index->value() == 77 && price->value() == 25);
+  items.undo();
+  check(index->value() == 76 && price->value() == 25);
+  items.undo();
+  check(price->value() == 0);
+
+  // MV uses a fixed cell size. Only MZ changes the sheet geometry.
+  click();
+  check(items.handle(renderer, {.type = KeyRight}, {}));
   editor::EffectChoices& choices = *items.effectChoices();
   choices.setSystemTypes({{"iconSize", 8}});
+  check(items.handle(renderer, {.type = KeyEnter}, {}));
+  check(index->value() == (mz ? 76 : 77));
+  if (!mz) {
+    items.undo();
+  }
+
   check(preview->source().width == (mz ? 1.F / 32 : 1.F / 16));
   click();
   check(items.selectItem(2) && !items.editingOverlay());

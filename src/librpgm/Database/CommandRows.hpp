@@ -87,8 +87,12 @@ public:
     return row >= 0 && row < rowCount() ? m_rows.at(row).first : -1;
   }
 
-  [[nodiscard]] const Row& operator[](int index) const {
+  [[nodiscard]] const Row& at(int index) const {
     return m_rows.at(index);
+  }
+
+  [[nodiscard]] const Row& operator[](int index) const {
+    return at(index);
   }
 
 private:

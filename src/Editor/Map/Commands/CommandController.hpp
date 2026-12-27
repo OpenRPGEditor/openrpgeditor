@@ -1,6 +1,7 @@
 #ifndef ORE_COMMAND_CONTROLLER_HPP
 #define ORE_COMMAND_CONTROLLER_HPP
 
+#include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "glacier/core/Keyboard.hpp"
@@ -30,6 +31,7 @@ public:
   struct Result {
     int selected = -1;
     int lastMoved = -1;
+    int movedFrom = -1;
     bool copied{};
   };
 
@@ -87,7 +89,7 @@ public:
         return {};
       }
 
-      return {.selected = first, .lastMoved = first + (group.last - group.first)};
+      return {.selected = first, .lastMoved = first + (group.last - group.first), .movedFrom = group.first};
     }
 
     Result result;
@@ -109,24 +111,15 @@ public:
     return result;
   }
 
-  void selectMoved(CommandView& view, const std::vector<int>& visible, Result result) {
-    const auto first = std::ranges::lower_bound(visible, result.selected);
-    if (first == visible.end() || *first != result.selected) {
-      return;
-    }
+  using Json = EventCommandEditor::Json;
 
-    m_anchor = result.selected;
-    highlight(view, visible, static_cast<int>(first - visible.begin()), {.first = result.selected, .last = result.lastMoved});
-  }
+  void bind(CommandView& view, Json& list, int selected = 0);
+  void update(CommandView& view, Json& list, Result result, bool replacing = false);
+  void toggle(CommandView& view, Json& list, int visual);
+  void reveal(CommandView& view, Json& list, int row);
 
-  void reset(bool keepFolds) {
-    if (!keepFolds) {
-      m_reversed.clear();
-    }
-
-    m_anchor = -1;
-    m_focus = -1;
-    m_range = {};
+  [[nodiscard]] int sourceRow(int visual) const {
+    return visual >= 0 && std::cmp_less(visual, m_visible.size()) ? m_visible.at(visual) : -1;
   }
 
   [[nodiscard]] EventCommandEditor::Range range(const EventCommandEditor& model, int row, bool removing = false) const {
@@ -149,9 +142,9 @@ public:
     return key == KeySelectAll || key == KeyLeft || key == KeyRight || key == KeyUp || key == KeyDown || key == KeyHome || key == KeyEnd;
   }
 
-  void navigate(const EventCommandEditor& model, CommandView& view, const std::vector<int>& visible, const std::set<int>& folded, const glacier::render::InputEvent& event) {
+  void navigate(const EventCommandEditor& model, CommandView& view, const glacier::render::InputEvent& event) {
     using enum glacier::render::InputEventType;
-    if (visible.empty()) {
+    if (m_visible.empty()) {
       return;
     }
 
@@ -159,7 +152,7 @@ public:
       const auto all = model.allCommands();
       if (all.first >= 0) {
         m_anchor = all.first;
-        highlight(view, visible, 0, all);
+        highlight(view, 0, all);
       }
 
       return;
@@ -167,9 +160,9 @@ public:
 
     if (event.type == KeyLeft || event.type == KeyRight) {
       const int visual = view.selectedRow();
-      if (visual >= 0 && std::cmp_less(visual, visible.size())) {
-        const int row = visible.at(visual);
-        if (model.foldEnd(row) > row && folded.contains(row) == (event.type == KeyRight)) {
+      if (visual >= 0 && std::cmp_less(visual, m_visible.size())) {
+        const int row = m_visible.at(visual);
+        if (model.foldEnd(row) > row && m_folded.contains(row) == (event.type == KeyRight)) {
           view.foldRequested.emit(visual);
         }
       }
@@ -177,7 +170,7 @@ public:
       return;
     }
 
-    const int last = static_cast<int>(visible.size()) - 1;
+    const int last = static_cast<int>(m_visible.size()) - 1;
     int next = 0;
     if (event.type == KeyEnd) {
       next = last;
@@ -185,15 +178,15 @@ public:
       next = view.adjacentRow(event.type == KeyUp ? -1 : 1);
     }
 
-    select(model, view, visible, glacier::util::clamp(next, 0, last), event.shift, event.control);
+    select(model, view, glacier::util::clamp(next, 0, last), event.shift, event.control);
   }
 
-  void select(const EventCommandEditor& model, CommandView& view, const std::vector<int>& visible, int visualRow, bool extend = false, bool whole = false, bool alt = false) {
-    if (visualRow < 0 || std::cmp_greater_equal(visualRow, visible.size())) {
+  void select(const EventCommandEditor& model, CommandView& view, int visualRow, bool extend = false, bool whole = false, bool alt = false) {
+    if (visualRow < 0 || std::cmp_greater_equal(visualRow, m_visible.size())) {
       return;
     }
 
-    const int row = visible.at(view.ownerRow(visualRow));
+    const int row = m_visible.at(view.ownerRow(visualRow));
     if (!extend || m_anchor < 0) {
       m_anchor = row;
     }
@@ -214,18 +207,25 @@ public:
       return;
     }
 
-    highlight(view, visible, visualRow, range);
+    highlight(view, visualRow, range);
   }
 
 private:
-  void highlight(CommandView& view, const std::vector<int>& visible, int visualRow, EventCommandEditor::Range range) {
-    m_focus = visible.at(view.ownerRow(visualRow));
+  void display(CommandView& view, Json& list, int selected);
+  void remapFolds(Result result, int delta, bool replacing);
+
+  CommandDocument m_document;
+  std::vector<int> m_visible;
+  std::set<int> m_folded;
+
+  void highlight(CommandView& view, int visualRow, EventCommandEditor::Range range) {
+    m_focus = m_visible.at(view.ownerRow(visualRow));
     m_range = range;
     view.selectGroup(visualRow);
-    const auto first = std::ranges::lower_bound(visible, range.first);
-    const auto end = std::ranges::upper_bound(visible, range.last);
+    const auto first = std::ranges::lower_bound(m_visible, range.first);
+    const auto end = std::ranges::upper_bound(m_visible, range.last);
     if (first < end) {
-      view.setSelectionRange(static_cast<int>(first - visible.begin()), static_cast<int>(end - visible.begin()) - 1);
+      view.setSelectionRange(static_cast<int>(first - m_visible.begin()), static_cast<int>(end - m_visible.begin()) - 1);
     } else {
       view.setSelectionRange(-1, -1);
     }

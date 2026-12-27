@@ -6,9 +6,11 @@
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Map/Commands/MovementRoutePreview.hpp"
 #include "Editor/Map/EventDefaults.hpp"
+#include "Editor/Map/EventMapInput.hpp"
 #include "Editor/Map/EventPageController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Map/MapDocument.hpp"
+#include "Editor/Map/MapViewport.hpp"
 #include "Editor/Project/Project.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "EventCommandFormTest.hpp"
@@ -576,15 +578,63 @@ bool checkEventSessions(glacier::render::Renderer& renderer, const glacier::Them
   original.at("name") = "Harbor";
   first->dialog.open(original, 20, 20);
   first->dialog.setDetached(true);
-  auto* second = editors.create(windows, 2, map, false);
-  if (second == nullptr) {
+  map.document.reset(20, 20, editor::MapDocument::Layer(400));
+  map.actors.push_back({.id = 1, .x = 2, .y = 3});
+  editor::MapViewport viewport;
+  constexpr float tile = 24.F;
+  viewport.layout({.x = 20, .y = 40, .width = 300, .height = 300}, tile * static_cast<float>(map.document.width), tile * static_cast<float>(map.document.height));
+  viewport.scrollTo(tile, tile);
+  editor::EventMapInput input;
+  int selectedRow = -1;
+  input.eventSelected.connect([&](int row) {
+    selectedRow = row;
+  });
+
+  editor::EventEditors::Session* second = nullptr;
+  input.editRequested.connect([&] {
+    if (input.selected >= 0 || input.cursorCell < 0) {
+      return;
+    }
+
+    second = editors.create(windows, 2, map, false);
+    if (second != nullptr) {
+      auto draft = editor::defaultEvent(2, input.cursorCell % map.document.width, input.cursorCell / map.document.width);
+      draft.at("name") = "Beacon";
+      second->dialog.open(draft, map.document.width, map.document.height);
+      second->dialog.setDetached(true);
+    }
+  });
+
+  const auto press = [&](int column, int row, int clicks, bool allowDrag = false) {
+    const auto origin = viewport.origin();
+    const glacier::render::InputEvent event{
+        .type = glacier::render::InputEventType::MouseDown,
+        .x = origin.x + ((static_cast<float>(column) + .5F) * tile),
+        .y = origin.y + ((static_cast<float>(row) + .5F) * tile),
+        .button = 1,
+        .clicks = clicks,
+    };
+    return input.pressEventTile(event, map, viewport, tile, allowDrag);
+  };
+
+  if (!press(2, 3, 1, true) || input.dragRow != 0) {
+    return false;
+  }
+
+  if (!press(2, 3, 1) || selectedRow != 0 || input.dragRow != -1 || press(0, 0, 2) || selectedRow != 0) {
+    return false;
+  }
+
+  if (!press(4, 5, 1) || selectedRow != -1 || input.selected != -1 || input.cursorCell != (5 * map.document.width) + 4 || second != nullptr) {
+    return false;
+  }
+
+  if (!press(4, 5, 2) || second == nullptr) {
     return false;
   }
 
   auto other = editor::defaultEvent(2, 4, 5);
   other.at("name") = "Beacon";
-  second->dialog.open(other, 20, 20);
-  second->dialog.setDetached(true);
   editors.update(renderer, theme, false);
   if (windows.windowCount() != 2 || editors.embedded() != nullptr || editors.create(windows, 1, map, false) != nullptr) {
     return false;
@@ -602,9 +652,18 @@ bool checkEventSessions(glacier::render::Renderer& renderer, const glacier::Them
 
   second->dialog.reject();
   editors.update(renderer, theme, false);
-  if (windows.windowCount() != 1 || editors.find(2) != nullptr || editors.find(1) != first || first->dialog.event() != original) {
+  if (map.actors.size() != 1 || map.eventAt(4, 5) != -1 || windows.windowCount() != 1 || editors.find(2) != nullptr || editors.find(1) != first || first->dialog.event() != original) {
     return false;
   }
+
+  second = nullptr;
+  input.activateEventTile();
+  if (second == nullptr || second->dialog.event() != other) {
+    return false;
+  }
+
+  second->dialog.reject();
+  editors.update(renderer, theme, false);
 
   first->dialog.setDetached(false);
   editors.update(renderer, theme, false);

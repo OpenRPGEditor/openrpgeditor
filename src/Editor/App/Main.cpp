@@ -13,6 +13,7 @@
 #include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Map/DungeonGenerator.hpp"
 #include "Editor/Map/EventGraphic.hpp"
+#include "Editor/Map/EventMapInput.hpp"
 #include "Editor/Map/MapGrid.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Editor/Map/MapWorkspace.hpp"
@@ -185,11 +186,7 @@ public:
   std::vector<PreviewSprite> previewSprites;
   bool grid = true;
   bool prisonMode = true;
-  int selected = 0;
-  int cursorCell = -1;
-  int dragRow = -1;
-  glacier::Signal<int> eventSelected;
-  glacier::Signal<> editRequested;
+  editor::EventMapInput eventInput;
   glacier::Signal<int> eventMoved;
 
   void revealEvent(int row) {
@@ -198,7 +195,7 @@ public:
     }
 
     const auto& actor = actors[row];
-    cursorCell = actor.y * document.width + actor.x;
+    eventInput.cursorCell = (actor.y * document.width) + actor.x;
     if (restoreScroll) {
       return;
     }
@@ -247,7 +244,7 @@ public:
   }
 
   [[nodiscard]] bool zoomBlocked() {
-    return activeLayer().editing() || pluginBrush.drawing() || dragRow >= 0 || viewport.dragging() || regionOverlay.active();
+    return activeLayer().editing() || pluginBrush.drawing() || eventInput.dragRow >= 0 || viewport.dragging() || regionOverlay.active();
   }
 
   void layoutZoom() {
@@ -297,7 +294,7 @@ public:
     pluginBrush.cancel();
     activeLayer().cancel();
     invalidateTiles();
-    dragRow = -1;
+    eventInput.dragRow = -1;
     previewSprites.clear();
     prisonMode = !enabled;
     setPreviewPages(enabled);
@@ -327,16 +324,16 @@ public:
 
     if (!prisonMode) {
       if (e.type == InputEventType::MouseDown && e.button == 1 && viewport.view().contains(pointer)) {
-        selected = -1;
+        eventInput.selected = -1;
         // Hit test the last presented frame from front to back.
         for (const auto& sprite : std::views::reverse(previewSprites)) {
           if (sprite.bounds.contains(pointer)) {
-            selected = sprite.row;
+            eventInput.selected = sprite.row;
             break;
           }
         }
 
-        eventSelected.emit(selected);
+        eventInput.eventSelected.emit(eventInput.selected);
       }
 
       return;
@@ -346,14 +343,18 @@ public:
     using enum InputEventType;
     if (e.type == KeyEscape || e.type == FocusLost) {
       pluginBrush.cancel();
-      dragRow = -1;
-      cursorCell = -1;
+      eventInput.dragRow = -1;
+      eventInput.cursorCell = -1;
       activeLayer().cancel();
       invalidateTiles();
       return;
     }
 
     if (e.type != MouseMove && e.type != MouseDown && e.type != MouseUp) {
+      return;
+    }
+
+    if (events && eventInput.pressEventTile(e, *this, viewport, tileWidth(), true)) {
       return;
     }
 
@@ -368,23 +369,15 @@ public:
     }
 
     if (events) {
-      if (e.type == MouseDown && e.button == 1 && inside) {
-        cursorCell = index;
-        selected = eventAt(index % document.width, index / document.width);
-        eventSelected.emit(selected);
-        dragRow = e.clicks >= 2 ? -1 : selected;
-        if (e.clicks >= 2) {
-          editRequested.emit();
-        }
-      } else if (dragRow >= 0) {
+      if (eventInput.dragRow >= 0) {
         if (e.type == MouseMove && e.leftButtonHeld == false) {
-          dragRow = -1;
-          cursorCell = -1;
+          eventInput.dragRow = -1;
+          eventInput.cursorCell = -1;
         } else if (e.type == MouseMove) {
-          cursorCell = index;
+          eventInput.cursorCell = index;
         } else if (e.type == MouseUp && e.button == 1) {
-          const int row = std::exchange(dragRow, -1);
-          cursorCell = index;
+          const int row = std::exchange(eventInput.dragRow, -1);
+          eventInput.cursorCell = index;
           if (inside && row < int(actors.size())) {
             const int x = index % document.width;
             const int y = index / document.width;
@@ -588,7 +581,7 @@ protected:
       const float x = prisonMode ? actor.x : motion[i].realX;
       const float y = prisonMode ? actor.y : motion[i].realY;
       glacier::Rect r{map.x + std::round(x * tile), map.y + std::round(y * tile), tile, tile};
-      if ((!prisonMode || events) && i == selected && glacier::util::rectOverlaps(r, view)) {
+      if ((!prisonMode || events) && i == eventInput.selected && glacier::util::rectOverlaps(r, view)) {
         selection = r;
       }
 
@@ -597,7 +590,7 @@ protected:
       }
 
       if (prisonMode) {
-        const bool active = events && i == selected;
+        const bool active = events && i == eventInput.selected;
         const float opacity = events ? 1.F : .5F;
         if (tile < 16.F && !active) {
           marker.paint(renderer, r, tiles.tileSize, opacity);
@@ -608,7 +601,7 @@ protected:
         continue;
       }
 
-      const auto bounds = graphics.at(i).paintPreview(renderer, tiles, r, frame, i == selected);
+      const auto bounds = graphics.at(i).paintPreview(renderer, tiles, r, frame, i == eventInput.selected);
       if (bounds.width > 0 && glacier::util::rectOverlaps(bounds, view)) {
         previewSprites.push_back({.bounds = bounds, .row = i});
       }
@@ -618,8 +611,15 @@ protected:
       paintTiles(true);
     }
 
-    if (prisonMode && events && cursorCell >= 0 && (dragRow >= 0 || selected < 0)) {
-      glacier::Rect cell{map.x + std::round((cursorCell % w) * tile), map.y + std::round((cursorCell / w) * tile), tile, tile};
+    if (prisonMode && events && eventInput.cursorCell >= 0 && (eventInput.dragRow >= 0 || eventInput.selected < 0)) {
+      const int column = eventInput.cursorCell % w;
+      const int row = eventInput.cursorCell / w;
+      const glacier::Rect cell{
+          .x = map.x + std::round(static_cast<float>(column) * tile),
+          .y = map.y + std::round(static_cast<float>(row) * tile),
+          .width = tile,
+          .height = tile,
+      };
       renderer.drawRectBorder(cell, glacier::Color::fromHex(0), 3.f);
       renderer.drawRectBorder(cell.inset(glacier::Margins::uniform(1)), glacier::Color::fromHex(0xffffff), 1);
     }
@@ -941,8 +941,8 @@ int main(int argc, char** argv) {
 
   glacier::TableView eventList;
   auto updateEvents = [&](int restoreId = 0) {
-    canvas.dragRow = -1;
-    canvas.cursorCell = -1;
+    canvas.eventInput.dragRow = -1;
+    canvas.eventInput.cursorCell = -1;
     eventList.clearRows();
     for (const auto& actor : canvas.actors) {
       eventList.addRow({canvas.eventName(actor), std::format("{:03}", actor.id), location(actor)}, actor.id != 0);
@@ -950,8 +950,9 @@ int main(int argc, char** argv) {
 
     const int first = !canvas.actors.empty() && canvas.actors.front().id == 0 ? 1 : 0;
     const int restored = canvas.eventRow(restoreId);
-    canvas.selected = restoreId > 0 && restored >= 0 ? restored : eventList.isRowEnabled(first) ? first : -1;
-    eventList.setSelectedRow(canvas.selected);
+    const int fallback = eventList.isRowEnabled(first) ? first : -1;
+    canvas.eventInput.selected = restoreId > 0 && restored >= 0 ? restored : fallback;
+    eventList.setSelectedRow(canvas.eventInput.selected);
   };
 
   glacier::TableView fields;
@@ -1371,7 +1372,7 @@ int main(int argc, char** argv) {
       return;
     }
 
-    canvas.dragRow = -1;
+    canvas.eventInput.dragRow = -1;
     canvas.regionOverlay.cancel();
     canvas.pluginBrush.cancel();
     canvas.activeLayer().cancel();
@@ -1517,7 +1518,8 @@ int main(int argc, char** argv) {
 
   using Pref = editor::Preferences;
   auto selectedId = [&] {
-    return canvas.selected >= 0 && canvas.selected < int(canvas.actors.size()) ? canvas.actors[canvas.selected].id : 0;
+    const int row = canvas.eventInput.selected;
+    return row >= 0 && std::cmp_less(row, canvas.actors.size()) ? canvas.actors.at(row).id : 0;
   };
 
   auto current = Pref::read(uiSettings.settings());
@@ -1529,7 +1531,7 @@ int main(int argc, char** argv) {
     }
 
     const int previousSelection = selectedId();
-    const int previousCell = canvas.cursorCell;
+    const int previousCell = canvas.eventInput.cursorCell;
     const int editingId = create ? canvas.nextEventId() : selectedId();
     if (editingId <= 0) {
       return;
@@ -1560,11 +1562,11 @@ int main(int argc, char** argv) {
       if (canvas.finishEventPreview(editingId, false)) {
         updateEvents(previousSelection);
         if (!previousSelection) {
-          canvas.selected = -1;
+          canvas.eventInput.selected = -1;
           eventList.setSelectedRow(-1);
         }
 
-        canvas.cursorCell = previousCell;
+        canvas.eventInput.cursorCell = previousCell;
         notify(Toast::Info, glacier::tr("Event changes discarded."));
       }
     };
@@ -1576,7 +1578,7 @@ int main(int argc, char** argv) {
         }
 
         updateEvents(editingId);
-        canvas.revealEvent(canvas.selected);
+        canvas.revealEvent(canvas.eventInput.selected);
         notify(Toast::Success, glacier::tr("Event updated. Save the map to write changes."));
       } else {
         if (accept) {
@@ -1621,11 +1623,15 @@ int main(int argc, char** argv) {
     }
   });
 
-  canvas.eventSelected.connect([&](int row) {
+  canvas.eventInput.eventSelected.connect([&](int row) {
     eventList.setSelectedRow(row);
+    if (row >= 0 && eventEditors.isOpen()) {
+      eventList.scrollToRow(row);
+      canvas.revealEvent(row);
+    }
   });
 
-  canvas.editRequested.connect([&] {
+  canvas.eventInput.editRequested.connect([&] {
     openEvent(selectedId() == 0);
   });
 
@@ -1727,7 +1733,7 @@ int main(int argc, char** argv) {
     }
 
     show(0);
-    canvas.selected = row;
+    canvas.eventInput.selected = row;
     eventList.setSelectedRow(row);
     eventList.scrollToRow(row);
     if (canvas.restoreScroll) {
@@ -1977,7 +1983,7 @@ int main(int argc, char** argv) {
   mapWorkspace.beforeMapChange = [&] {
     canvas.regionOverlay.cancel();
     canvas.pluginBrush.cancel();
-    canvas.dragRow = -1;
+    canvas.eventInput.dragRow = -1;
   };
 
   mapWorkspace.mapChanged = [&](int, bool replaced) {
@@ -2024,15 +2030,15 @@ int main(int argc, char** argv) {
     }
 
     // The player is row zero. Keep the selected event by ID and leave the database visible.
-    const int cell = canvas.cursorCell;
+    const int cell = canvas.eventInput.cursorCell;
     refreshingMarker = true;
     updateEvents(selected);
     if (selected == 0) {
-      canvas.selected = -1;
+      canvas.eventInput.selected = -1;
       eventList.setSelectedRow(-1);
     }
 
-    canvas.cursorCell = cell;
+    canvas.eventInput.cursorCell = cell;
     refreshingMarker = false;
   };
 
@@ -2840,7 +2846,7 @@ int main(int argc, char** argv) {
   }
 
   auto eventConnection = eventList.rowSelected.connectScoped([&](int row) {
-    canvas.selected = row;
+    canvas.eventInput.selected = row;
     if (!refreshingMarker && row >= 0 && !canvas.events) {
       show(0);
     }
@@ -2867,7 +2873,7 @@ int main(int argc, char** argv) {
   if (hasProject() && args.has("--event") && !notice.isOpen()) {
     show(0);
     if (!selectedId()) {
-      canvas.cursorCell = 0;
+      canvas.eventInput.cursorCell = 0;
     }
 
     openEvent(!selectedId());
@@ -2932,28 +2938,24 @@ int main(int argc, char** argv) {
       }
     }
 
-    if (event.type == InputEventType::KeyEnter && selectedId()) {
-      openEvent(false);
+    if (event.type == InputEventType::KeyEnter) {
+      canvas.eventInput.activateEventTile();
       return;
     }
 
-    if (event.type != InputEventType::MouseDown || event.button != 1) {
+    if (map && canvas.eventInput.pressEventTile(event, canvas, canvas.viewport, canvas.tileWidth(), false)) {
       return;
     }
 
-    int row = -1;
-    if (list && eventList.geometry().contains(point)) {
-      row = eventList.rowAt(point);
-    } else if (map && canvas.viewport.view().contains(point)) {
-      const auto origin = canvas.viewport.origin();
-      const float tile = canvas.tileWidth();
-      row = canvas.eventAt(static_cast<int>(std::floor((point.x - origin.x) / tile)), static_cast<int>(std::floor((point.y - origin.y) / tile)));
+    if (!list || event.type != InputEventType::MouseDown || event.button != 1 || !eventList.geometry().contains(point)) {
+      return;
     }
 
+    const int row = eventList.rowAt(point);
     if (row >= 0 && eventList.isRowEnabled(row)) {
       eventList.setSelectedRow(row);
       eventList.scrollToRow(row);
-      canvas.selected = row;
+      canvas.eventInput.selected = row;
       canvas.revealEvent(row);
       if (event.clicks >= 2) {
         openEvent(false);
@@ -3087,7 +3089,7 @@ int main(int argc, char** argv) {
       route(mapPanel, eventList);
       if (targets(mapPanel) && e.type == InputEventType::MouseDown && e.button == 1 && eventList.isRowEnabled(eventList.rowAt(pos))) {
         databaseActive = false;
-        canvas.revealEvent(canvas.selected);
+        canvas.revealEvent(canvas.eventInput.selected);
         if (e.clicks >= 2) {
           openEvent(false);
         }
@@ -3236,7 +3238,7 @@ int main(int argc, char** argv) {
     const bool editingEvents = hasProject() && !databaseActive && canvas.events && canvas.prisonMode;
     editEvent.setEnabled(editingEvents && selectedId() > 0);
     removeEvent.setEnabled(editingEvents && selectedId() > 0);
-    newEvent.setEnabled(editingEvents && canvas.cursorCell >= 0 && selectedId() == 0);
+    newEvent.setEnabled(editingEvents && canvas.eventInput.cursorCell >= 0 && selectedId() == 0);
     refreshHistoryActions();
     if (!hasProject()) {
       status.setSections({});

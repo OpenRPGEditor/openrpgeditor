@@ -7,6 +7,7 @@
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/RPGEquations.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
@@ -556,26 +557,39 @@ void ClassEditor::setGeometry(const glacier::Rect& bounds) {
 
 bool ClassEditor::handle(const glacier::render::InputEvent& event, glacier::Rect viewport) {
   using enum glacier::render::InputEventType;
-  auto* f = m->active;
-  if (!isVisible() || !f || m->selected.pages.category() != 1) {
+  auto* form = m->active;
+  if (!isVisible() || form == nullptr || m->selected.pages.category() != 1) {
     return false;
   }
 
   if (event.type == MouseDown || event.type == MouseUp || event.type == MouseMove) {
-    m->pointer = {event.x, event.y};
+    m->pointer = {.x = event.x, .y = event.y};
+  }
+
+  if (m->drag >= 0) {
+    const bool lost = (event.type == MouseMove || event.type == MouseLeave) && event.leftButtonHeld == false;
+    if (lost || event.type == FocusLost || event.type == MouseUp || event.type == MouseDown) {
+      m->drag = -1;
+      if (event.type != MouseDown) {
+        return true;
+      }
+    }
   }
 
   if ((event.type == MouseDown || event.type == MouseWheel) && !viewport.contains(m->pointer)) {
     return false;
   }
 
-  if (event.type == KeyEscape && f != &m->main) {
-    m->refresh();
+  if (event.type == KeyEscape && form != &m->main) {
+    if (!form->handle(event, m->pointer)) {
+      m->refresh();
+    }
+
     return true;
   }
 
-  if (f == &m->parameter) {
-    if (event.type == MouseDown && event.button == 1 && f->layout->widget("graph")->geometry().contains(m->pointer)) {
+  if (form == &m->parameter) {
+    if (event.type == MouseDown && event.button == 1 && form->layout->widget("graph")->geometry().contains(m->pointer)) {
       m->drawLevel();
       return true;
     }
@@ -584,20 +598,16 @@ bool ClassEditor::handle(const glacier::render::InputEvent& event, glacier::Rect
       m->drawLevel();
       return true;
     }
-
-    if (m->drag >= 0 && (event.type == MouseUp || event.type == FocusLost)) {
-      m->drag = -1;
-      return true;
-    }
   } else {
-    auto* table = f->table(f == &m->main ? "learnings" : f == &m->learning ? "skills" : "levels");
-    if (f->tableInput(*table, event, m->pointer)) {
-      if (m->active == f && event.type == MouseDown && event.clicks >= 2 && table->selectedRow() >= 0) {
-        if (f == &m->main) {
+    const auto* detailTable = form == &m->learning ? "skills" : "levels";
+    auto* table = form->table(form == &m->main ? "learnings" : detailTable);
+    if (form->tableInput(*table, event, m->pointer)) {
+      if (m->active == form && event.type == MouseDown && event.clicks >= 2 && table->selectedRow() >= 0) {
+        if (form == &m->main) {
           m->editSelectedLearning();
         }
 
-        if (f == &m->learning) {
+        if (form == &m->learning) {
           m->applyLearning();
         }
       }
@@ -605,7 +615,7 @@ bool ClassEditor::handle(const glacier::render::InputEvent& event, glacier::Rect
       return true;
     }
 
-    if (f == &m->main && table->isFocused()) {
+    if (form == &m->main && table->isFocused()) {
       if (event.type == KeyDelete) {
         m->removeLearning();
         return true;
@@ -618,7 +628,7 @@ bool ClassEditor::handle(const glacier::render::InputEvent& event, glacier::Rect
     }
   }
 
-  return f->handle(event, m->pointer);
+  return form->handle(event, m->pointer);
 }
 
 void ClassEditor::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {

@@ -2,13 +2,19 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <format>
 #include <fstream>
 #include <source_location>
+#include <string>
+#include <string_view>
 
 namespace {
 namespace fs = std::filesystem;
@@ -77,6 +83,92 @@ int main() {
   const auto spin = [&](std::string_view id) {
     return find.operator()<glacier::SpinBox>(id);
   };
+
+  const auto typeNumber = [&](std::string_view field, int number) {
+    click(field);
+    require(view.handle({.type = KeySelectAll, .control = true}, bounds));
+    require(view.handle({.type = TextInput, .text = std::to_string(number)}, bounds));
+  };
+
+  const auto enterNumber = [&](std::string_view field, int number) {
+    typeNumber(field, number);
+    require(view.handle({.type = KeyEnter}, bounds));
+    require(spin(field)->value() == number);
+  };
+
+  click("expParams");
+  enterNumber("extra", 26);
+  typeNumber("basis", 45);
+  require(view.handle({.type = KeyEscape}, bounds));
+  require(spin("extra")->value() == 26 && spin("basis")->value() == 71);
+  const auto* next = find.operator()<glacier::CheckBox>("next");
+  const bool initial = next->isChecked();
+  click("next");
+  require(next->isChecked() != initial && pages.document() == doc);
+  click("next");
+  require(next->isChecked() == initial);
+  require(view.handle({.type = KeyEscape}, bounds));
+  require(pages.document() == doc);
+
+  click("editSkill");
+  typeNumber("skillLevel", 15);
+  require(view.handle({.type = KeyEscape}, bounds));
+  require(spin("skillLevel")->value() == 3);
+  click("cancel");
+
+  for (int index = 0; index < 8; ++index) {
+    click(std::format("params/{}", index));
+    enterNumber("level", 50);
+    typeNumber("value", 777);
+    require(view.handle({.type = KeyEscape}, bounds));
+    require(spin("level")->value() == 50 && spin("value")->value() == 100);
+    enterNumber("value", 321);
+    click("accept");
+    auto expected = doc;
+    expected.at(1).at("params").at(index).at(50) = 321;
+    require(pages.document() == expected);
+    require(pages.undo() && pages.document() == doc);
+    view.refresh();
+  }
+
+  click("params/0");
+  for (int rank = 0; rank < 5; ++rank) {
+    click(std::format("rank{}", rank));
+    const int low = 600 - (rank * 100);
+    const int high = 8000 - (rank * 1000);
+    const int start = spin("start")->value();
+    const int end = spin("end")->value();
+    require(start >= low && start <= low + 100 && end >= high - 1 && end <= high + 1000);
+  }
+
+  click("cancel");
+  require(pages.document() == doc);
+
+  click("params/0");
+  const auto graph = find.operator()<glacier::Widget>("graph")->geometry();
+  for (const auto interruption : {MouseMove, MouseLeave, FocusLost}) {
+    require(view.handle({.type = MouseDown, .x = graph.x + 1, .y = graph.bottom() - 3, .button = 1}, bounds));
+    require(view.handle({.type = interruption, .x = graph.right() - 1, .y = graph.y + 1, .leftButtonHeld = false}, bounds));
+    view.handle({.type = MouseMove, .x = graph.right() - 1, .y = graph.y + 1}, bounds);
+    require(spin("level")->value() == 1 && spin("end")->value() == 149);
+  }
+
+  click("accept");
+  const auto& curve = pages.document().at(1).at("params").front();
+  for (size_t level = 2; level < curve.size(); ++level) {
+    require(curve.at(level) == doc.at(1).at("params").front().at(level));
+  }
+
+  require(pages.undo() && pages.document() == doc);
+  view.refresh();
+
+  click("params/0");
+  require(view.handle({.type = MouseDown, .x = graph.x + 1, .y = graph.bottom() - 3, .button = 1}, bounds));
+  require(view.handle({.type = MouseMove, .x = graph.right() - 1, .y = graph.y + 1, .leftButtonHeld = true}, bounds));
+  require(spin("level")->value() == 99 && spin("end")->value() > 9900);
+  require(view.handle({.type = MouseUp, .button = 1}, bounds));
+  click("cancel");
+  require(pages.document() == doc);
 
   require(view.effects() && !pages.isModified());
   auto* const table = find.operator()<glacier::TableView>("learnings");

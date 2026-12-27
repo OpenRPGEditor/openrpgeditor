@@ -141,7 +141,11 @@ struct TroopEditor::Impl {
     });
 
     main.button("battleTest")->clicked.connect([this] {
-      owner.battleTestRequested.emit(record::integer(selected.value(), "id"));
+      if (const auto slot = controller.battleTestSlot()) {
+        owner.battleTestRequested.emit(*slot);
+      } else {
+        refresh();
+      }
     });
 
     main.button("addMember")->clicked.connect([this] {

@@ -45,6 +45,7 @@ public:
   [[nodiscard]] const Enemy* enemyAt(int row) const;
   [[nodiscard]] const Enemy* enemy(int slot) const;
   [[nodiscard]] int loadCatalog(int row);
+  [[nodiscard]] std::optional<int> battleTestSlot() const;
 
   explicit TroopController(Selection& selected)
   : m_selected(&selected) {}

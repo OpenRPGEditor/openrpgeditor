@@ -395,6 +395,21 @@ struct Document {
   std::map<size_t, Json> originals;
   std::optional<Json> baseline;
   std::optional<size_t> originalSize;
+  std::map<std::size_t, std::weak_ptr<bool>> watches;
+
+  void invalidate(std::optional<std::size_t> slot = std::nullopt) {
+    std::erase_if(watches, [slot](const auto& item) {
+      if (slot && item.first != *slot) {
+        return false;
+      }
+
+      if (const auto watch = item.second.lock()) {
+        *watch = false;
+      }
+
+      return true;
+    });
+  }
 
   [[nodiscard]] bool modified() const {
     return baseline.has_value() || originalSize.has_value() || !originals.empty();
@@ -439,6 +454,7 @@ struct Document {
   }
 
   void discard() {
+    invalidate();
     if (baseline) {
       data = std::move(*baseline);
     }
@@ -452,6 +468,7 @@ struct Document {
   // Only retain the removed tail. Undoing a growth removes those same
   // slots, leaving the existing (potentially large) event lists in place.
   void exchangeSize(Change& change) {
+    invalidate();
     auto& rows = data.get_ref<Json::array_t&>();
     const auto previous = rows.size();
     const auto size = change.targetSize.value_or(previous);
@@ -565,6 +582,10 @@ struct Document {
     const bool accepted = record ? validRecord(data[slot], slot) : valid(data, schema);
     if (!accepted) {
       target->swap(change.value);
+    } else if (record) {
+      invalidate(slot);
+    } else {
+      invalidate();
     }
 
     if (baseline) {
@@ -873,6 +894,33 @@ const Json& DatabasePages::document() const {
 
 const std::string& DatabasePages::error() const {
   return m->error;
+}
+
+DatabasePages::RecordWatch DatabasePages::watchRecord(std::string_view pointer) const {
+  auto* const page = m->current;
+  if (page == nullptr || page->schema != Schema::Records || !pointer.starts_with('/') || pointer.size() < 2 || pointer.at(1) == '0') {
+    return {};
+  }
+
+  std::size_t slot{};
+  const auto* const end = pointer.data() + pointer.size();
+  const auto parsed = std::from_chars(pointer.data() + 1, end, slot);
+  if (parsed.ec != std::errc{} || parsed.ptr != end || slot >= page->data.size() || !page->data.at(slot).is_object()) {
+    return {};
+  }
+
+  std::erase_if(page->watches, [](const auto& item) {
+    return item.second.expired();
+  });
+
+  auto& entry = page->watches.try_emplace(slot).first->second;
+  auto unchanged = entry.lock();
+  if (!unchanged) {
+    unchanged = std::make_shared<bool>(true);
+    entry = unchanged;
+  }
+
+  return {.document = m->documents.at(m->file), .unchanged = std::move(unchanged)};
 }
 
 bool DatabasePages::set(std::string_view pointer, Json value) {

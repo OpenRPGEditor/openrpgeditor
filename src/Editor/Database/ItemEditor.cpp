@@ -159,6 +159,7 @@ struct ItemEditor::Impl {
   IconPicker icons;
   CheckerboardButton* preview{};
   glacier::SpinBox* iconIndex{};
+  std::vector<glacier::SpinBox*> numbers;
   std::vector<glacier::ComboBox*> combos;
   glacier::ComboBox* scope{};
   std::vector<int> scopeIds;
@@ -350,6 +351,7 @@ struct ItemEditor::Impl {
 
     section.fields.push_back({w, offset, {}});
     if constexpr (std::is_same_v<T, glacier::SpinBox>) {
+      numbers.push_back(w);
       auto& control = section.fields.back();
       control.minimum = w->minimum();
       control.maximum = w->maximum();
@@ -605,6 +607,10 @@ void ItemEditor::checkpoint() {
 
 const nlohmann::ordered_json& ItemEditor::items() const {
   return m->controller.document().rows();
+}
+
+bool ItemEditor::hasPendingInput() const {
+  return m->ready && isVisible() && m->controller.slot() >= 0 && std::ranges::any_of(m->numbers, &glacier::SpinBox::hasPendingChange);
 }
 
 void ItemEditor::commitInput() {

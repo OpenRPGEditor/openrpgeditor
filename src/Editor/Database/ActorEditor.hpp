@@ -43,6 +43,8 @@ public:
 
   bool setMaximum(int count);
   void undo(bool redo);
+  [[nodiscard]] bool hasPendingInput() const;
+  void commitInput();
   bool save();
   void refreshMarkers();
   void discard();
@@ -71,6 +73,7 @@ protected:
 private:
   using Graphic = ProjectFiles::ActorDocument::Graphic;
   void openImage(Graphic graphic);
+  void syncFaceIndex();
   void showImages();
   [[nodiscard]] const nlohmann::ordered_json& classes() const;
   void showEquipment();

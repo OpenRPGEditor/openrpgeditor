@@ -29,6 +29,10 @@ int priority(MediaDirectory::Type type, const fs::path& file) {
     return extension == ".png" ? 1 : 0;
   }
 
+  if (type == MediaDirectory::Type::Effect) {
+    return file.extension() == ".efkefc" ? 1 : 0;
+  }
+
   constexpr std::array extensions{".flac", ".mp3", ".wav", ".m4a", ".ogg"};
   const auto it = std::ranges::find(extensions, extension);
   return it == extensions.end() ? 0 : int(it - extensions.begin() + 1);

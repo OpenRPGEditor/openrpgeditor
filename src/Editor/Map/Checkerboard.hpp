@@ -1,15 +1,25 @@
 #pragma once
 
+#include "Editor/Graphics/CheckerboardPattern.hpp"
+#include "glacier/core/Image.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
 
 namespace editor {
-inline void paintCheckerboard(glacier::render::Renderer& renderer, glacier::Rect bounds, glacier::Rect view, float squareSize = 16.f) {
+inline void paintCheckerboard(glacier::render::Renderer& renderer, glacier::Rect bounds, glacier::Rect view, float squareSize = checkerboard::SIZE) {
   static const glacier::Image pattern = [] {
-    std::vector<std::uint8_t> pixels(512 * 512 * 4, 255);
+    std::vector<std::uint8_t> pixels(std::size_t{512} * 512U * 4U, checkerboard::WHITE);
     for (int y = 0; y < 512; ++y) {
       for (int x = 0; x < 512; ++x) {
-        if ((x / 16 + y / 16) % 2 == 0) {
-          std::fill_n(pixels.begin() + (y * 512 + x) * 4, 3, 220);
+        if (((x / checkerboard::SIZE) + (y / checkerboard::SIZE)) % 2 == 0) {
+          std::fill_n(pixels.begin() + (static_cast<std::ptrdiff_t>((y * 512) + x) * 4), 3, checkerboard::GRAY);
         }
       }
     }

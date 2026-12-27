@@ -202,7 +202,6 @@ if(TARGET Effekseer)
 
     if(TARGET EffekseerRendererCommon)
 
-        target_sources(OpenRPGEditor PRIVATE Editor/Graphics/EffectSpriteRenderer.cpp)
         target_link_libraries(OpenRPGEditor PRIVATE EffekseerRendererCommon)
         target_compile_definitions(OpenRPGEditor PRIVATE ORE_EFFECT_SPRITES=1)
 
@@ -264,6 +263,8 @@ target_link_libraries(ore_animation_actions PUBLIC nlohmann_json::nlohmann_json 
 add_library(ore_database STATIC
     Editor/Database/BattleTest.cpp
     Editor/Database/DatabasePages.cpp
+    Editor/Database/AnimationEditor.cpp
+    Editor/Graphics/AnimationPreview.cpp
     Editor/Database/DatabasePageEditor.cpp
     Editor/Database/EffectList.cpp
     Editor/Database/ClassEditor.cpp
@@ -279,9 +280,18 @@ add_library(ore_database STATIC
     Editor/Database/GameConstants.cpp
     Editor/Database/ProjectTexts.cpp
     Editor/Database/SystemRecords.cpp
+    Editor/Database/AnimationDetails.cpp
+    Editor/Database/AnimationFields.cpp
+    Editor/Database/AnimationTracks.cpp
+    Editor/Database/AnimationVisibility.cpp
     Editor/Database/AnimationTimeline.cpp
     Editor/Graphics/AnimationAudio.cpp)
-target_link_libraries(ore_database PUBLIC ore_project PRIVATE SDL3::SDL3)
+target_link_libraries(ore_database PUBLIC ore_project PRIVATE ore_animation_actions SDL3::SDL3)
+if(TARGET Effekseer AND TARGET EffekseerRendererCommon)
+    target_sources(ore_database PRIVATE Editor/Graphics/EffectSpriteRenderer.cpp)
+    target_link_libraries(ore_database PRIVATE EffekseerRendererCommon Effekseer)
+    target_compile_definitions(ore_database PRIVATE ORE_EFFECT_SPRITES=1)
+endif()
 target_link_libraries(OpenRPGEditor PRIVATE ore_database)
 if(ORE_COMPILE_LAYOUTS)
   target_link_libraries(ore_database PRIVATE ore_forms)

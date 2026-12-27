@@ -8,6 +8,7 @@
 #include "Editor/App/LiveLayouts.hpp"
 #endif
 #include "Editor/App/Translation.hpp"
+#include "Editor/Database/AnimationEditor.hpp"
 #include "Editor/Database/AnimationTimeline.hpp"
 #include "Editor/Database/ClassEditor.hpp"
 #include "Editor/Database/DatabaseSections.hpp"
@@ -21,10 +22,12 @@
 #include "Editor/Database/SystemRecords.hpp"
 #include "Editor/Database/TemplateEditor.hpp"
 #include "Editor/Database/TroopEditor.hpp"
-#include "Editor/Graphics/AnimationAudio.hpp"
+#include "Editor/Graphics/AnimationPreview.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
+#include "Editor/Project/ResourceManager.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <cstddef>
@@ -160,7 +163,8 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   }
 
   m_advanced = dynamic_cast<glacier::CheckBox*>(m_form->widget("advanced"));
-  if (!m_advanced || !m_form->widget("recordBody")) {
+  m_previewArea = m_form->widget("animationPreviewArea");
+  if (m_advanced == nullptr || m_previewArea == nullptr || m_form->widget("fieldArea") == nullptr || m_form->widget("recordBody") == nullptr) {
     return;
   }
 
@@ -181,12 +185,21 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   m_timeline = emplaceChild<AnimationTimeline>();
   m_timeline->setObjectName("animationTimeline");
   m_timeline->setVisible(false);
-  m_audio = std::make_unique<AnimationAudio>();
+  m_preview = emplaceChild<AnimationPreview>(*m_timeline);
+  m_preview->setObjectName("animationPreview");
+  m_preview->setVisible(false);
+
+  m_timeline->detailsToggled.connect([this] {
+    setGeometry(geometry());
+  });
   m_timeline->framesPlayed.connect([this](int first, int last) {
-    m_audio->play(first, last);
+    m_preview->playSounds(first, last);
   });
   m_timeline->playbackCancelled.connect([this] {
-    m_audio->stop();
+    m_preview->stopSounds();
+  });
+  m_timeline->detailsToggled.connect([this] {
+    setGeometry(geometry());
   });
   m_timeline->keySelected.connect([this](const std::string& key, int index) {
     selectTiming(key, index);
@@ -316,7 +329,9 @@ void DatabasePageEditor::setGeometry(const glacier::Rect& bounds) {
   m_column->fit(bounds.width);
   auto form = bounds;
   if (m_timeline->isVisible()) {
-    const auto height = glacier::util::clamp(bounds.height * .25f, m_timeline->minimumSizeHint().height, m_timeline->sizeHint().height);
+    const bool expanded = m_timeline->detailsVisible();
+    const float minimum = expanded ? 216.F : m_timeline->minimumSizeHint().height;
+    const float height = glacier::util::clamp(bounds.height * (expanded ? .48F : .32F), minimum, m_timeline->sizeHint().height);
     m_timeline->setGeometry({bounds.x, bounds.bottom() - height, bounds.width, height});
     form.height = glacier::util::max(0.f, bounds.height - height - 8);
   }
@@ -330,6 +345,10 @@ void DatabasePageEditor::setGeometry(const glacier::Rect& bounds) {
   m_form->setGeometry(form);
   if (m_panel) {
     m_panel->setGeometry(m_form->widget("recordBody")->geometry());
+  }
+
+  if (m_preview->isVisible()) {
+    m_preview->setGeometry(m_animations != nullptr && m_panel == m_animations ? m_animations->previewRect() : m_previewArea->geometry());
   }
 
   m_fields->setFirstColumnWidth(m_fields->geometry().width * .5f);
@@ -404,6 +423,10 @@ void DatabasePageEditor::filter(std::string_view text, bool byName) {
 }
 
 void DatabasePageEditor::choosePanel() {
+  if (m_animations != nullptr && m_panel == m_animations) {
+    m_animations->closeOverlay();
+  }
+
   if (m_panel) {
     m_panel->setVisible(false);
   }
@@ -415,8 +438,23 @@ void DatabasePageEditor::choosePanel() {
   const bool system = page >= 12 && page <= 14;
   const bool texts = page == 18 || page == 19;
   const bool record = page == 2 || page == 4 || page == 5 || page == 6 || page == 8 || page == COMMON_EVENTS_CATEGORY;
-  m_advanced->setVisible(page == 17 || page == 16 || record || page == 7 || page == 1 || system || page == 15 || texts);
+  m_advanced->setVisible(page == ANIMATIONS_CATEGORY || page == 17 || page == 16 || record || page == 7 || page == 1 || system || page == 15 || texts);
   if (!m_advanced->isChecked()) {
+    if (page == ANIMATIONS_CATEGORY && m_pages.document().is_array()) {
+      if (m_animations == nullptr) {
+        m_animations = emplaceChild<AnimationEditor>(m_pages);
+        m_animations->previewChanged.connect([this] {
+          if (m_panel == m_animations && m_pages.category() == ANIMATIONS_CATEGORY && m_record >= 0 && m_record < std::ssize(m_rows)) {
+            showTimeline(&m_pages.document().at(m_rows.at(m_record)));
+          }
+        });
+      }
+
+      if (m_animations->ready()) {
+        usePanel(m_animations);
+      }
+    }
+
     if (page == 15) {
       if (!m_constants) {
         m_constants = emplaceChild<GameConstants>(m_pages);
@@ -512,7 +550,7 @@ void DatabasePageEditor::choosePanel() {
   m_records->setVisible(visible);
   m_column->maximumButton()->setVisible(m_open && visible && m_pages.maximum() >= 0);
 
-  for (auto id : {"fields", "valueControls", "actions"}) {
+  for (const auto* id : {"fieldArea", "fields", "valueControls", "actions"}) {
     m_form->widget(id)->setVisible(!m_panel);
   }
 
@@ -530,7 +568,7 @@ void DatabasePageEditor::choosePanel() {
 }
 
 bool DatabasePageEditor::setMaximum(int count) {
-  if (!m_ready || !m_open || !m_pages.setMaximum(count, m_mz)) {
+  if (!m_ready || !m_open || !commitProperty() || !m_pages.setMaximum(count, m_mz)) {
     return false;
   }
 
@@ -655,6 +693,10 @@ void DatabasePageEditor::showRecord(int row) {
     m_name = valid ? m_records->cellText(row, 0) : std::string{};
     m_heading->setText(valid ? m_name : glacier::tr("No matching records"));
     m_showPanel(valid ? m_rows[row].to_string() : std::string{});
+    if (m_panel == m_animations) {
+      showTimeline(valid ? &m_pages.document().at(m_rows.at(row)) : nullptr);
+    }
+
     return;
   }
 
@@ -762,6 +804,10 @@ void DatabasePageEditor::setGroupedObjects(bool grouped) {
 }
 
 bool DatabasePageEditor::editingEffects() const {
+  if (m_animations != nullptr && m_panel == m_animations && m_animations->editingOverlay()) {
+    return true;
+  }
+
   if (m_pickers && m_pickers->isOpen()) {
     return true;
   }
@@ -775,12 +821,21 @@ bool DatabasePageEditor::editingEffects() const {
 }
 
 void DatabasePageEditor::pollPopups() {
+  if (m_animations != nullptr && m_panel == m_animations) {
+    m_animations->pollPopups();
+  }
+
   if (auto* effects = activeEffects(); effects && effects->isEditing()) {
     effects->poll();
   }
 }
 
 void DatabasePageEditor::renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  if (m_animations != nullptr && m_panel == m_animations && m_animations->editingOverlay()) {
+    m_animations->renderOverlay(renderer, theme);
+    return;
+  }
+
   if (m_pickers && m_pickers->isOpen()) {
     return m_pickers->render(renderer, theme);
   }
@@ -796,6 +851,11 @@ void DatabasePageEditor::renderOverlay(glacier::render::Renderer& renderer, cons
 }
 
 bool DatabasePageEditor::handleEffects(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor) {
+  if (m_animations != nullptr && m_panel == m_animations && m_animations->editingOverlay()) {
+    const auto& metrics = renderer.window().displayMetrics();
+    return m_animations->handle(event, {.x = 0, .y = 0, .width = metrics.logicalViewportWidth(), .height = metrics.logicalViewportHeight()});
+  }
+
   if (m_pickers && m_pickers->isOpen()) {
     return m_pickers->handle(event);
   }
@@ -827,24 +887,84 @@ void DatabasePageEditor::showEffects(const Json* record) {
   }
 }
 
+bool DatabasePageEditor::editingProperty() const {
+  return m_timeline != nullptr && m_timeline->isVisible() && m_timeline->editingProperty();
+}
+
+bool DatabasePageEditor::commitProperty() {
+  return !editingProperty() || m_timeline->commitProperty();
+}
+
 bool DatabasePageEditor::playingSounds() const {
-  return m_audio->playing();
+  return m_preview != nullptr && m_preview->playingSounds();
 }
 
 void DatabasePageEditor::showTimeline(const Json* record) {
-  const bool visible = record && (!record->contains("frames") || (*record)["frames"].is_array());
+  const bool visible = record != nullptr && (!record->contains("frames") || record->at("frames").is_array());
   if (visible) {
-    m_timeline->setRecord(*record, m_rows[m_record].to_string());
-    if (!m_timeline->isPlaying()) {
-      m_audio->load(m_pages.file().parent_path().parent_path(), *record);
-    }
+    const auto slot = m_rows.at(static_cast<std::size_t>(m_record));
+    m_timeline->setRecordWriter([this, file = m_pages.file(), slot](const Json& snapshot, Json value) {
+      if (!m_open || !m_timeline->isVisible() || m_pages.category() != ANIMATIONS_CATEGORY || m_pages.file() != file || m_record < 0 || m_record >= std::ssize(m_rows) ||
+          m_rows.at(static_cast<std::size_t>(m_record)) != slot || !m_pages.document().contains(slot) || m_pages.document().at(slot) != snapshot) {
+        return false;
+      }
+
+      // Inserting a cell frame can shift several timings. Commit one history entry.
+      if (!m_pages.set(slot.to_string(), std::move(value))) {
+        m_status->setText(m_pages.error());
+        return false;
+      }
+
+      showRecord(m_record);
+      return true;
+    });
+
+    m_timeline->setPropertyWriter([this, file = m_pages.file(), slot](const Json& snapshot, const std::string& relative, Json value) {
+      if (!m_open || !m_timeline->isVisible() || m_pages.category() != ANIMATIONS_CATEGORY || m_pages.file() != file || m_record < 0 || m_record >= std::ssize(m_rows) ||
+          m_rows.at(static_cast<std::size_t>(m_record)) != slot || !m_pages.document().contains(slot)) {
+        return false;
+      }
+
+      // A stale cell or timing must never edit a different entry at the same
+      // index. General name edits outside the timeline can proceed independently.
+      const auto& current = m_pages.document().at(slot);
+      const Path field(relative);
+      const auto component = relative.substr(1, relative.find('/', 1) - 1);
+      const bool changedFrames = current.contains("frames") != snapshot.contains("frames") ||
+                                 (snapshot.contains("frames") && (!current.at("frames").is_array() || current.at("frames").size() != snapshot.at("frames").size()));
+      if (changedFrames || !current.contains(field) || !snapshot.contains(field) || current.at(component) != snapshot.at(component) || current.contains("id") != snapshot.contains("id") ||
+          (current.contains("id") && current.at("id") != snapshot.at("id"))) {
+        showRecord(m_record);
+        return false;
+      }
+
+      if (relative.ends_with("/se/name") && (!value.is_string() || (!value.get_ref<const std::string&>().empty() && !ResourceManager::validSoundName(value.get_ref<const std::string&>())))) {
+        return false;
+      }
+
+      if (!m_pages.set((slot / field).to_string(), std::move(value))) {
+        m_status->setText(m_pages.error());
+        return false;
+      }
+
+      showRecord(m_record);
+      return true;
+    });
+
+    m_timeline->setRecord(*record, slot.to_string());
+
+    m_preview->setRecord(m_pages.file().parent_path().parent_path(), *record);
   } else {
+    m_timeline->setRecordWriter({});
+    m_timeline->setPropertyWriter({});
     m_timeline->setPlaying(false);
     m_timeline->setFrame(0);
-    m_audio->stop();
+    m_preview->clear();
   }
 
   if (visible != m_timeline->isVisible()) {
+    m_previewArea->setVisible(visible);
+    m_preview->setVisible(visible);
     m_timeline->setVisible(visible);
     setGeometry(geometry());
   }
@@ -1105,10 +1225,20 @@ bool DatabasePageEditor::handle(const glacier::render::InputEvent& event, glacie
     return false;
   }
 
+  if (m_animations != nullptr && m_panel == m_animations && m_animations->editingOverlay()) {
+    return m_animations->handle(event, geometry());
+  }
+
+  if (m_preview->handle(event, cursor)) {
+    return true;
+  }
+
   if (m_timeline->handleEvent(event)) {
     if (event.type == MouseDown) {
       for (auto* widget : glacier::FocusChain(*this).tabStops()) {
-        widget->setFocused(widget == m_timeline);
+        if (widget != m_timeline && widget->parentWidget() != m_timeline) {
+          widget->setFocused(false);
+        }
       }
     }
 

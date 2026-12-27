@@ -71,6 +71,26 @@ int main() {
     return find.operator()<glacier::SpinBox>(id);
   };
 
+  click("pages/0/conditions");
+  spin("turnA")->setValue(7);
+  require(pages.reload());
+  click("accept");
+  require(!pages.isModified() && pages.document() == doc);
+  click("cancel");
+  click("pages/0/conditions");
+  spin("turnA")->setValue(8);
+  click("accept");
+  require(pages.document().at(1).at("pages").at(0).at("conditions").at("turnA") == 8);
+  require(pages.undo() && pages.document() == doc);
+  view.refresh();
+  require(pages.reload());
+  spin("x")->setValue(209);
+  require(!pages.isModified() && pages.document() == doc);
+  spin("x")->setValue(211);
+  require(pages.document().at(1).at("members").at(0).at("x") == 211);
+  require(pages.undo() && pages.document() == doc);
+  view.refresh();
+
   auto* enemies = find.operator()<glacier::TableView>("enemies");
   enemies->setSelectedRow(1);
   require(pages.select(6) && pages.set("/2", Json{{"name", "Slime"}}));

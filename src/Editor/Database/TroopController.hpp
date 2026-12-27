@@ -8,6 +8,7 @@
 #include "Editor/Database/TroopLayout.hpp"
 #include <filesystem>
 #include <format>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -59,6 +60,7 @@ public:
       m_page = 0;
     }
 
+    m_document = m_selected->pages.watchRecord(m_selected->path).document;
     m_path = m_selected->path;
     m_file = m_selected->pages.file();
     m_id = integer(troop, "id");
@@ -195,7 +197,13 @@ public:
 private:
   [[nodiscard]] bool current() const {
     const auto& troop = m_selected->value();
-    return troop.is_object() && m_path == m_selected->path && m_file == m_selected->pages.file() && m_id == integer(troop, "id");
+    if (!troop.is_object() || m_path != m_selected->path || m_id != integer(troop, "id")) {
+      return false;
+    }
+
+    // Reload can replace the document without changing its path or contents.
+    const auto document = m_document.lock();
+    return document && document == m_selected->pages.watchRecord(m_path).document.lock();
   }
 
   [[nodiscard]] rpgm::TroopPages pages() const {
@@ -219,6 +227,7 @@ private:
   Selection* m_selected;
   std::vector<Enemy> m_enemies;
   BattleSettings m_settings;
+  std::weak_ptr<const void> m_document;
   std::string m_path;
   std::filesystem::path m_file;
   int m_id{};

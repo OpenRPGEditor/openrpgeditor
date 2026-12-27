@@ -59,46 +59,36 @@ public:
 
   void sync() {
     if (m_controller.sync()) {
+      // A release from the old preview must not commit against a new map.
+      m_form.handleEvent({.type = Input::FocusLost});
       rebuild();
     }
   }
 
   bool handleEvent(const glacier::render::InputEvent& event) {
-    glacier::FocusChain focus(*this);
     const glacier::Vec2 point{.x = event.x, .y = event.y};
     const bool click = event.type == Input::MouseDown && event.button == 1;
-    if (click) {
-      focus.handleEvent(event);
+
+    if (click && m_tabs->geometry().contains(point)) {
+      glacier::FocusChain(*this).handleEvent(event);
+      return m_tabs->handleEvent(event);
     }
 
-    if (event.type == Input::MouseMove) {
-      for (auto* item : focus.tabStops()) {
-        item->setHovered(item->geometry().contains(point));
-      }
-    }
+    const bool trackTabs = event.type == Input::MouseLeave || event.type == Input::FocusLost || event.type == Input::MouseMove || event.type == Input::MouseWheel;
 
-    if (m_tabs->handleEvent(event)) {
+    if (trackTabs && m_tabs->handleEvent(event)) {
       return true;
     }
 
-    if (click && m_apply->geometry().contains(point) && m_apply->isEnabled()) {
-      m_apply->click();
-      return true;
-    }
-
-    const auto* current = focus.current();
-    if (current == m_value && event.type == Input::KeyEnter) {
+    if (m_value->isFocused() && event.type == Input::KeyEnter) {
       commit();
       return true;
     }
 
-    if ((current == m_filter || current == m_value) && !click && event.type != Input::MouseWheel && event.type != Input::MouseMove && event.type != Input::MouseUp) {
-      return focus.handleEvent(event);
-    }
+    const bool activate = m_tree->isFocused() && (event.type == Input::KeyEnter || event.type == Input::KeySpace);
+    const bool handled = m_form.handleEvent(event);
 
-    const bool activate = current == m_tree && (event.type == Input::KeyEnter || event.type == Input::KeySpace);
-    const bool handled = m_tree->handleEvent(event);
-    if (activate || (click && event.clicks >= 2 && m_tree->rowAt(point) >= 0)) {
+    if (activate || (click && handled && event.clicks == 2 && m_tree->rowAt(point) >= 0)) {
       if (switches()) {
         commit();
       } else if (selectedId() != 0) {
@@ -106,10 +96,11 @@ public:
         m_value->setFocused(true);
         m_value->selectAll();
       }
+
       return true;
     }
 
-    return handled || click || focus.handleEvent(event);
+    return handled;
   }
 
 private:

@@ -23,6 +23,7 @@
 #include <deque>
 #include <format>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -268,7 +269,8 @@ private:
   Json m_events;
   std::optional<EventPreviewPages> m_gamePages;
   bool m_eventsModified{};
-  std::optional<EventChange> m_preview;
+  std::map<int, EventChange> m_previews;
+  std::size_t m_committedEventCount{};
   std::deque<EventChange> m_eventUndo;
   std::deque<EventChange> m_eventRedo;
 
@@ -624,7 +626,7 @@ public:
     graphics.clear();
     routes.clear();
     motion.clear();
-    m_preview.reset();
+    m_previews.clear();
     m_eventUndo.clear();
     m_eventRedo.clear();
     m_events = rpgm::mapData::events(source);
@@ -784,7 +786,7 @@ private:
       }
 
       if (reverse) {
-        while (m_events.size() > change.previousSize) {
+        while (m_events.size() > change.previousSize && m_events.back().is_null()) {
           m_events.erase(m_events.end() - 1);
         }
       }
@@ -836,71 +838,85 @@ public:
   }
 
   bool editEvent(int id, Json next) {
-    if (m_preview || !previewEvent(id, std::move(next))) {
+    if (m_previews.contains(id) || !previewEvent(id, std::move(next))) {
       return false;
     }
 
-    finishEventPreview(true);
+    finishEventPreview(id, true);
     return true;
   }
 
-  // Apply updates the live map while retaining a single provisional command.
-  // Existing undo and redo branches remain intact until the user accepts.
+  // Each dialog can apply repeatedly without changing the undo or redo branches.
   bool previewEvent(int id, Json next) {
-    if (m_preview && m_preview->id != id) {
-      return false;
-    }
-
     if (id <= 0) {
       return false;
     }
 
     const bool existing = eventRow(id) >= 0;
-    if (!existing && (id != nextEventId() || next.is_null())) {
+    if (!existing && !m_previews.contains(id) && (id != nextEventId() || next.is_null())) {
       return false;
     }
 
     if (!next.is_null()) {
-      if (!next.is_object() || !next.contains("x") || !next.contains("y") || !next["x"].is_number_integer() || !next["y"].is_number_integer() || next["x"] < 0 || next["y"] < 0 ||
-          next["x"] >= document.width || next["y"] >= document.height || (next.contains("name") && !next["name"].is_string()) || (next.contains("pages") && !next["pages"].is_array())) {
+      if (!next.is_object() || !next.contains("x") || !next.contains("y") || !next.at("x").is_number_integer() || !next.at("y").is_number_integer() || next.at("x") < 0 || next.at("y") < 0 ||
+          next.at("x") >= document.width || next.at("y") >= document.height || (next.contains("name") && !next.at("name").is_string()) || (next.contains("pages") && !next.at("pages").is_array())) {
         return false;
       }
 
       next["id"] = id;
     }
 
-    if (existing && next == m_events[id]) {
+    if (existing && next == eventData(id)) {
       return true;
     }
 
-    if (!m_preview) {
-      m_preview = EventChange{id, existing ? m_events[id] : Json(nullptr), std::move(next), m_events.size()};
-    } else {
-      m_preview->after = std::move(next);
+    if (m_previews.empty()) {
+      m_committedEventCount = m_events.size();
     }
 
-    applyEvent(*m_preview, false);
+    auto [preview, inserted] = m_previews.try_emplace(id);
+    auto& change = preview->second;
+    if (inserted) {
+      change.id = id;
+      change.before = existing ? eventData(id) : Json(nullptr);
+    }
+
+    change.after = std::move(next);
+    applyEvent(change, false);
+    return true;
+  }
+
+  bool finishEventPreview(int id, bool accept) {
+    const auto preview = m_previews.find(id);
+    if (preview == m_previews.end()) {
+      return false;
+    }
+
+    // Creations can be accepted in a different order from their first Apply.
+    auto& change = preview->second;
+    change.previousSize = m_committedEventCount;
+    if (!accept || change.before == change.after) {
+      applyEvent(change, true);
+    } else {
+      if (!change.after.is_null() && std::cmp_greater_equal(id, m_committedEventCount)) {
+        m_committedEventCount = static_cast<std::size_t>(id) + 1;
+      }
+
+      constexpr std::size_t historyLimit = 128;
+      if (m_eventUndo.size() == historyLimit) {
+        m_eventUndo.pop_front();
+      }
+
+      m_eventUndo.push_back(std::move(change));
+      m_eventRedo.clear();
+    }
+
+    m_previews.erase(preview);
     return true;
   }
 
   bool finishEventPreview(bool accept) {
-    if (!m_preview) {
-      return false;
-    }
-
-    if (!accept || m_preview->before == m_preview->after) {
-      applyEvent(*m_preview, true);
-    } else {
-      if (m_eventUndo.size() == 128) {
-        m_eventUndo.pop_front();
-      }
-
-      m_eventUndo.push_back(std::move(*m_preview));
-      m_eventRedo.clear();
-    }
-
-    m_preview.reset();
-    return true;
+    return m_previews.size() == 1 && finishEventPreview(m_previews.begin()->first, accept);
   }
 
   bool moveEvent(int row, int x, int y) {
@@ -916,7 +932,7 @@ public:
   }
 
   bool canUndoEvent(bool redo = false) const {
-    return !m_preview && !(redo ? m_eventRedo : m_eventUndo).empty();
+    return m_previews.empty() && !(redo ? m_eventRedo : m_eventUndo).empty();
   }
 
   int undoEvent(bool redo = false) {

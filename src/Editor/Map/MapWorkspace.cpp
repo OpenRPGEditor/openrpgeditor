@@ -532,14 +532,22 @@ struct MapWorkspace::Impl {
     return true;
   }
 
-  static void combineRegions(RegionDefinitions& draft, const RegionDefinitions& source, const MapAssembly::Source& mapping, std::vector<std::string>& warnings) {
+  static MapAssembly::Regions definedRegions(const RegionDefinitions& source) {
+    MapAssembly::Regions entries;
     for (int region = 1; region <= MAX_REGION; ++region) {
-      const auto& label = source.name(region);
+      const auto& name = source.name(region);
       const auto color = source.color(region);
-      if (label.empty() && !color) {
-        continue;
+      if (!name.empty() || color) {
+        entries.emplace(region, MapAssembly::Region{.name = name, .color = color});
       }
+    }
 
+    return entries;
+  }
+
+  static void combineRegions(RegionDefinitions& draft, const MapAssembly::Regions& entries, const MapAssembly::Source& mapping, std::vector<std::string>& warnings) {
+    for (const auto& [region, definition] : entries) {
+      const auto& [label, color] = definition;
       const auto item = mapping.regionIds.find(region);
       const int id = item == mapping.regionIds.end() ? region : item->second;
       if ((!label.empty() && !draft.name(id).empty() && label != draft.name(id)) || (color && draft.color(id) && color != draft.color(id))) {
@@ -637,7 +645,7 @@ struct MapWorkspace::Impl {
       auto draft = next.regions;
       MapAssembly::Source identity;
       identity.mapId = source;
-      combineRegions(draft, *clipboardRegions, identity, warnings);
+      combineRegions(draft, definedRegions(*clipboardRegions), identity, warnings);
       if (draft.isModified() && !next.regions.apply(draft)) {
         return fail(tr("Could not copy region definitions."));
       }
@@ -664,8 +672,21 @@ struct MapWorkspace::Impl {
 
     Json map;
     std::vector<std::string> warnings;
+    MapAssembly::MapRegions definitions;
+    if (project.extensionsEnabled) {
+      for (const auto& position : positions) {
+        RegionDefinitions regions;
+        if (!regionsFor(position.mapId, regions)) {
+          summary = error;
+          return false;
+        }
+
+        definitions.emplace(position.mapId, definedRegions(regions));
+      }
+    }
+
     std::vector<MapAssembly::Source> sources;
-    if (!MapAssembly::compose(tree, positions, newId, map, summary, warnings, &sources)) {
+    if (!MapAssembly::compose(tree, positions, newId, map, summary, warnings, &sources, definitions)) {
       return false;
     }
 
@@ -679,13 +700,7 @@ struct MapWorkspace::Impl {
       auto draft = next.regions;
 
       for (const auto& source : sources) {
-        RegionDefinitions definitions;
-        if (!regionsFor(source.mapId, definitions)) {
-          summary = error;
-          return false;
-        }
-
-        combineRegions(draft, definitions, source, warnings);
+        combineRegions(draft, definitions.at(source.mapId), source, warnings);
       }
 
       if (draft.isModified() && !next.regions.apply(draft)) {

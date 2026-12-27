@@ -210,6 +210,28 @@ void regions() {
   require(full.compose({place(1, 0, 0), place(2, MAX_REGION, 0)}) && !full.warnings.empty() && full.sources.at(1).regionIds.empty() && troops(full.result, 7).empty());
 }
 
+void regionDefinitions() {
+  const Json encounters = Json::array({rule(12), rule(14, {7, 9})});
+  const auto map = strip({7}, encounters);
+  Fixture fixture{map, map, map, map};
+  MapAssembly::MapRegions definitions;
+  definitions[1][7].name = "Forest";
+  definitions[2][7].color = 0x112233;
+  definitions[3][7].color = 0x445566;
+  definitions[4][7] = {.name = "Stream", .color = 0x445566};
+  definitions[4][1].name = "Unpainted";
+  const std::vector parts{place(1, 0, 0), place(2, 1, 0), place(3, 2, 0), place(4, 3, 0)};
+  require(MapAssembly::compose(fixture.tree, parts, DEFAULT_DESTINATION, fixture.result, fixture.error, fixture.warnings, &fixture.sources, definitions));
+  require(fixture.sources.front().regionIds.empty() && fixture.sources.at(1).regionIds.empty());
+  require(fixture.sources.at(2).regionIds.at(7) == 2 && fixture.sources.at(3).regionIds.at(7) == 2);
+  const auto& rules = fixture.result.at("encounterList");
+  require(rules.size() == 2 && rules.front() == encounters.front() && rules.back() == rule(14, {7, 9, 2}));
+  require(troops(fixture.result, 7) == troops(fixture.result, 2) && troops(fixture.result, 1) == std::vector{12});
+
+  // Without editor extensions the original shared rules need no translation.
+  require(fixture.compose(parts) && fixture.result.at("encounterList") == encounters && fixture.warnings.empty());
+}
+
 void destinationChecks() {
   const auto command = [](int code, const Json& parameters) -> Json {
     return {{"code", code}, {"indent", 0}, {"parameters", parameters}};
@@ -293,6 +315,7 @@ void boundaries() {
 int main() {
   planesAndEvents();
   regions();
+  regionDefinitions();
   destinationChecks();
   largeDestination();
   boundaries();

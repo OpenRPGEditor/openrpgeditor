@@ -103,7 +103,7 @@ struct Fixture {
   int replacements{};
   int failures{};
 
-  explicit Fixture(render::Renderer& renderer, bool withExchange = false)
+  explicit Fixture(render::Renderer& renderer, bool withExchange = false, bool sameEncounters = false)
   : renderer(renderer) {
     std::error_code error;
     root = fs::temp_directory_path(error) / std::format("ore-map-workspace-{}", std::chrono::steady_clock::now().time_since_epoch().count());
@@ -122,6 +122,10 @@ struct Fixture {
     writeData(data / files::MAP_INFOS, index);
     writeData(data / files::mapName(1), mapData(1));
     auto east = mapData(4);
+    if (sameEncounters) {
+      east.at("encounterList") = mapData(1).at("encounterList");
+    }
+
     if (withExchange) {
       const Json exchange{{"code", std::to_underlying(EventCode::Set_Event_Location)}, {"indent", 0}, {"parameters", {3, 2, 1, 0, 0}}};
       auto gate = mapData(1).at("events").at(1);
@@ -607,6 +611,42 @@ void reloadAndHistory(render::Renderer& renderer) {
   require(!workspace.isOpen() && tree.info(4) == nullptr && canvas.source == external && !workspace.save());
 }
 
+void mergeDefinitions(render::Renderer& renderer) {
+  Fixture fixture(renderer, false, true);
+  auto& workspace = fixture.workspace;
+  auto& canvas = fixture.canvas;
+  require(canvas.regions.setName(1, "Reserved"));
+  require(canvas.regions.setName(7, "Forest"));
+  require(canvas.regions.setColor(8, 0x123456));
+  require(canvas.regions.setName(9, "Common"));
+  require(workspace.select(4));
+  require(canvas.regions.setName(7, "River"));
+  require(canvas.regions.setColor(8, 0x654321));
+  require(canvas.regions.setName(9, "Common"));
+  require(canvas.regions.setColor(9, 0xabcdef));
+  require(workspace.select(1) && workspace.merge(1));
+  fixture.press("add");
+  fixture.send({.type = TextInput, .text = "East"});
+  fixture.send({.type = KeyEnter});
+  fixture.press("ok");
+  require(workspace.isOpen() && fixture.tree.info(2) == nullptr);
+  fixture.press("ok");
+  require(!workspace.isOpen() && canvas.entry.id == 2);
+  const int river = canvas.document.cells().at(6);
+  require(river == 2 && canvas.document.cells().front() == 7);
+  require(canvas.regions.name(1) == "Reserved" && canvas.regions.name(7) == "Forest" && canvas.regions.name(river) == "River");
+  require(canvas.regions.color(8) == 0x123456 && canvas.regions.color(3) == 0x654321);
+  require(canvas.regions.name(9) == "Common" && canvas.regions.color(9) == 0xabcdef && !canvas.regions.color(4));
+  require(workspace.undo() && canvas.entry.id == 1 && workspace.redo() && canvas.regions.name(river) == "River");
+  require(workspace.save());
+  const auto saved = readData(fixture.data / files::mapName(2));
+  const auto& rules = saved.at("encounterList");
+  require(rules.size() == 1 && rules.front().at("regionSet") == Json::array({7, river}));
+  const auto definitions = readData(fixture.regions / "Regions002.json").at("regions");
+  require(definitions.at("2").at("name") == "River" && definitions.at("3").at("color") == 0x654321);
+  require(readData(fixture.regions / "Regions004.json").at("regions").at("7").at("name") == "River");
+}
+
 void mergeAndGenerate(render::Renderer& renderer) {
   Fixture fixture(renderer, true);
   auto& workspace = fixture.workspace;
@@ -673,4 +713,5 @@ int main() {
   shiftAndCreate(renderer);
   reloadAndHistory(renderer);
   mergeAndGenerate(renderer);
+  mergeDefinitions(renderer);
 }

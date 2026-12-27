@@ -3,7 +3,10 @@
 
 #include "Editor/Map/MapPlacement.hpp"
 
+#include <cstdint>
+#include <map>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -14,6 +17,14 @@ class MapTreeDocument;
 class MapAssembly {
 public:
   using Json = nlohmann::ordered_json;
+
+  struct Region {
+    std::string name;
+    std::optional<std::uint32_t> color;
+  };
+
+  using Regions = std::map<int, Region>;
+  using MapRegions = std::map<int, Regions>;
 
   struct Source {
     int mapId{}, x{}, y{};
@@ -27,7 +38,7 @@ public:
   // On failure only error is changed. Successful source offsets are relative
   // to the upper-left tile of the finished map.
   [[nodiscard]] static bool compose(MapTreeDocument& document, const std::vector<MapPlacement>& placements, int destinationMapId, Json& result, std::string& error, std::vector<std::string>& warnings,
-                                    std::vector<Source>* sources = nullptr);
+                                    std::vector<Source>* sources = nullptr, const MapRegions& definitions = {});
 
   // Event ID and position are already translated. Command references may
   // point forward to any map, including events later in the same source.

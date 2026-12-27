@@ -607,7 +607,14 @@ const nlohmann::ordered_json& ItemEditor::items() const {
   return m->controller.document().rows();
 }
 
+void ItemEditor::commitInput() {
+  if (auto* spin = dynamic_cast<glacier::SpinBox*>(glacier::FocusChain(*m->form).current())) {
+    spin->handleEvent({.type = glacier::render::InputEventType::FocusLost});
+  }
+}
+
 bool ItemEditor::stage(rpgm::DatabaseSave& batch) {
+  commitInput();
   return m->controller.stage(batch, m->error);
 }
 

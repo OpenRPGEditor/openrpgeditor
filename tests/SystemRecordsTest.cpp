@@ -267,8 +267,19 @@ void exercise(bool mz) {
 
   const auto* color = find.operator()<editor::CheckerboardButton>("windowColor");
   require(color->isEnabled() && !color->image().isNull() && color->geometry().bottom() <= tone->geometry().y);
-  for (const auto width : {800.F, 1120.F, area.width}) {
+  for (const auto width : {800.F, 1120.F, 1800.F, 800.F, area.width}) {
     editor.setGeometry({.x = area.x, .y = area.y, .width = width, .height = area.height});
+    const auto side = find.operator()<glacier::CheckBox>("optSideView")->geometry();
+    const auto display = find.operator()<glacier::CheckBox>("optDisplayTp")->geometry();
+    if (width == 1800.F) {
+      const auto* next = find.operator()<glacier::CheckBox>("optTransparent");
+      if (next->isVisible()) {
+        require(next->geometry().y == side.y && next->geometry().x >= side.right());
+      }
+    } else if (width == 800.F) {
+      require(display.y >= side.bottom() && side.x == display.x);
+    }
+
     for (const auto* id : {"music", "sounds"}) {
       const auto* table = find.operator()<glacier::TableView>(id);
       require(table->columnWidth(1) >= glacier::measureDefaultText("Filename").width + 10.F);
@@ -279,7 +290,9 @@ void exercise(bool mz) {
       require(label->buddyId() == preview->objectId());
       require(label->geometry().width >= label->sizeHint().width);
       require(label->geometry().bottom() <= preview->geometry().y);
-      require(label->geometry().x == preview->geometry().x && label->geometry().width == preview->geometry().width);
+      const auto bounds = preview->geometry();
+      require(bounds.width == 48.F && bounds.height == bounds.width);
+      require(bounds.x >= label->geometry().x && bounds.right() <= label->geometry().right());
     }
   }
 

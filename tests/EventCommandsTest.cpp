@@ -294,6 +294,22 @@ int main() {
     return 5;
   }
 
+  {
+    auto rows = nested;
+    rows.insert(rows.begin() + 1, command(230, {10}));
+    rows.at(1).at("indent") = 1;
+    const auto original = rows;
+    EventCommandEditor sequence(rows);
+    if (sequence.move({.first = 1, .last = 4}, 0) != -1 || sequence.move({.first = 1, .last = 5}, 3) != -1 || rows != original) {
+      return 211;
+    }
+
+    if (sequence.move({.first = 1, .last = 5}, 0) != 0 || rows.at(0).at("indent") != 0 || rows.at(2).at("indent") != 1 || rows.at(2).at("extension") != custom.at("extension") ||
+        sequence.move({.first = 0, .last = 4}, 6) != 1 || rows != original) {
+      return 212;
+    }
+  }
+
   // Cancel uses negative values for Branch (-2) and Disallow (-1), not indices.
   for (int cancel : {-2, -1, 0, 1, 2}) {
     const Json saved = Json::array({{"Yes", "No"}, cancel});

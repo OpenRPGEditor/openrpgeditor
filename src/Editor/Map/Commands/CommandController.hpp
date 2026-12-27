@@ -29,6 +29,7 @@ class CommandController {
 public:
   struct Result {
     int selected = -1;
+    int lastMoved = -1;
     bool copied{};
   };
 
@@ -59,17 +60,34 @@ public:
     }
 
     if (action == Up || action == Down) {
-      const auto block = model.block(row);
-      if (block.first < 0) {
+      const auto focused = model.block(row);
+      if (focused.first < 0) {
         return {};
       }
 
-      if (action == Up) {
-        return {.selected = block.first > 0 ? model.move(row, block.first - 1) : -1};
+      // A single arm still moves with its opener and closing marker.
+      const auto selection = range(model, row);
+      const auto group = selection.first < focused.first || selection.last > focused.last ? model.editable(selection) : focused;
+      if (group.first < 0) {
+        return {};
       }
 
-      const auto next = model.block(block.last + 1);
-      return {.selected = next.first == block.last + 1 ? model.move(row, next.last + 1) : -1};
+      int before = group.first - 1;
+      if (action == Down) {
+        const auto next = model.block(group.last + 1);
+        if (next.first != group.last + 1) {
+          return {};
+        }
+
+        before = next.last + 1;
+      }
+
+      const int first = model.move(group, before);
+      if (first < 0) {
+        return {};
+      }
+
+      return {.selected = first, .lastMoved = first + (group.last - group.first)};
     }
 
     Result result;
@@ -89,6 +107,16 @@ public:
     }
 
     return result;
+  }
+
+  void selectMoved(CommandView& view, const std::vector<int>& visible, Result result) {
+    const auto first = std::ranges::lower_bound(visible, result.selected);
+    if (first == visible.end() || *first != result.selected) {
+      return;
+    }
+
+    m_anchor = result.selected;
+    highlight(view, visible, static_cast<int>(first - visible.begin()), {.first = result.selected, .last = result.lastMoved});
   }
 
   void reset(bool keepFolds) {

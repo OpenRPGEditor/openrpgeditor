@@ -216,13 +216,17 @@ bool CommandSequence::erase(int row) {
 }
 
 int CommandSequence::move(int row, int before) {
-  auto range = block(row);
+  return move(block(row), before);
+}
+
+int CommandSequence::move(Range selection, int before) {
+  const auto range = editable(selection);
   const int target = destination(before);
   if (range.first < 0 || target < 0 || (target >= range.first && target <= range.last)) {
     return -1;
   }
 
-  auto commands = copy(row);
+  Json commands(m_list.begin() + range.first, m_list.begin() + range.last + 1);
   if (!reindent(commands, target)) {
     return -1;
   }

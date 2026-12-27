@@ -444,7 +444,7 @@ std::optional<std::string> CommandSequence::messageText(int row) const {
 
 int CommandSequence::setMessage(int row, const Json& header, std::string_view text, bool inserting, bool batch) {
   const int type = codeOf(header);
-  if ((type != std::to_underlying(EventCode::Show_Text) && type != std::to_underlying(EventCode::Show_Scrolling_Text)) || !continuations::parameters(header) || (!inserting && code(row) != type)) {
+  if ((type != std::to_underlying(EventCode::Show_Text) && type != std::to_underlying(EventCode::Show_Scrolling_Text)) || continuations::parameters(header) == nullptr) {
     return -1;
   }
 
@@ -455,7 +455,7 @@ int CommandSequence::setMessage(int row, const Json& header, std::string_view te
       return -1;
     }
 
-    if ((!batch || type == std::to_underlying(EventCode::Show_Scrolling_Text)) && *original == text) {
+    if (code(row) == type && (!batch || type == std::to_underlying(EventCode::Show_Scrolling_Text)) && *original == text) {
       return replace(row, header);
     }
 
@@ -483,7 +483,11 @@ int CommandSequence::setMessage(int row, const Json& header, std::string_view te
 
     if (!inserting && i < size_t(previous.last - row)) {
       auto existing = m_list[row + 1 + i];
-      existing["parameters"][0] = std::move(lines[i]["parameters"][0]);
+      if (code(row) != type) {
+        existing.at("code") = std::to_underlying(*continuation);
+      }
+
+      existing.at("parameters").front() = std::move(lines.at(i).at("parameters").front());
       rows.push_back(std::move(existing));
     } else {
       rows.push_back(std::move(lines[i]));
@@ -491,6 +495,79 @@ int CommandSequence::setMessage(int row, const Json& header, std::string_view te
   }
   if (inserting) {
     return insert(row, rows);
+  }
+
+  m_list.erase(m_list.begin() + row, m_list.begin() + previous.last + 1);
+  return splice(row, rows);
+}
+
+int CommandSequence::apply(int row, const Json& command, Edit edit) {
+  using enum EventCode;
+  const int type = codeOf(command);
+  const bool conditional = type == std::to_underlying(Conditional_Branch);
+  if (edit.inserting && !conditional) {
+    if (edit.message && command.is_object()) {
+      return setMessage(row, command, *edit.message, true, edit.batch);
+    }
+
+    return insert(row, command);
+  }
+
+  const auto previous = block(row);
+  if (!edit.inserting) {
+    if (previous.first < 0 || generated(row)) {
+      return -1;
+    }
+
+    const int original = code(row);
+    if (edit.message && (original == std::to_underlying(Show_Text) || original == std::to_underlying(Show_Scrolling_Text))) {
+      return setMessage(row, command, *edit.message, false, edit.batch);
+    }
+
+    if (original == type || code(previous.first) == type) {
+      if (!conditional) {
+        return replace(row, command);
+      }
+
+      const int marker = elseRow(row);
+      if (!edit.withElse && marker >= 0 && (previous.last != marker + 2 || !insertionPoint(marker + 1))) {
+        return -1;
+      }
+
+      if (!setElseBranch(row, edit.withElse)) {
+        return -1;
+      }
+
+      return replace(row, command);
+    }
+
+    if (previous.first != row || type <= 0 || parent(type) >= 0) {
+      return -1;
+    }
+
+    // A type change can discard generated rows, never a branch's contents.
+    for (int child = row + 1; child <= previous.last; ++child) {
+      if (parent(code(child)) != original && !insertionPoint(child)) {
+        return -1;
+      }
+    }
+  }
+
+  // Build and validate the replacement without copying the rest of the event.
+  Json rows = Json::array();
+  CommandSequence staged(rows);
+  const int start = edit.message ? staged.setMessage(0, command, *edit.message, true, edit.batch) : staged.insert(0, command);
+  if (start != 0 || (conditional && !staged.setElseBranch(start, edit.withElse))) {
+    return -1;
+  }
+
+  rows.erase(rows.end() - 1);
+  if (edit.inserting) {
+    return insert(row, rows);
+  }
+
+  if (!reindent(rows, row)) {
+    return -1;
   }
 
   m_list.erase(m_list.begin() + row, m_list.begin() + previous.last + 1);

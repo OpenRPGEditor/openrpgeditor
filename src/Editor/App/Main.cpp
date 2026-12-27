@@ -63,6 +63,8 @@
 #include "Editor/Map/TilesetUsage.hpp"
 #include "Editor/Project/ErrorCheckingDialog.hpp"
 #include "Editor/Project/Git/GitDialog.hpp"
+#include "Editor/Project/Import/LcfImport.hpp"
+#include "Editor/Project/Import/LcfImportDialog.hpp"
 #include "Editor/Project/MigrationDialog.hpp"
 #include "Editor/Project/NewProjectDialog.hpp"
 #include "Editor/Project/PackageRecovery.hpp"
@@ -1084,6 +1086,7 @@ int main(int argc, char** argv) {
   renderer.window().deferCloseRequests(true);
   glacier::Action save(trNoop("Save"));
   glacier::Action load(trNoop("Reload"));
+  editor::LcfImportDialog lcfDialog;
   editor::GitDialog gitDialog;
   editor::ErrorCheckingDialog errors;
   glacier::Action findReferences(trNoop("Find References…"));
@@ -1194,6 +1197,8 @@ int main(int argc, char** argv) {
   view->addAction(&restore);
   auto* toolsMenu = menu.addMenu(trNoop("&Tools"));
   toolsMenu->addAction(&openDb);
+  glacier::Action importLcf(trNoop("Import RPG Maker 2000/2003 Events…"));
+  toolsMenu->addAction(&importLcf);
   glacier::Action checkErrors(trNoop("Error Checking…"));
   toolsMenu->addAction(&checkErrors);
   glacier::Action enableExtensions(trNoop("Enable ORE features for this project…"));
@@ -1689,6 +1694,7 @@ int main(int argc, char** argv) {
       gitMenu = nullptr;
     }
 
+    importLcf.setEnabled(hasProject() && canvas.prisonMode && !canvas.zoomBlocked() && !eventDialog.isOpen() && !gitDialog.writing());
     checkErrors.setEnabled(hasProject() && !canvas.activeLayer().editing() && !gitDialog.writing());
     openGit.setEnabled(available && !canvas.activeLayer().editing() && !gitDialog.writing());
   };
@@ -1840,6 +1846,52 @@ int main(int argc, char** argv) {
   openProject.triggered.connect([&](bool) {
     if (canChangeProject()) {
       chooseProject(hasProject() ? project.data.parent_path() : editor::startup::path(uiSettings.settings().value("projectBaseDirectory")));
+    }
+  });
+
+  importLcf.triggered.connect([&](bool) {
+    if (!hasProject() || canvas.zoomBlocked() || eventDialog.isOpen() || gitDialog.writing() || !canvas.prisonMode || lcfDialog.isOpen()) {
+      return;
+    }
+
+    const auto* mappings = databaseEditor.lcfMappings();
+    if (!mappings) {
+      notify(Toast::Error, tr("Could not read the project's LCF import mappings."));
+      return;
+    }
+
+    mapBrowser.handle({.type = InputEventType::FocusLost});
+    const auto commit = [&](const editor::LcfImport::Request& request, const editor::LcfImport::Change& change) -> std::string {
+      if (request.mode == editor::LcfImport::Mode::Common) {
+        if (!databaseEditor.replaceCommonEvent(change.id, change.before, change.after)) {
+          return databaseEditor.error().empty() ? tr("Could not replace this common event.") : databaseEditor.error();
+        }
+
+        show(2, false);
+      } else {
+        if (!mapWorkspace.replaceEvents(request.targetMap, change.before, change.after)) {
+          return mapWorkspace.error().empty() ? tr("Could not update the map events.") : mapWorkspace.error();
+        }
+
+        revealEvent(change.id);
+      }
+
+      return {};
+    };
+
+    if (!lcfDialog.open({
+            .mz = mzProject,
+            .mapId = canvas.entry.id,
+            .eventId = selectedId(),
+            .map = {{"width", canvas.document.width}, {"height", canvas.document.height}, {"events", canvas.updatedEvents()}},
+            .mappings = *mappings,
+            .commonEvents =
+                [&] {
+                  return databaseEditor.commonEvents();
+                },
+            .commit = commit,
+        })) {
+      notify(Toast::Error, tr("Could not open the LCF import window."));
     }
   });
 
@@ -2901,8 +2953,8 @@ int main(int argc, char** argv) {
       return true;
     }
 #endif
-    return mapWorkspace.isOpen() || referenceSearch.isOpen() || errors.isOpen() || gitDialog.isOpen() || regionEditor.isOpen() || routeDialog.isOpen() || eventDialog.isOpen() || package.isOpen() ||
-           preferences.isOpen() || notice.isOpen() || picker.isOpen() || newProject.isOpen();
+    return lcfDialog.isOpen() || mapWorkspace.isOpen() || referenceSearch.isOpen() || errors.isOpen() || gitDialog.isOpen() || regionEditor.isOpen() || routeDialog.isOpen() || eventDialog.isOpen() ||
+           package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen() || newProject.isOpen();
   };
 
   appExit.inspect = [&] {
@@ -3064,6 +3116,11 @@ int main(int argc, char** argv) {
           finishChecks();
         }
 
+        continue;
+      }
+
+      if (lcfDialog.isOpen()) {
+        lcfDialog.handle(renderer, event, viewport);
         continue;
       }
 
@@ -3235,6 +3292,7 @@ int main(int argc, char** argv) {
 
     newProject.layout(viewport);
     newProject.render(renderer, theme);
+    lcfDialog.render(renderer, theme);
     notice.render(renderer, theme);
     appExit.render(renderer, theme);
     const auto drawn = Clock::now();

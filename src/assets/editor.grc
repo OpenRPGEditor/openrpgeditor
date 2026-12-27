@@ -232,6 +232,10 @@
       "alias": "layouts/PackageWindow.json"
     },
     {
+      "path": "../Editor/App/ProjectProgress.ui.json",
+      "alias": "layouts/ProjectProgress.json"
+    },
+    {
       "path": "../Editor/App/PluginDiagnostics.ui.json",
       "alias": "layouts/PluginDiagnostics.json"
     },

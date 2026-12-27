@@ -9,6 +9,9 @@
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp"
+#include "glacier/widgets/display/ProgressBar.hpp"
 #include <optional>
 
 #include <cstdio> // IWYU pragma: keep (stderr)
@@ -53,6 +56,50 @@ void press(editor::EditorExit& exit, std::string_view label, render::Renderer& r
   }
 
   require(false);
+}
+
+void projectProgress(render::Renderer& renderer) {
+  const auto theme = glacier::Theme::glacier();
+  int paints = 0;
+  int reads = 0;
+  const auto paint = [&] {
+    ++paints;
+  };
+  editor::ProjectProgress hidden(renderer, theme, false, paint);
+  hidden.show(10, "Hidden");
+  require(hidden.readProject([&] {
+    ++reads;
+  }) && reads == 1 &&
+          hidden.panel() == nullptr && paints == 0);
+
+  editor::EditorExit exit;
+  editor::ProjectProgress progress(renderer, theme, true, paint, &exit);
+  const auto* form = dynamic_cast<const glacier::JsonLayout*>(progress.panel());
+  require(form != nullptr && !form->isCanvas());
+  const auto* bar = dynamic_cast<const glacier::ProgressBar*>(form->widget("progress"));
+  const auto* message = dynamic_cast<const glacier::MultiLineLabel*>(form->widget("message"));
+  require(bar != nullptr && message != nullptr && message->wordWrap());
+  progress.show(30, "Loading data/MapInfos.json  (0/14)");
+  require(paints == 1 && bar->value() == 30 && message->text() == "Loading data/MapInfos.json  (0/14)");
+  const auto initial = form->geometry();
+  require(message->geometry().bottom() <= bar->geometry().y && bar->geometry().bottom() <= initial.bottom());
+  require(initial.width <= 468 && bar->geometry().width == initial.width - 28);
+
+  require(exit.handle({.type = Quit}, VIEWPORT) && exit.active());
+  const auto* prompt = exit.activeDialog();
+  require(prompt != nullptr);
+  std::string label = "Loading ";
+  for (int part = 0; part < 12; ++part) {
+    label += "long translated project folder / ";
+  }
+
+  progress.show(64, label);
+  require(paints == 2 && message->text() == label && message->lineCount() > 1 && bar->value() == 64);
+  require(form->geometry().height > initial.height && form->geometry().bottom() >= bar->geometry().bottom());
+  require(prompt->isOpen() && prompt->geometry().contains(glacier::util::rectCenter(form->geometry())));
+  require(exit.handle({.type = KeyEscape}, VIEWPORT) && !exit.active() && !exit.confirmed());
+  progress.show(100, "Done");
+  require(paints == 3 && form->geometry() == initial && bar->value() == 100 && message->text() == "Done");
 }
 
 void interruptLoading(render::Renderer& renderer) {
@@ -205,6 +252,7 @@ void busyExit() {
 int main() {
   const glacier::Application application("Editor exit tests");
   render::Renderer renderer({.vsync = false, .initialWidth = 1200, .initialHeight = 800});
+  projectProgress(renderer);
   interruptLoading(renderer);
   cancelAndRetry(renderer);
   dirtyExit(renderer);

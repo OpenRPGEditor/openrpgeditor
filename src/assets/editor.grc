@@ -5,6 +5,10 @@
       "path": "../../scripts/import/lcf.as",
       "alias": "scripts/import/lcf.as"
     },
+    {
+      "path": "../Editor/Project/Import/LcfImportDialog.ui.json",
+      "alias": "layouts/LcfImportDialog.json"
+    },
     "fonts/mplus-1m-regular.ttf",
     "fonts/MPLUSRounded1c-Medium.ttf",
     "icons/fontawesome/LICENSE.txt",

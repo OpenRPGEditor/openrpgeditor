@@ -185,6 +185,13 @@ target_link_libraries(ore_lcf_import_test PRIVATE ore_lcf_import)
 list(APPEND editor_targets ore_lcf_import_test)
 add_test(NAME lcf_import COMMAND ore_lcf_import_test)
 
+add_executable(ore_lcf_dialog_test "${CMAKE_CURRENT_LIST_DIR}/LcfImportDialogTest.cpp")
+target_link_libraries(ore_lcf_dialog_test PRIVATE ore_lcf_import liblcf::liblcf)
+glacier_add_resources(ore_lcf_dialog_test assets/editor.grc)
+list(APPEND editor_targets ore_lcf_dialog_test)
+add_test(NAME lcf_dialog COMMAND ore_lcf_dialog_test)
+set_tests_properties(lcf_dialog PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
+
 add_executable(ore_conversion_test ${CMAKE_CURRENT_LIST_DIR}/ConversionTest.cpp)
 target_link_libraries(ore_conversion_test PRIVATE ore_conversion liblcf::liblcf)
 add_test(NAME import_hooks COMMAND ore_conversion_test "${PROJECT_SOURCE_DIR}/scripts/import/lcf.as")

@@ -1,0 +1,101 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "height": 30,
+      "children": [
+        { "type": "PushButton", "id": "browse", "text": "Choose project…", "translatable": true },
+        { "type": "LineEdit", "id": "folder", "placeholder": "Folder containing RPG_RT.ldb and RPG_RT.lmt", "translatable": true, "stretch": 1 },
+        { "type": "PushButton", "id": "load", "text": "Load", "translatable": true }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 10,
+      "height": 30,
+      "children": [
+        { "type": "RadioButton", "id": "maker2000", "text": "RPG Maker 2000", "translatable": true },
+        { "type": "RadioButton", "id": "maker2003", "text": "RPG Maker 2003", "translatable": true },
+        { "type": "Spacer", "stretch": 1 },
+        { "type": "Label", "text": "Encoding", "buddy": "encoding", "translatable": true },
+        { "type": "LineEdit", "id": "encoding", "placeholder": "Automatic", "translatable": true, "width": 162 }
+      ]
+    },
+    { "type": "TabWidget", "id": "tabs", "height": 34 },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "stretch": 1,
+      "children": [
+        { "type": "TableView", "id": "sources", "stretch": 2 },
+        {
+          "type": "VBox",
+          "id": "eventPanel",
+          "padding": 0,
+          "spacing": 8,
+          "stretch": 2,
+          "children": [
+            { "type": "TableView", "id": "events", "stretch": 1 },
+            {
+              "type": "HBox",
+              "padding": 0,
+              "spacing": 6,
+              "height": 28,
+              "children": [
+                { "type": "Label", "text": "Source page", "buddy": "sourcePage", "translatable": true },
+                { "type": "SpinBox", "id": "sourcePage", "stretch": 1 }
+              ]
+            }
+          ]
+        },
+        { "type": "TableView", "id": "commands", "stretch": 4 }
+      ]
+    },
+    {
+      "type": "HBox",
+      "id": "modes",
+      "height": 28,
+      "padding": 0,
+      "spacing": 12,
+      "children": [
+        { "type": "RadioButton", "id": "all", "text": "All map events", "translatable": true },
+        { "type": "RadioButton", "id": "event", "text": "Selected event", "translatable": true },
+        { "type": "RadioButton", "id": "page", "text": "Append page", "translatable": true },
+        { "type": "RadioButton", "id": "commandsOnly", "text": "Append commands", "translatable": true },
+        { "type": "Spacer", "stretch": 1 }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "height": 30,
+      "children": [
+        { "type": "Label", "id": "destination", "buddy": "target" },
+        { "type": "ComboBox", "id": "target", "stretch": 1 },
+        { "type": "Label", "id": "targetLabel", "text": "Page", "buddy": "targetPage", "translatable": true },
+        { "type": "SpinBox", "id": "targetPage", "width": 110 }
+      ]
+    },
+    { "type": "TextEdit", "id": "status", "wordWrap": true, "height": 82 },
+    {
+      "type": "HBox",
+      "id": "footer",
+      "height": 40,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        { "type": "Spring" },
+        { "type": "PushButton", "id": "review", "text": "Review", "translatable": true },
+        { "type": "PushButton", "id": "cancel", "text": "Cancel", "translatable": true }
+      ]
+    }
+  ]
+}

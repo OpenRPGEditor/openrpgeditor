@@ -253,8 +253,17 @@ endif()
 
 add_library(ore_lcf_import STATIC
     Editor/Project/Import/LcfImport.cpp
+    Editor/Project/Import/LcfImportDialog.cpp
     Editor/Project/Import/LcfProject.cpp)
 target_link_libraries(ore_lcf_import PUBLIC ore_project PRIVATE ore_conversion)
+if(ORE_COMPILE_LAYOUTS)
+  target_link_libraries(ore_lcf_import PRIVATE ore_forms)
+  target_compile_definitions(ore_lcf_import PRIVATE ORE_COMPILE_LAYOUTS=1)
+endif()
+if(ORE_LIVE_LAYOUTS AND GLACIER_DEV_LAYOUTS)
+  target_compile_definitions(ore_lcf_import PRIVATE $<$<CONFIG:Debug>:ORE_LIVE_LAYOUTS=1>)
+endif()
+target_link_libraries(OpenRPGEditor PRIVATE ore_lcf_import)
 list(APPEND editor_targets ore_lcf_import)
 
 add_library(ore_map_workspace STATIC Editor/Map/MapWorkspace.cpp Editor/Map/TilesetUsage.cpp)

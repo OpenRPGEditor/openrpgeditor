@@ -36,6 +36,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -304,6 +305,22 @@ EventExtensions DatabaseEditor::eventExtensions(int mapId) {
             return m_databasePage->pages().localeDocument("en", mapId);
           },
   };
+}
+
+bool DatabaseEditor::replaceCommonEvent(int id, const nlohmann::ordered_json& before, const nlohmann::ordered_json& after) {
+  auto& pages = m_databasePage->pages();
+  if (!pages.replaceCommonEvent(id, before, after)) {
+    m_error = pages.error();
+    return false;
+  }
+
+  if (showingPage() && pages.file().filename() == rpgm::files::COMMON_EVENTS) {
+    m_databasePage->refresh();
+  }
+
+  m_error.clear();
+  (void)showReference(DatabasePages::COMMON_EVENTS_CATEGORY, id, -1);
+  return true;
 }
 
 bool DatabaseEditor::categoryAvailable(int category) const {

@@ -534,6 +534,34 @@ void shiftAndCreate(render::Renderer& renderer) {
   auto& workspace = fixture.workspace;
   auto& canvas = fixture.canvas;
   const auto& tree = fixture.tree;
+  const auto enterOffsets = [&] {
+    require(workspace.request(Action::Shift, 1));
+    fixture.send({.type = TextInput, .text = "-2"});
+    fixture.send({.type = KeyTab});
+    fixture.send({.type = TextInput, .text = "-3"});
+  };
+
+  enterOffsets();
+  fixture.press("cancel");
+  require(!workspace.isOpen() && !workspace.isModified() && !workspace.canUndo() && canvas.source == mapData(1));
+
+  for (const bool keyboard : {false, true}) {
+    enterOffsets();
+
+    if (keyboard) {
+      fixture.send({.type = KeyEnter});
+    } else {
+      fixture.press("ok");
+    }
+
+    require(!workspace.isOpen() && workspace.canUndo());
+    const auto& tiles = canvas.source.at("data");
+    const auto& gate = canvas.source.at("events").at(1);
+    require(tiles.at(16) == 1 && tiles.at(136) == 0x10003 && tiles.at(166) == 7);
+    require(gate.at("x") == 5 && gate.at("y") == 4);
+    require(workspace.undo() && !workspace.isModified() && canvas.source == mapData(1));
+  }
+
   require(workspace.request(Action::Shift, 1));
   fixture.send({.type = KeyUp});
   fixture.send({.type = KeyEnter});

@@ -2,6 +2,12 @@
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/MapShiftDialog.ui.hpp"
 
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
+
 namespace editor {
 
 MapShiftDialog::MapShiftDialog()
@@ -13,6 +19,7 @@ MapShiftDialog::MapShiftDialog()
     return;
   }
 
+  bindings.bind(m_buttonRow, "footer");
   bindings.bind(m_x, "x");
   bindings.bind(m_y, "y");
   bindings.bind(m_footer[0], "ok");
@@ -52,24 +59,37 @@ void MapShiftDialog::layout(glacier::Rect area) {
   }
 
   layoutIn(area, {256, 164});
-  const auto bounds = geometry();
-  m_form->setGeometry(bounds);
-  m_box.layout({bounds.x + 10, bounds.bottom() - 44, bounds.width - 20, 40}, m_footer);
+  placeControls();
+}
+
+void MapShiftDialog::placeControls() {
+  m_rtl = isRightToLeft();
+  m_form->setGeometry(contentsRect().inset({.left = 10, .top = 8, .right = 10, .bottom = 4}));
+  m_box.layout(m_buttonRow->geometry(), m_footer);
 }
 
 void MapShiftDialog::handle(const glacier::render::InputEvent& event, glacier::Rect area) {
   using enum glacier::render::InputEventType;
-  if (!isOpen() || handleMove(event, area)) {
+  if (!isOpen()) {
     return;
   }
 
-  if (event.type == KeyEscape) {
-    if (m_form->handleEvent(event)) {
-      return;
-    }
+  if (handleMove(event, area)) {
+    placeControls();
+    return;
+  }
 
+  if (m_rtl != isRightToLeft()) {
+    placeControls();
+  }
+
+  const bool offset = m_x->isFocused() || m_y->isFocused();
+
+  const bool handled = m_form->handleEvent(event);
+
+  if (event.type == KeyEscape && !handled) {
     reject();
-  } else if (!m_form->handleEvent(event) && event.type == KeyEnter) {
+  } else if (event.type == KeyEnter && (!handled || offset)) {
     accept();
   }
 }
@@ -77,6 +97,10 @@ void MapShiftDialog::handle(const glacier::render::InputEvent& event, glacier::R
 void MapShiftDialog::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
   if (!isOpen()) {
     return;
+  }
+
+  if (m_rtl != isRightToLeft()) {
+    placeControls();
   }
 
   renderer.drawRectFilled(renderer.currentClipRect(), glacier::Color::fromHex(0, .38f));

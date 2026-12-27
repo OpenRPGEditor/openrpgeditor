@@ -1,5 +1,11 @@
 #include "Editor/Map/MapShiftDialog.hpp"
 
+#include "glacier/core/LayoutDirection.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
+
 int main() {
   using enum glacier::render::InputEventType;
   const glacier::Rect area{0, 0, 640, 480};
@@ -9,6 +15,7 @@ int main() {
     ++accepted;
   });
 
+  dialog.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
   dialog.open(17, 13);
   dialog.layout(area);
   if (!dialog.isOpen() || dialog.dx() != 0 || dialog.dy() != 0) {
@@ -58,9 +65,9 @@ int main() {
     return 7;
   }
 
-  const auto* x = dynamic_cast<glacier::SpinBox*>(controls[0]);
-  const auto* y = dynamic_cast<glacier::SpinBox*>(controls[1]);
-  if (!x || !y) {
+  const auto* xField = dynamic_cast<glacier::SpinBox*>(controls.at(0));
+  const auto* yField = dynamic_cast<glacier::SpinBox*>(controls.at(1));
+  if (xField == nullptr || yField == nullptr) {
     return 8;
   }
 
@@ -74,15 +81,54 @@ int main() {
     }
   };
 
-  click(x->plusButtonRect());
-  click(y->minusButtonRect());
+  click(xField->plusButtonRect());
+  click(yField->minusButtonRect());
   if (dialog.dx() != 1 || dialog.dy() != -1) {
     return 9;
   }
 
-  click(controls[2]->geometry());
+  click(controls.at(2)->geometry());
   if (accepted != 2 || dialog.isOpen()) {
     return 10;
+  }
+
+  const auto* xLabel = dynamic_cast<glacier::Widget*>(dialog.findChild("xLabel"));
+  const auto* yLabel = dynamic_cast<glacier::Widget*>(dialog.findChild("yLabel"));
+  const auto* footer = dynamic_cast<glacier::Widget*>(dialog.findChild("footer"));
+
+  if (xLabel == nullptr || yLabel == nullptr || footer == nullptr || xField->geometry().right() > yField->geometry().x) {
+    return 11;
+  }
+
+  dialog.open(17, 13);
+  dialog.layout(area);
+  dialog.setLayoutDirection(glacier::LayoutDirection::RightToLeft);
+  dialog.handle({.type = MouseMove}, area);
+
+  if (yField->geometry().right() > xField->geometry().x || xLabel->geometry().x != xField->geometry().x || yLabel->geometry().x != yField->geometry().x ||
+      xField->geometry().bottom() > footer->geometry().y || !footer->geometry().contains(glacier::util::rectCenter(controls.at(2)->geometry()))) {
+    return 12;
+  }
+
+  click(yLabel->geometry());
+  dialog.handle({.type = KeyUp}, area);
+  click(xField->minusButtonRect());
+
+  if (dialog.dx() != -1 || dialog.dy() != 1) {
+    return 13;
+  }
+
+  dialog.layout({.x = 35, .y = 25, .width = 214, .height = 164});
+
+  if (xField->geometry().right() > dialog.geometry().right() || yField->geometry().x < dialog.geometry().x || yField->geometry().right() > xField->geometry().x ||
+      controls.at(2)->geometry().bottom() > dialog.geometry().bottom()) {
+    return 14;
+  }
+
+  click(controls.at(3)->geometry());
+
+  if (dialog.isOpen() || accepted != 2) {
+    return 15;
   }
 
   return 0;

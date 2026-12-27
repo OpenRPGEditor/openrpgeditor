@@ -102,6 +102,77 @@ public:
     return set("/" + key, std::move(next));
   }
 
+  struct MessageTerm {
+    std::string_view key;
+    const char* title;
+  };
+
+  // Display related engine terms together without reordering the project's message object.
+  static constexpr std::array MESSAGE_TERMS{
+      MessageTerm{.key = "alwaysDash", .title = trNoop("Always Dash")},
+      MessageTerm{.key = "commandRemember", .title = trNoop("Command Remember")},
+      MessageTerm{.key = "touchUI", .title = trNoop("Touch UI")},
+      MessageTerm{.key = "bgmVolume", .title = trNoop("BGM Volume")},
+      MessageTerm{.key = "bgsVolume", .title = trNoop("BGS Volume")},
+      MessageTerm{.key = "meVolume", .title = trNoop("ME Volume")},
+      MessageTerm{.key = "seVolume", .title = trNoop("SE Volume")},
+      MessageTerm{.key = "possession", .title = trNoop("Possession")},
+      MessageTerm{.key = "expTotal", .title = trNoop("EXP Total")},
+      MessageTerm{.key = "expNext", .title = trNoop("EXP Next")},
+      MessageTerm{.key = "saveMessage", .title = trNoop("Save Message")},
+      MessageTerm{.key = "loadMessage", .title = trNoop("Load Message")},
+      MessageTerm{.key = "file", .title = trNoop("File")},
+      MessageTerm{.key = "autosave", .title = trNoop("Autosave")},
+      MessageTerm{.key = "partyName", .title = trNoop("Party Name")},
+      MessageTerm{.key = "emerge", .title = trNoop("Emerge")},
+      MessageTerm{.key = "preemptive", .title = trNoop("Preemptive")},
+      MessageTerm{.key = "surprise", .title = trNoop("Surprise")},
+      MessageTerm{.key = "escapeStart", .title = trNoop("Escape Start")},
+      MessageTerm{.key = "escapeFailure", .title = trNoop("Escape Failure")},
+      MessageTerm{.key = "victory", .title = trNoop("Victory")},
+      MessageTerm{.key = "defeat", .title = trNoop("Defeat")},
+      MessageTerm{.key = "obtainExp", .title = trNoop("Obtain EXP")},
+      MessageTerm{.key = "obtainGold", .title = trNoop("Obtain Gold")},
+      MessageTerm{.key = "obtainItem", .title = trNoop("Obtain Item")},
+      MessageTerm{.key = "levelUp", .title = trNoop("Level Up")},
+      MessageTerm{.key = "obtainSkill", .title = trNoop("Obtain Skill")},
+      MessageTerm{.key = "useItem", .title = trNoop("Use Item")},
+      MessageTerm{.key = "criticalToEnemy", .title = trNoop("Critical to Enemy")},
+      MessageTerm{.key = "criticalToActor", .title = trNoop("Critical to Actor")},
+      MessageTerm{.key = "actorDamage", .title = trNoop("Actor Damage")},
+      MessageTerm{.key = "actorRecovery", .title = trNoop("Actor Recovery")},
+      MessageTerm{.key = "actorGain", .title = trNoop("Actor Gain")},
+      MessageTerm{.key = "actorLoss", .title = trNoop("Actor Loss")},
+      MessageTerm{.key = "actorDrain", .title = trNoop("Actor Drain")},
+      MessageTerm{.key = "actorNoDamage", .title = trNoop("Actor No Damage")},
+      MessageTerm{.key = "actorNoHit", .title = trNoop("Actor No Hit")},
+      MessageTerm{.key = "enemyDamage", .title = trNoop("Enemy Damage")},
+      MessageTerm{.key = "enemyRecovery", .title = trNoop("Enemy Recovery")},
+      MessageTerm{.key = "enemyGain", .title = trNoop("Enemy Gain")},
+      MessageTerm{.key = "enemyLoss", .title = trNoop("Enemy Loss")},
+      MessageTerm{.key = "enemyDrain", .title = trNoop("Enemy Drain")},
+      MessageTerm{.key = "enemyNoDamage", .title = trNoop("Enemy No Damage")},
+      MessageTerm{.key = "enemyNoHit", .title = trNoop("Enemy No Hit")},
+      MessageTerm{.key = "evasion", .title = trNoop("Evasion")},
+      MessageTerm{.key = "magicEvasion", .title = trNoop("Magic Evasion")},
+      MessageTerm{.key = "magicReflection", .title = trNoop("Magic Reflection")},
+      MessageTerm{.key = "counterAttack", .title = trNoop("Counter Attack")},
+      MessageTerm{.key = "substitute", .title = trNoop("Substitute")},
+      MessageTerm{.key = "buffAdd", .title = trNoop("Buff Add")},
+      MessageTerm{.key = "debuffAdd", .title = trNoop("Debuff Add")},
+      MessageTerm{.key = "buffRemove", .title = trNoop("Buff Remove")},
+      MessageTerm{.key = "actionFailure", .title = trNoop("Action Failure")},
+  };
+
+  [[nodiscard]] bool setMessage(const Path& path, std::string_view text) {
+    if (!current() || m_category != TERMS || !path.to_string().starts_with("/terms/messages/")) {
+      return false;
+    }
+
+    const auto* value = find(path);
+    return value != nullptr && value->is_string() && set(path.to_string(), std::string(text));
+  }
+
   struct Setting {
     std::string_view key;
     const char* title;

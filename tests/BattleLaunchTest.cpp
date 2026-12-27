@@ -38,6 +38,7 @@
 #include "glacier/widgets/input/ScrollBar.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
+#include "glacier/widgets/views/TreeView.hpp"
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -71,6 +72,61 @@ void require(bool ok, std::source_location line = std::source_location::current(
 Json read(const fs::path& path) {
   std::ifstream file(path);
   return Json::parse(file, nullptr, false);
+}
+
+void checkAdvancedDraft(editor::DatabaseEditor& editor, const editor::DatabasePageEditor& page, glacier::render::Renderer& renderer, const fs::path& db) {
+  using enum glacier::render::InputEventType;
+  const auto file = db.parent_path() / "Skills.json";
+  auto expected = read(file);
+  require(editor.showCategory(2));
+  auto* advanced = dynamic_cast<glacier::CheckBox*>(page.findChild("advanced"));
+  auto* value = dynamic_cast<glacier::LineEdit*>(page.findChild("value"));
+  require(advanced != nullptr && value != nullptr);
+  advanced->setChecked(true);
+  require(value->text() == "Heal" && !editor.isModified());
+  value->setFocused(true);
+  value->selectAll();
+  require(value->handleEvent({.type = TextInput, .text = "Cure"}));
+  require(editor.isModified() && editor.canUndo() && !editor.canRedo() && !editor.reload());
+  editor.undo();
+  require(value->text() == "Heal" && !editor.isModified() && editor.canRedo());
+  editor.undo(true);
+  require(value->text() == "Cure" && editor.isModified() && read(file) == expected);
+  require(editor.save(db));
+  expected.at(1).at("name") = "Cure";
+  require(read(file) == expected && !editor.isModified() && !value->canUndo());
+
+  value->setFocused(true);
+  value->selectAll();
+  require(value->handleEvent({.type = TextInput, .text = "Discard"}));
+  editor.handle(renderer, {.type = KeyEscape});
+  require(!editor.isModified() && value->text() == "Cure");
+
+  auto* fields = dynamic_cast<glacier::TreeView*>(page.findChild("fields"));
+  auto* clear = dynamic_cast<glacier::PushButton*>(page.findChild("clear"));
+  require(fields != nullptr && clear != nullptr);
+  const int name = fields->selectedRow();
+  clear->click();
+  require(editor.isModified() && value->text().empty());
+  editor.undo();
+  require(!editor.isModified() && value->text() == "Cure");
+
+  fields->setSelectedRow(name + 1);
+  require(value->text() == "4" && !value->canRedo());
+  value->setFocused(true);
+  value->selectAll();
+  require(value->handleEvent({.type = TextInput, .text = "invalid"}));
+  require(!editor.save(db) && read(file) == expected && value->text() == "invalid");
+  require(!editor.showCategory(9) && editor.currentCategory() == 2 && editor.isModified());
+  editor.handle(renderer, {.type = KeyEscape});
+  require(value->text() == "4" && !editor.isModified());
+  fields->setSelectedRow(name);
+  value->setFocused(true);
+  value->selectAll();
+  require(value->handleEvent({.type = TextInput, .text = "Heal"}));
+  require(editor.showCategory(9) && editor.isModified() && read(file) == expected);
+  expected.at(1).at("name") = "Heal";
+  require(editor.save(db) && read(file) == expected);
 }
 
 void checkTimelineSave(editor::DatabaseEditor& editor, editor::DatabasePageEditor& page, glacier::render::Renderer& renderer, const fs::path& db) {
@@ -872,7 +928,7 @@ int main() {
   std::ofstream(data / "Troops.json")
       << R"([null,{"id":1,"name":"Bats","members":[{"enemyId":1,"x":408,"y":312,"hidden":false}],"pages":[{"span":1,"conditions":{},"list":[{"code":0,"indent":0,"parameters":[]}]}]}])";
   std::ofstream(data / rpgm::files::TILESETS) << R"([null,{"id":1,"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[]},null])";
-  std::ofstream(data / "Skills.json") << R"([null,{"id":1,"name":"Heal","effects":[{"code":11,"dataId":0,"value1":1,"value2":0}]},null,{"id":3,"name":"Spark","effects":[]}])";
+  std::ofstream(data / "Skills.json") << R"([null,{"id":1,"name":"Heal","mpCost":4,"effects":[{"code":11,"dataId":0,"value1":1,"value2":0}]},null,{"id":3,"name":"Spark","effects":[]}])";
   std::ofstream(data / "CommonEvents.json") << R"([null,{"id":1,"name":"Opening","list":[{"code":0,"indent":0,"parameters":[]}]}])";
   std::ofstream(data / "Animations.json") << R"([null,{"id":1,"name":"Spark","flashTimings":[{"frame":0,"duration":3,"color":[1,2,3,4],"custom":123}],"soundTimings":[]}])";
   std::ofstream(data / "Enemies.json") << R"([null,{"id":1,"name":"Bat"}])";
@@ -1019,6 +1075,7 @@ int main() {
 
   filter->setText("");
   group->setChecked(wasChecked);
+  checkAdvancedDraft(editor, *page, renderer, db);
   checkTimelineSave(editor, *page, renderer, db);
   editor.showCategory(originalCategory);
 

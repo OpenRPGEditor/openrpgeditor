@@ -85,6 +85,10 @@ public:
     return m_field;
   }
 
+  [[nodiscard]] bool hasDraft(std::string_view text) const {
+    return m_field.editable && text != m_field.value;
+  }
+
   [[nodiscard]] const Path& selected() const {
     return m_path;
   }

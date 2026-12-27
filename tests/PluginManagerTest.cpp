@@ -1,7 +1,14 @@
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
+#include "glacier/core/LayoutDirection.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/dialogs/DialogButtonBox.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstddef>
 #include <fstream>
 
 int main() {
@@ -25,17 +32,58 @@ int main() {
   make("effects", R"({"name":"Effects","identifier":"ore.effects","version":"1.1.0","type":"library"})");
   make("broken", R"({"identifier":false})");
   editor::PluginManager manager(temp / "config");
-  manager.setGeometry({0, 0, 1080, 720});
+  manager.setGeometry({.width = 1080, .height = 720});
   auto* list = dynamic_cast<glacier::TableView*>(manager.findChild("plugins"));
   auto* details = dynamic_cast<glacier::TableView*>(manager.findChild("details"));
   auto* sections = dynamic_cast<glacier::TabWidget*>(manager.findChild("sections"));
   auto* name = dynamic_cast<glacier::LineEdit*>(manager.findChild("name"));
+  auto* description = dynamic_cast<glacier::TextEdit*>(manager.findChild("description"));
   auto* version = dynamic_cast<glacier::LineEdit*>(manager.findChild("version"));
   auto* enabled = dynamic_cast<glacier::CheckBox*>(manager.findChild("enabled"));
   auto* load = dynamic_cast<glacier::PushButton*>(manager.findChild("load"));
-  if (!list || !details || !sections || !name || !version || !enabled || !load) {
+  if (list == nullptr || details == nullptr || sections == nullptr || name == nullptr || description == nullptr || version == nullptr || enabled == nullptr || load == nullptr) {
     return 2;
   }
+
+  auto* ok = dynamic_cast<glacier::PushButton*>(manager.findChild("ok"));
+  auto* cancel = dynamic_cast<glacier::PushButton*>(manager.findChild("cancel"));
+  auto* save = dynamic_cast<glacier::PushButton*>(manager.findChild("apply"));
+  const auto* footer = dynamic_cast<const glacier::Widget*>(manager.findChild("footer"));
+  if (ok == nullptr || cancel == nullptr || save == nullptr || footer == nullptr || footer->layout() == nullptr) {
+    return 51;
+  }
+
+  const glacier::DialogButtonBox::Buttons buttons{ok, cancel, save};
+  const auto original = glacier::DialogButtonBox::userAlignment();
+  using enum glacier::LayoutDirection;
+  for (const auto direction : {LeftToRight, RightToLeft}) {
+    manager.setLayoutDirection(direction);
+    for (const auto alignment : {glacier::DialogAlignment::Left, glacier::DialogAlignment::Right}) {
+      glacier::DialogButtonBox::setUserAlignment(alignment);
+      manager.setGeometry({.x = 27, .y = 38, .width = 896, .height = 568});
+      const auto bounds = footer->geometry();
+      const auto style = glacier::DialogButtonBox{}.metrics();
+      float edge = bounds.x;
+      for (const auto role : style.order) {
+        const auto* button = buttons.at(static_cast<std::size_t>(role));
+        const auto box = footer->visualRect(button->geometry());
+        if (button->parentWidget() != footer || box.x < edge || box.width < style.width || !bounds.contains(box.pos()) || !bounds.contains({.x = box.right(), .y = box.bottom()})) {
+          return 52;
+        }
+
+        edge = box.right();
+      }
+
+      const auto first = footer->visualRect(buttons.at(static_cast<std::size_t>(style.order.front()))->geometry());
+      if ((alignment == glacier::DialogAlignment::Left && std::abs(first.x - bounds.x) > .01F) || (alignment == glacier::DialogAlignment::Right && std::abs(edge - bounds.right()) > .01F)) {
+        return 53;
+      }
+    }
+  }
+
+  glacier::DialogButtonBox::setUserAlignment(original);
+  manager.setLayoutDirection(LeftToRight);
+  manager.setGeometry({.width = 1080, .height = 720});
 
   int loads = 0;
   manager.setLoader([&](const fs::path& path, glacier::DiagnosticBag& diagnostics) {
@@ -82,6 +130,35 @@ int main() {
     return 5;
   }
 
+  int closes = 0;
+  manager.closeRequested.connect([&] {
+    ++closes;
+  });
+  name->setText("Keep this draft");
+  if (!manager.modified() || !save->isEnabled()) {
+    return 54;
+  }
+
+  for (const auto* button : buttons) {
+    using enum glacier::render::InputEventType;
+    const auto point = glacier::util::rectCenter(button->geometry());
+    manager.handleEvent({.type = MouseDown, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = true});
+    if (!button->isPressed() || closes != 0 || !manager.modified()) {
+      return 55;
+    }
+
+    manager.handleEvent({.type = MouseMove, .x = -1, .y = -1, .leftButtonHeld = true});
+    manager.handleEvent({.type = MouseUp, .x = -1, .y = -1, .button = 1, .leftButtonHeld = false});
+    if (button->isPressed() || closes != 0 || !manager.modified() || name->text() != "Keep this draft") {
+      return 56;
+    }
+  }
+
+  click(cancel->geometry());
+  if (closes != 1 || manager.modified() || select("Forecast") < 0 || name->text() != "Forecast") {
+    return 57;
+  }
+
   click(sections->tabRect(1));
   if (details->rowCount() != 2 || details->cellText(1, 0) != "ore.effects") {
     return 6;
@@ -98,6 +175,8 @@ int main() {
   }
 
   name->setText("Wind");
+  constexpr auto summary = "Forecast for today\n風と雨";
+  description->setText(summary);
   version->setText("broken");
   if (!manager.modified() || manager.save() || load->isEnabled()) {
     return 9;
@@ -112,7 +191,7 @@ int main() {
     return 11;
   }
 
-  if (select("Forecast *") < 0 || name->text() != "Wind") {
+  if (select("Forecast *") < 0 || name->text() != "Wind" || description->text() != summary) {
     return 12;
   }
 
@@ -125,7 +204,7 @@ int main() {
   std::ifstream stream(manifest);
   const auto saved = Json::parse(stream, nullptr, false);
   stream.close();
-  if (!saved.is_object() || saved["name"] != "Wind" || saved["version"] != "2.1.0" || saved["custom"] != 12 || !saved.contains("last-modified")) {
+  if (!saved.is_object() || saved.at("name") != "Wind" || saved.at("description") != summary || saved.at("version") != "2.1.0" || saved.at("custom") != 12 || !saved.contains("last-modified")) {
     return 14;
   }
 
@@ -134,7 +213,7 @@ int main() {
     return 15;
   }
 
-  if (select("Wind") < 0) {
+  if (select("Wind") < 0 || description->text() != summary) {
     return 16;
   }
 

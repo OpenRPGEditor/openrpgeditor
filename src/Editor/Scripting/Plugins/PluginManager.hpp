@@ -3,6 +3,8 @@
 #include "Editor/Scripting/Plugins/PluginResolver.hpp"
 #include "glacier/core/SettingsManager.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -79,8 +81,11 @@ private:
   glacier::TableView* m_list{};
   glacier::TableView* m_details{};
   glacier::TabWidget* m_tabs{};
-  glacier::ScriptEditor* m_description{};
+  glacier::TextEdit* m_description{};
   glacier::CheckBox* m_enabled{};
+  glacier::PushButton* m_open{};
+  glacier::PushButton* m_load{};
+  glacier::Widget* m_buttonRow{};
   glacier::DialogButtonBox m_footer;
   glacier::DialogButtonBox::Buttons m_buttons{};
   glacier::ScopedConnection m_translation;

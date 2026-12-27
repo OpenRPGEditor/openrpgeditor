@@ -38,7 +38,9 @@
 #include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/Widgets/FormInputPriv.hpp"
 #include "glacier/util/Math.hpp"
+#include "glacier/widgets/buttons/AbstractButton.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <cstddef>
@@ -1250,15 +1252,14 @@ bool DatabasePageEditor::handle(const glacier::render::InputEvent& event, glacie
     return true;
   }
 
-  if (m_advanced->isVisible()) {
-    auto point = glacier::Vec2{event.x, event.y};
-    if (event.type == MouseMove) {
-      m_advanced->setHovered(m_advanced->geometry().contains(point));
-    }
+  if (handleFormButton(*m_form, event, {m_advanced, m_apply, m_clear, m_add, m_remove})) {
+    return true;
+  }
 
-    if (event.type == MouseDown && event.button == 1 && m_advanced->geometry().contains(point)) {
-      m_advanced->click();
-      return true;
+  if (event.type == MouseMove || event.type == MouseLeave || event.type == FocusLost) {
+    const auto* hit = event.type == MouseMove ? m_form->widgetAt(cursor) : nullptr;
+    for (auto* button : std::array<glacier::AbstractButton*, 5>{m_advanced, m_apply, m_clear, m_add, m_remove}) {
+      button->setHovered(hit != nullptr && hit == button && button->isEnabled());
     }
   }
 
@@ -1329,21 +1330,6 @@ bool DatabasePageEditor::handle(const glacier::render::InputEvent& event, glacie
     return true;
   }
 
-  if (m_fields->handleEvent(event)) {
-    return true;
-  }
-
-  for (auto* button : {m_apply, m_clear, m_add, m_remove}) {
-    if (event.type == MouseMove) {
-      button->setHovered(button->geometry().contains(cursor));
-    }
-
-    if (event.type == MouseDown && event.button == 1 && button->isEnabled() && button->geometry().contains(cursor)) {
-      button->click();
-      return true;
-    }
-  }
-
-  return false;
+  return m_fields->handleEvent(event);
 }
 } // namespace editor

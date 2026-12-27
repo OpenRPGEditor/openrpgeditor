@@ -4,8 +4,8 @@
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Picker/AudioPicker.ui.hpp"
-#include "Editor/Picker/MediaInputPriv.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "Editor/Widgets/FormInputPriv.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include <algorithm>
 #include <cmath>
@@ -236,7 +236,7 @@ void AudioPicker::handle(const glacier::render::InputEvent& event, glacier::Rect
   }
 
   using enum glacier::render::InputEventType;
-  if (handleMediaButton(*m_form, event, {m_play, m_stop, m_buttons.at(0), m_buttons.at(1)})) {
+  if (handleFormButton(*m_form, event, {m_play, m_stop, m_buttons.at(0), m_buttons.at(1)})) {
     return;
   }
 

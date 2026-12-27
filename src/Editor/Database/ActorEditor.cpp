@@ -5,8 +5,8 @@
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordPanel.hpp"
-#include "Editor/Picker/MediaInputPriv.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
+#include "Editor/Widgets/FormInputPriv.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #if ORE_LIVE_LAYOUTS
@@ -480,7 +480,7 @@ bool ActorEditor::handle(glacier::render::Renderer& renderer, const glacier::ren
     return true;
   }
 
-  if (m_controller.row() >= 0 && handleMediaButton(*m_form, event, {m_face, m_character, m_battler})) {
+  if (m_controller.row() >= 0 && handleFormButton(*m_form, event, {m_face, m_character, m_battler})) {
     return true;
   }
 

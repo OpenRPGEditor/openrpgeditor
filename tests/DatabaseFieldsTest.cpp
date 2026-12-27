@@ -11,6 +11,7 @@
 #include "glacier/render/Renderer.hpp"
 #include "glacier/render/RenderTypes.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/AbstractButton.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
@@ -240,6 +241,17 @@ int main() {
     renderer.endFrame(false);
   };
 
+  const auto cancelPress = [&](const glacier::AbstractButton& button) {
+    using enum glacier::render::InputEventType;
+    const auto center = glacier::util::rectCenter(button.geometry());
+    panel.handle({.type = MouseMove, .x = center.x, .y = center.y}, center);
+    panel.handle({.type = MouseDown, .x = center.x, .y = center.y, .button = 1}, center);
+    const bool pressed = button.isPressed();
+    panel.handle({.type = MouseUp, .x = 1, .y = 1, .button = 1}, {.x = 1, .y = 1});
+    draw();
+    return pressed && !button.isPressed();
+  };
+
   const auto click = [&](glacier::Rect rect) {
     const auto point = glacier::util::rectCenter(rect);
     using enum glacier::render::InputEventType;
@@ -253,6 +265,10 @@ int main() {
   const auto* records = dynamic_cast<glacier::TableView*>(panel.findChild("records"));
   if (advanced == nullptr || records == nullptr || !advanced->isVisible()) {
     return 3;
+  }
+
+  if (!cancelPress(*advanced) || advanced->isChecked()) {
+    return 30;
   }
 
   click(advanced->geometry());
@@ -280,12 +296,21 @@ int main() {
     return 8;
   }
 
+  const auto title = std::string(value->text());
+  if (!cancelPress(*clear) || value->text() != title) {
+    return 31;
+  }
+
   click(clear->geometry());
   if (!value->text().empty()) {
     return 9;
   }
 
   value->setText("New title");
+  if (!cancelPress(*apply) || docs.front().at("names").front() != title || value->text() != "New title") {
+    return 32;
+  }
+
   click(apply->geometry());
   if (docs.front().at("names").front() != "New title" || !pages.set("/docs/0/names/0", "Newer title")) {
     return 10;
@@ -299,6 +324,40 @@ int main() {
 
   if (!exerciseTree(panel, *value, *records)) {
     return 15;
+  }
+
+  panel.open(1);
+  draw();
+  click(advanced->geometry());
+  auto* tree = dynamic_cast<glacier::TreeView*>(panel.findChild("fields"));
+  const auto* duplicate = dynamic_cast<glacier::PushButton*>(panel.findChild("add"));
+  const auto* remove = dynamic_cast<glacier::PushButton*>(panel.findChild("remove"));
+  if (tree == nullptr || duplicate == nullptr || remove == nullptr || !advanced->isChecked()) {
+    return 33;
+  }
+
+  for (int row = 0; row < tree->rowCount(); ++row) {
+    if (tree->rowLabel(row) == "Learnings") {
+      tree->setExpanded(row, true);
+      draw();
+      click(tree->rowRect(row + 1));
+      break;
+    }
+  }
+
+  const auto& skills = pages.document().at(1).at("learnings");
+  if (!duplicate->isEnabled() || !remove->isEnabled() || !cancelPress(*duplicate) || skills.size() != 1) {
+    return 34;
+  }
+
+  click(duplicate->geometry());
+  if (skills.size() != 2 || skills.front() != skills.back() || !cancelPress(*remove) || skills.size() != 2) {
+    return 35;
+  }
+
+  click(remove->geometry());
+  if (skills.size() != 1 || !pages.undo() || skills.size() != 2 || !pages.undo() || skills.size() != 1) {
+    return 36;
   }
 
   if (!exerciseFields(pages)) {

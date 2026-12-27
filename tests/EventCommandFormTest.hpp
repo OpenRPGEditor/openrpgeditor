@@ -1,12 +1,18 @@
 #pragma once
 
+#include <array>
 #include <format>
+#include <nlohmann/json.hpp>
+#include <string>
 
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/buttons/RadioButton.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 
 inline bool testEventCommandForm() {
   using Json = nlohmann::ordered_json;
@@ -218,6 +224,23 @@ inline bool testEventCommandForm() {
     return false;
   }
 
+  using enum glacier::render::InputEventType;
+  const auto clickControl = [&](glacier::Widget& control) {
+    form.layout(wide);
+    const auto center = glacier::util::rectCenter(control.geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      form.handle({.type = type, .x = center.x, .y = center.y, .button = 1}, wide);
+    }
+  };
+
+  const auto enterNumber = [&](glacier::SpinBox& field, int number) {
+    clickControl(field);
+    form.handle({.type = KeySelectAll, .control = true}, wide);
+    form.handle({.type = TextInput, .text = std::to_string(number)}, wide);
+    form.handle({.type = KeyEnter}, wide);
+    return form.isOpen() && field.value() == number;
+  };
+
   form.setMZ(false);
   form.open({{"code", 121}, {"parameters", {2, 4, 1}}});
   form.layout(wide);
@@ -233,25 +256,32 @@ inline bool testEventCommandForm() {
     return false;
   }
 
-  single->click();
-  id->setValue(7);
-  on->click();
-  if (first->isEnabled() || form.command()["parameters"] != Json::array({7, 7, 0})) {
+  clickControl(*single);
+  if (!enterNumber(*id, 7)) {
     return false;
   }
 
-  range->click();
-  if (!first->isEnabled() || form.command()["parameters"] != Json::array({2, 4, 0})) {
+  clickControl(*on);
+  if (first->isEnabled() || form.command().at("parameters") != Json::array({7, 7, 0})) {
     return false;
   }
 
-  first->setValue(8);
-  if (last->value() != 8) {
+  clickControl(*off);
+  if (form.command().at("parameters") != Json::array({7, 7, 1})) {
     return false;
   }
 
-  last->setValue(3);
-  if (ok->isEnabled()) {
+  clickControl(*on);
+  clickControl(*range);
+  if (!first->isEnabled() || form.command().at("parameters") != Json::array({2, 4, 0})) {
+    return false;
+  }
+
+  if (!enterNumber(*first, 8) || last->value() != 8) {
+    return false;
+  }
+
+  if (!enterNumber(*last, 3) || ok->isEnabled()) {
     return false;
   }
 
@@ -268,16 +298,19 @@ inline bool testEventCommandForm() {
     return false;
   }
 
-  pick->click();
+  clickControl(*pick);
   form.handle({.type = glacier::render::InputEventType::KeyDown}, wide);
   form.handle({.type = glacier::render::InputEventType::KeyEnter}, wide);
-  if (form.command()["parameters"] != Json::array({2, 2, 0}) || !pick->text().contains("Bridge")) {
+  if (form.command().at("parameters") != Json::array({2, 2, 0}) || !pick->text().contains("Bridge")) {
     return false;
   }
 
   form.open({{"code", 122}, {"parameters", {1, 1, 0, 0, 7, "extra"}}});
   form.layout(wide);
-  auto* add = dynamic_cast<glacier::RadioButton*>(form.findChild("opAdd"));
+  auto* constantSource = dynamic_cast<glacier::RadioButton*>(form.findChild("useConstant"));
+  auto* amountField = dynamic_cast<glacier::SpinBox*>(form.findChild("constant"));
+  auto* data = dynamic_cast<glacier::SpinBox*>(form.findChild("dataId"));
+  auto* property = dynamic_cast<glacier::SpinBox*>(form.findChild("propertyId"));
   auto* variable = dynamic_cast<glacier::RadioButton*>(form.findChild("useVariable"));
   auto* random = dynamic_cast<glacier::RadioButton*>(form.findChild("useRandom"));
   auto* game = dynamic_cast<glacier::RadioButton*>(form.findChild("useGameData"));
@@ -287,49 +320,114 @@ inline bool testEventCommandForm() {
   auto* maximum = dynamic_cast<glacier::SpinBox*>(form.findChild("maximum"));
   auto* category = dynamic_cast<glacier::ComboBox*>(form.findChild("category"));
   auto* expression = dynamic_cast<glacier::ScriptEditor*>(form.findChild("expression"));
-  if (!add || !variable || !random || !game || !script || !choose || !minimum || !maximum || !category || !expression || !ok->isEnabled()) {
+  if (constantSource == nullptr || amountField == nullptr || data == nullptr || property == nullptr || variable == nullptr || random == nullptr || game == nullptr || script == nullptr ||
+      choose == nullptr || minimum == nullptr || maximum == nullptr || category == nullptr || expression == nullptr || !ok->isEnabled()) {
     return false;
   }
 
-  add->click();
-  if (form.command()["parameters"] != Json::array({1, 1, 1, 0, 7, "extra"})) {
+  constexpr std::array operations{"opSet", "opAdd", "opSub", "opMul", "opDiv", "opMod"};
+  for (const auto index : {2U, 3U, 4U, 5U, 0U, 1U}) {
+    auto* operation = dynamic_cast<glacier::RadioButton*>(form.findChild(operations.at(index)));
+    if (operation == nullptr) {
+      return false;
+    }
+
+    clickControl(*operation);
+    if (!operation->isChecked() || form.command().at("parameters") != Json::array({1, 1, index, 0, 7, "extra"})) {
+      return false;
+    }
+  }
+
+  if (!enterNumber(*amountField, -8)) {
     return false;
   }
 
-  variable->click();
-  choose->click();
+  form.handle({.type = MouseWheel, .y = 1}, wide);
+  if (form.command().at("parameters") != Json::array({1, 1, 1, 0, -7, "extra"})) {
+    return false;
+  }
+
+  clickControl(*variable);
+  clickControl(*choose);
+  form.handle({.type = KeyDown}, wide);
+  form.handle({.type = KeyEscape}, wide);
+  if (!form.isOpen() || form.command().at("parameters") != Json::array({1, 1, 1, 1, 1, "extra"})) {
+    return false;
+  }
+
+  clickControl(*choose);
   form.handle({.type = glacier::render::InputEventType::KeyDown}, wide);
   form.handle({.type = glacier::render::InputEventType::KeyEnter}, wide);
-  if (form.command()["parameters"] != Json::array({1, 1, 1, 1, 2, "extra"})) {
+  if (form.command().at("parameters") != Json::array({1, 1, 1, 1, 2, "extra"})) {
     return false;
   }
 
-  random->click();
-  minimum->setValue(5);
-  if (ok->isEnabled()) {
+  clickControl(*random);
+  if (!enterNumber(*minimum, 5) || ok->isEnabled()) {
     return false;
   }
 
-  maximum->setValue(12);
-  if (!ok->isEnabled() || form.command()["parameters"] != Json::array({1, 1, 1, 2, 5, 12, "extra"})) {
+  if (!enterNumber(*maximum, 12) || !ok->isEnabled() || form.command().at("parameters") != Json::array({1, 1, 1, 2, 5, 12, "extra"})) {
     return false;
   }
 
-  game->click();
-  category->setCurrentIndex(3);
-  if (form.command()["parameters"] != Json::array({1, 1, 1, 3, 3, 1, 0, "extra"})) {
+  clickControl(*game);
+  if (category->items().size() != 8) {
     return false;
   }
 
-  script->click();
-  expression->setText("Math.PI");
-  if (form.command()["parameters"] != Json::array({1, 1, 1, 4, "Math.PI", "extra"})) {
+  for (int step = 0; step < 16 && !category->isFocused(); ++step) {
+    form.handle({.type = KeyTab}, wide);
+  }
+
+  if (!category->isFocused()) {
     return false;
   }
 
-  random->click();
-  if (form.command()["parameters"] != Json::array({1, 1, 1, 2, 5, 12, "extra"})) {
+  for (int step = 0; step < 3; ++step) {
+    form.handle({.type = KeyDown}, wide);
+  }
+
+  if (form.command().at("parameters") != Json::array({1, 1, 1, 3, 3, 1, 0, "extra"})) {
     return false;
+  }
+
+  if (!enterNumber(*data, 12) || !enterNumber(*property, 4) || form.command().at("parameters") != Json::array({1, 1, 1, 3, 3, 12, 4, "extra"})) {
+    return false;
+  }
+
+  clickControl(*script);
+  clickControl(*expression);
+  form.handle({.type = TextInput, .text = "Math.PI"}, wide);
+  if (form.command().at("parameters") != Json::array({1, 1, 1, 4, "Math.PI", "extra"})) {
+    return false;
+  }
+
+  clickControl(*random);
+  if (form.command().at("parameters") != Json::array({1, 1, 1, 2, 5, 12, "extra"})) {
+    return false;
+  }
+
+  clickControl(*constantSource);
+  if (form.command().at("parameters") != Json::array({1, 1, 1, 0, -7, "extra"}) || expression->isEnabled() || minimum->isEnabled()) {
+    return false;
+  }
+
+  // Preserve a pasted MZ Last operand, but never offer it for a fresh MV command.
+  for (const bool mz : {true, false}) {
+    form.setMZ(mz);
+    const auto lastAction = Json::array({1, 1, 0, 3, 8, 2, 0, "extra"});
+    form.open({{"code", 122}, {"parameters", lastAction}});
+    form.layout(wide);
+    if (category->items().size() != 9 || category->currentIndex() != 8 || form.command().at("parameters") != lastAction) {
+      return false;
+    }
+
+    form.open({{"code", 122}, {"parameters", {1, 1, 0, 3, 0, 1, 0}}});
+    form.layout(wide);
+    if (category->items().size() != (mz ? 9U : 8U) || category->currentIndex() != 0) {
+      return false;
+    }
   }
 
   form.open({{"code", 111}, {"parameters", {0, 1, 0}}});
@@ -350,15 +448,6 @@ inline bool testEventCommandForm() {
   if (!tabs || tabs->count() != 4 || !firstName || !other || !operand || !comparison || !letter || !minutes || !seconds || !byName || !actorName || !enemyState || !include || !keyState) {
     return false;
   }
-
-  using enum glacier::render::InputEventType;
-  const auto clickControl = [&](glacier::Widget& control) {
-    form.layout(wide);
-    const auto center = glacier::util::rectCenter(control.geometry());
-    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
-      form.handle({.type = type, .x = center.x, .y = center.y, .button = 1}, wide);
-    }
-  };
 
   const auto selectCondition = [&](int index) {
     form.layout(wide);
@@ -530,8 +619,8 @@ inline bool testEventCommandForm() {
   }
 
   letterChoice->setCurrentIndex(3);
-  on->click();
-  if (form.command()["parameters"] != Json::array({"D", 0})) {
+  clickControl(*on);
+  if (form.command().at("parameters") != Json::array({"D", 0})) {
     return false;
   }
 
@@ -539,26 +628,25 @@ inline bool testEventCommandForm() {
   form.layout(wide);
   auto* start = dynamic_cast<glacier::RadioButton*>(form.findChild("timerStart"));
   auto* stop = dynamic_cast<glacier::RadioButton*>(form.findChild("timerStop"));
-  auto* min = dynamic_cast<glacier::SpinBox*>(form.findChild("timerMinutes"));
-  auto* sec = dynamic_cast<glacier::SpinBox*>(form.findChild("timerSeconds"));
-  if (!start || !stop || !min || !sec || !stop->isChecked() || min->isEnabled() || sec->isEnabled() || form.command()["parameters"] != Json::array({1})) {
+  auto* timerMinutes = dynamic_cast<glacier::SpinBox*>(form.findChild("timerMinutes"));
+  auto* timerSeconds = dynamic_cast<glacier::SpinBox*>(form.findChild("timerSeconds"));
+  if (start == nullptr || stop == nullptr || timerMinutes == nullptr || timerSeconds == nullptr || !stop->isChecked() || timerMinutes->isEnabled() || timerSeconds->isEnabled() ||
+      form.command().at("parameters") != Json::array({1})) {
     return false;
   }
 
-  start->click();
-  min->setValue(99);
-  sec->setValue(59);
-  if (form.command()["parameters"] != Json::array({0, 5999})) {
+  clickControl(*start);
+  if (!enterNumber(*timerMinutes, 99) || !enterNumber(*timerSeconds, 59) || form.command().at("parameters") != Json::array({0, 5999})) {
     return false;
   }
 
-  stop->click();
-  if (form.command()["parameters"] != Json::array({1})) {
+  clickControl(*stop);
+  if (form.command().at("parameters") != Json::array({1})) {
     return false;
   }
 
-  start->click();
-  if (form.command()["parameters"] != Json::array({0, 5999})) {
+  clickControl(*start);
+  if (form.command().at("parameters") != Json::array({0, 5999})) {
     return false;
   }
 
@@ -612,11 +700,10 @@ inline bool testEventCommandForm() {
     return false;
   }
 
-  storeIn->click();
+  clickControl(*storeIn);
   form.handle({.type = glacier::render::InputEventType::KeyDown}, wide);
   form.handle({.type = glacier::render::InputEventType::KeyEnter}, wide);
-  digits->setValue(8);
-  if (form.command()["parameters"] != Json::array({2, 8})) {
+  if (!enterNumber(*digits, 8) || form.command().at("parameters") != Json::array({2, 8})) {
     return false;
   }
 
@@ -642,14 +729,17 @@ inline bool testEventCommandForm() {
     return false;
   }
 
-  speed->setValue(7);
-  fast->click();
+  if (!enterNumber(*speed, 7)) {
+    return false;
+  }
+
+  clickControl(*fast);
   scroll->setText("a\nb\nc\nd\ne");
   if (form.command()["parameters"] != Json::array({7, true}) || !ok->isEnabled() || form.batchEntry()) {
     return false;
   }
 
-  play->click();
+  clickControl(*play);
   if (scroll->isVisible()) {
     return false;
   }

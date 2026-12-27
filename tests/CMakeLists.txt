@@ -737,6 +737,13 @@ list(APPEND editor_targets ore_script_preview_test ore_script_types_test)
 add_test(NAME script_preview COMMAND ore_script_preview_test)
 set_tests_properties(script_preview PROPERTIES TIMEOUT 15)
 
+add_executable(ore_pixi_draw_test "${CMAKE_CURRENT_LIST_DIR}/PIXIDrawTest.cpp")
+target_link_libraries(ore_pixi_draw_test PRIVATE ore_pixi ore_script_preview)
+glacier_add_resources(ore_pixi_draw_test assets/editor.grc)
+list(APPEND editor_targets ore_pixi_draw_test)
+add_test(NAME pixi_draw COMMAND ore_pixi_draw_test)
+set_tests_properties(pixi_draw PROPERTIES TIMEOUT 15)
+
 add_executable(ore_game_script_types_test ${CMAKE_CURRENT_LIST_DIR}/GameScriptTypesTest.cpp)
 target_link_libraries(ore_game_script_types_test PRIVATE ore_project)
 glacier_add_resources(ore_game_script_types_test assets/editor.grc)

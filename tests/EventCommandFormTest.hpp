@@ -1,5 +1,7 @@
 #pragma once
 
+#include <format>
+
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
@@ -349,52 +351,115 @@ inline bool testEventCommandForm() {
     return false;
   }
 
-  auto selectCondition = [&](int i) {
+  using enum glacier::render::InputEventType;
+  const auto clickControl = [&](glacier::Widget& control) {
     form.layout(wide);
-    auto* button = dynamic_cast<glacier::RadioButton*>(form.findChild(std::format("condition{}", i)));
-    if (!button || !button->geometry().height) {
+    const auto center = glacier::util::rectCenter(control.geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      form.handle({.type = type, .x = center.x, .y = center.y, .button = 1}, wide);
+    }
+  };
+
+  const auto selectCondition = [&](int index) {
+    form.layout(wide);
+    auto* button = dynamic_cast<glacier::RadioButton*>(form.findChild(std::format("condition{}", index)));
+    if (button == nullptr || button->geometry().height <= 0.F) {
       return false;
     }
 
-    button->click();
-    return form.command()["parameters"][0] == i;
+    const auto before = form.command();
+    const auto center = glacier::util::rectCenter(button->geometry());
+    form.handle({.type = MouseDown, .x = center.x, .y = center.y, .button = 1}, wide);
+    if (!button->isPressed() || form.command() != before) {
+      return false;
+    }
+
+    form.handle({.type = MouseMove, .x = 1, .y = center.y, .leftButtonHeld = true}, wide);
+    form.handle({.type = MouseUp, .x = 1, .y = center.y, .button = 1}, wide);
+    if (button->isPressed() || form.command() != before) {
+      return false;
+    }
+
+    for (const auto interruption : {FocusLost, MouseMove, MouseLeave}) {
+      form.handle({.type = MouseDown, .x = center.x, .y = center.y, .button = 1}, wide);
+      form.handle({.type = interruption, .x = center.x, .y = center.y, .leftButtonHeld = false}, wide);
+      form.handle({.type = MouseUp, .x = center.x, .y = center.y, .button = 1}, wide);
+      if (button->isPressed() || form.command() != before) {
+        return false;
+      }
+    }
+
+    clickControl(*button);
+    return button->isChecked() && form.command().at("parameters").at(0) == index;
   };
 
-  firstName->click();
+  clickControl(*firstName);
   form.handle({.type = glacier::render::InputEventType::KeyDown}, wide);
   form.handle({.type = glacier::render::InputEventType::KeyEnter}, wide);
-  if (form.command()["parameters"] != Json::array({0, 2, 0}) || !selectCondition(1)) {
+  if (form.command().at("parameters") != Json::array({0, 2, 0}) || !selectCondition(1)) {
     return false;
   }
 
-  other->click();
+  clickControl(*other);
+  auto* constant = dynamic_cast<glacier::RadioButton*>(form.findChild("constantTest"));
+  auto* variableName = dynamic_cast<glacier::PushButton*>(form.findChild("variableName"));
+  if (constant == nullptr || variableName == nullptr || !operand->isEnabled()) {
+    return false;
+  }
+
+  clickControl(*constant);
+  if (operand->isEnabled() || form.command().at("parameters").at(2) != 0) {
+    return false;
+  }
+
+  clickControl(*variableName);
+  form.handle({.type = KeyDown}, wide);
+  form.handle({.type = KeyEnter}, wide);
+  if (form.command().at("parameters").at(1) != 2) {
+    return false;
+  }
+
+  clickControl(*other);
   comparison->setCurrentIndex(5);
-  operand->click();
+  clickControl(*operand);
   form.handle({.type = glacier::render::InputEventType::KeyDown}, wide);
   form.handle({.type = glacier::render::InputEventType::KeyEnter}, wide);
-  if (form.command()["parameters"] != Json::array({1, 1, 1, 2, 5}) || !selectCondition(2)) {
+  if (form.command().at("parameters") != Json::array({1, 2, 1, 2, 5}) || !selectCondition(2)) {
     return false;
   }
 
   letter->setCurrentIndex(2);
-  if (form.command()["parameters"] != Json::array({2, "C", 0}) || !selectCondition(3)) {
+  if (form.command().at("parameters") != Json::array({2, "C", 0}) || !selectCondition(3)) {
     return false;
   }
 
   minutes->setValue(2);
   seconds->setValue(9);
-  if (form.command()["parameters"] != Json::array({3, 129, 0})) {
+  if (form.command().at("parameters") != Json::array({3, 129, 0})) {
     return false;
   }
 
   form.handle({.type = glacier::render::InputEventType::KeyTab, .control = true}, wide);
-  if (tabs->currentIndex() != 1 || form.command()["parameters"] != Json::array({3, 129, 0}) || !selectCondition(4)) {
+  if (tabs->currentIndex() != 1 || form.command().at("parameters") != Json::array({3, 129, 0}) || !selectCondition(4)) {
     return false;
   }
 
-  byName->click();
+  for (int test : {2, 3, 4, 5, 6, 0}) {
+    auto* radio = dynamic_cast<glacier::RadioButton*>(form.findChild(std::format("actorTest{}", test)));
+    if (radio == nullptr) {
+      return false;
+    }
+
+    clickControl(*radio);
+    const auto expected = test == 0 ? Json::array({4, 1, 0}) : Json::array({4, 1, test, 1});
+    if (!radio->isChecked() || form.command().at("parameters") != expected) {
+      return false;
+    }
+  }
+
+  clickControl(*byName);
   actorName->setText("Hero");
-  if (form.command()["parameters"] != Json::array({4, 1, 1, "Hero"})) {
+  if (form.command().at("parameters") != Json::array({4, 1, 1, "Hero"})) {
     return false;
   }
 
@@ -404,8 +469,18 @@ inline bool testEventCommandForm() {
     return false;
   }
 
-  enemyState->click();
-  if (form.command()["parameters"] != Json::array({5, 0, 1, 1}) || !selectCondition(6) || !selectCondition(13)) {
+  clickControl(*enemyState);
+  if (form.command().at("parameters") != Json::array({5, 0, 1, 1})) {
+    return false;
+  }
+
+  auto* appeared = dynamic_cast<glacier::RadioButton*>(form.findChild("appeared"));
+  if (appeared == nullptr) {
+    return false;
+  }
+
+  clickControl(*appeared);
+  if (form.command().at("parameters") != Json::array({5, 0, 0}) || !selectCondition(6) || !selectCondition(13)) {
     return false;
   }
 
@@ -414,13 +489,23 @@ inline bool testEventCommandForm() {
     return false;
   }
 
-  include->click();
-  if (form.command()["parameters"] != Json::array({9, 1, true}) || !selectCondition(10) || !selectCondition(11) || keyState->isVisible() || !selectCondition(12)) {
+  clickControl(*include);
+  if (form.command().at("parameters") != Json::array({9, 1, true}) || !selectCondition(10)) {
+    return false;
+  }
+
+  auto* equipped = dynamic_cast<glacier::CheckBox*>(form.findChild("armorEquipped"));
+  if (equipped == nullptr) {
+    return false;
+  }
+
+  clickControl(*equipped);
+  if (form.command().at("parameters") != Json::array({10, 1, true}) || !selectCondition(11) || keyState->isVisible() || !selectCondition(12)) {
     return false;
   }
 
   tabs->setCurrentIndex(0);
-  if (!selectCondition(1) || form.command()["parameters"] != Json::array({1, 1, 1, 2, 5})) {
+  if (!selectCondition(0) || form.command().at("parameters") != Json::array({0, 2, 0}) || !selectCondition(1) || form.command().at("parameters") != Json::array({1, 2, 1, 2, 5})) {
     return false;
   }
 
@@ -582,7 +667,6 @@ inline bool testEventCommandForm() {
     return false;
   }
 
-  using enum glacier::render::InputEventType;
   const auto center = glacier::util::rectCenter(frames->geometry());
   form.handle({.type = MouseDown, .x = center.x, .y = center.y, .button = 1}, wide);
   form.handle({.type = MouseUp, .x = center.x, .y = center.y, .button = 1}, wide);

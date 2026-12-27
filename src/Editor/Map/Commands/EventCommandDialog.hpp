@@ -10,6 +10,7 @@
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Scripting/Plugins/CommandRegistration.hpp"
+#include "glacier/widgets/buttons/AbstractButton.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include <array>
 #include <chrono>
@@ -147,6 +148,7 @@ private:
   void updateFields();
   void validateFields();
   void choose(int code);
+  void cancelPress();
   void submit();
   void populate();
   void translate();
@@ -251,6 +253,7 @@ private:
   glacier::PushButton* m_chooseAudio{};
   glacier::DialogButtonBox m_footer;
   glacier::DialogButtonBox::Buttons m_buttons{};
+  glacier::AbstractButton* m_pressed{};
   glacier::Vec2 m_pointer{};
   glacier::ScopedConnection m_translationChange;
 };

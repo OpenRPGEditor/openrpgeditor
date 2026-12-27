@@ -514,6 +514,26 @@ public:
     return m_mz;
   }
 
+  enum class BattleMode : std::uint8_t {
+    TurnBased,
+    Active,
+    Wait,
+  };
+
+  [[nodiscard]] std::optional<BattleMode> battleMode() const {
+    const auto* value = find(Path("/battleSystem"));
+    if (!m_mz || value == nullptr || !value->is_number_integer() || *value < static_cast<int>(BattleMode::TurnBased) || *value > static_cast<int>(BattleMode::Wait)) {
+      return std::nullopt;
+    }
+
+    return value->get<BattleMode>();
+  }
+
+  bool setBattleMode(BattleMode mode) {
+    const auto previous = battleMode();
+    return previous && *previous != mode && mode >= BattleMode::TurnBased && mode <= BattleMode::Wait && set("/battleSystem", static_cast<int>(mode));
+  }
+
   [[nodiscard]] std::optional<int> assetSize(std::string_view key) const {
     const auto* group = std::ranges::find(SIZES, key, &SizeOptions::key);
     if (!m_mz || group == SIZES.end()) {

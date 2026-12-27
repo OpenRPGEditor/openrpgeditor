@@ -13,6 +13,7 @@
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
@@ -69,6 +70,7 @@ void exercise(bool mz) {
   })",
                               nullptr, false);
   if (mz) {
+    document.emplace("battleSystem", 0);
     document["advanced"] = {{"fontSize", 26}};
     document.at("terms").at("messages").emplace("touchUI", "Touch");
     document["optAutosave"] = true;
@@ -278,6 +280,43 @@ void exercise(bool mz) {
   require(pages.document().at("boat").at("characterIndex") == 0 && pages.document().at("boat").at("characterName") == "!$Solo");
   require(pages.undo() && pages.document() == document);
   editor.refresh();
+  const auto* modes = find.operator()<glacier::Widget>("battleModes");
+  require(modes->isVisible() == mz);
+  if (mz) {
+    editor.setGeometry({.x = 15, .y = 24, .width = 800, .height = 625});
+    for (const auto* id : {"screens", "music", "sounds"}) {
+      const auto* table = find.operator()<glacier::TableView>(id);
+      const auto row = table->rowRect(1);
+      require(row.y + row.height <= table->geometry().y + table->geometry().height);
+    }
+
+    for (const auto* id : {"turnBased", "activeTpb", "waitTpb"}) {
+      const auto* mode = find.operator()<glacier::RadioButton>(id);
+      require(mode->geometry().width >= mode->sizeHint().width);
+    }
+
+    editor.setGeometry(area);
+    const auto* turn = find.operator()<glacier::RadioButton>("turnBased");
+    const auto* active = find.operator()<glacier::RadioButton>("activeTpb");
+    const auto* wait = find.operator()<glacier::RadioButton>("waitTpb");
+    require(turn->isChecked() && !active->isChecked() && !wait->isChecked());
+    click(active->geometry());
+    require(pages.document().at("battleSystem") == 1 && active->isChecked() && !turn->isChecked());
+    click(wait->geometry());
+    require(pages.document().at("battleSystem") == 2 && wait->isChecked() && !active->isChecked());
+    click(turn->geometry());
+    require(pages.document() == document && turn->isChecked() && !wait->isChecked());
+    require(pages.undo());
+    editor.refresh();
+    require(wait->isChecked() && pages.undo() && pages.undo() && pages.document() == document);
+    require(pages.set("/battleSystem", 7));
+    editor.refresh();
+    require(!modes->isVisible() && pages.document().at("battleSystem") == 7);
+    require(pages.undo());
+    editor.refresh();
+    require(modes->isVisible() && turn->isChecked());
+  }
+
   type("gameTitle", "!");
   require(pages.document()["gameTitle"] == "Sample!");
   click(find.operator()<glacier::CheckBox>("optDisplayTp")->geometry());

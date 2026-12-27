@@ -92,6 +92,64 @@ int main() {
   view.setRecord("/1");
   require(find.operator()<glacier::TableView>("learnings")->cellText(0, 1) == "Heal");
 
+  require(pages.set("/1/learnings/0/level", 130));
+  require(pages.set("/1/learnings/0/skillId", 701));
+  view.refresh();
+  click("editSkill");
+  require(spin("skillLevel")->value() == 130);
+  const auto* const catalog = find.operator()<glacier::TableView>("skills");
+  require(catalog->cellText(catalog->selectedRow(), 0) == "0701");
+  auto* const filter = find.operator()<glacier::LineEdit>("search");
+  filter->setText("Heal");
+  filter->setText("");
+  require(catalog->cellText(catalog->selectedRow(), 0) == "0701");
+  find.operator()<glacier::LineEdit>("skillNote")->setText("Imported");
+  click("accept");
+  const auto& imported = pages.document().at(1).at("learnings").front();
+  require(imported.at("skillId") == 701 && imported.at("level") == 130);
+  require(imported.at("note") == "Imported" && imported.at("future") == 42);
+  require(pages.undo() && pages.undo() && pages.undo());
+  view.refresh();
+
+  click("editSkill");
+  spin("skillLevel")->setValue(7);
+  require(pages.set("/1/learnings/0/note", "Newer"));
+  click("accept");
+  require(!find.operator()<glacier::PushButton>("accept")->isEnabled());
+  filter->setText("Heal");
+  require(!find.operator()<glacier::PushButton>("accept")->isEnabled());
+  click("cancel");
+  require(pages.document().at(1).at("learnings").front().at("level") == 3);
+  require(pages.undo());
+  view.refresh();
+
+  click("params/0");
+  spin("value")->setValue(150);
+  require(pages.set("/1/params/0/2", 180));
+  click("accept");
+  require(pages.document().at(1).at("params").front().at(1) == 150);
+  require(pages.document().at(1).at("params").front().at(2) == 180);
+  require(pages.undo() && pages.undo());
+  view.refresh();
+
+  click("params/0");
+  spin("value")->setValue(151);
+  require(pages.set("/1/params/0/1", 181));
+  click("accept");
+  require(!find.operator()<glacier::PushButton>("accept")->isEnabled());
+  click("cancel");
+  require(pages.document().at(1).at("params").front().at(1) == 181);
+  require(pages.undo());
+  view.refresh();
+
+  click("expParams");
+  spin("extra")->setValue(26);
+  require(pages.set("/1/expParams/0", 80));
+  click("accept");
+  require(pages.document().at(1).at("expParams") == Json::array({80, 26, 30, 30, 900}));
+  require(pages.undo() && pages.undo());
+  view.refresh();
+
   click("params/0");
   require(spin("start")->value() == 51 && spin("end")->value() == 149);
   auto rect = find.operator()<glacier::Widget>("graph")->geometry();
@@ -152,7 +210,16 @@ int main() {
   click("addSkill");
   click("accept");
   require(pages.document()[1]["learnings"][0]["level"] == 1);
+  const auto* const learnings = find.operator()<glacier::TableView>("learnings");
+  click("editSkill");
+  spin("skillLevel")->setValue(25);
+  click("accept");
+  require(learnings->selectedRow() == 1);
+  click("editSkill");
+  click("cancel");
+  require(learnings->selectedRow() == 1);
   click("removeSkill");
+  require(pages.document().at(1).at("learnings").front().at("future") == 42);
   require(pages.document()[1]["learnings"].size() == 1);
   view.effects()->changed.emit(Json::array({{{"code", 21}, {"dataId", 1}, {"value", 1.5}}}));
   require(pages.document()[1]["traits"][0]["code"] == 21);

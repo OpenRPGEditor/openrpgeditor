@@ -38,8 +38,12 @@ public:
 
   // Return a replacement for just the learnings field. Leave other rows and
   // plugin keys on the edited row intact, including their original key order.
-  [[nodiscard]] std::optional<Json> withLearning(int index, const Class::Learning& entry) const {
+  [[nodiscard]] std::optional<Json> withLearning(int index, const Class::Learning& entry, int* position = nullptr) const {
     const auto* source = rows();
+    if (!m_record->is_object() || (source == nullptr && m_record->contains("learnings") && !m_record->at("learnings").is_null())) {
+      return std::nullopt;
+    }
+
     if (index < -1 || (index >= 0 && (source == nullptr || static_cast<std::size_t>(index) >= source->size() || !source->at(index).is_object()))) {
       return std::nullopt;
     }
@@ -48,7 +52,39 @@ public:
     if (index == -1) {
       list.push_back(entry);
     } else {
-      list.at(index).update(Json(entry));
+      const auto previous = at(static_cast<std::size_t>(index));
+      auto& row = list.at(index);
+      if (entry.skillId() != previous.skillId()) {
+        row.update(Json{{"skillId", entry.skillId()}});
+      }
+
+      if (entry.note() != previous.note()) {
+        row.update(Json{{"note", entry.note()}});
+      }
+
+      if (entry.level() == previous.level()) {
+        if (position != nullptr) {
+          *position = index;
+        }
+
+        return list;
+      }
+
+      row.update(Json{{"level", entry.level()}});
+    }
+
+    // Track the edited row across the stable sort, even for identical learnings.
+    if (position != nullptr) {
+      const auto slot = index < 0 ? list.size() - 1 : static_cast<std::size_t>(index);
+      int rank = 0;
+      for (std::size_t row = 0; row < list.size(); ++row) {
+        const int level = number(list.at(row), "level");
+        if (level < entry.level() || (level == entry.level() && row < slot)) {
+          ++rank;
+        }
+      }
+
+      *position = rank;
     }
 
     std::ranges::stable_sort(list.get_ref<Json::array_t&>(), [](const Json& left, const Json& right) {

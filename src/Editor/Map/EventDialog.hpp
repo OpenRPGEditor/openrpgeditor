@@ -99,6 +99,7 @@ private:
   CommandMenu m_commandMenu;
   glacier::MenuBar m_pageMenu;
   std::array<glacier::Action*, 6> m_pageActions{};
+  bool handleFooter(const glacier::render::InputEvent& event);
   void save(bool close);
 
   [[nodiscard]] EventPageController pageController() {

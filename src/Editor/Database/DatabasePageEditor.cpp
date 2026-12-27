@@ -8,6 +8,8 @@
 #include "Editor/Database/DatabaseFieldController.hpp"
 #include "Editor/Database/DatabaseFieldTree.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
+#include "Editor/Database/RecordCommands.hpp"
+#include "Editor/Map/Commands/CommandMenu.hpp"
 #include <set>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -180,6 +182,10 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
 
   visibilityChanged.connect([this](bool visible) {
     if (!visible) {
+      if (auto* menu = activeCommandMenu(); menu != nullptr) {
+        menu->closeMenus();
+      }
+
       showTimeline(nullptr);
       if (m_pickers) {
         m_pickers->close();
@@ -379,6 +385,10 @@ void DatabasePageEditor::filter(std::string_view text, bool byName) {
 }
 
 void DatabasePageEditor::choosePanel() {
+  if (auto* menu = activeCommandMenu(); menu != nullptr) {
+    menu->closeMenus();
+  }
+
   if (m_animations != nullptr && m_panel == m_animations) {
     m_animations->closeOverlay();
   }
@@ -440,8 +450,8 @@ void DatabasePageEditor::choosePanel() {
         m_recordsPanel = emplaceChild<RecordEditor>(m_pages, m_effects->choices());
         m_pickers = std::make_unique<RecordPickers>(m_pages, *m_recordsPanel);
         m_pickers->setGroupedObjects(m_groupedObjects);
-        m_recordsPanel->commandRequested.connect([this](std::string path, int row) {
-          editCommand(std::move(path), row);
+        m_recordsPanel->commandRequested.connect([this](std::string path, int row, bool insert) {
+          editCommand(std::move(path), row, insert);
         });
       }
 
@@ -462,8 +472,8 @@ void DatabasePageEditor::choosePanel() {
     if (page == 16) {
       if (!m_templates) {
         m_templates = emplaceChild<TemplateEditor>(m_pages);
-        m_templates->commandRequested.connect([this](std::string path, int row) {
-          editCommand(std::move(path), row);
+        m_templates->commandRequested.connect([this](std::string path, int row, bool insert) {
+          editCommand(std::move(path), row, insert);
         });
       }
 
@@ -477,8 +487,8 @@ void DatabasePageEditor::choosePanel() {
           imagePairRequested.emit(a, b, first, second);
         });
 
-        m_troops->commandRequested.connect([this](std::string path, int row) {
-          editCommand(std::move(path), row);
+        m_troops->commandRequested.connect([this](std::string path, int row, bool insert) {
+          editCommand(std::move(path), row, insert);
         });
 
         m_troops->battleTestRequested.connect([this](int id) {
@@ -684,13 +694,38 @@ EffectList* DatabasePageEditor::activeEffects() const {
   return m_effects && m_effects->isVisible() ? m_effects : nullptr;
 }
 
-void DatabasePageEditor::editCommand(std::string path, int row) {
+record::RecordCommands* DatabasePageEditor::activeCommands() const {
+  if (m_panel == nullptr) {
+    return nullptr;
+  }
+
+  if (m_panel == m_recordsPanel) {
+    return m_recordsPanel->commandList();
+  }
+
+  if (m_panel == m_templates) {
+    return m_templates->commandList();
+  }
+
+  if (m_panel == m_troops) {
+    return m_troops->commandList();
+  }
+
+  return nullptr;
+}
+
+CommandMenu* DatabasePageEditor::activeCommandMenu() const {
+  auto* commands = activeCommands();
+  return commands != nullptr ? commands->openMenu() : nullptr;
+}
+
+void DatabasePageEditor::editCommand(std::string path, int row, bool insert) {
   if (m_panel == nullptr) {
     return;
   }
 
   const bool encoded = m_panel == m_templates;
-  const auto transaction = std::make_shared<DatabaseCommandController>(m_pages, std::move(path), row);
+  const auto transaction = std::make_shared<DatabaseCommandController>(m_pages, std::move(path), row, insert);
   if (encoded) {
     if (!transaction->openTemplate(m_templates->controller())) {
       return;
@@ -715,11 +750,9 @@ void DatabasePageEditor::editCommand(std::string path, int row) {
     return transaction->current() ? Retry : Stale;
   });
 
-  m_command->accepted.connect([this, encoded] {
-    if (encoded) {
-      m_templates->refresh();
-    } else {
-      showRecord(m_record);
+  m_command->accepted.connect([this, transaction] {
+    if (auto* commands = activeCommands(); commands != nullptr) {
+      commands->refreshCommand(transaction->selectedStep());
     }
   });
 
@@ -734,6 +767,10 @@ void DatabasePageEditor::setGroupedObjects(bool grouped) {
 }
 
 bool DatabasePageEditor::editingEffects() const {
+  if (activeCommandMenu() != nullptr) {
+    return true;
+  }
+
   if (m_animations != nullptr && m_panel == m_animations && m_animations->editingOverlay()) {
     return true;
   }
@@ -761,6 +798,11 @@ void DatabasePageEditor::pollPopups() {
 }
 
 void DatabasePageEditor::renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  if (auto* menu = activeCommandMenu(); menu != nullptr) {
+    menu->renderOpenPopup(renderer, theme);
+    return;
+  }
+
   if (m_animations != nullptr && m_panel == m_animations && m_animations->editingOverlay()) {
     m_animations->renderOverlay(renderer, theme);
     return;
@@ -781,6 +823,10 @@ void DatabasePageEditor::renderOverlay(glacier::render::Renderer& renderer, cons
 }
 
 bool DatabasePageEditor::handleEffects(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor) {
+  if (auto* menu = activeCommandMenu(); menu != nullptr) {
+    return CommandMenu::dispatch(*menu, event);
+  }
+
   if (m_animations != nullptr && m_panel == m_animations && m_animations->editingOverlay()) {
     const auto& metrics = renderer.window().displayMetrics();
     return m_animations->handle(event, {.x = 0, .y = 0, .width = metrics.logicalViewportWidth(), .height = metrics.logicalViewportHeight()});

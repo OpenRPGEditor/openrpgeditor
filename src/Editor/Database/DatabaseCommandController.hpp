@@ -16,11 +16,12 @@ class DatabaseCommandController {
   using Json = DatabasePages::Json;
 
 public:
-  DatabaseCommandController(DatabasePages& pages, std::string path, int row)
+  DatabaseCommandController(DatabasePages& pages, std::string path, int row, bool insert = false)
   : m_pages(&pages)
   , m_file(pages.file())
   , m_path(std::move(path))
-  , m_row(row) {}
+  , m_row(row)
+  , m_insert(insert) {}
 
   [[nodiscard]] bool openRecord(const std::string& record) {
     m_watch = m_pages->watchRecord(record);
@@ -46,6 +47,10 @@ public:
     return m_target.dialogue;
   }
 
+  [[nodiscard]] int selectedStep() const {
+    return m_step;
+  }
+
   [[nodiscard]] bool hasElse() const {
     return m_target.hasElse;
   }
@@ -66,7 +71,8 @@ public:
     // A refused edit leaves the snapshot intact for the next submission.
     edit.inserting = m_target.inserting();
     rpgm::CommandSequence sequence(m_list);
-    if (sequence.apply(m_row, command, edit) < 0) {
+    m_step = sequence.apply(m_row, command, edit);
+    if (m_step < 0) {
       return false;
     }
 
@@ -81,7 +87,7 @@ public:
 private:
   bool prepare(const Json& list) {
     auto snapshot = list;
-    auto target = EventCommandEditor(snapshot).prepare(m_row);
+    auto target = EventCommandEditor(snapshot).prepare(m_row, m_insert);
     if (!target) {
       return false;
     }
@@ -95,6 +101,8 @@ private:
   std::filesystem::path m_file;
   std::string m_path;
   int m_row;
+  int m_step = -1;
+  bool m_insert;
   DatabasePages::RecordWatch m_watch;
   TemplateController* m_template{};
   Json m_list;

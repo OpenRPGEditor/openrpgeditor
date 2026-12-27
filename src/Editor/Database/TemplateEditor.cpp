@@ -143,6 +143,10 @@ void TemplateEditor::filter(std::string_view query, bool byName) {
   m_byName = byName;
 }
 
+record::RecordCommands* TemplateEditor::commandList() const {
+  return m_commands.get();
+}
+
 void TemplateEditor::refresh() {
   refresh(-1);
 }

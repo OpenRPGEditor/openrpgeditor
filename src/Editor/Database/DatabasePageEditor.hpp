@@ -17,6 +17,12 @@ class AnimationTimeline;
 class EventCommandDialog;
 class MappingEditor;
 class TemplateEditor;
+class CommandMenu;
+
+namespace record {
+class RecordCommands;
+} // namespace record
+
 class TroopEditor;
 class RecordEditor;
 class RecordPanel;
@@ -113,7 +119,9 @@ private:
   std::unique_ptr<RecordPickers> m_pickers;
   ore::script::CommandEditors m_pluginEditors;
   std::unique_ptr<EventCommandDialog> m_command;
-  void editCommand(std::string path, int row);
+  [[nodiscard]] record::RecordCommands* activeCommands() const;
+  [[nodiscard]] CommandMenu* activeCommandMenu() const;
+  void editCommand(std::string path, int row, bool insert);
   SystemRecords* m_system{};
   ProjectTexts* m_texts{};
   GameConstants* m_constants{};

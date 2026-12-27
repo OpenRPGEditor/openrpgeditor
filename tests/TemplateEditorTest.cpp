@@ -1,6 +1,8 @@
 #include "Editor/Database/TemplateEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
+#include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #include <chrono>
 #include <cstdio>
@@ -134,6 +136,13 @@ int main() {
   host.refresh();
   auto* page = find.operator()<glacier::ComboBox>("page");
   page->setCurrentIndex(0);
+  list->setSelectedRow(0);
+  list->setFocused(true);
+  require(host.handle({.type = glacier::render::InputEventType::KeyInput, .key = glacier::Key::Insert}, {}));
+  auto* insert = host.commandEditor();
+  require(insert != nullptr && insert->commandPicker().isOpen());
+  insert->reject();
+  require(stored == event.dump());
   const auto editMessage = [&] {
     list->setSelectedRow(0);
     list->setFocused(true);

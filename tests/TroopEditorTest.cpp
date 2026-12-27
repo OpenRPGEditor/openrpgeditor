@@ -1,11 +1,13 @@
 #include "Editor/Database/TroopEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <format>
 #include <fstream>
 #include <source_location>
 
@@ -246,14 +248,16 @@ int main() {
   click("deletePage");
   require(tabs->currentIndex() == 1);
   std::string command;
-  view.commandRequested.connect([&](std::string key, int index) {
-    command = std::format("{}/{}", key, index);
+  view.commandRequested.connect([&](std::string key, int index, bool insert) {
+    command = std::format("{}/{}{}", key, index, insert ? "/new" : "");
   });
 
   auto* commands = find.operator()<glacier::TableView>("pages/0/list");
   commands->setFocused(true);
   view.handle({.type = KeyEnter}, bounds);
   require(command == "/1/pages/1/list/0");
+  require(view.handle({.type = KeyInput, .key = glacier::Key::Insert}, bounds));
+  require(command == "/1/pages/1/list/0/new");
   const auto beforeCut = record.at("pages");
   require(view.handle({.type = KeyCut}, bounds));
   require(record.at("pages").at(1).at("list").size() == 1 && commands->isFocused());

@@ -3,6 +3,7 @@
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/CommandController.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
+#include "Editor/Map/Commands/CommandMenu.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/EventExtensions.hpp"
 #include "Editor/Map/EventPageController.hpp"
@@ -97,8 +98,7 @@ private:
   void changePage(PageAction action);
   bool handleContextMenu(const glacier::render::InputEvent& event, glacier::Rect viewport);
 
-  glacier::MenuBar m_commandMenu;
-  std::array<glacier::Action*, 6> m_commandActions{};
+  CommandMenu m_commandMenu;
   glacier::MenuBar m_pageMenu;
   std::array<glacier::Action*, 6> m_pageActions{};
   void save(bool close);

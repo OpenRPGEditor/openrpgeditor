@@ -5,6 +5,10 @@
 #include <nlohmann/json_fwd.hpp>
 
 namespace editor {
+namespace record {
+class RecordCommands;
+} // namespace record
+
 class DatabasePages;
 class EffectChoices;
 class EffectList;
@@ -25,7 +29,8 @@ public:
   glacier::Signal<const nlohmann::ordered_json&> previewRequested;
   glacier::Signal<> pickersInvalidated;
   glacier::Signal<int> iconRequested;
-  glacier::Signal<std::string, int> commandRequested;
+  glacier::Signal<std::string, int, bool> commandRequested;
+  [[nodiscard]] record::RecordCommands* commandList() const;
   void cancelPicker();
   void setObject(int id);
   void setImage(std::string name);

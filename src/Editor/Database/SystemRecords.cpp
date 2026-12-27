@@ -4,6 +4,7 @@
 
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/SystemController.hpp"
 #include "Editor/Database/SystemRecords.hpp"
 #include "glacier/Glacier.hpp"
 #if ORE_COMPILE_LAYOUTS
@@ -17,10 +18,11 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <charconv>
 #include <format>
+#include <limits>
 #include <map>
 #include <set>
+#include <utility>
 
 namespace editor {
 namespace {
@@ -93,14 +95,13 @@ bool visible(const glacier::Widget* widget) {
 
 struct SystemRecords::Impl {
   SystemRecords& owner;
-  DatabasePages& pages;
+  SystemController controller;
   glacier::JsonLayout* form{};
   glacier::TabWidget* tabs{};
   int category{-1};
   std::map<glacier::TableView*, std::vector<Path>> rows;
   std::vector<glacier::Widget*> fields;
   Path selected;
-  bool titleImages{};
   bool updating{};
   std::string query;
   bool byName{};
@@ -109,7 +110,7 @@ struct SystemRecords::Impl {
 
   Impl(SystemRecords& view, DatabasePages& data)
   : owner(view)
-  , pages(data)
+  , controller(data)
   , form(view.emplaceChild<glacier::JsonLayout>()) {
     translation = glacier::translations().changed.connectScoped([this] {
       refresh();
@@ -122,8 +123,7 @@ struct SystemRecords::Impl {
   }
 
   const Json* find(const Path& path) const {
-    const auto& doc = pages.document();
-    return doc.contains(path) ? &doc[path] : nullptr;
+    return controller.find(path);
   }
 
   bool matches(std::string_view name, std::string_view value) const {
@@ -135,7 +135,7 @@ struct SystemRecords::Impl {
   }
 
   bool load() {
-    const int index = pages.category() - 12;
+    const int index = controller.category() - SystemController::SYSTEM;
     if (index < 0 || index > 2) {
       return false;
     }
@@ -156,13 +156,13 @@ struct SystemRecords::Impl {
 #if ORE_LIVE_LAYOUTS
     LiveLayouts::track(*form, names[index]);
 #endif
-    category = pages.category();
+    category = controller.category();
     selected = Path{};
     rows.clear();
     fields.clear();
     tabs = get<glacier::TabWidget>("sections");
     if (tabs) {
-      for (int i = 0; i < (category == 12 ? 2 : 4); ++i) {
+      for (int i = 0; i < (category == SystemController::SYSTEM ? 2 : 4); ++i) {
         tabs->addTab("");
       }
 
@@ -171,13 +171,13 @@ struct SystemRecords::Impl {
       });
     }
 
-    if (category == 13) {
+    if (category == SystemController::TYPES) {
       for (auto key : TYPE_KEYS) {
         bindType(key);
       }
     } else {
       bindFields(*form->rootWidget());
-      if (category == 12) {
+      if (category == SystemController::SYSTEM) {
         get<glacier::PushButton>("apply")->clicked.connect([this] {
           apply();
         });
@@ -199,7 +199,7 @@ struct SystemRecords::Impl {
         });
       } else {
         get<glacier::LineEdit>("messageText")->textChanged.connect([this](std::string_view text) {
-          if (!updating && !selected.empty() && pages.set(selected.to_string(), std::string(text))) {
+          if (!updating && !selected.empty() && write(selected.to_string(), std::string(text))) {
             auto* table = get<glacier::TableView>("messageList");
             table->setCellText(table->selectedRow(), 1, std::string(text));
           }
@@ -208,6 +208,15 @@ struct SystemRecords::Impl {
     }
 
     return true;
+  }
+
+  bool write(std::string_view path, Json value) {
+    if (controller.set(path, std::move(value))) {
+      return true;
+    }
+
+    refresh();
+    return false;
   }
 
   void bindFields(glacier::Widget& parent) {
@@ -230,7 +239,7 @@ struct SystemRecords::Impl {
         fields.push_back(widget);
         check->toggled.connect([this, id](bool on) {
           if (!updating) {
-            pages.set("/" + id, on);
+            write("/" + id, on);
           }
         });
       } else if (auto* edit = dynamic_cast<glacier::LineEdit*>(widget)) {
@@ -241,7 +250,7 @@ struct SystemRecords::Impl {
         fields.push_back(widget);
         edit->textChanged.connect([this, id](std::string_view text) {
           if (!updating) {
-            pages.set("/" + id, std::string(text));
+            write("/" + id, std::string(text));
           }
         });
       } else if (widget->layout()) {
@@ -270,28 +279,13 @@ struct SystemRecords::Impl {
       }
 
       const auto& path = rows[table][row];
-      if (pages.set(path.to_string(), std::string(text))) {
+      if (write(path.to_string(), std::string(text))) {
         table->setCellText(row, 0, std::format("{:0>2}  {}", path.back(), text));
       }
     });
 
     get<glacier::PushButton>(key + "Resize")->clicked.connect([this, key, maximum] {
-      const auto* values = find(Path{} / key);
-      if (!values || !values->is_array()) {
-        return;
-      }
-
-      auto next = *values;
-      const auto size = static_cast<size_t>(maximum->value()) + 1;
-      while (next.size() < size) {
-        next.push_back("");
-      }
-
-      while (next.size() > size) {
-        next.erase(next.end() - 1);
-      }
-
-      if (pages.set("/" + key, std::move(next))) {
+      if (controller.resizeType(key, maximum->value())) {
         refresh();
       }
     });
@@ -336,7 +330,7 @@ struct SystemRecords::Impl {
 
       auto* maximum = get<glacier::SpinBox>(key + "Max");
       maximum->setEnabled(valid);
-      maximum->setRange(key == "equipTypes" ? 1 : 0, valid ? glacier::util::max(99, int(list->size()) - 1) : 99);
+      maximum->setRange(key == "equipTypes" ? 1 : 0, std::numeric_limits<int>::max());
       maximum->setValue(valid ? int(list->size()) - 1 : 0);
       get<glacier::PushButton>(key + "Resize")->setEnabled(valid);
       table->setSelectedRow(paths.empty() ? -1 : selectedRow);
@@ -393,10 +387,10 @@ struct SystemRecords::Impl {
     for (auto& [table, paths] : rows) {
       table->clearRows();
       paths.clear();
-      table->setHeaders(category == 14 ? std::vector{glacier::tr("Type"), glacier::tr("Text")} : std::vector{glacier::tr("Setting"), glacier::tr("Value")});
+      table->setHeaders(category == SystemController::TERMS ? std::vector{glacier::tr("Type"), glacier::tr("Text")} : std::vector{glacier::tr("Setting"), glacier::tr("Value")});
     }
 
-    if (category == 14) {
+    if (category == SystemController::TERMS) {
       if (const auto* messages = find(Path("/terms/messages")); messages && messages->is_object()) {
         append(*get<glacier::TableView>("messageList"), Path("/terms/messages"), *messages, {});
       }
@@ -408,10 +402,10 @@ struct SystemRecords::Impl {
       get<glacier::TableView>(id)->setHeaders({glacier::tr("Type"), glacier::tr("Filename")});
     }
 
-    get<glacier::PushButton>("titleImages")->setEnabled(pages.document().contains("title1Name") && pages.document().contains("title2Name"));
-    get<glacier::PushButton>("battleImages")->setEnabled(pages.document().contains("battleback1Name") && pages.document().contains("battleback2Name"));
-    get<glacier::GroupBox>("categories")->setVisible(pages.document().contains("itemCategories"));
-    for (const auto& [key, value] : pages.document().items()) {
+    get<glacier::PushButton>("titleImages")->setEnabled(controller.hasImages(true));
+    get<glacier::PushButton>("battleImages")->setEnabled(controller.hasImages(false));
+    get<glacier::GroupBox>("categories")->setVisible(controller.document().contains("itemCategories"));
+    for (const auto& [key, value] : controller.document().items()) {
       if (key == "terms" || key == "variables" || key == "switches" || std::ranges::find(TYPE_KEYS, key) != TYPE_KEYS.end() || key == "gameTitle" || key == "currencyUnit" || key == "menuCommands" ||
           key == "itemCategories" || (form->widget(key) && value.is_boolean())) {
         continue;
@@ -472,7 +466,7 @@ struct SystemRecords::Impl {
     }
 
     selected = paths[row];
-    if (category == 14) {
+    if (category == SystemController::TERMS) {
       auto* edit = get<glacier::LineEdit>("messageText");
       edit->setEnabled(value->is_string());
       edit->setText(display(*value));
@@ -508,7 +502,7 @@ struct SystemRecords::Impl {
     }
 
     const int page = tabs->currentIndex();
-    if (category == 14) {
+    if (category == SystemController::TERMS) {
       for (int i = 0; i < int(TERM_SECTIONS.size()); ++i) {
         form->widget(TERM_SECTIONS[i])->setVisible(i == page);
       }
@@ -523,7 +517,8 @@ struct SystemRecords::Impl {
     }
 
     form->setGeometry(owner.geometry());
-    auto* first = get<glacier::TableView>(category == 14 ? "messageList" : page == 0 ? "partyMembers" : "magicSkills");
+    const auto* listName = page == 0 ? "partyMembers" : "magicSkills";
+    auto* first = get<glacier::TableView>(category == SystemController::TERMS ? "messageList" : listName);
     for (auto& [table, paths] : rows) {
       if (!visible(table)) {
         continue;
@@ -548,10 +543,10 @@ struct SystemRecords::Impl {
       select(*first, row);
     } else {
       selected = Path{};
-      auto* edit = get<glacier::LineEdit>(category == 14 ? "messageText" : "value");
+      auto* edit = get<glacier::LineEdit>(category == SystemController::TERMS ? "messageText" : "value");
       edit->setEnabled(false);
       edit->setText("");
-      if (category == 12) {
+      if (category == SystemController::SYSTEM) {
         form->widget("audio")->setVisible(false);
         get<glacier::Label>("selection")->setText(glacier::tr("Select a setting"));
         get<glacier::PushButton>("apply")->setEnabled(false);
@@ -561,20 +556,21 @@ struct SystemRecords::Impl {
   }
 
   void refresh() {
-    if (pages.category() < 12 || pages.category() > 14) {
+    if (controller.category() < SystemController::SYSTEM || controller.category() > SystemController::TERMS) {
       return;
     }
 
+    controller.refresh();
     updating = true;
-    if (category != pages.category() && !load()) {
+    if (category != controller.category() && !load()) {
       updating = false;
       return;
     }
 
-    if (category == 13) {
+    if (category == SystemController::TYPES) {
       types();
     } else {
-      if (category == 12) {
+      if (category == SystemController::SYSTEM) {
         tabs->setTabText(0, glacier::tr("System"));
         tabs->setTabText(1, glacier::tr("Commands and Settings"));
       } else {
@@ -603,87 +599,38 @@ struct SystemRecords::Impl {
   }
 
   void apply() {
-    if (category != 12 || selected.empty()) {
+    if (category != SystemController::SYSTEM || selected.empty()) {
       return;
     }
 
-    const auto* old = find(selected);
-    if (!old) {
-      return;
-    }
-
-    const auto text = get<glacier::LineEdit>("value")->text();
-    Json value;
-    if (old->is_boolean()) {
-      value = !old->get<bool>();
-    } else if (old->is_string()) {
-      value = std::string(text);
-    } else {
-      value = Json::parse(text, nullptr, false);
-      if (!value.is_number() || (old->is_number_integer() && !value.is_number_integer())) {
-        get<glacier::Label>("selection")->setText(glacier::tr("Enter a valid number."));
-        return;
-      }
-    }
-
-    auto target = selected;
+    Json audio;
     if (form->widget("audio")->isVisible()) {
-      target = selected.parent_pointer();
-      auto cue = pages.document()[target];
-      cue["name"] = std::move(value);
-      for (auto* key : AUDIO_KEYS) {
+      audio = Json::object();
+      for (const auto* key : AUDIO_KEYS) {
         const auto* spin = get<glacier::SpinBox>(key);
         if (spin->isEnabled()) {
-          cue[key] = spin->value();
+          audio.emplace(key, spin->value());
         }
       }
-
-      value = std::move(cue);
     }
 
-    if (pages.set(target.to_string(), std::move(value))) {
+    const auto result = controller.apply(selected, get<glacier::LineEdit>("value")->text(), audio);
+    if (result == SystemController::Result::InvalidNumber) {
+      get<glacier::Label>("selection")->setText(glacier::tr("Enter a valid number."));
+    } else {
       refresh();
     }
   }
 
   void resizeList(bool add) {
-    const Path path(tabs->currentIndex() == 0 ? "/partyMembers" : "/magicSkills");
-    const auto* values = find(path);
-    if (!values || !values->is_array()) {
-      return;
-    }
-
-    auto next = *values;
-    if (add) {
-      next.push_back(1);
-      selected = path / (next.size() - 1);
-    } else {
-      if (selected.parent_pointer() != path || !find(selected)) {
-        return;
-      }
-
-      size_t index = 0;
-      const auto& key = selected.back();
-      const auto end = key.data() + key.size();
-      const auto parsed = std::from_chars(key.data(), end, index);
-      if (parsed.ec != std::errc{} || parsed.ptr != end || index >= next.size()) {
-        return;
-      }
-
-      next.erase(index);
-    }
-
-    if (pages.set(path.to_string(), std::move(next))) {
+    if (controller.resizeList(tabs->currentIndex() == 0, add, selected)) {
       refresh();
     }
   }
 
   void chooseImages(bool title) {
-    titleImages = title;
-    const auto* first = find(Path(title ? "/title1Name" : "/battleback1Name"));
-    const auto* second = find(Path(title ? "/title2Name" : "/battleback2Name"));
-    if (first && second && first->is_string() && second->is_string()) {
-      owner.imagePairRequested.emit(title ? "titles1" : "battlebacks1", title ? "titles2" : "battlebacks2", first->get<std::string>(), second->get<std::string>());
+    if (const auto pair = controller.requestImages(title)) {
+      owner.imagePairRequested.emit(title ? "titles1" : "battlebacks1", title ? "titles2" : "battlebacks2", pair->first, pair->second);
     }
   }
 };
@@ -708,14 +655,7 @@ void SystemRecords::filter(std::string_view text, bool byName) {
 }
 
 void SystemRecords::setImagePair(const std::string& first, const std::string& second) {
-  if (m->pages.category() != 12) {
-    return;
-  }
-
-  auto next = m->pages.document();
-  next[m->titleImages ? "title1Name" : "battleback1Name"] = first;
-  next[m->titleImages ? "title2Name" : "battleback2Name"] = second;
-  if (m->pages.set("", std::move(next))) {
+  if (m->controller.acceptImages(first, second)) {
     refresh();
   }
 }
@@ -727,7 +667,7 @@ void SystemRecords::setGeometry(const glacier::Rect& bounds) {
 
 bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Rect viewport) {
   using enum glacier::render::InputEventType;
-  if (!isVisible() || m->category != m->pages.category() || m->category < 0) {
+  if (!isVisible() || m->category != m->controller.category() || m->category < 0) {
     return false;
   }
 
@@ -743,7 +683,7 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
     return true;
   }
 
-  if (event.type == KeyEnter && m->category == 12 && m->get<glacier::LineEdit>("value")->isFocused()) {
+  if (event.type == KeyEnter && m->category == SystemController::SYSTEM && m->get<glacier::LineEdit>("value")->isFocused()) {
     m->apply();
     return true;
   }
@@ -786,13 +726,13 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
       return true;
     }
 
-    if (event.type == KeyDelete && m->category == 13 && table->selectedRow() >= 0) {
+    if (event.type == KeyDelete && m->category == SystemController::TYPES && table->selectedRow() >= 0) {
       m->get<glacier::LineEdit>(std::string(table->objectName()) + "Name")->setText("");
       return true;
     }
   }
 
-  if (event.type == MouseWheel && m->category == 12 && m->form->widget("audio")->isVisible()) {
+  if (event.type == MouseWheel && m->category == SystemController::SYSTEM && m->form->widget("audio")->isVisible()) {
     for (auto* key : AUDIO_KEYS) {
       if (m->get<glacier::SpinBox>(key)->handleWheel(event.y, m->pointer)) {
         return true;
@@ -800,7 +740,7 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
     }
   }
 
-  if (event.type == MouseWheel && m->category == 13) {
+  if (event.type == MouseWheel && m->category == SystemController::TYPES) {
     for (auto key : TYPE_KEYS) {
       if (m->get<glacier::SpinBox>(std::string(key) + "Max")->handleWheel(event.y, m->pointer)) {
         return true;
@@ -812,7 +752,7 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
 }
 
 void SystemRecords::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
-  if (isVisible() && m->category >= 0 && m->category == m->pages.category()) {
+  if (isVisible() && m->category >= 0 && m->category == m->controller.category()) {
     m->form->render(renderer, theme);
   }
 }

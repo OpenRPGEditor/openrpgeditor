@@ -38,7 +38,7 @@
               "type": "SpinBox",
               "id": "elementsMax",
               "min": 0,
-              "max": 99,
+              "max": 2147483520,
               "stretch": 1
             }
           ]
@@ -87,7 +87,7 @@
               "type": "SpinBox",
               "id": "skillTypesMax",
               "min": 0,
-              "max": 99,
+              "max": 2147483520,
               "stretch": 1
             }
           ]
@@ -136,7 +136,7 @@
               "type": "SpinBox",
               "id": "weaponTypesMax",
               "min": 0,
-              "max": 99,
+              "max": 2147483520,
               "stretch": 1
             }
           ]
@@ -185,7 +185,7 @@
               "type": "SpinBox",
               "id": "armorTypesMax",
               "min": 0,
-              "max": 99,
+              "max": 2147483520,
               "stretch": 1
             }
           ]
@@ -234,7 +234,7 @@
               "type": "SpinBox",
               "id": "equipTypesMax",
               "min": 1,
-              "max": 99,
+              "max": 2147483520,
               "stretch": 1
             }
           ]

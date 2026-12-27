@@ -2,6 +2,7 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -182,8 +183,8 @@ int main(int argc, char** argv) {
   draw();
   auto* table = dynamic_cast<glacier::TableView*>(item("strings"));
   auto* maps = dynamic_cast<glacier::ComboBox*>(item("maps"));
-  auto* left = dynamic_cast<glacier::ScriptEditor*>(item("left"));
-  auto* right = dynamic_cast<glacier::ScriptEditor*>(item("right"));
+  auto* left = dynamic_cast<glacier::TextEdit*>(item("left"));
+  const auto* right = dynamic_cast<glacier::TextEdit*>(item("right"));
   if (!table || !left || !right || !maps || maps->items().size() < 2 || !table->rowCount()) {
     return 8;
   }
@@ -193,6 +194,67 @@ int main(int argc, char** argv) {
   }
 
   if (argc == 1) {
+    if (!click("left") || !panel.handle({.type = KeyTab}, area) || !right->isFocused() || left->text() != "First" || pages.file().parent_path().filename() != "ja") {
+      return 41;
+    }
+
+    if (!click("insert") || !right->text().contains("\\S[1]") || pages.document().at("first") != right->text() || !pages.undo()) {
+      return 42;
+    }
+
+    panel.refresh();
+    if (!click("right") || !panel.handle({.type = KeyTab, .shift = true}, area) || !left->isFocused() || pages.file().parent_path().filename() != "en") {
+      return 43;
+    }
+
+    if (!panel.handle({.type = KeySelectAll}, area) || !panel.handle({.type = TextInput, .text = "Second"}, area) || pages.document().at("first") != "Second") {
+      return 44;
+    }
+
+    panel.filter("second", true);
+    if (!click("left") || !panel.handle({.type = KeyUndo}, area) || pages.document().at("second") != "Second" || !pages.undo() || pages.document().at("first") != "First") {
+      return 45;
+    }
+
+    panel.filter("first", true);
+    panel.filter("", true);
+    panel.refresh();
+    auto* const primary = dynamic_cast<glacier::ComboBox*>(item("primary"));
+    if (primary == nullptr || !click("left") || !panel.handle({.type = KeySelectAll}, area) || !panel.handle({.type = TextInput, .text = "一"}, area) || !left->canUndo()) {
+      return 46;
+    }
+
+    panel.refresh();
+    if (!left->canUndo()) {
+      return 47;
+    }
+
+    primary->setCurrentIndex(1);
+    if (pages.file().parent_path().filename() != "ja" || left->text() != "一" || left->canUndo()) {
+      return 48;
+    }
+
+    primary->setCurrentIndex(0);
+    if (!pages.undo() || pages.document().at("first") != "First") {
+      return 49;
+    }
+
+    panel.refresh();
+    if (!click("right") || !panel.handle({.type = KeySelectAll}, area) || !panel.handle({.type = TextInput, .text = "山"}, area) || !right->canUndo()) {
+      return 50;
+    }
+
+    maps->setCurrentIndex(3);
+    if (right->text() != "山" || right->canUndo()) {
+      return 51;
+    }
+
+    maps->setCurrentIndex(0);
+    if (!pages.undo() || pages.document().at("first") != "一") {
+      return 52;
+    }
+
+    panel.refresh();
     if (maps->items().size() != 4 || !maps->items().at(2).contains("Summit")) {
       return 23;
     }

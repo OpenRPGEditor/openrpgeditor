@@ -123,12 +123,12 @@
       "spacing": 4,
       "children": [
         {
-          "type": "ScriptEditor",
+          "type": "TextEdit",
           "id": "left",
           "stretch": 1
         },
         {
-          "type": "ScriptEditor",
+          "type": "TextEdit",
           "id": "right",
           "stretch": 1
         }

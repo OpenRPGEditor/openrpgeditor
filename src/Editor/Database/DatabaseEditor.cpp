@@ -989,7 +989,7 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
     return;
   }
 
-  if (showingPage() && (m_databasePage->handleEffects(renderer, event, m_cursor) || m_databasePage->handle(event, m_cursor))) {
+  if (showingPage() && (m_databasePage->handleEffects(renderer, event, m_cursor) || m_databasePage->handle(event, m_cursor, m_view))) {
     return;
   }
 

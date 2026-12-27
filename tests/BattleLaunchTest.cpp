@@ -849,6 +849,28 @@ void checkNavigation(editor::DatabaseEditor& panel, glacier::render::Renderer& r
   }
 }
 
+void checkClippedOption(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer) {
+  using enum glacier::render::InputEventType;
+  panel.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
+  require(panel.showCategory(12));
+  panel.setGeometry({.x = 0, .y = 0, .width = 680, .height = 720});
+  const auto* followers = dynamic_cast<const glacier::CheckBox*>(panel.findChild("optFollowers"));
+  require(followers != nullptr && followers->isVisible() && !followers->isChecked());
+  const auto bounds = followers->geometry();
+  const auto point = glacier::util::rectCenter(bounds);
+  const float edge = panel.geometry().right();
+  require(bounds.x < edge - 10 && bounds.right() > edge + 10);
+  panel.handle(renderer, {.type = MouseDown, .x = edge - 10, .y = point.y, .button = 1, .leftButtonHeld = true});
+  require(followers->isPressed());
+  panel.handle(renderer, {.type = MouseUp, .x = edge + 10, .y = point.y, .button = 1});
+  require(!followers->isPressed() && !followers->isChecked() && !panel.isModified());
+  panel.handle(renderer, {.type = MouseDown, .x = edge - 10, .y = point.y, .button = 1, .leftButtonHeld = true});
+  panel.handle(renderer, {.type = MouseUp, .x = edge - 10, .y = point.y, .button = 1});
+  require(followers->isChecked() && panel.isModified());
+  panel.undo();
+  require(!followers->isChecked() && !panel.isModified());
+}
+
 void checkDatabaseFrame(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer) {
   using enum glacier::render::InputEventType;
   const auto* frame = dynamic_cast<const glacier::JsonLayout*>(panel.findChild("databaseFrame"));
@@ -1167,6 +1189,7 @@ int main() {
     std::ofstream(fixture / rpgm::files::ITEMS) << R"([null,{"id":1,"name":"Herb","price":10,"effects":[],"plugin":{"tag":"rare"}}])";
     std::ofstream(fixture / rpgm::files::ACTORS) << R"([null,{"id":1,"name":"Hero","classId":1,"initialLevel":1,"maxLevel":99,"faceName":"Actor1","faceIndex":0}])";
     std::ofstream(fixture / rpgm::files::CLASSES) << R"([null,{"id":1,"name":"Knight"}])";
+    std::ofstream(fixture / rpgm::files::SYSTEM) << R"({"gameTitle":"Sample","optFollowers":false})";
     rpgm::DatabaseDocuments sheets(fixture);
     editor::DatabaseEditor panel;
     require(panel.isEnabled() && panel.tilesets().loadTilesets(file, {}, sheets.open(file)));
@@ -1176,6 +1199,7 @@ int main() {
     checkTilesetForm(panel, renderer, file);
     checkItemDraft(panel, renderer, file);
     checkNavigation(panel, renderer, file);
+    checkClippedOption(panel, renderer);
     ResourceManager::instance()->setBasepath(root.string());
   }
 

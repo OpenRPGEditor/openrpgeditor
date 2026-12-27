@@ -1203,7 +1203,7 @@ void DatabasePageEditor::apply() {
   }
 }
 
-bool DatabasePageEditor::handle(const glacier::render::InputEvent& event, glacier::Vec2 cursor) {
+bool DatabasePageEditor::handle(const glacier::render::InputEvent& event, glacier::Vec2 cursor, std::optional<glacier::Rect> viewport) {
   using enum glacier::render::InputEventType;
   if (!m_ready || !isVisible()) {
     return false;
@@ -1298,7 +1298,16 @@ bool DatabasePageEditor::handle(const glacier::render::InputEvent& event, glacie
   }
 
   if (m_panel) {
-    auto handled = m_input(event, m_panel->geometry());
+    auto bounds = m_panel->geometry();
+    if (viewport) {
+      const auto left = glacier::util::max(bounds.x, viewport->x);
+      const auto top = glacier::util::max(bounds.y, viewport->y);
+      const auto right = glacier::util::min(bounds.right(), viewport->right());
+      const auto bottom = glacier::util::min(bounds.bottom(), viewport->bottom());
+      bounds = {.x = left, .y = top, .width = glacier::util::max(0.F, right - left), .height = glacier::util::max(0.F, bottom - top)};
+    }
+
+    const bool handled = m_input(event, bounds);
     if (handled && m_rows.valid(m_record)) {
       const auto& path = m_rows.path(m_record);
       const auto& row = m_pages.document().at(path);

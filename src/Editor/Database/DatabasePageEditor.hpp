@@ -10,6 +10,7 @@
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include <functional>
+#include <optional>
 #include <utility>
 
 namespace editor {
@@ -79,7 +80,7 @@ public:
   void renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   bool handleEffects(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor);
   void filter(std::string_view text, bool byName);
-  bool handle(const glacier::render::InputEvent& event, glacier::Vec2 cursor);
+  bool handle(const glacier::render::InputEvent& event, glacier::Vec2 cursor, std::optional<glacier::Rect> viewport = std::nullopt);
 
   std::string_view name() const {
     return m_name;

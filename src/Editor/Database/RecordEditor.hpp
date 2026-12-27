@@ -23,6 +23,7 @@ public:
   glacier::Signal<std::string, int> objectRequested;
   glacier::Signal<std::string, std::string> imageRequested;
   glacier::Signal<const nlohmann::ordered_json&> previewRequested;
+  glacier::Signal<> pickersInvalidated;
   glacier::Signal<int> iconRequested;
   glacier::Signal<std::string, int> commandRequested;
   void setObject(int id);

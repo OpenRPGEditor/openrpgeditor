@@ -14,6 +14,10 @@ RecordPickers::RecordPickers(DatabasePages& pages, RecordEditor& editor)
 , m_editor(editor) {
   m_objects.setOpen(false);
   m_images.setOpen(false);
+  m_editor.pickersInvalidated.connect([this] {
+    close();
+  });
+
   m_editor.objectRequested.connect([this](std::string kind, int id) {
     openObject(kind, id);
   });

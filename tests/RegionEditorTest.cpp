@@ -1,4 +1,5 @@
 #include "Editor/Map/RegionEditor.hpp"
+#include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/RegionOverlay.hpp"
 #include "Editor/Map/RegionTools.hpp"
 #include "Editor/Project/Project.hpp"
@@ -14,17 +15,25 @@
 #include <cstdio>
 #include <filesystem>
 #include <format>
+#include <print>
+#include <source_location>
 #include <string_view>
 #include <system_error>
+
 #define CHECK(condition)                                                                                                                                                                               \
-  do {                                                                                                                                                                                                 \
-    if (!(condition)) {                                                                                                                                                                                \
-      std::fprintf(stderr, "RegionEditorTest:%d: %s\n", __LINE__, #condition);                                                                                                                         \
-      return 1;                                                                                                                                                                                        \
-    }                                                                                                                                                                                                  \
-  } while (false)
+  if (!passed(static_cast<bool>(condition), #condition)) {                                                                                                                                             \
+    return 1;                                                                                                                                                                                          \
+  }
 
 namespace {
+bool passed(bool result, std::string_view expression, std::source_location where = std::source_location::current()) {
+  if (!result) {
+    std::println(stderr, "RegionEditorTest:{}: {}", where.line(), expression);
+  }
+
+  return result;
+}
+
 namespace fs = std::filesystem;
 
 struct Fixture {
@@ -209,6 +218,33 @@ int main() {
   hit("ok");
   CHECK(dialog.isOpen() && map.regions.name(3) == "Changed outside");
   send({.type = KeyEscape});
+  CHECK(dialog.open(map, 2));
+  draw();
+  hit("name");
+  send({.type = KeySelectAll, .control = true});
+  send({.type = TextInput, .text = "Grove"});
+  map.document.reset(4, 3, {0, 1, 9, 0, 0, 0, 0, 0, 1, 0, 2, 255});
+  draw();
+  CHECK(dialog.selectedRegion() == 2 && table->cellText(1, 2) == "1" && table->cellText(1, 1) == "Grove");
+  hit("jump");
+  CHECK(!dialog.isOpen() && x == 2 && y == 2 && map.regions.name(2) == "Grove");
+
+  CHECK(dialog.open(map, 2));
+  draw();
+  CHECK(map.document.applyLayer({0, 1, 9, 0, 0, 0, 0, 0, 1, 0, 0, 255}, "Erase Grove"));
+  draw();
+  CHECK(table->cellText(1, 2) == "0" && !form->widget("jump")->isEnabled());
+  map.document.undo();
+  draw();
+  CHECK(table->cellText(1, 2) == "1" && form->widget("jump")->isEnabled());
+  hit("used");
+  CHECK(table->rowCount() == 4);
+  const auto jump = glacier::util::rectCenter(form->widget("jump")->geometry());
+  send({.type = MouseDown, .x = jump.x, .y = jump.y, .button = 1});
+  map.document.redo();
+  send({.type = MouseUp, .x = jump.x, .y = jump.y, .button = 1});
+  CHECK(dialog.isOpen() && table->rowCount() == 3 && dialog.selectedRegion() == 0 && !form->widget("jump")->isEnabled());
+  hit("cancel");
   CHECK(fs::remove(root / "oreconfig", ec) && !dialog.open(map, 1));
   return 0;
 }

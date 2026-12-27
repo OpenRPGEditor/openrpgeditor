@@ -2,12 +2,18 @@
 
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
+#include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/RegionEditor.ui.hpp"
 #include "Editor/Map/RegionTile.hpp"
 #include "Editor/Project/Project.hpp"
+#include "glacier/core/Translation.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
+#include <cstddef>
+#include <functional>
+#include <string>
 
 namespace editor {
 namespace {
@@ -137,19 +143,9 @@ bool RegionEditor::open(MapState& map, int selectedRegion) {
   m_draft = map.regions;
   m_selected = selectedRegion > 0 && selectedRegion <= 255 ? selectedRegion : 1;
   m_icons = {};
+  m_revision = 0;
   m_usage = {};
-  const auto& cells = map.document.cells();
-  for (size_t i = 0; i < cells.size(); ++i) {
-    auto id = cells[i];
-    if (!id || id >= m_usage.size()) {
-      continue;
-    }
-
-    auto& usage = m_usage[id];
-    if (usage.count++ == 0) {
-      usage.first = static_cast<int>(i);
-    }
-  }
+  m_ids.clear();
 
   m_loading = true;
   m_form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
@@ -157,6 +153,7 @@ bool RegionEditor::open(MapState& map, int selectedRegion) {
   m_used->setChecked(false);
   m_status->setText({});
 
+  refreshUsage();
   setOpen(true);
   refresh();
   m_loading = false;
@@ -184,7 +181,61 @@ glacier::Color RegionEditor::color(int id) const {
   return base;
 }
 
-void RegionEditor::filter() {
+void RegionEditor::refreshUsage() {
+  if (m_map == nullptr || m_revision == m_map->document.revision() || m_map->path != m_path) {
+    return;
+  }
+
+  const auto& document = m_map->document;
+  m_revision = document.revision();
+  std::array<Usage, 256> next{};
+  const auto& cells = document.cells();
+  for (std::size_t index = 0; index < cells.size(); ++index) {
+    const auto id = cells.at(index);
+    if (id == 0 || id >= next.size()) {
+      continue;
+    }
+
+    auto& usage = next.at(id);
+    if (usage.count++ == 0) {
+      usage.first = static_cast<int>(index);
+    }
+  }
+
+  const auto used = [](const Usage& entry) {
+    return entry.count != 0;
+  };
+
+  if (m_used->isChecked() && !std::ranges::equal(m_usage, next, std::ranges::equal_to{}, used, used)) {
+    m_usage = next;
+    // An erased region must not redirect a pending jump to a different row.
+    filter(false);
+    return;
+  }
+
+  for (std::size_t row = 0; row < m_ids.size(); ++row) {
+    const int id = m_ids.at(row);
+    if (next.at(id).count != m_usage.at(id).count) {
+      m_table->setCellText(static_cast<int>(row), 2, std::to_string(next.at(id).count));
+    }
+  }
+
+  m_usage = next;
+  updateCount();
+}
+
+void RegionEditor::updateCount() {
+  const auto count = m_usage.at(m_selected).count;
+  if (m_selected != 0) {
+    m_count->setText(glacier::trFormat("Tiles in use: {}", count));
+  } else {
+    m_count->setText(m_ids.empty() ? glacier::tr("No matching regions") : glacier::tr("Select a region"));
+  }
+
+  m_jump->setEnabled(count > 0);
+}
+
+void RegionEditor::filter(bool selectFirst) {
   m_loading = true;
   m_table->clearRows();
   m_ids.clear();
@@ -215,7 +266,7 @@ void RegionEditor::filter() {
   }
 
   m_clear->setEnabled(!m_filter->text().empty());
-  if (selected < 0 && !m_ids.empty()) {
+  if (selectFirst && selected < 0 && !m_ids.empty()) {
     selected = 0;
   }
 
@@ -229,9 +280,7 @@ void RegionEditor::select(int row) {
   m_selected = row >= 0 && row < int(m_ids.size()) ? m_ids[row] : 0;
   m_name->setEnabled(m_selected != 0);
   m_name->setText(m_draft.name(m_selected));
-  const auto count = m_usage[m_selected].count;
-  m_count->setText(m_selected ? glacier::trFormat("Tiles in use: {}", count) : glacier::tr("No matching regions"));
-  m_jump->setEnabled(count > 0);
+  updateCount();
   m_custom->setEnabled(m_selected != 0);
   const bool custom = m_draft.color(m_selected).has_value();
   m_custom->setChecked(custom);
@@ -264,6 +313,7 @@ void RegionEditor::updateColor() {
 }
 
 void RegionEditor::commit(bool jump) {
+  refreshUsage();
   if (!m_selected || !m_map) {
     return;
   }
@@ -290,6 +340,7 @@ void RegionEditor::layout(glacier::Rect area) {
     return;
   }
 
+  refreshUsage();
   layoutIn(area, {696, 506});
   const auto bounds = geometry();
   m_form->setGeometry(bounds);

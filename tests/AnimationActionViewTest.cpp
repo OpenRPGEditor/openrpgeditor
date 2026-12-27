@@ -305,6 +305,48 @@ bool livePanels() {
   return true;
 }
 
+bool interruptedInput() {
+  using enum render::InputEventType;
+  Fixture test(Json::parse(R"({"animation1Name":"Light","frames":[[],[[1]],[],[[8]],[],[]],"timings":[{"frame":2,"se":{"name":"Bell"}}]})", nullptr, false));
+  auto& view = test.view;
+  const auto* play = dynamic_cast<glacier::PushButton*>(view.findChild("playAnimation"));
+  CHECK(play != nullptr);
+  const auto pointer = [&](render::InputEventType type, Vec2 point, int button) {
+    return view.handleEvent({.type = type, .x = point.x, .y = point.y, .button = button});
+  };
+
+  const auto disclosure = rectCenter(view.disclosureBounds(0));
+  CHECK(pointer(MouseDown, disclosure, 1));
+  pointer(MouseUp, disclosure, 3);
+  CHECK(!view.expanded(0));
+  CHECK(pointer(MouseUp, disclosure, 1) && view.expanded(0));
+
+  const auto original = test.record;
+  const auto key = rectCenter(view.keyBounds(2, 2));
+  CHECK(pointer(MouseDown, key, 1));
+  CHECK(view.handleEvent({.type = MouseMove, .x = key.x + view.frameWidth(), .y = key.y, .leftButtonHeld = true}));
+  CHECK(view.frame() == 3);
+  pointer(MouseUp, key, 3);
+  CHECK(view.frame() == 3 && test.changes == 0);
+  view.handleEvent({.type = MouseMove, .x = key.x + (2 * view.frameWidth()), .y = key.y, .leftButtonHeld = false});
+  CHECK(view.frame() == 2 && test.changes == 0 && test.record == original);
+
+  const auto button = rectCenter(play->geometry());
+  CHECK(pointer(MouseDown, button, 1));
+  pointer(MouseUp, button, 3);
+  CHECK(!view.isPlaying());
+  CHECK(pointer(MouseUp, button, 1) && view.isPlaying());
+  CHECK(test.click(play->geometry()) && !view.isPlaying());
+  CHECK(view.expanded(0) && test.changes == 0);
+
+  const auto* toggle = dynamic_cast<glacier::PushButton*>(view.findChild("toggleFrameDetails"));
+  CHECK(toggle != nullptr && test.click(toggle->geometry()));
+  CHECK(view.expanded(0) && view.expanded(1) && view.expanded(2));
+  CHECK(test.click(toggle->geometry()) && !view.detailsVisible());
+  CHECK(test.changes == 0 && test.record == original);
+  return true;
+}
+
 bool loopClock() {
   Fixture test(Json::parse(R"({"frames":[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]})", nullptr, false));
   auto& view = test.view;
@@ -450,5 +492,6 @@ bool firstAsset() {
 } // namespace
 
 int main() {
-  return particles() && cells() && placeCells() && inlineKeys() && livePanels() && loopClock() && trackVisibility() && combinedTiming() && firstAsset() ? EXIT_SUCCESS : EXIT_FAILURE;
+  return particles() && cells() && placeCells() && inlineKeys() && livePanels() && interruptedInput() && loopClock() && trackVisibility() && combinedTiming() && firstAsset() ? EXIT_SUCCESS
+                                                                                                                                                                              : EXIT_FAILURE;
 }

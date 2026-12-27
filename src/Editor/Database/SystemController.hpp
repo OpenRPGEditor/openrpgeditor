@@ -4,6 +4,7 @@
 #include "Database/Database.hpp"
 #include "Database/Globals.hpp"
 #include "Database/System.hpp"
+#include "Editor/App/TranslationKey.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/StartMaps.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -101,12 +102,76 @@ public:
     return set("/" + key, std::move(next));
   }
 
+  struct Setting {
+    std::string_view key;
+    const char* title;
+    Json fallback = nullptr;
+  };
+
+  [[nodiscard]] static std::span<const Setting> settings(std::string_view group) {
+    static const std::array editorSettings{
+        Setting{.key = "messageWidth1", .title = trNoop("Message Width (Normal)"), .fallback = 60},
+        Setting{.key = "messageWidth2", .title = trNoop("Message Width (with Face)"), .fallback = 47},
+        Setting{.key = "jsonFormatLevel", .title = trNoop("JSON Format Level"), .fallback = 1},
+    };
+
+    static const std::array advancedSettings{
+        Setting{.key = "gameId", .title = trNoop("Game ID")},
+        Setting{.key = "screenWidth", .title = trNoop("Screen Width")},
+        Setting{.key = "screenHeight", .title = trNoop("Screen Height")},
+        Setting{.key = "uiAreaWidth", .title = trNoop("UI Area Width")},
+        Setting{.key = "uiAreaHeight", .title = trNoop("UI Area Height")},
+        Setting{.key = "screenScale", .title = trNoop("Screen Scale"), .fallback = 1},
+        Setting{.key = "mainFontFilename", .title = trNoop("Main Font Filename")},
+        Setting{.key = "numberFontFilename", .title = trNoop("Number Font Filename")},
+        Setting{.key = "fallbackFonts", .title = trNoop("Fallback Fonts")},
+        Setting{.key = "fontSize", .title = trNoop("Font Size")},
+        Setting{.key = "windowOpacity", .title = trNoop("Window Opacity"), .fallback = 192},
+        Setting{.key = "picturesUpperLimit", .title = trNoop("Pictures Upper Limit"), .fallback = 100},
+    };
+
+    if (group == "editor") {
+      return editorSettings;
+    }
+
+    if (group == "advanced") {
+      return advancedSettings;
+    }
+
+    return {};
+  }
+
+  [[nodiscard]] const Json* settingValue(const Path& path) const {
+    const auto* stored = find(path);
+    if (stored != nullptr || !m_mz || path.empty()) {
+      return stored;
+    }
+
+    const auto group = path.parent_pointer();
+    if (group.empty() || !group.parent_pointer().empty()) {
+      return nullptr;
+    }
+
+    if (const auto* parent = find(group); parent != nullptr && !parent->is_object()) {
+      return nullptr;
+    }
+
+    // Older MZ projects can omit an entire settings group. Opening it must not dirty System.json.
+    for (const auto& setting : settings(group.back())) {
+      if (setting.key == path.back() && !setting.fallback.is_null()) {
+        return &setting.fallback;
+      }
+    }
+
+    return nullptr;
+  }
+
   [[nodiscard]] Result apply(const Path& selected, std::string_view text, const Json& audio) {
     if (!current() || m_category != SYSTEM || selected.empty()) {
       return Result::Rejected;
     }
 
-    const auto* old = find(selected);
+    const auto* old = settingValue(selected);
     if (old == nullptr || isMember(selected)) {
       return Result::Rejected;
     }
@@ -118,13 +183,24 @@ public:
       value = text;
     } else {
       value = Json::parse(text, nullptr, false);
-      if (!value.is_number() || (old->is_number_integer() && !value.is_number_integer())) {
+      const bool scale = selected == Path("/advanced/screenScale");
+      if (!value.is_number() || (scale && value <= 0) || (!scale && old->is_number_integer() && !value.is_number_integer())) {
         return Result::InvalidNumber;
       }
     }
 
     auto target = selected;
-    if (audio.is_object()) {
+    if (find(selected) == nullptr) {
+      if (value == *old || audio.is_object()) {
+        return Result::Rejected;
+      }
+
+      const auto parent = selected.parent_pointer();
+      if (find(parent) == nullptr) {
+        target = parent;
+        value = Json{{selected.back(), value}};
+      }
+    } else if (audio.is_object()) {
       target = selected.parent_pointer();
       auto cue = document().at(target);
       if (!cue.is_object() || selected.back() != "name" || !value.is_string()) {

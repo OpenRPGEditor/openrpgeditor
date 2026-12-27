@@ -455,6 +455,12 @@ void exercise(bool mz) {
     require(!controller.setAssetSize("tileSize", 32));
   }
 
+  auto* settings = find.operator()<glacier::TableView>("editor");
+  if (!mz) {
+    require(settings->rowCount() == 0);
+    require(controller.settingValue(Json::json_pointer("/editor/messageWidth1")) == nullptr);
+  }
+
   if (mz) {
     const auto beforeSizes = pages.document();
     const auto radio = [&](std::string_view key, int size) {
@@ -488,6 +494,57 @@ void exercise(bool mz) {
     editor.refresh();
     click(radio("faceSize", 96)->geometry());
     auto* advanced = find.operator()<glacier::TableView>("advanced");
+    const auto beforeSettings = pages.document();
+    require(settings->columnWidth(0) > settings->columnWidth(1));
+    settings->setFirstColumnWidth(167);
+    editor.refresh();
+    require(settings->columnWidth(0) == 167);
+    require(settings->rowCount() == 3 && settings->cellText(0, 1) == "60" && settings->cellText(1, 1) == "47" && settings->cellText(2, 1) == "1");
+    require(advanced->cellText(0, 0) == "Screen Scale" && advanced->cellText(0, 1) == "1");
+    require(advanced->cellText(2, 1) == "192" && advanced->cellText(3, 1) == "100");
+    auto* value = find.operator()<glacier::LineEdit>("value");
+    const auto apply = [&](std::string text) {
+      value->setText(std::move(text));
+      click(find.operator()<glacier::PushButton>("apply")->geometry());
+    };
+
+    selectRow(*settings, 0);
+    apply("60");
+    require(pages.document() == beforeSettings);
+    apply("62.5");
+    require(pages.document() == beforeSettings);
+    apply("62");
+    require(pages.document().at("editor") == Json{{"messageWidth1", 62}});
+    require(pages.undo() && pages.document() == beforeSettings);
+    require(pages.undo(true) && pages.document().at("editor").at("messageWidth1") == 62);
+    require(pages.undo() && pages.document() == beforeSettings);
+    editor.refresh();
+
+    selectRow(*advanced, 0);
+    apply("0");
+    apply("-0.5");
+    require(pages.document() == beforeSettings);
+    apply("1.75");
+    require(pages.document().at("advanced").at("screenScale") == 1.75);
+    require(pages.undo() && pages.document() == beforeSettings);
+    require(pages.set("/editor", Json{{"customFlag", true}, {"messageWidth2", 39}}));
+    editor.refresh();
+    require(settings->rowCount() == 4 && settings->cellText(1, 1) == "39" && settings->cellText(3, 0) == "Custom Flag");
+    selectRow(*settings, 0);
+    apply("64");
+    require(pages.document().at("editor") == Json{{"customFlag", true}, {"messageWidth2", 39}, {"messageWidth1", 64}});
+    require(pages.undo() && pages.undo() && pages.document() == beforeSettings);
+
+    require(pages.set("/editor", "plugin data"));
+    editor.refresh();
+    require(settings->rowCount() == 1 && settings->cellText(0, 1) == "plugin data");
+    require(pages.undo() && pages.document() == beforeSettings);
+    editor.filter("JSON Format", true);
+    require(settings->rowCount() == 1 && settings->cellText(0, 1) == "1");
+    selectRow(*settings, 0);
+    apply("2");
+    require(pages.document().at("editor") == Json{{"jsonFormatLevel", 2}});
+    editor.filter("", false);
     int row = 0;
     while (row < advanced->rowCount() && advanced->cellText(row, 0) != "Font Size") {
       ++row;
@@ -495,7 +552,6 @@ void exercise(bool mz) {
 
     require(row < advanced->rowCount());
     selectRow(*advanced, row);
-    auto* value = find.operator()<glacier::LineEdit>("value");
     value->setText("3.5");
     click(find.operator()<glacier::PushButton>("apply")->geometry());
     require(pages.document().at("advanced").at("fontSize") == 26);
@@ -541,6 +597,11 @@ void exercise(bool mz) {
   require(pages.save() && !pages.isModified());
   const auto saved = Json::parse(std::ifstream(file), nullptr, false);
   require(!saved.contains("tileSize") && !saved.contains("iconSize") && saved.value("faceSize", 0) == (mz ? 96 : 0));
+  require(saved.contains("editor") == mz);
+  if (mz) {
+    require(saved.at("editor") == Json{{"jsonFormatLevel", 2}} && saved.at("advanced") == Json{{"fontSize", 32}});
+  }
+
   require(saved["extension"] == document["extension"] && saved.contains("advanced") == mz && saved["gameTitle"] == "Sample!");
 }
 } // namespace

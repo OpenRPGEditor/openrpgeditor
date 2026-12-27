@@ -6,6 +6,7 @@
 #include "glacier/Glacier.hpp"
 #include "glacier/render/Renderer.hpp"
 #include <array>
+#include <bitset>
 #include <span>
 #include <vector>
 
@@ -23,6 +24,22 @@ struct MapTiles {
 
   // Four layer-major tile planes, optionally followed by shadows and regions.
   [[nodiscard]] glacier::Image thumbnail(int width, int height, std::span<const int> data, int maxSize = 1024) const;
+};
+
+class MapTileCoverage {
+public:
+  [[nodiscard]] bool update(const MapTiles& tiles);
+  [[nodiscard]] int visibleSheet(int id);
+
+private:
+  struct Coverage {
+    std::bitset<256> known;
+    std::bitset<256> visible;
+  };
+
+  decltype(MapTiles::images) m_images;
+  std::array<Coverage, 5> m_coverage{};
+  int m_tileSize{};
 };
 } // namespace editor
 

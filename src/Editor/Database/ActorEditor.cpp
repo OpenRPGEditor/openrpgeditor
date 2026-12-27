@@ -10,8 +10,6 @@
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
-#include "Database/DatabaseDocuments.hpp"
-#include "Database/DatabaseFiles.hpp"
 #include "Database/Globals.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -41,11 +39,6 @@ const Json& field(const Json& record, std::string_view key) {
   static const Json absent;
   const auto it = record.find(key);
   return it == record.end() ? absent : *it;
-}
-
-const Json& records(const rpgm::DatabaseDocuments::Input& source) {
-  static const Json empty = Json::array();
-  return source && source->value().is_array() ? source->value() : empty;
 }
 
 int number(const Json& value) {
@@ -137,7 +130,7 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
   const auto translate = [this] {
     m_column->setTitle(glacier::tr("Actors"));
     m_equipment->setHeaders({glacier::tr("Type"), glacier::tr("Equipment Item")});
-    if (m_row >= 0) {
+    if (m_controller.row() >= 0) {
       showEquipment();
     }
   };
@@ -148,12 +141,12 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
   m_equipment->setFirstColumnWidth(106);
   m_faceIndex->setRange(1, 8);
   m_faceIndex->valueChanged.connect([this](int value) {
-    if (m_updating || m_row < 0) {
+    if (m_updating || m_controller.row() < 0) {
       return;
     }
 
-    const auto name = m_document.records()[m_row].image(Graphic::Face);
-    if (!name.empty() && m_document.setImage(m_row, Graphic::Face, name, value - 1)) {
+    const auto name = m_controller.current().image(Graphic::Face);
+    if (!name.empty() && m_controller.setImage(Graphic::Face, name, value - 1)) {
       m_refreshGraphics = true;
       markChanged();
     }
@@ -173,21 +166,21 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
 
   m_imagePicker.accepted.connect([this] {
     const int index = m_graphic == Graphic::Character ? number(field(m_imagePicker.image(), "characterIndex")) : m_graphic == Graphic::Face ? m_imagePicker.faceIndex() : 0;
-    if (m_row >= 0 && m_document.setImage(m_row, m_graphic, m_imagePicker.selectedImage(), index)) {
+    if (m_controller.row() >= 0 && m_controller.setImage(m_graphic, m_imagePicker.selectedImage(), index)) {
       m_refreshGraphics = true;
       markChanged();
     }
   });
 
   m_equipmentPicker.accepted.connect([this] {
-    if (m_row >= 0 && m_document.setEquipment(m_row, m_equipmentSlot, m_equipmentPicker.selectedId(), m_equipment->rowCount())) {
+    if (m_controller.row() >= 0 && m_controller.setEquipment(m_equipmentSlot, m_equipmentPicker.selectedId(), m_equipment->rowCount())) {
       showEquipment();
       markChanged();
     }
   });
 
   m_traits->changed.connect([this](Json traits) {
-    if (!m_updating && m_row >= 0 && m_document.setTraits(m_row, std::move(traits))) {
+    if (!m_updating && m_controller.row() >= 0 && m_controller.setTraits(std::move(traits))) {
       showEquipment();
       markChanged();
     }
@@ -195,8 +188,8 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
 
   m_ready = true;
   m_list->rowSelected.connect([this](int row) {
-    if (!m_updating && row >= 0 && row < int(m_visible.size())) {
-      populate(m_visible[row]);
+    if (!m_updating && m_controller.select(row)) {
+      populate();
     }
   });
 
@@ -224,45 +217,37 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
 }
 
 bool ActorEditor::load(const std::filesystem::path& file, bool reload) {
-  if (!m_ready || !m_document.load(file, reload)) {
+  if (!m_ready) {
     return false;
   }
 
-  m_row = -1;
-  m_data = file.parent_path();
-  m_jobs = rpgm::databaseInput(m_data / rpgm::files::CLASSES);
-  m_weapons.reset();
-  m_armors.reset();
+  if (!m_controller.load(file, reload)) {
+    if (!reload) {
+      refresh();
+    }
+
+    return false;
+  }
+
   // Standalone actor forms never need the common-event index. The full
   // database window already seeds shared choices through ItemEditor.
   const Json noEvents = Json::array();
-  m_traits->setProject(m_data, m_traits->choices()->names().empty() ? &noEvents : nullptr);
+  m_traits->setProject(m_controller.directory(), m_traits->choices()->names().empty() ? &noEvents : nullptr);
   refreshCatalogues();
-  refresh(0);
+  refresh();
   return true;
 }
 
 const Json& ActorEditor::classes() const {
-  const auto* rows = m_catalogue ? m_catalogue("classes") : nullptr;
-  return rows != nullptr && rows->is_array() ? *rows : records(m_jobs);
+  return m_controller.classes();
 }
 
 const Json& ActorEditor::equipment(bool weapon) {
-  const auto* rows = m_catalogue ? m_catalogue(weapon ? "weapons" : "armors") : nullptr;
-  if (rows != nullptr && rows->is_array()) {
-    return *rows;
-  }
-
-  auto& source = weapon ? m_weapons : m_armors;
-  if (!source) {
-    source = rpgm::databaseInput(m_data / (weapon ? rpgm::files::WEAPONS : rpgm::files::ARMORS));
-  }
-
-  return records(source);
+  return m_controller.equipment(weapon);
 }
 
 void ActorEditor::refreshCatalogues() {
-  if (!m_ready || m_data.empty()) {
+  if (!m_ready || m_controller.directory().empty()) {
     return;
   }
 
@@ -283,7 +268,7 @@ void ActorEditor::refreshCatalogues() {
   }
 
   // Preserve missing class IDs without scanning the full class list per actor.
-  for (const auto& actor : m_document.records()) {
+  for (const auto& actor : m_controller.document().records()) {
     if (known.insert(actor.classId).second) {
       m_classes.push_back(actor.classId);
       names.push_back(std::format("{:04}", actor.classId));
@@ -292,8 +277,8 @@ void ActorEditor::refreshCatalogues() {
 
   const bool updating = std::exchange(m_updating, true);
   m_class->setItems(std::move(names));
-  if (m_row >= 0 && m_row < std::ssize(m_document.records())) {
-    const int id = m_document.records().at(static_cast<std::size_t>(m_row)).classId;
+  if (m_controller.row() >= 0) {
+    const int id = m_controller.current().classId;
     const auto selected = std::ranges::find(m_classes, id);
     m_class->setCurrentIndex(static_cast<int>(selected - m_classes.begin()));
     showEquipment();
@@ -303,44 +288,21 @@ void ActorEditor::refreshCatalogues() {
 }
 
 std::string_view ActorEditor::name() const {
-  if (m_row < 0) {
+  if (m_controller.row() < 0) {
     return {};
   }
 
-  return m_document.records()[m_row].name;
-}
-
-std::string ActorEditor::rowName(int row, bool showStatus) const {
-  const auto& actor = m_document.records()[row];
-  return std::format("{:04}: {}{}", actor.index, actor.name, showStatus && m_document.isRecordModified(row) ? "*" : "");
+  return m_controller.current().name;
 }
 
 void ActorEditor::filter(std::string_view query, bool nameOnly) {
-  if (m_query == query && m_nameOnly == nameOnly) {
-    return;
+  if (m_controller.filter(query, nameOnly)) {
+    refresh();
   }
-
-  m_query = query;
-  m_nameOnly = nameOnly;
-  refresh(m_row);
 }
 
 bool ActorEditor::hasTraitReference(int id, int trait) const {
-  if (!m_ready || id <= 0 || trait < 0) {
-    return false;
-  }
-
-  const auto& records = m_document.records();
-  const auto found = std::ranges::find_if(records, [id](const auto& actor) {
-    return std::cmp_equal(actor.index, id);
-  });
-
-  if (found == records.end()) {
-    return false;
-  }
-
-  const auto& traits = found->traits();
-  return traits.is_array() && std::cmp_less(trait, traits.size());
+  return m_ready && m_controller.hasTraitReference(id, trait);
 }
 
 bool ActorEditor::selectTrait(int id, int trait) {
@@ -348,50 +310,39 @@ bool ActorEditor::selectTrait(int id, int trait) {
     return false;
   }
 
-  const auto& records = m_document.records();
-  const auto found = std::ranges::find_if(m_visible, [&](int row) {
-    return std::cmp_equal(records.at(static_cast<std::size_t>(row)).index, id);
-  });
-
-  if (found == m_visible.end()) {
+  const int index = m_controller.indexOf(id);
+  if (index < 0) {
     return false;
   }
 
-  const int row = static_cast<int>(found - m_visible.begin());
-  m_list->setSelectedRow(row);
-  m_list->scrollToRow(row);
+  m_list->setSelectedRow(index);
+  m_list->scrollToRow(index);
   return m_traits->selectEntry(trait);
 }
 
-void ActorEditor::refresh(int row) {
-  m_updating = true;
-  m_list->clearRows();
-  m_visible.clear();
-  int selected = 0;
-  for (int i = 0; i < int(m_document.records().size()); ++i) {
-    if (!m_query.empty() && !(m_nameOnly ? m_document.records()[i].name : rowName(i, false)).contains(m_query)) {
-      continue;
-    }
-
-    if (row == i) {
-      selected = int(m_visible.size());
-    }
-
-    m_visible.push_back(i);
-    m_list->addRow({rowName(i)});
+void ActorEditor::refresh() {
+  if (!m_ready) {
+    return;
   }
 
-  if (!m_visible.empty()) {
+  m_updating = true;
+  m_list->clearRows();
+  for (int index = 0; index < m_controller.count(); ++index) {
+    m_list->addRow({m_controller.label(index)});
+  }
+
+  const int selected = m_controller.selection();
+  if (selected >= 0) {
     m_list->setSelectedRow(selected);
     m_list->scrollToRow(selected);
   }
 
   m_updating = false;
-  populate(m_visible.empty() ? -1 : m_visible[selected]);
+  populate();
 }
 
-void ActorEditor::populate(int row) {
-  m_row = row;
+void ActorEditor::populate() {
+  const int row = m_controller.row();
   m_form->widget("actorFields")->setVisible(row >= 0);
   m_form->widget("actorDetails")->setVisible(row >= 0);
   hidePopup();
@@ -400,7 +351,7 @@ void ActorEditor::populate(int row) {
   }
 
   m_updating = true;
-  const auto& actor = m_document.records()[row];
+  const auto& actor = m_controller.current();
   m_name->setText(actor.name);
   m_nickname->setText(actor.nickname);
   m_profile->setText(actor.profile);
@@ -425,20 +376,22 @@ void ActorEditor::populate(int row) {
 }
 
 void ActorEditor::updateRecord() {
-  if (m_updating || m_row < 0 || m_class->currentIndex() < 0) {
+  const int index = m_class->currentIndex();
+  if (m_updating || m_controller.row() < 0 || index < 0 || std::cmp_greater_equal(index, m_classes.size())) {
     return;
   }
 
-  auto actor = m_document.records()[m_row];
+  auto actor = m_controller.current();
   actor.name = m_name->text();
   actor.nickname = m_nickname->text();
   actor.profile = m_profile->text();
   actor.note = m_note->text();
   actor.initialLevel = m_initial->value();
   actor.maxLevel = m_maximum->value();
-  const bool classChanged = actor.classId != m_classes[m_class->currentIndex()];
-  actor.classId = m_classes[m_class->currentIndex()];
-  if (m_document.update(m_row, std::move(actor))) {
+  const int classId = m_classes.at(static_cast<std::size_t>(index));
+  const bool classChanged = actor.classId != classId;
+  actor.classId = classId;
+  if (m_controller.update(std::move(actor))) {
     if (classChanged) {
       showEquipment();
     }
@@ -450,27 +403,26 @@ void ActorEditor::updateRecord() {
 }
 
 bool ActorEditor::setMaximum(int count) {
-  if (!m_ready || !m_document.setMaximum(count)) {
+  if (!m_ready || !m_controller.setMaximum(count)) {
     return false;
   }
 
-  const int last = static_cast<int>(m_document.records().size()) - 1;
-  refresh(glacier::util::min(m_row, last));
+  refresh();
   return true;
 }
 
 void ActorEditor::undo(bool redo) {
-  if (const int row = m_document.undo(redo); row >= 0) {
-    refresh(row);
+  if (m_controller.undo(redo)) {
+    refresh();
   }
 }
 
 bool ActorEditor::save() {
-  if (!m_document.isModified()) {
+  if (!m_controller.document().isModified()) {
     return true;
   }
 
-  if (!m_document.save()) {
+  if (!m_controller.save()) {
     return false;
   }
 
@@ -479,15 +431,14 @@ bool ActorEditor::save() {
 }
 
 void ActorEditor::refreshMarkers() {
-  // Keep the current selection and scroll position while clearing markers.
-  for (size_t row = 0; row < m_visible.size(); ++row) {
-    m_list->setCellText(static_cast<int>(row), 0, rowName(m_visible.at(row)));
+  for (int index = 0; index < m_controller.count(); ++index) {
+    m_list->setCellText(index, 0, m_controller.label(index));
   }
 }
 
 void ActorEditor::discard() {
-  m_document.discard();
-  refresh(m_row);
+  m_controller.discard();
+  refresh();
 }
 
 void ActorEditor::setGeometry(const glacier::Rect& area) {
@@ -515,30 +466,30 @@ bool ActorEditor::handle(glacier::render::Renderer& renderer, const glacier::ren
     return true;
   }
 
-  if (m_row >= 0 && m_traits->handle(renderer, event, cursor)) {
+  if (m_controller.row() >= 0 && m_traits->handle(renderer, event, cursor)) {
     return true;
   }
 
-  if (m_row >= 0 && m_equipment->handleScrollBarEvent(event)) {
+  if (m_controller.row() >= 0 && m_equipment->handleScrollBarEvent(event)) {
     return true;
   }
 
-  if (m_row >= 0 && m_equipment->isFocused() && (event.type == KeyEnter || event.type == KeySpace)) {
+  if (m_controller.row() >= 0 && m_equipment->isFocused() && (event.type == KeyEnter || event.type == KeySpace)) {
     editEquipment(m_equipment->selectedRow());
     return true;
   }
 
-  if (m_row >= 0 && m_list->isFocused() && (event.type == KeyCopy || event.type == KeyPaste || event.type == KeyCut)) {
+  if (m_controller.row() >= 0 && m_list->isFocused() && (event.type == KeyCopy || event.type == KeyPaste || event.type == KeyCut)) {
     auto& clipboard = ::ClipboardManager::instance();
     constexpr auto kind = ::ClipboardManager::Kind::Actors;
     if (event.type == KeyPaste) {
-      if (const auto actors = clipboard.get(kind); actors && (m_query.empty() || actors->size() == 1) && m_document.paste(m_row, *actors)) {
-        refresh(m_row);
+      if (const auto actors = clipboard.get(kind); actors && m_controller.paste(*actors)) {
+        refresh();
       }
     } else {
-      const bool copied = clipboard.set(kind, m_document.copy(m_row));
-      if (event.type == KeyCut && copied && m_document.clear(m_row)) {
-        refresh(m_row);
+      const bool copied = clipboard.set(kind, m_controller.copy());
+      if (event.type == KeyCut && copied && m_controller.clear()) {
+        refresh();
       }
     }
 
@@ -549,7 +500,7 @@ bool ActorEditor::handle(glacier::render::Renderer& renderer, const glacier::ren
     return true;
   }
 
-  if (event.type == MouseWheel && m_row >= 0 &&
+  if (event.type == MouseWheel && m_controller.row() >= 0 &&
       (m_initial->handleWheel(event.y, cursor) || m_maximum->handleWheel(event.y, cursor) || m_faceIndex->handleWheel(event.y, cursor) || m_equipment->handleWheel(event.y, cursor))) {
     return true;
   }
@@ -560,7 +511,7 @@ bool ActorEditor::handle(glacier::render::Renderer& renderer, const glacier::ren
 
   if (event.type == MouseMove) {
     m_list->handleMouseMove(cursor);
-    if (m_row >= 0) {
+    if (m_controller.row() >= 0) {
       m_equipment->handleMouseMove(cursor);
       m_faceIndex->handleMouseMove(cursor);
       for (auto* button : {m_face, m_character, m_battler}) {
@@ -580,7 +531,7 @@ bool ActorEditor::handle(glacier::render::Renderer& renderer, const glacier::ren
       return true;
     }
 
-    if (m_row < 0) {
+    if (m_controller.row() < 0) {
       return false;
     }
 
@@ -609,7 +560,7 @@ bool ActorEditor::handle(glacier::render::Renderer& renderer, const glacier::ren
     }
   }
 
-  if (m_row < 0) {
+  if (m_controller.row() < 0) {
     return false;
   }
 
@@ -623,13 +574,13 @@ bool ActorEditor::handle(glacier::render::Renderer& renderer, const glacier::ren
 }
 
 void ActorEditor::markChanged() {
-  m_list->setCellText(m_list->selectedRow(), 0, rowName(m_row));
+  m_list->setCellText(m_list->selectedRow(), 0, m_controller.label(m_controller.selection()));
 }
 
 void ActorEditor::paint(glacier::render::Renderer&, const glacier::Theme&) {
   // Hidden pages are populated during project loading. Wait until the
   // actor is on screen before requesting any images from the cache.
-  if (!m_ready || m_row < 0 || !m_refreshGraphics) {
+  if (!m_ready || m_controller.row() < 0 || !m_refreshGraphics) {
     return;
   }
 
@@ -639,7 +590,7 @@ void ActorEditor::paint(glacier::render::Renderer&, const glacier::Theme&) {
 }
 
 void ActorEditor::showImages() {
-  const auto& actor = m_document.records()[m_row];
+  const auto& actor = m_controller.current();
   auto* resources = ResourceManager::instance();
   const auto face = actor.image(Graphic::Face);
   const int faceIndex = actor.imageIndex(Graphic::Face);
@@ -660,12 +611,12 @@ void ActorEditor::showImages() {
 }
 
 void ActorEditor::openImage(Graphic graphic) {
-  if (m_row < 0) {
+  if (m_controller.row() < 0) {
     return;
   }
 
   m_graphic = graphic;
-  const auto& actor = m_document.records()[m_row];
+  const auto& actor = m_controller.current();
   if (graphic == Graphic::Character) {
     m_imagePicker.openCharacter({{"characterName", actor.image(graphic)}, {"characterIndex", actor.imageIndex(graphic)}, {"direction", 2}, {"pattern", 1}});
   } else if (graphic == Graphic::Face) {
@@ -676,7 +627,7 @@ void ActorEditor::openImage(Graphic graphic) {
 }
 
 void ActorEditor::showEquipment() {
-  const auto& actor = m_document.records().at(static_cast<std::size_t>(m_row));
+  const auto& actor = m_controller.current();
   const auto previous = m_equipment->selectedRow();
   m_equipment->clearRows();
   const auto& choices = m_traits->choices()->names();
@@ -708,11 +659,11 @@ void ActorEditor::showEquipment() {
 }
 
 void ActorEditor::editEquipment(int slot) {
-  if (m_row < 0 || slot < 0 || slot >= m_equipment->rowCount()) {
+  if (m_controller.row() < 0 || slot < 0 || slot >= m_equipment->rowCount()) {
     return;
   }
 
-  const auto& actor = m_document.records().at(static_cast<std::size_t>(m_row));
+  const auto& actor = m_controller.current();
   const auto& jobs = classes();
   const int type = equipmentType(actor, jobs, slot);
   const bool weapon = type == 1;

@@ -405,7 +405,7 @@ int main() {
     return 103;
   }
 
-  actors.filter("Mage", true);
+  actors.filter("mage", true);
   if (!actors.selectTrait(3, 0)) {
     return 104;
   }
@@ -418,6 +418,23 @@ int main() {
   CHECK(!actors.save() && actorList->cellText(1, 0) == "0003: Mage*");
   actors.undo(false);
   CHECK(actorList->cellText(1, 0) == "0003: Mage");
+
+  // Reopening a broken file keeps the draft. Switching projects clears stale selections.
+  const auto missingActors = dir / "absent" / "Actors.json";
+  if (actors.load(missingActors, true) || actors.name() != "Mage") {
+    return 105;
+  }
+
+  if (actors.load(missingActors) || !actors.name().empty() || actorList->rowCount() != 0) {
+    return 106;
+  }
+
+  actors.refreshMarkers();
+  frame(actors);
+  if (actors.hasTraitReference(3, 0) || actors.selectTrait(3, 0)) {
+    return 107;
+  }
+
   editor::AudioPicker picker;
   picker.open(editor::AudioCategory::Se, {{"name", "bell"}, {"pan", 0}});
   frame(picker);

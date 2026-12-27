@@ -10,7 +10,6 @@
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
-#include "Database/Globals.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/Translation.hpp"
@@ -48,23 +47,6 @@ int number(const Json& value) {
 std::string recordName(const Json& record) {
   const auto& name = field(record, "name");
   return name.is_string() ? name.get<std::string>() : std::string{};
-}
-
-// Evaluate against the current unsaved actor, including an edited class.
-bool hasTrait(const ProjectFiles::ActorDocument::Record& actor, const Json& jobs, TraitCode code, int id) {
-  const auto matches = [=](const Json& trait) {
-    return number(field(trait, "code")) == int(code) && number(field(trait, "dataId")) == id;
-  };
-
-  if (std::ranges::any_of(actor.traits(), matches)) {
-    return true;
-  }
-
-  return size_t(actor.classId) < jobs.size() && std::ranges::any_of(field(jobs[actor.classId], "traits"), matches);
-}
-
-int equipmentType(const ProjectFiles::ActorDocument::Record& actor, const Json& jobs, int slot) {
-  return slot == 1 && hasTrait(actor, jobs, TraitCode::Slot_Type, 1) ? 1 : slot + 1;
 }
 
 void fitCells(glacier::Widget& parent) {
@@ -173,10 +155,14 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
   });
 
   m_equipmentPicker.accepted.connect([this] {
-    if (m_controller.row() >= 0 && m_controller.setEquipment(m_equipmentSlot, m_equipmentPicker.selectedId(), m_equipment->rowCount())) {
+    if (m_controller.acceptEquipment(m_equipmentPicker.selectedId(), m_equipment->rowCount())) {
       showEquipment();
       markChanged();
     }
+  });
+
+  m_equipmentPicker.rejected.connect([this] {
+    m_controller.cancelEquipment();
   });
 
   m_traits->changed.connect([this](Json traits) {
@@ -240,10 +226,6 @@ bool ActorEditor::load(const std::filesystem::path& file, bool reload) {
 
 const Json& ActorEditor::classes() const {
   return m_controller.classes();
-}
-
-const Json& ActorEditor::equipment(bool weapon) {
-  return m_controller.equipment(weapon);
 }
 
 void ActorEditor::refreshCatalogues() {
@@ -627,7 +609,6 @@ void ActorEditor::openImage(Graphic graphic) {
 }
 
 void ActorEditor::showEquipment() {
-  const auto& actor = m_controller.current();
   const auto previous = m_equipment->selectedRow();
   m_equipment->clearRows();
   const auto& choices = m_traits->choices()->names();
@@ -637,20 +618,14 @@ void ActorEditor::showEquipment() {
   }
 
   const auto& names = types->second;
-  const auto& jobs = classes();
-  for (int slot = 0; slot + 1 < std::ssize(names); ++slot) {
-    const auto type = equipmentType(actor, jobs, slot);
-    const auto id = actor.equipment(slot);
-    std::string name = glacier::tr("None");
-    if (id > 0) {
-      const auto& items = equipment(type == 1);
-      name = std::cmp_less(id, items.size()) ? recordName(items.at(static_cast<std::size_t>(id))) : std::string{};
-      if (name.empty()) {
-        name = std::format("#{}", id);
-      }
+  for (auto& slot : m_controller.equipmentSlots(static_cast<int>(names.size()) - 1)) {
+    if (slot.id <= 0) {
+      slot.name = glacier::tr("None");
+    } else if (slot.name.empty()) {
+      slot.name = std::format("#{}", slot.id);
     }
 
-    m_equipment->addRow({names.at(static_cast<std::size_t>(type)), name});
+    m_equipment->addRow({names.at(static_cast<std::size_t>(slot.type)), slot.name});
   }
 
   if (previous >= 0 && previous < m_equipment->rowCount()) {
@@ -659,32 +634,10 @@ void ActorEditor::showEquipment() {
 }
 
 void ActorEditor::editEquipment(int slot) {
-  if (m_controller.row() < 0 || slot < 0 || slot >= m_equipment->rowCount()) {
-    return;
+  if (auto choices = m_controller.beginEquipment(slot, m_equipment->rowCount())) {
+    choices->items.emplace(0, glacier::tr("None"));
+    m_equipmentPicker.open(glacier::tr("Select Equipment"), std::move(choices->items), choices->selected, false);
   }
-
-  const auto& actor = m_controller.current();
-  const auto& jobs = classes();
-  const int type = equipmentType(actor, jobs, slot);
-  const bool weapon = type == 1;
-  ObjectPicker::Objects entries{{0, glacier::tr("None")}};
-  if (!hasTrait(actor, jobs, TraitCode::Seal_Equip, type)) {
-    const auto& items = equipment(weapon);
-    for (int id = 1; id < std::ssize(items); ++id) {
-      const auto& item = items.at(static_cast<std::size_t>(id));
-      if (!item.is_object() || (!weapon && number(field(item, "etypeId")) != type)) {
-        continue;
-      }
-
-      const auto kind = number(field(item, weapon ? "wtypeId" : "atypeId"));
-      if (kind != 0 && hasTrait(actor, jobs, weapon ? TraitCode::Equip_Weapon : TraitCode::Equip_Armor, kind)) {
-        entries.emplace(id, recordName(item));
-      }
-    }
-  }
-
-  m_equipmentSlot = slot;
-  m_equipmentPicker.open(glacier::tr("Select Equipment"), std::move(entries), actor.equipment(slot), false);
 }
 
 bool ActorEditor::editingOverlay() const {

@@ -53,10 +53,72 @@ int main(int argc, char** argv) {
     return 8;
   }
 
-  const auto classes = editor::ActorController::Json::array({nullptr, "Draft"});
-  actors.setCatalogueProvider([&classes](std::string_view key) {
+  using Json = editor::ActorController::Json;
+  auto classes = Json::parse(R"([null,{"traits":[{"code":51,"dataId":2},{"code":52,"dataId":4}]}])");
+  const auto weapons = Json::parse(R"([null,{"name":"Sword","wtypeId":2},null,{"name":"Bow","wtypeId":3}])");
+  const auto armors = Json::parse(R"([null,{"name":"Shield","etypeId":2,"atypeId":4},{"name":"Helm","etypeId":3,"atypeId":4}])");
+  actors.setCatalogueProvider([&](std::string_view key) -> const Json* {
+    if (key == "weapons") {
+      return &weapons;
+    }
+
+    if (key == "armors") {
+      return &armors;
+    }
+
     return key == "classes" ? &classes : nullptr;
   });
+
+  constexpr int slots = 3;
+  if (!actors.select(0) || actors.beginEquipment(-1, slots) || actors.beginEquipment(slots, slots)) {
+    return 12;
+  }
+
+  const auto weapon = actors.beginEquipment(0, slots);
+  if (!weapon || weapon->items.size() != 1 || weapon->items.at(1) != "Sword" || actors.acceptEquipment(3, slots)) {
+    return 13;
+  }
+
+  const auto shield = actors.beginEquipment(1, slots);
+  if (!shield || shield->items.size() != 1 || shield->items.at(1) != "Shield" || actors.acceptEquipment(2, slots)) {
+    return 14;
+  }
+
+  if (!actors.beginEquipment(1, slots)) {
+    return 15;
+  }
+
+  auto& traits = classes.at(1).at("traits");
+  traits.push_back({{"code", 55}, {"dataId", 1}});
+  if (actors.acceptEquipment(1, slots) || actors.document().isModified()) {
+    return 16;
+  }
+
+  const auto dual = actors.beginEquipment(1, slots);
+  if (!dual || dual->items != weapon->items || !actors.acceptEquipment(1, slots) || actors.acceptEquipment(0, slots)) {
+    return 17;
+  }
+
+  const auto equipped = actors.equipmentSlots(slots);
+  if (equipped.size() != slots || equipped.at(1).name != "Sword" || equipped.at(1).type != 1 || !actors.beginEquipment(0, slots)) {
+    return 18;
+  }
+
+  traits.push_back({{"code", 54}, {"dataId", 1}});
+  if (actors.acceptEquipment(1, slots)) {
+    return 19;
+  }
+
+  const auto sealed = actors.beginEquipment(1, slots);
+  if (!sealed || !sealed->items.empty() || sealed->selected != 1 || !actors.acceptEquipment(0, slots) || !actors.undo(false) || actors.current().equipment(1) != 1) {
+    return 20;
+  }
+
+  if (!actors.beginEquipment(1, slots) || !actors.select(1) || !actors.select(0) || actors.acceptEquipment(0, slots)) {
+    return 21;
+  }
+
+  actors.discard();
   if (&actors.classes() != &classes || actors.load(missing, false) || actors.count() != 0 || actors.row() != -1 || actors.select(0) || !actors.directory().empty()) {
     return 9;
   }

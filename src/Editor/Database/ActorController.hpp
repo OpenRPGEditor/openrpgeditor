@@ -4,14 +4,18 @@
 #include "Database/ActorDocument.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Editor/Database/ActorEquipment.hpp"
+#include "Editor/Database/RecordSelection.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
 #include <filesystem>
 #include <format>
 #include <functional>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -87,6 +91,10 @@ public:
       return false;
     }
 
+    if (index != m_selection) {
+      cancelEquipment();
+    }
+
     m_selection = index;
     return true;
   }
@@ -135,8 +143,93 @@ public:
     return row() >= 0 && m_document.setImage(static_cast<std::size_t>(row()), graphic, std::move(name), index);
   }
 
-  bool setEquipment(int slot, int id, int count) {
-    return row() >= 0 && slot >= 0 && slot < count && m_document.setEquipment(static_cast<std::size_t>(row()), static_cast<std::size_t>(slot), id, static_cast<std::size_t>(count));
+  struct EquipmentSlot {
+    int type{};
+    int id{};
+    std::string name;
+  };
+
+  [[nodiscard]] std::vector<EquipmentSlot> equipmentSlots(int count) const {
+    std::vector<EquipmentSlot> slots;
+    if (row() < 0 || count <= 0) {
+      return slots;
+    }
+
+    const auto& actor = current();
+    const ActorEquipment rules(actor, classes());
+    slots.reserve(static_cast<std::size_t>(count));
+    for (int slot = 0; slot < count; ++slot) {
+      const int type = rules.type(slot);
+      const int id = actor.equipment(static_cast<std::size_t>(slot));
+      std::string name;
+      if (id > 0) {
+        const auto& items = equipment(type == ActorEquipment::WEAPON);
+        name = record::text(record::at(items, static_cast<std::size_t>(id)), "name");
+      }
+
+      slots.push_back({.type = type, .id = id, .name = std::move(name)});
+    }
+
+    return slots;
+  }
+
+  struct Choices {
+    int selected{};
+    std::map<int, std::string> items;
+  };
+
+  std::optional<Choices> beginEquipment(int slot, int count) {
+    cancelEquipment();
+    if (row() < 0 || slot < 0 || slot >= count) {
+      return std::nullopt;
+    }
+
+    const auto& actor = current();
+    const ActorEquipment rules(actor, classes());
+    const int type = rules.type(slot);
+    Choices choices;
+    choices.selected = actor.equipment(static_cast<std::size_t>(slot));
+    const auto& items = equipment(type == ActorEquipment::WEAPON);
+    for (std::size_t id = 1; id < items.size(); ++id) {
+      const auto& item = items.at(id);
+      if (rules.allows(type, item)) {
+        choices.items.emplace(static_cast<int>(id), record::text(item, "name"));
+      }
+    }
+
+    m_pending = {.actor = actor.index, .slot = slot, .type = type, .id = choices.selected};
+    return choices;
+  }
+
+  void cancelEquipment() {
+    m_pending = {};
+  }
+
+  bool acceptEquipment(int id, int count) {
+    const auto request = std::exchange(m_pending, EquipmentRequest{});
+    if (row() < 0 || request.slot < 0 || request.slot >= count || id < 0) {
+      return false;
+    }
+
+    const auto& actor = current();
+    const auto slot = static_cast<std::size_t>(request.slot);
+    if (actor.index != request.actor || actor.equipment(slot) != request.id || id == request.id) {
+      return false;
+    }
+
+    const ActorEquipment rules(actor, classes());
+    if (request.type != rules.type(request.slot)) {
+      return false;
+    }
+
+    if (id > 0) {
+      const auto& items = equipment(request.type == ActorEquipment::WEAPON);
+      if (!rules.allows(request.type, record::at(items, static_cast<std::size_t>(id)))) {
+        return false;
+      }
+    }
+
+    return m_document.setEquipment(static_cast<std::size_t>(row()), slot, id, static_cast<std::size_t>(count));
   }
 
   bool setTraits(Json traits) {
@@ -229,6 +322,7 @@ private:
   }
 
   void rebuild(int target) {
+    cancelEquipment();
     m_previous = target;
     m_rows.clear();
     m_selection = -1;
@@ -247,6 +341,14 @@ private:
     }
   }
 
+  struct EquipmentRequest {
+    std::size_t actor{};
+    int slot{-1};
+    int type{};
+    int id{};
+  };
+
+  EquipmentRequest m_pending;
   Document m_document;
   CatalogueProvider m_provider;
   std::filesystem::path m_directory;

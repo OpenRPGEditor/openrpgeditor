@@ -72,7 +72,6 @@ private:
   void openImage(Graphic graphic);
   void showImages();
   [[nodiscard]] const nlohmann::ordered_json& classes() const;
-  [[nodiscard]] const nlohmann::ordered_json& equipment(bool weapon);
   void showEquipment();
   void editEquipment(int slot);
   void markChanged();
@@ -91,7 +90,6 @@ private:
   ImagePicker m_imagePicker;
   ObjectPicker m_equipmentPicker;
   Graphic m_graphic{};
-  int m_equipmentSlot{};
   bool m_refreshGraphics{};
   glacier::JsonLayout* m_form{};
   glacier::LineEdit* m_name{};

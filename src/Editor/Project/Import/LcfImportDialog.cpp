@@ -6,6 +6,7 @@
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Project/Import/LcfImport.hpp"
+#include "Editor/Project/Import/LcfImportController.hpp"
 #include "Editor/Project/Import/LcfImportDialog.ui.hpp"
 #include "glacier/core/Font.hpp"
 #include "glacier/core/Theme.hpp"
@@ -160,7 +161,7 @@ LcfImportDialog::LcfImportDialog()
   });
   finished.connect([this](glacier::DialogCode) {
     m_target->hidePopup();
-    m_destination = {};
+    m_controller.setDestination({});
     reset();
   });
 }
@@ -172,7 +173,7 @@ bool LcfImportDialog::open(Destination destination) {
 
   setTitle(tr("Import RPG Maker 2000/2003 Events"));
   m_box.refresh();
-  m_destination = std::move(destination);
+  m_controller.setDestination(std::move(destination));
   m_pointer = {};
   m_browsing = false;
   m_form->handleEvent({.type = render::InputEventType::FocusLost});
@@ -320,7 +321,7 @@ void LcfImportDialog::showCommands() {
   update();
 }
 
-void LcfImportDialog::showDestinations() {
+void LcfImportDialog::showDestinations(int preferred) {
   m_targetIds.clear();
   if (m_sources->selectedRow() < 0) {
     m_target->setItems({});
@@ -328,17 +329,21 @@ void LcfImportDialog::showDestinations() {
   }
 
   std::vector<std::string> names;
-  const auto* targets = &field(m_destination.map, "events");
-  int selected = m_destination.eventId;
+  const auto* targets = &field(m_controller.destination().map, "events");
+  int selected = m_controller.destination().eventId;
   if (common()) {
-    targets = m_destination.commonEvents ? m_destination.commonEvents() : nullptr;
+    targets = m_controller.commonEvents();
     selected = 0;
-    for (const auto& pair : field(m_destination.mappings, "common_mapping")) {
+    for (const auto& pair : field(m_controller.destination().mappings, "common_mapping")) {
       if (at(pair, 0) == field(m_source.common(), "id") && at(pair, 1).is_number_integer()) {
         selected = pair.at(1).get<int>();
         break;
       }
     }
+  }
+
+  if (preferred > 0) {
+    selected = preferred;
   }
 
   int current = 0;
@@ -387,11 +392,11 @@ LcfImport::Request LcfImportDialog::request() const {
 
   return {
       .mode = mode,
-      .mz = m_destination.mz,
+      .mz = m_controller.destination().mz,
       .sourceMap = mode == Mode::Common ? 0 : sourceId,
       .sourceId = eventId,
       .sourcePage = m_page->value() - 1,
-      .targetMap = m_destination.mapId,
+      .targetMap = m_controller.destination().mapId,
       .targetId = idAt(m_targetIds, m_target->currentIndex()),
       .targetPage = m_targetPage->value() - 1,
   };
@@ -403,18 +408,18 @@ void LcfImportDialog::update() {
   }
 
   m_syncing = true;
-  m_review.reset();
+  m_controller.invalidate();
   m_buttons.front()->setText(tr("Review"));
   const auto selected = request();
   const bool commands = selected.mode == Mode::Commands;
   m_target->setVisible(showTargets());
   m_targetLabel->setVisible(commands);
   m_targetPage->setVisible(commands);
-  const auto& event = at(field(m_destination.map, "events"), selected.targetId);
+  const auto& event = at(field(m_controller.destination().map, "events"), selected.targetId);
   const int pageCount = static_cast<int>(field(event, "pages").size());
   m_targetPage->setRange(1, util::max(1, pageCount));
   m_targetPage->setEnabled(pageCount > 1);
-  m_destinationLabel->setText(common() ? tr("Replace common event") : trFormat("Destination map {}", m_destination.mapId));
+  m_destinationLabel->setText(common() ? tr("Replace common event") : trFormat("Destination map {}", m_controller.destination().mapId));
   const bool hasSource = m_sources->selectedRow() >= 0 && m_source.error().empty() && (common() ? m_source.common().is_object() : m_events->selectedRow() >= 0);
   const bool hasTarget = (!showTargets() || selected.targetId > 0) && (!commands || pageCount > 0);
   m_buttons.front()->setEnabled(hasSource && hasTarget);
@@ -436,11 +441,18 @@ void LcfImportDialog::submit() {
     return;
   }
 
-  if (m_review) {
-    const auto error = m_destination.commit(m_review->request, m_review->change);
+  const auto selection = request();
+  if (m_controller.reviewed()) {
+    const auto error = m_controller.commit();
     if (error.empty()) {
       accept();
     } else {
+      if (common()) {
+        m_syncing = true;
+        showDestinations(selection.targetId);
+        m_syncing = false;
+      }
+
       update();
       message(error);
     }
@@ -448,21 +460,11 @@ void LcfImportDialog::submit() {
     return;
   }
 
-  const auto selection = request();
-  const auto* target = &m_destination.map;
-  if (common()) {
-    target = m_destination.commonEvents ? m_destination.commonEvents() : nullptr;
-  }
-
-  if (target == nullptr) {
-    message(tr("The destination is unavailable. Reopen the import window."));
-    return;
-  }
-
   const auto& source = common() ? m_source.common() : m_source.events();
-  auto change = LcfImport::prepare(selection, source, *target, m_destination.mappings);
+  const auto& change = m_controller.prepare(selection, source);
   if (!change) {
     message(change.error);
+    m_controller.invalidate();
     return;
   }
 
@@ -480,9 +482,12 @@ void LcfImportDialog::submit() {
   case Mode::Commands:
     summary = trFormat("Append commands to page {} of event {} on map {}.", selection.targetPage + 1, selection.targetId, selection.targetMap);
     break;
-  case Mode::Common:
-    summary = trFormat("Replace common event {} with source common event {}.", m_target->currentText(), selection.sourceId);
+  case Mode::Common: {
+    const auto& name = field(change.before, "name");
+    const auto label = caption(selection.targetId, name.is_string() ? name.get_ref<const std::string&>() : "");
+    summary = trFormat("Replace common event {} with source common event {}.", label, selection.sourceId);
     break;
+  }
   }
 
   for (const auto& warning : change.warnings) {
@@ -490,7 +495,6 @@ void LcfImportDialog::submit() {
   }
 
   message(std::move(summary));
-  m_review.emplace(Review{.request = selection, .change = std::move(change)});
   m_buttons.front()->setText(tr("Import"));
 }
 
@@ -527,6 +531,14 @@ void LcfImportDialog::handle(render::Renderer& renderer, const render::InputEven
 
   if (event.type == KeyEscape) {
     reject();
+    return;
+  }
+
+  if (event.type == KeyTab && event.control && m_tabs->isEnabled()) {
+    m_form->handleEvent({.type = FocusLost});
+    m_tabs->setCurrentIndex(common() ? 0 : 1);
+    m_tabs->setFocused(true);
+    layout(viewport);
     return;
   }
 
@@ -577,7 +589,7 @@ void LcfImportDialog::handle(render::Renderer& renderer, const render::InputEven
   }
 
   // A double click on Review must not also confirm the replacement.
-  if (m_review && event.type == MouseDown && event.clicks > 1 && m_buttons.front()->geometry().contains(point)) {
+  if (m_controller.reviewed() && event.type == MouseDown && event.clicks > 1 && m_buttons.front()->geometry().contains(point)) {
     return;
   }
 

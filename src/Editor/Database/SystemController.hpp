@@ -2,6 +2,8 @@
 #define ORE_SYSTEM_CONTROLLER_HPP
 
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Project/ResourceManager.hpp"
+#include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -27,6 +29,13 @@ public:
     Rejected,
   };
 
+  static constexpr std::array VEHICLES{"boat", "ship", "airship"};
+
+  struct VehicleImage {
+    std::string name;
+    int index{};
+  };
+
   struct Images {
     std::string first;
     std::string second;
@@ -43,6 +52,7 @@ public:
     m_category = category();
     m_watch = m_pages->watchSystem();
     m_title.reset();
+    m_vehicle.reset();
   }
 
   [[nodiscard]] const Json& document() const {
@@ -164,6 +174,53 @@ public:
     return std::nullopt;
   }
 
+  [[nodiscard]] std::optional<VehicleImage> vehicleImage(std::size_t slot) const {
+    if (category() != SYSTEM || slot >= VEHICLES.size()) {
+      return std::nullopt;
+    }
+
+    const auto* vehicle = find(Path{} / VEHICLES.at(slot));
+    if (vehicle == nullptr || !vehicle->contains("characterName") || !vehicle->contains("characterIndex")) {
+      return std::nullopt;
+    }
+
+    const auto& name = vehicle->at("characterName");
+    const auto& index = vehicle->at("characterIndex");
+    if (!name.is_string() || !index.is_number_integer() || index < 0 || index > 7) {
+      return std::nullopt;
+    }
+
+    return VehicleImage{.name = name.get<std::string>(), .index = index.get<int>()};
+  }
+
+  [[nodiscard]] std::optional<VehicleImage> requestVehicle(std::size_t slot) {
+    m_vehicle.reset();
+    m_title.reset();
+    if (!current()) {
+      return std::nullopt;
+    }
+
+    auto image = vehicleImage(slot);
+    if (image) {
+      m_vehicle = slot;
+    }
+
+    return image;
+  }
+
+  [[nodiscard]] bool acceptVehicle(const std::string& name, int index) {
+    const auto slot = std::exchange(m_vehicle, std::nullopt);
+    if (!slot || !current() || !ResourceManager::validSheetName(name) || index < 0 || index > 7) {
+      return false;
+    }
+
+    const auto path = Path{} / VEHICLES.at(*slot);
+    auto next = document().at(path);
+    next.at("characterName") = name;
+    next.at("characterIndex") = name.empty() || ResourceManager::characterPrefix(name).contains('$') ? 0 : index;
+    return set(path.to_string(), std::move(next));
+  }
+
   [[nodiscard]] bool hasImages(bool title) const {
     const auto& data = document();
     const auto valid = [&data](const char* key) {
@@ -175,6 +232,7 @@ public:
 
   [[nodiscard]] std::optional<Images> requestImages(bool title) {
     m_title.reset();
+    m_vehicle.reset();
     if (!current() || m_category != SYSTEM || !hasImages(title)) {
       return std::nullopt;
     }
@@ -212,6 +270,7 @@ private:
   DatabasePages::RecordWatch m_watch;
   int m_category{-1};
   std::optional<bool> m_title;
+  std::optional<std::size_t> m_vehicle;
 };
 } // namespace editor
 

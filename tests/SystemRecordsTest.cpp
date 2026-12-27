@@ -1,10 +1,17 @@
 #include "Editor/Database/SystemRecords.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/SystemController.hpp"
+#include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/Project/ResourceManager.hpp"
+#include "Editor/Widgets/CheckerboardButton.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/RenderTypes.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
+#include <png.h>
+#include <vector>
 
 #include <chrono>
 #include <cstdio>
@@ -44,6 +51,9 @@ void exercise(bool mz) {
     "battleback1Name":"Sea","battleback2Name":"Sky","title1Name":"Clouds","title2Name":"Castle","titleBgm":{"name":"Theme","pitch":100},
     "elements":["","Fire","Ice"],"armorTypes":["","Shield"],"skillTypes":["","Magic"],"weaponTypes":["","Sword"],"equipTypes":["","Weapon"],
     "terms":{"basic":["Level","Lv"],"params":["Max HP","Max MP"],"commands":["Fight",null],"messages":{"a/b~c":"Value %1"}},
+    "boat":{"characterName":"Vehicle","characterIndex":0,"startMapId":7,"bgm":{"name":"Theme"},"extra":42},
+    "ship":{"characterName":"Vehicle","characterIndex":5},
+    "airship":{"characterName":"!$Solo","characterIndex":3},
     "extension":{"keep":23}
   })",
                               nullptr, false);
@@ -53,6 +63,20 @@ void exercise(bool mz) {
     document["itemCategories"] = {true, true, true, true};
   }
 
+  const auto folder = root / "img/characters";
+  require(fs::create_directories(folder, ec));
+  for (const auto* name : {"Vehicle.png", "!$Solo.png"}) {
+    png_image sheet{};
+    sheet.version = PNG_IMAGE_VERSION;
+    sheet.width = 96;
+    sheet.height = 64;
+    sheet.format = PNG_FORMAT_RGBA;
+    const std::vector<unsigned char> pixels(PNG_IMAGE_SIZE(sheet), 255);
+    require(png_image_write_to_file(&sheet, (folder / name).string().c_str(), 0, pixels.data(), 0, nullptr) != 0);
+    png_image_free(&sheet);
+  }
+
+  ResourceManager::instance()->setBasepath(root.string());
   const auto file = root / "data/System.json";
   std::ofstream(file) << document;
   editor::DatabasePages pages;
@@ -94,6 +118,47 @@ void exercise(bool mz) {
 
   open(12);
   require(!pages.isModified());
+  const auto* boat = find.operator()<editor::CheckerboardButton>("boatImage");
+  const auto* ship = find.operator()<editor::CheckerboardButton>("shipImage");
+  const auto* airship = find.operator()<editor::CheckerboardButton>("airshipImage");
+  require(!boat->image().isNull() && boat->image().filter() == glacier::render::TextureFilter::Nearest);
+  const auto* tone = find.operator()<glacier::TableView>("vehicles");
+  require(boat->geometry().height > 0 && boat->geometry().bottom() <= tone->geometry().y);
+  require(boat->source().x == 1.F / 12 && ship->source().y == .5F && airship->source().width == 1.F / 3);
+
+  for (const auto* button : {boat, ship, airship}) {
+    click(button->geometry());
+    auto* picker = editor.activeImage();
+    require(picker != nullptr && picker->selectedImage() == (button == airship ? "!$Solo" : "Vehicle"));
+    require(picker->handle({.type = KeyEscape}) && editor.activeImage() == nullptr && !pages.isModified());
+  }
+
+  click(boat->geometry());
+  auto* picker = editor.activeImage();
+  require(picker != nullptr);
+  auto* sheet = dynamic_cast<editor::CheckerboardButton*>(picker->findChild("imageSheet"));
+  require(sheet != nullptr);
+  sheet->setFocused(true);
+  require(picker->handle({.type = KeyRight}) && picker->handle({.type = KeyRight}) && picker->handle({.type = KeyEnter}));
+  auto changed = document;
+  changed.at("boat").at("characterIndex") = 1;
+  require(editor.activeImage() == nullptr && pages.document() == changed);
+  require(pages.undo() && pages.document() == document && !pages.isModified());
+  editor.refresh();
+
+  editor::SystemController controller(pages);
+  controller.refresh();
+  require(controller.requestVehicle(1).has_value() && !controller.acceptVehicle("../escape", 2));
+  require(!controller.acceptVehicle("Vehicle", 2));
+  require(controller.requestVehicle(1).has_value() && !controller.acceptVehicle("Vehicle", 8));
+  require(controller.requestVehicle(1).has_value() && pages.set("/ship/characterIndex", 4));
+  require(!controller.acceptVehicle("Vehicle", 3) && pages.document().at("ship").at("characterIndex") == 4);
+  require(pages.undo() && !pages.isModified());
+  controller.refresh();
+  require(controller.requestVehicle(0).has_value() && controller.acceptVehicle("!$Solo", 6));
+  require(pages.document().at("boat").at("characterIndex") == 0 && pages.document().at("boat").at("characterName") == "!$Solo");
+  require(pages.undo() && pages.document() == document);
+  editor.refresh();
   type("gameTitle", "!");
   require(pages.document()["gameTitle"] == "Sample!");
   click(find.operator()<glacier::CheckBox>("optDisplayTp")->geometry());
@@ -133,7 +198,7 @@ void exercise(bool mz) {
   require(pages.undo());
   editor.refresh();
   auto* music = find.operator()<glacier::TableView>("music");
-  require(music->rowCount() == 1);
+  require(music->rowCount() == 2 && music->cellText(1, 1) == "Theme");
   selectRow(*music, 0);
   auto* pitch = find.operator()<glacier::SpinBox>("pitch");
   require(pitch->isEnabled() && pitch->value() == 100);

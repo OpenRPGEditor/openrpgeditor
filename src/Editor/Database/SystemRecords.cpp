@@ -6,7 +6,18 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/SystemController.hpp"
 #include "Editor/Database/SystemRecords.hpp"
+#include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/Project/ResourceManager.hpp"
+#include "Editor/Widgets/CheckerboardButton.hpp"
+#include "glacier/core/Image.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/layout/SizePolicy.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include <cstddef>
+#include <memory>
+#include <string>
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/SystemRecord.ui.hpp"
 #include "Editor/Database/TermsRecord.ui.hpp"
@@ -96,6 +107,7 @@ bool visible(const glacier::Widget* widget) {
 struct SystemRecords::Impl {
   SystemRecords& owner;
   SystemController controller;
+  std::unique_ptr<ImagePicker> vehiclePicker;
   glacier::JsonLayout* form{};
   glacier::TabWidget* tabs{};
   int category{-1};
@@ -112,6 +124,7 @@ struct SystemRecords::Impl {
   : owner(view)
   , controller(data)
   , form(view.emplaceChild<glacier::JsonLayout>()) {
+    form->factory().registerNative<CheckerboardButton>();
     translation = glacier::translations().changed.connectScoped([this] {
       refresh();
     });
@@ -189,6 +202,18 @@ struct SystemRecords::Impl {
         get<glacier::PushButton>("remove")->clicked.connect([this] {
           resizeList(false);
         });
+
+        for (std::size_t slot = 0; slot < SystemController::VEHICLES.size(); ++slot) {
+          auto* button = vehicleButton(slot);
+          if (button == nullptr) {
+            return false;
+          }
+
+          button->setSizePolicy(glacier::SizePolicy::ignored());
+          button->clicked.connect([this, slot] {
+            chooseVehicle(slot);
+          });
+        }
 
         get<glacier::PushButton>("titleImages")->clicked.connect([this] {
           chooseImages(true);
@@ -383,6 +408,68 @@ struct SystemRecords::Impl {
     table.addRow({std::move(name), text});
   }
 
+  [[nodiscard]] CheckerboardButton* vehicleButton(std::size_t slot) const {
+    return get<CheckerboardButton>(std::string(SystemController::VEHICLES.at(slot)) + "Image");
+  }
+
+  [[nodiscard]] bool vehicleImageAvailable(const std::string& key) const {
+    for (std::size_t slot = 0; slot < SystemController::VEHICLES.size(); ++slot) {
+      if (SystemController::VEHICLES.at(slot) == key) {
+        return controller.vehicleImage(slot).has_value();
+      }
+    }
+
+    return false;
+  }
+
+  void showVehicles() const {
+    for (std::size_t slot = 0; slot < SystemController::VEHICLES.size(); ++slot) {
+      auto* button = vehicleButton(slot);
+      const auto image = controller.vehicleImage(slot);
+      button->setEnabled(image.has_value());
+      if (!image || image->name.empty()) {
+        button->setImage({});
+        button->setToolTip(image ? glacier::tr("(None)") : glacier::tr("Unavailable"));
+        continue;
+      }
+
+      const bool single = ResourceManager::characterPrefix(image->name).contains('$');
+      const int index = single ? 0 : image->index;
+      const float columns = single ? 3.F : 12.F;
+      const float sheetRows = single ? 4.F : 8.F;
+      const int top = (index / 4) * 4;
+      const glacier::Rect standing{.x = static_cast<float>(((index % 4) * 3) + 1) / columns, .y = static_cast<float>(top) / sheetRows, .width = 1.F / columns, .height = 1.F / sheetRows};
+      const auto sheet =
+          ResourceManager::validSheetName(image->name) ? ResourceManager::instance()->loadCharacterImage(image->name).withFilter(glacier::render::TextureFilter::Nearest) : glacier::Image{};
+      button->setImage(sheet, standing);
+      button->setToolTip(sheet.isNull() ? glacier::trFormat("Missing image: {}", image->name) : glacier::trFormat("{} · Character {}", image->name, index + 1));
+    }
+  }
+
+  void chooseVehicle(std::size_t slot) {
+    if (owner.activeImage() != nullptr) {
+      return;
+    }
+
+    const auto image = controller.requestVehicle(slot);
+    if (!image) {
+      return;
+    }
+
+    if (!vehiclePicker) {
+      vehiclePicker = std::make_unique<ImagePicker>();
+      vehiclePicker->accepted.connect([this] {
+        const auto& choice = vehiclePicker->image();
+        if (controller.acceptVehicle(vehiclePicker->selectedImage(), choice.value("characterIndex", 0))) {
+          refresh();
+        }
+      });
+    }
+
+    vehiclePicker->setLayoutDirection(owner.layoutDirection());
+    vehiclePicker->openCharacter({{"characterName", image->name}, {"characterIndex", image->index}, {"direction", 2}, {"pattern", 1}});
+  }
+
   void populate() {
     for (auto& [table, paths] : rows) {
       table->clearRows();
@@ -402,6 +489,7 @@ struct SystemRecords::Impl {
       get<glacier::TableView>(id)->setHeaders({glacier::tr("Type"), glacier::tr("Filename")});
     }
 
+    showVehicles();
     get<glacier::PushButton>("titleImages")->setEnabled(controller.hasImages(true));
     get<glacier::PushButton>("battleImages")->setEnabled(controller.hasImages(false));
     get<glacier::GroupBox>("categories")->setVisible(controller.document().contains("itemCategories"));
@@ -414,6 +502,10 @@ struct SystemRecords::Impl {
       const auto path = Path{} / key;
       if (key == "boat" || key == "ship" || key == "airship") {
         for (const auto& [field, item] : value.items()) {
+          if ((field == "characterName" || field == "characterIndex") && query.empty() && vehicleImageAvailable(key)) {
+            continue;
+          }
+
           const auto* group = field == "bgm" ? "music" : field.starts_with("start") ? "positions" : "vehicles";
           append(*get<glacier::TableView>(group), path / field, item, caption(key) + (field == "bgm" ? "" : " · " + caption(field)));
         }
@@ -560,6 +652,10 @@ struct SystemRecords::Impl {
       return;
     }
 
+    if (auto* picker = owner.activeImage(); picker != nullptr) {
+      picker->reject();
+    }
+
     controller.refresh();
     updating = true;
     if (category != controller.category() && !load()) {
@@ -639,6 +735,10 @@ SystemRecords::SystemRecords(DatabasePages& pages)
 : m(std::make_unique<Impl>(*this, pages)) {}
 
 SystemRecords::~SystemRecords() = default;
+
+ImagePicker* SystemRecords::activeImage() const {
+  return m->vehiclePicker && m->vehiclePicker->isOpen() ? m->vehiclePicker.get() : nullptr;
+}
 
 void SystemRecords::refresh() {
   m->refresh();

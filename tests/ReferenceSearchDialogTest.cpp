@@ -4,7 +4,9 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/EditStamp.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/ControlSwitches.hpp"
+#include "Database/EventCommands/GetLocationInfo.hpp"
 #include "Database/EventCommands/ShowAnimation.hpp"
 #include "Database/EventCommands/TransferPlayer.hpp"
 #include "Database/Globals.hpp"
@@ -253,6 +255,23 @@ int main() {
     CHECK(opened && opened->getCommonEventId() == 3 && opened->getCommand() == transfer);
     opened.reset();
     CHECK(dialog.search(SearchType::Event, 1) && results->rowCount() == 1 && results->cellText(0, 1).contains("West gate"));
+    using editor::Json;
+    const auto location = std::make_shared<GetLocationInfoCommand>(0, Json::array({4, 1, 0, 3, 2}));
+    const auto condition = std::make_shared<ConditionalBranchCommand>(0, Json::array({1, 4, 0, 1, 0}));
+    auto& guard = maps.at(1).value().event(1)->pages().front().list();
+    guard.push_back(location);
+    guard.push_back(condition);
+    CHECK(dialog.search(SearchType::Event, 1) && results->rowCount() == 2 && results->cellText(1, 4) == "6");
+    send({.type = KeyEnd});
+    send({.type = KeyEnter});
+    CHECK(opened && opened->getCommand() == condition && opened->getStep() == 5);
+    opened.reset();
+    CHECK(dialog.search(SearchType::Event, 1) && results->rowCount() == 2);
+    send({.type = KeyEnd});
+    location->variable = 5;
+    send({.type = KeyEnter});
+    CHECK(!opened && dialog.isOpen() && status->text().contains("changed"));
+    CHECK(dialog.search(SearchType::Event, 1) && results->rowCount() == 1);
     mapInfos.setCurrentMap(&maps.at(2).value());
     send({.type = KeyEnter});
     CHECK(!opened && !open->isEnabled() && results->rowCount() == 0);
@@ -426,7 +445,8 @@ int main() {
 
     canvas.checkpoint(map(nullptr));
     CHECK(canvas.editEvent(1, event("Guard", Json::array({command(EventCode::Show_Text, {"", 0, 0, 2}), command(EventCode::Next_Text, {"Door"}), command(EventCode::Next_Text, {"Open"}), transfer,
-                                                          command(EventCode::Show_Animation, {1, 2, true})}))));
+                                                          command(EventCode::Show_Animation, {1, 2, true}), command(EventCode::Get_Location_Info, {4, 1, 0, 1, 1}),
+                                                          command(EventCode::Conditional_Branch, {1, 4, 0, 2, 5}), command(EventCode::End, Json::array())}))));
     CHECK(canvas.isModified());
     int probes{};
     auto edits = Json::object();
@@ -475,6 +495,10 @@ int main() {
     };
     auto* search = dynamic_cast<PushButton*>(dialog.findChild("search"));
     CHECK(search && probes == 0 && !project.documents->find(commonPath));
+    CHECK(request(SearchType::Event, 2) && results->rowCount() == 1 && results->cellText(0, 4) == "7");
+    send({.type = KeyEnter});
+    CHECK(opened && opened->getCommand() && opened->getCommand()->code() == EventCode::Conditional_Branch && opened->getStep() == 6);
+    opened.reset();
     CHECK(request(SearchType::Event, 1) && results->rowCount() == 1 && results->cellText(0, 4) == "5" && !project.documents->find(commonPath));
     CHECK(dialog.search(SearchType::Map, 3) && dialog.searching() && search->text() == "Cancel" && !open->isEnabled());
     send({.type = KeyEscape});

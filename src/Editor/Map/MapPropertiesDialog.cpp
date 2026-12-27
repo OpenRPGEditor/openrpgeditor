@@ -7,6 +7,8 @@
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/Project.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include <array>
+#include <cstddef>
 #include <string_view>
 
 #include "Editor/App/FormBindings.hpp"
@@ -487,24 +489,23 @@ void MapPropertiesDialog::editEncounter(int row) {
     return;
   }
 
-  m_row = row;
-  m_entry = row < 0 ? Json{{"troopId", m_troops.empty() ? 1 : m_troops.begin()->first}, {"weight", 5}, {"regionSet", Json::array()}} : m_map["encounterList"][row];
-  if (!m_entry.is_object()) {
+  if (!m_encounterController.begin(field(m_map, "encounterList"), row, m_troops.empty() ? 1 : m_troops.begin()->first)) {
     return;
   }
 
+  const auto& entry = m_encounterController.entry();
   m_encounterForm->handleEvent({.type = glacier::render::InputEventType::FocusLost});
-  m_troop = integer(m_entry, "troopId");
+  m_troop = integer(entry, "troopId");
   auto* weight = control<glacier::SpinBox>(m_encounterForm, "weight");
-  weight->setRange(1, glacier::util::max(100, integer(m_entry, "weight")));
-  weight->setValue(integer(m_entry, "weight", 5));
-  const auto& ids = field(m_entry, "regionSet");
-  const bool limited = ids.is_array() && !ids.empty();
+  const int value = integer(entry, "weight", 5);
+  weight->setRange(glacier::util::min(1, value), glacier::util::max(100, value));
+  weight->setValue(value);
+  const bool limited = m_encounterController.restricted();
   control<glacier::RadioButton>(m_encounterForm, limited ? "regions" : "all")->setChecked(true);
-  for (size_t i = 0; i < REGIONS.size(); ++i) {
-    auto* region = control<glacier::SpinBox>(m_encounterForm, REGIONS[i]);
+  for (std::size_t index = 0; index < REGIONS.size(); ++index) {
+    auto* region = control<glacier::SpinBox>(m_encounterForm, REGIONS.at(index));
     region->setRange(0, 255);
-    region->setValue(limited && i < ids.size() && ids[i].is_number_integer() ? ids[i].get<int>() : 0);
+    region->setValue(m_encounterController.regions().at(index));
     region->setEnabled(limited);
   }
 
@@ -512,52 +513,50 @@ void MapPropertiesDialog::editEncounter(int row) {
   updateEncounter();
 }
 
-void MapPropertiesDialog::updateEncounter() {
-  control<glacier::PushButton>(m_encounterForm, "troopId")->setText(caption(m_troops, m_troop));
-  auto json = m_entry;
-  json["troopId"] = m_troop;
-  json["weight"] = control<glacier::SpinBox>(m_encounterForm, "weight")->value();
-  Json ids = Json::array();
-  const bool limited = control<glacier::RadioButton>(m_encounterForm, "regions")->isChecked();
-  if (limited) {
-    for (auto id : REGIONS) {
-      int value = control<glacier::SpinBox>(m_encounterForm, id)->value();
-      if (value > 0) {
-        ids.push_back(value);
-      }
-    }
-
-    // Preserve additional region IDs supplied by plugins.
-    const auto& prior = field(m_entry, "regionSet");
-    if (prior.is_array()) {
-      for (size_t i = REGIONS.size(); i < prior.size(); ++i) {
-        ids.push_back(prior[i]);
-      }
-    }
+MapEncounterController::Regions MapPropertiesDialog::encounterRegions() const {
+  MapEncounterController::Regions values{};
+  static_assert(REGIONS.size() == values.size());
+  for (std::size_t index = 0; index < REGIONS.size(); ++index) {
+    values.at(index) = control<glacier::SpinBox>(m_encounterForm, REGIONS.at(index))->value();
   }
 
-  m_encounterFooter[0]->setEnabled(m_troop > 0 && (!limited || !ids.empty()));
-  json["regionSet"] = std::move(ids);
-  setModifiedTitle(m_encounter, json != m_entry);
-  m_candidate = std::move(json);
+  return values;
+}
+
+void MapPropertiesDialog::updateEncounter() {
+  control<glacier::PushButton>(m_encounterForm, "troopId")->setText(caption(m_troops, m_troop));
+  const int weight = control<glacier::SpinBox>(m_encounterForm, "weight")->value();
+  const bool limited = control<glacier::RadioButton>(m_encounterForm, "regions")->isChecked();
+  const auto values = encounterRegions();
+  m_encounterFooter.at(0)->setEnabled(m_encounterController.valid(m_troop, limited, values));
+  setModifiedTitle(m_encounter, m_encounterController.modified(m_troop, weight, limited, values));
 }
 
 void MapPropertiesDialog::commitEncounter() {
-  updateEncounter();
-  if (!m_encounterFooter[0]->isEnabled()) {
+  const int weight = control<glacier::SpinBox>(m_encounterForm, "weight")->value();
+  const bool limited = control<glacier::RadioButton>(m_encounterForm, "regions")->isChecked();
+  const auto values = encounterRegions();
+  if (!m_encounterController.valid(m_troop, limited, values)) {
     return;
   }
 
-  auto& entries = m_map["encounterList"];
-  if (m_row < 0) {
-    m_row = static_cast<int>(entries.size());
-    entries.push_back(std::move(m_candidate));
-  } else {
-    entries[m_row] = std::move(m_candidate);
+  if (!m_map.contains("encounterList")) {
+    m_map.emplace("encounterList", Json::array());
   }
 
+  const int row = m_encounterController.commit(m_map.at("encounterList"), m_troop, weight, limited, values);
   m_encounter.accept();
-  refreshEncounters(m_row);
+  refreshEncounters(row);
+}
+
+glacier::Dialog* MapPropertiesDialog::activeDialog() {
+  for (auto* dialog : std::array<glacier::Dialog*, 4>{&m_objects, &m_image, &m_audio, &m_encounter}) {
+    if (dialog->isOpen()) {
+      return dialog;
+    }
+  }
+
+  return nullptr;
 }
 
 void MapPropertiesDialog::layout(glacier::Rect area) {

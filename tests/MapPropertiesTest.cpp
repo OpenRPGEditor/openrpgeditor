@@ -4,18 +4,48 @@
 #include "Database/TilesetDocument.hpp"
 #include "Editor/Map/MapPropertiesDialog.hpp"
 #include "Editor/Project/Project.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/views/ListWidget.hpp"
 #include "glacier/widgets/views/TableView.hpp"
+#include <array>
+#include <chrono>
 #include <cstdio>
+#include <filesystem>
+#include <format>
+#include <fstream>
 #include <memory>
+#include <png.h>
+#include <print>
+#include <system_error>
+#include <utility>
 
 #define CHECK(condition)                                                                                                                                                                               \
-  do {                                                                                                                                                                                                 \
-    if (!(condition)) {                                                                                                                                                                                \
-      std::fprintf(stderr, "MapPropertiesTest:%d: %s\n", __LINE__, #condition);                                                                                                                        \
-      return 1;                                                                                                                                                                                        \
-    }                                                                                                                                                                                                  \
-  } while (false)
+  if (const bool passed = (condition); !passed) {                                                                                                                                                      \
+    std::println(stderr, "MapPropertiesTest:{}: {}", __LINE__, #condition);                                                                                                                            \
+    return 1;                                                                                                                                                                                          \
+  }
+
+namespace {
+namespace fs = std::filesystem;
+
+struct PickerFiles {
+  explicit PickerFiles(fs::path path)
+  : root(std::move(path)) {}
+
+  PickerFiles(const PickerFiles&) = delete;
+  PickerFiles(PickerFiles&&) = delete;
+  PickerFiles& operator=(const PickerFiles&) = delete;
+  PickerFiles& operator=(PickerFiles&&) = delete;
+
+  fs::path root;
+
+  ~PickerFiles() {
+    std::error_code error;
+    fs::remove_all(root, error);
+  }
+};
+} // namespace
 
 int main() {
   using enum glacier::render::InputEventType;
@@ -25,6 +55,35 @@ int main() {
   auto theme = glacier::Theme::glacier();
   theme.metrics.transitionMs = 0;
   constexpr glacier::Rect area{0, 0, 1200, 800};
+  std::error_code error;
+  const auto temp = fs::temp_directory_path(error);
+  CHECK(!error);
+  const auto root = temp / std::format("ore-map-input-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+  CHECK(fs::create_directory(root, error));
+  const PickerFiles files(root);
+  for (const auto* folder : {"bgm", "bgs"}) {
+    const auto path = files.root / "audio" / folder;
+    CHECK(fs::create_directories(path, error));
+    // Only exercise selection. The test never starts audio playback.
+    CHECK(std::ofstream(path / std::format("Forest-{}.ogg", folder)).good());
+  }
+
+  for (const auto* folder : {"battlebacks1", "battlebacks2", "parallaxes"}) {
+    const auto path = files.root / "img" / folder;
+    CHECK(fs::create_directories(path, error));
+    png_image image{};
+    image.version = PNG_IMAGE_VERSION;
+    image.width = 1;
+    image.height = 1;
+    image.format = PNG_FORMAT_RGBA;
+    constexpr std::array<unsigned char, 4> pixel{30, 90, 50, 255};
+    const auto file = path / std::format("Forest-{}.png", folder);
+    const auto written = png_image_write_to_file(&image, file.string().c_str(), 0, pixel.data(), 0, nullptr);
+    png_image_free(&image);
+    CHECK(written != 0);
+  }
+
+  ResourceManager::instance()->setBasepath(files.root.string());
   editor::Project project;
   editor::MapPropertiesDialog dialog;
   int accepted = 0, applied = 0;
@@ -129,6 +188,44 @@ int main() {
     CHECK(dialog.isOpen() && dialog.result() == prior);
   }
 
+  const auto childHit = [&](const char* id) {
+    const auto* modal = dialog.activeDialog();
+    const auto* widget = modal != nullptr ? dynamic_cast<glacier::Widget*>(modal->findChild(id)) : nullptr;
+    if (widget == nullptr || !widget->isVisible() || !widget->isEnabled()) {
+      return false;
+    }
+
+    click(glacier::util::rectCenter(widget->geometry()));
+    return true;
+  };
+
+  const auto choose = [&](const char* id) {
+    const auto* modal = dialog.activeDialog();
+    const auto* list = modal != nullptr ? dynamic_cast<glacier::ListWidget*>(modal->findChild(id)) : nullptr;
+    if (list == nullptr || list->count() != 2) {
+      return false;
+    }
+
+    click(glacier::util::rectCenter(list->rowRect(1)));
+    return true;
+  };
+
+  for (const auto* id : {"bgm", "bgs"}) {
+    hit(id);
+    draw();
+    CHECK(choose("audioFiles") && childHit("ok"));
+    CHECK(dialog.activeDialog() == nullptr && dialog.result().at(id).at("name") == std::format("Forest-{}", id));
+  }
+
+  hit("battleback");
+  draw();
+  CHECK(choose("imageFiles") && choose("overlayFiles") && childHit("ok"));
+  CHECK(dialog.result().at("battleback1Name") == "Forest-battlebacks1" && dialog.result().at("battleback2Name") == "Forest-battlebacks2");
+  hit("parallaxName");
+  draw();
+  CHECK(choose("imageFiles") && childHit("ok"));
+  CHECK(dialog.result().at("parallaxName") == "Forest-parallaxes");
+
   hit("scrollType");
   draw();
   send({.type = KeyDown});
@@ -148,11 +245,9 @@ int main() {
   CHECK(dialog.result()["encounterList"][0]["weight"] == 5);
   hit("edit");
   draw();
-  // Region ID range, first region and weight on the centered encounter form.
-  click({475, 442});
-  click({486, 478});
+  CHECK(childHit("regions") && childHit("region0"));
   send({.type = KeyUp});
-  click({716, 341});
+  CHECK(childHit("weight"));
   send({.type = KeySelectAll, .control = true});
   send({.type = TextInput, .text = "25"});
   send({.type = KeyEscape});
@@ -175,7 +270,7 @@ int main() {
       project.documents->publish(rpgm::files::dataFile(project.data, file), std::make_shared<rpgm::JsonTransaction>(rows, rows.dump()));
     };
     const auto sets = Json::array({nullptr, nullptr, {{"id", 2}, {"name", "Field"}, {"tilesetNames", {"", "", "", "", "", "", "", "", ""}}, {"flags", Json::array()}}});
-    auto troops = Json::array({nullptr, {{"id", 1}, {"name", "Bats"}}});
+    auto troops = Json::array({nullptr, {{"id", 1}, {"name", "Bats"}}, {{"id", 2}, {"name", "Wolves"}}});
     publish(rpgm::files::TILESETS, sets);
     publish(rpgm::files::TROOPS, troops);
     ProjectFiles::TilesetDocument tiles;
@@ -201,6 +296,54 @@ int main() {
     if (button->text() != "0002 Field" || table->cellText(0, 0) != "0001 Bats") {
       return 4;
     }
+
+    auto imported = village;
+    auto& encounter = imported.at("encounterList").front();
+    encounter.at("regionSet") = {0, 4, 6, 8};
+    imported.at("tilesetId") = 1;
+    dialog.open(project, "Forest", imported);
+    draw();
+    hit("tilesetId");
+    draw();
+    send({.type = KeyEnd});
+    send({.type = KeyEnter});
+    CHECK(dialog.result().at("tilesetId") == 2 && button->text() == "0002 Field");
+    imported.at("tilesetId") = 2;
+    auto row = table->rowRect(0);
+    row.width = table->columnWidth(0);
+    click(glacier::util::rectCenter(row));
+    hit("edit");
+    draw();
+    CHECK(childHit("all") && childHit("cancel") && dialog.result() == imported);
+    hit("edit");
+    draw();
+    CHECK(childHit("troopId"));
+    draw();
+    send({.type = KeyEnd});
+    send({.type = KeyEnter});
+    CHECK(childHit("weight"));
+    send({.type = KeyUp});
+    CHECK(childHit("ok"));
+    encounter.at("troopId") = 2;
+    encounter.at("weight") = 7;
+    CHECK(dialog.result() == imported && table->cellText(0, 0) == "0002 Wolves" && table->cellText(0, 2) == "0, 4, 6, 8");
+    hit("edit");
+    draw();
+    CHECK(childHit("all") && childHit("ok"));
+    CHECK(dialog.result().at("encounterList").front().at("regionSet").empty());
+    encounter.at("regionSet") = Json::array({0});
+    dialog.open(project, "Forest", imported);
+    draw();
+    click(glacier::util::rectCenter(row));
+    hit("edit");
+    draw();
+    CHECK(childHit("weight"));
+    send({.type = KeyUp});
+    CHECK(childHit("ok"));
+    encounter.at("weight") = 8;
+    CHECK(dialog.result() == imported);
+    hit("remove");
+    CHECK(dialog.result().at("encounterList").empty() && !form->widget("remove")->isEnabled());
 
     project.documents.reset();
     project.data.clear();

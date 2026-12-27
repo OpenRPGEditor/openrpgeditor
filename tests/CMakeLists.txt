@@ -694,7 +694,7 @@ list(APPEND editor_targets ore_project_references_test)
 add_test(NAME project_references COMMAND ore_project_references_test)
 
 add_executable(ore_map_properties_test ${CMAKE_CURRENT_LIST_DIR}/MapPropertiesTest.cpp)
-target_link_libraries(ore_map_properties_test PRIVATE ore_project)
+target_link_libraries(ore_map_properties_test PRIVATE ore_project PNG::PNG)
 if(NOT ORE_COMPILE_LAYOUTS)
   glacier_add_resources(ore_map_properties_test assets/editor.grc)
 endif()

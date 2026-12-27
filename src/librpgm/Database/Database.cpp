@@ -498,8 +498,10 @@ void Database::serializeProject() {
                                   RPGM_INFO("Tilesets saved");
                                 });
 
-  /* TODO: Implement Serializers */
-  plugins->serialize(basePath / "js/plugins.js");
+  if (!plugins || !plugins->serialize(basePath / "js/plugins.js")) {
+    RPGM_WARN("Could not save js/plugins.js");
+  }
+
   if (gameConstants && rpgm::projectExtensionsEnabled(basePath)) {
     auto constants = m_constantsSource;
     if (!constants.is_object()) {

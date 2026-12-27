@@ -2,9 +2,13 @@
 #include "Database/ProjectExtensions.hpp"
 #include "Database/ProjectFiles.hpp"
 #include "Database/Serializable/FileQueue.hpp"
+#include "Utils/Log.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <fstream>
+#include <string>
+#include <string_view>
 
 namespace {
 namespace fs = std::filesystem;
@@ -37,6 +41,8 @@ bool checkDatabase(const fs::path& root, bool extensions) {
     std::ofstream(root / "oreconfig/Documentation.json") << R"({"docs":[{"names":["Welcome"],"texts":["Hello"]}]})";
   }
 
+  const auto manifest = root / "js/plugins.js";
+  std::ofstream(manifest) << R"(var $plugins=[{"name":"Example","status":true}];)";
   auto& queue = FileQueue::instance();
   queue.setBasepath(root.string());
   Database db(root.string(), "Game.rpgproject", "1.6");
@@ -55,9 +61,37 @@ bool checkDatabase(const fs::path& root, bool extensions) {
     db.gameConstants->variables[1] = "Ally";
   }
 
+  if (!db.plugins || !db.plugins->valid() || db.plugins->plugins.size() != 1) {
+    return false;
+  }
+
+  db.plugins->plugins.front().status = false;
   db.system->setGameTitle("Saved");
   db.serializeProject();
   queue.wait();
+  const auto written = Plugins::load(manifest);
+  if (!written.valid() || written.plugins.size() != 1 || written.plugins.front().status) {
+    return false;
+  }
+
+  const std::string external = "var $plugins = [];";
+  std::ofstream(manifest) << external;
+  std::atomic_int warnings{};
+  rpgm::setLogHook([&](rpgm::LogLevel level, std::string_view message) {
+    if (level == rpgm::LogLevel::Warning && message.contains("plugins.js")) {
+      ++warnings;
+    }
+  });
+
+  db.serializeProject();
+  queue.wait();
+  rpgm::setLogHook({});
+  std::ifstream input(manifest);
+  std::string contents;
+  if (warnings != 1 || !std::getline(input, contents) || !input.eof() || contents != external) {
+    return false;
+  }
+
   const auto saved = read(constants);
   return !queue.snapshot().failed && read(data / "System.json").value("gameTitle", "") == "Saved" && saved["foreign"]["value"] == 7 && saved["variables"][0][1] == (extensions ? "Ally" : "Hero") &&
          !fs::exists(root / "editor") && fs::exists(root / "oreconfig") == extensions;

@@ -244,7 +244,7 @@ void roundtrip() {
   auto append = [&](int code, Json params) {
     source.push_back({{"code", code}, {"indent", 1}, {"parameters", params}});
   };
-  append(101, {"", 0, 0, 2});
+  append(101, {"", 0, 0, 2, R"(Guard \V[7])", "keep"});
   append(401, {R"(Door \V[7], \\V[7], \n[7])"});
   append(302, {0, 7, 0, 0, false});
   append(605, {2, 7, 1, 300});
@@ -260,6 +260,7 @@ void roundtrip() {
     command->setReference(7, 81, SearchType::Variable);
     command->setReference(7, 33, SearchType::Armors);
   }
+  source.front().at("parameters").at(4) = R"(Guard \V[81])";
   source[1]["parameters"][0] = R"(Door \V[81], \\V[7], \n[7])";
   source[3]["parameters"][1] = 33;
   source[6]["parameters"][0] = "$gameVariables.value(81);";

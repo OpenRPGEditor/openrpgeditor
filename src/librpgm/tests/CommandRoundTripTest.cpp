@@ -39,6 +39,36 @@ int main() {
     return EXIT_FAILURE;
   }
 
+  // The MZ speaker can be present but empty. MV has no fifth operand.
+  for (const auto* speaker : {"", "Celeste"}) {
+    auto dialogue = Json::array({source.front(), source.at(1)});
+    dialogue.front().at("parameters").push_back(speaker);
+    auto saved = Json::array();
+    CommandParser::serialize(saved, CommandParser{}.parse(dialogue));
+    if (saved != dialogue) {
+      std::println("Speaker lost in {}", saved.dump());
+      return EXIT_FAILURE;
+    }
+  }
+
+  auto extended = source;
+  extended.front().at("parameters").push_back("Celeste");
+  for (auto& row : extended) {
+    if (row.at("code") != 0) {
+      row.emplace("plugin", "metadata");
+      row.at("parameters").push_back(Json{{"extra", row.at("code")}});
+    }
+  }
+
+  TrackedVector<std::shared_ptr<IEventCommand>> grouped;
+  CommandRows::parseList(extended, grouped);
+  auto saved = Json::array();
+  CommandParser::serialize(saved, grouped);
+  if (saved != extended) {
+    std::println("Extended groups changed during round trip: {}", saved.dump());
+    return EXIT_FAILURE;
+  }
+
   auto pluginRows = Json::array({source.at(source.size() - 3), source.at(source.size() - 2), source.back()});
   pluginRows.at(1).emplace("extension", "Weather");
   rpgm::CommandSequence sequence(pluginRows);
@@ -64,7 +94,7 @@ int main() {
   const auto commands = CommandParser{}.parse(source);
   auto output = Json::array();
   CommandParser::serialize(output, commands);
-  bool passed = source.size() == output.size();
+  bool passed = source == output;
   for (const auto& pair : Pairs::REGISTRATIONS) {
     if (pair.role != Pairs::Role::Continuation) {
       continue;

@@ -444,6 +444,13 @@ bool checkCommandPages(editor::EventCommandDialog& dialog, glacier::render::Rend
           dialog.handle({.type = type, .x = center.x, .y = center.y, .button = 1}, viewport);
         }
 
+        if (command == Show_Text) {
+          const auto& parameters = dialog.command().at("parameters");
+          if (parameters.size() != (useMz ? 5U : 4U) || (useMz && (!parameters.back().is_string() || !parameters.back().get_ref<const std::string&>().empty()))) {
+            return false;
+          }
+        }
+
         if (picker.isOpen() || picker.selection() != code || dialog.command().value("code", -1) != code || !dialog.command().contains("parameters")) {
           return false;
         }

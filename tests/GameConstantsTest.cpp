@@ -1,10 +1,12 @@
 #include "Editor/Database/GameConstants.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <source_location>
 
@@ -79,6 +81,26 @@ void exercise() {
   };
 
   require(table->rowCount() == 2 && alias->text() == "ONE");
+  editor.filter("two", false);
+  require(table->rowCount() == 1 && alias->text() == "TWO");
+  editor.filter("", false);
+  require(table->selectedRow() == 1 && alias->text() == "TWO");
+
+  constexpr std::string_view variables = "/variables";
+  const auto reordered = Json::parse(R"([[2,"TWO"],[1,"ONE"]])", nullptr, false);
+  editor.filter("ONE", false);
+  require(table->rowCount() == 1 && pages.set(variables, reordered));
+  press("remove");
+  require(pages.document().at("variables") == Json::array({Json::array({2, "TWO"})}));
+  require(pages.undo() && pages.undo());
+  editor.refresh();
+  require(pages.set("/variables/0/1", "NEWER"));
+  alias->setText("OLD_DRAFT");
+  press("apply");
+  require(pages.document().at("variables").front().at(1) == "NEWER" && table->rowCount() == 0);
+  require(pages.undo() && !pages.currentModified());
+  editor.refresh();
+
   editor.filter("Edited", true);
   require(table->rowCount() == 1);
   editor.filter("", false);
@@ -110,7 +132,12 @@ void exercise() {
   tabs->setCurrentIndex(1);
   press("add");
   press("apply");
-  click(find.operator()<glacier::CheckBox>("generateJS")->geometry());
+  const auto* automatic = find.operator()<glacier::CheckBox>("generateJS");
+  require(fs::remove(root / "oreconfig", ec));
+  click(automatic->geometry());
+  require(!automatic->isChecked() && !pages.document().value("generateJS", false));
+  require(fs::create_directory(root / "oreconfig", ec));
+  click(automatic->geometry());
   require(pages.document().value("generateJS", false));
   open(12);
   require(pages.save());

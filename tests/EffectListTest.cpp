@@ -4,6 +4,7 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "glacier/Glacier.hpp"
+#include <array>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
@@ -141,6 +142,68 @@ int main(int argc, char** argv) {
     commits = 0;
     entries.clear();
     list.setEntries(false, entries);
+  }
+
+  // Both steppers edit the draft. Escape must leave the original row untouched.
+  const Json recovery{{"code", 11}, {"dataId", 0}, {"value1", 0.45}, {"value2", 17}, {"plugin", "keep"}};
+  entries = Json::array({recovery});
+  list.setEntries(false, entries);
+  for (const bool apply : {false, true}) {
+    paint();
+    require(click(48, 46, 2));
+    paint();
+    require(click(355, 240) && click(355, 298));
+    require(list.isEditing() && commits == 0 && entries.at(0) == recovery);
+    require(key(apply ? KeyEnter : KeyEscape) && !list.isEditing());
+    if (!apply) {
+      require(commits == 0 && entries.at(0) == recovery);
+    }
+  }
+
+  auto reduced = recovery;
+  reduced.at("value1") = 0.44;
+  reduced.at("value2") = 16;
+  require(commits == 1 && entries == Json::array({reduced}));
+
+  // Visit each category by pointer, including a return to the first tab.
+  constexpr std::array tabCenters{170.F, 250.F, 329.F, 404.F, 468.F, 544.F};
+  constexpr std::array codes{11, 21, 31, 41, 51, 61};
+  constexpr std::array effectDefaults{0, 1, 5, 0};
+  constexpr std::array traitDefaults{0, 1, 0, 0, 0, 0};
+  for (const bool trait : {false, true}) {
+    traits = trait;
+    const Json original = trait ? Json{{"code", 11}, {"dataId", 1}, {"value", 0.45}, {"plugin", "keep"}} : recovery;
+    const auto count = trait ? traitDefaults.size() : effectDefaults.size();
+    for (std::size_t tab = 1; tab <= count; ++tab) {
+      entries = Json::array({original});
+      list.setEntries(traits, entries);
+      commits = 0;
+      paint();
+      require(click(48, 46, 2));
+      paint();
+      const auto category = tab % count;
+      if (category == 0) {
+        require(click(tabCenters.at(1), 180));
+        paint();
+      }
+
+      require(click(tabCenters.at(category), 180));
+      paint();
+      require(list.isEditing() && commits == 0);
+      require(key(KeyEnter) && !list.isEditing());
+      if (category == 0) {
+        require(commits == 0 && entries.at(0) == original);
+      } else {
+        const auto& entry = entries.at(0);
+        require(commits == 1 && entry.at("plugin") == "keep");
+        require(entry.at("code") == codes.at(category));
+        if (trait) {
+          require(entry.at("value") == traitDefaults.at(category) && !entry.contains("value1") && !entry.contains("value2"));
+        } else {
+          require(entry.at("value1") == effectDefaults.at(category) && entry.at("value2") == 0 && !entry.contains("value"));
+        }
+      }
+    }
   }
 
   // A plugin can supply values outside the authoring range. Only changed

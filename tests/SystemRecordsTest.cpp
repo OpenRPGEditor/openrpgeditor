@@ -53,8 +53,9 @@ void exercise(bool mz) {
   auto document = Json::parse(R"({
     "gameTitle":"Sample","currencyUnit":"G","partyMembers":[1,2],"magicSkills":[2],"optDisplayTp":true,"optSideView":false,"optDrawTitle":true,
     "battleback1Name":"Sea","battleback2Name":"Sky","title1Name":"Clouds","title2Name":"Castle","titleBgm":{"name":"Theme","pitch":100},
-    "elements":["","Fire","Ice"],"armorTypes":["","Shield"],"skillTypes":["","Magic"],"weaponTypes":["","Sword"],"equipTypes":["","Weapon"],
+    "elements":["","Fire","Ice"],"armorTypes":["","Shield"],"skillTypes":["","Magic"],"weaponTypes":["","Sword","Wand","Bow","Axe","Claw"],"equipTypes":["","Weapon"],
     "terms":{"basic":["Level","Lv"],"params":["Max HP","Max MP"],"commands":["Fight",null],"messages":{"a/b~c":"Value %1"}},
+    "attackMotions":[{"type":0,"weaponImageId":0},{"type":1,"weaponImageId":2,"extra":9},{"type":2,"weaponImageId":6},{"type":1,"weaponImageId":88}],
     "windowTone":[-3,15,5,47,91],
     "startMapId":7,"startX":2,"startY":4,
     "boat":{"characterName":"Vehicle","characterIndex":0,"startMapId":7,"startX":2,"startY":1,"bgm":{"name":"Theme"},"extra":42},
@@ -330,6 +331,69 @@ void exercise(bool mz) {
   require(pages.document().at("magicSkills") == Json::array({2, 1}));
   click(find.operator()<glacier::PushButton>("remove")->geometry());
   require(pages.document().at("magicSkills") == document.at("magicSkills"));
+  auto* motions = find.operator()<glacier::TableView>("attackMotions");
+  require(motions->rowCount() == 6 && motions->columnCount() == 3);
+  require(motions->cellText(0, 0) == "Bare Hands" && motions->cellText(1, 1) == "Swing");
+  require(motions->cellText(2, 2) == (mz ? "Staff" : "Cane"));
+  require(motions->cellText(3, 2) == "ID 88");
+  const auto beforeMotion = pages.document();
+  selectRow(*motions, 1);
+  const auto* typeButton = find.operator()<editor::EllipsisButton>("motionType");
+  const auto* imageButton = find.operator()<editor::EllipsisButton>("motionImage");
+  require(typeButton->text() == "Swing" && imageButton->text() == "Sword");
+  require(editor.handle({.type = KeyEnter}, area) && editor.activeDialog() != nullptr);
+  require(editor.handleDialog({.type = KeyDown}) && editor.handleDialog({.type = KeyEnter}));
+  auto afterMotion = beforeMotion;
+  afterMotion.at("attackMotions").at(1).at("type") = 2;
+  require(pages.document() == afterMotion && typeButton->text() == "Missile");
+  require(pages.undo() && pages.document() == beforeMotion);
+  editor.refresh();
+  click(typeButton->geometry());
+  require(editor.handleDialog({.type = KeyEscape}) && pages.document() == beforeMotion);
+  click(imageButton->geometry());
+  require(editor.handleDialog({.type = KeyDown}) && editor.handleDialog({.type = KeyEnter}));
+  afterMotion = beforeMotion;
+  afterMotion.at("attackMotions").at(1).at("weaponImageId") = 3;
+  require(pages.document() == afterMotion && imageButton->text() == "Flail");
+  require(pages.undo());
+  editor.filter("Wand", true);
+  require(motions->rowCount() == 1);
+  const auto cell = motions->rowRect(0);
+  const auto point = glacier::util::rectCenter(cell);
+  const auto imageX = cell.right() - 18;
+  require(editor.handle({.type = MouseDown, .x = imageX, .y = point.y, .button = 1, .clicks = 2}, area));
+  require(editor.handleDialog({.type = KeyDown}) && editor.handleDialog({.type = KeyEnter}));
+  afterMotion = beforeMotion;
+  afterMotion.at("attackMotions").at(2).at("weaponImageId") = 7;
+  require(pages.document() == afterMotion && imageButton->text() == "Bow");
+  require(pages.undo());
+  editor.filter("", false);
+  selectRow(*motions, 5);
+  click(typeButton->geometry());
+  require(editor.handleDialog({.type = KeyEscape}) && pages.document() == beforeMotion);
+  click(typeButton->geometry());
+  require(editor.handleDialog({.type = KeyDown}) && editor.handleDialog({.type = KeyEnter}));
+  afterMotion = beforeMotion;
+  afterMotion.at("attackMotions").push_back({{"type", 0}, {"weaponImageId", 0}});
+  afterMotion.at("attackMotions").push_back({{"type", 1}, {"weaponImageId", 0}});
+  require(pages.document() == afterMotion && pages.undo() && pages.document() == beforeMotion);
+  controller.refresh();
+  using Field = editor::SystemController::MotionField;
+  require(controller.requestMotion(1, Field::Image) == 2 && !controller.acceptMotion(999));
+  require(!controller.requestMotion(6, Field::Type));
+  require(controller.requestMotion(3, Field::Image) == 88 && controller.acceptMotion(88));
+  require(pages.document() == beforeMotion);
+  require(pages.set("/attackMotions/1", Json{{"type", 1}, {"extra", 9}}));
+  controller.refresh();
+  require(controller.requestMotion(1, Field::Image) == 0 && controller.acceptMotion(2));
+  require(pages.document().at("attackMotions").at(1).at("extra") == 9);
+  require(pages.undo() && pages.undo() && pages.document() == beforeMotion);
+  controller.refresh();
+  require(controller.requestMotion(1, Field::Type) == 1 && pages.set("/attackMotions/1/type", 2));
+  require(!controller.acceptMotion(0) && pages.document().at("attackMotions").at(1).at("type") == 2);
+  require(pages.undo() && pages.document() == beforeMotion);
+  editor.refresh();
+
   if (mz) {
     auto* advanced = find.operator()<glacier::TableView>("advanced");
     int row = 0;

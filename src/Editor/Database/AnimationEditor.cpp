@@ -1,8 +1,9 @@
 #include "Editor/Database/AnimationEditor.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ViewInput.hpp"
+#include "Editor/Database/AnimationController.hpp"
 #include "Editor/Database/AnimationRecord.ui.hpp"
-#include "Editor/Database/RecordForm.hpp"
+#include "Editor/Database/RecordSelection.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/MediaDirectory.hpp"
@@ -33,7 +34,6 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <filesystem>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -43,7 +43,6 @@
 
 namespace editor {
 namespace {
-namespace fs = std::filesystem;
 namespace render = glacier::render;
 namespace util = glacier::util;
 using Json = DatabasePages::Json;
@@ -51,7 +50,6 @@ using glacier::Rect;
 using glacier::tr;
 using glacier::trFormat;
 
-constexpr int ANIMATIONS_CATEGORY = 9;
 constexpr std::array SHEETS{"animation1Name", "animation2Name"};
 constexpr std::array SETTINGS{"animation1Hue", "animation2Hue", "scale", "speed", "offsetX", "offsetY"};
 constexpr std::array AXES{"x", "y", "z"};
@@ -75,8 +73,7 @@ bool validNumber(const Json& value, double low, double high) {
 
 struct AnimationEditor::Impl {
   AnimationEditor* owner;
-  record::Selection selected;
-  fs::path file;
+  record::AnimationController controller;
   glacier::ScrollArea* scroll{};
   glacier::JsonLayout* form{};
   glacier::LineEdit* name{};
@@ -94,7 +91,6 @@ struct AnimationEditor::Impl {
   std::unique_ptr<ObjectPicker> effectPicker;
   std::unique_ptr<ObjectPicker> framePicker;
   MediaDirectory directory;
-  Json before;
   std::size_t sheet{};
   Rect preview{};
   ViewPointer pointer;
@@ -107,7 +103,7 @@ struct AnimationEditor::Impl {
 
   Impl(AnimationEditor& view, DatabasePages& pages)
   : owner(&view)
-  , selected{.pages = pages, .category = ANIMATIONS_CATEGORY, .path = {}}
+  , controller(pages)
   , scroll(view.emplaceChild<glacier::ScrollArea>())
   , form(scroll->emplaceChild<glacier::JsonLayout>()) {
     scroll->setObjectName("animationSettings");
@@ -149,7 +145,7 @@ struct AnimationEditor::Impl {
 
     name->textChanged.connect([this](std::string_view text) {
       if (canEdit()) {
-        static_cast<void>(selected.set("name", std::string(text)));
+        static_cast<void>(controller.write("name", std::string(text)));
       }
     });
 
@@ -178,12 +174,8 @@ struct AnimationEditor::Impl {
       spin->setSizePolicy(glacier::SizePolicy::Ignored, glacier::SizePolicy::Preferred);
       spin->setSingleStep(1);
       spin->valueChanged.connect([this, index](double value) {
-        if (!cells && canEdit()) {
-          auto angles = record::field(selected.value(), "rotation");
-          if (angles.is_object() || !selected.value().contains("rotation")) {
-            angles.update(Json{{AXES.at(index), value}});
-            write("rotation", std::move(angles));
-          }
+        if (canEdit() && controller.rotate(AXES.at(index), value)) {
+          owner->previewChanged.emit();
         }
       });
     }
@@ -206,24 +198,15 @@ struct AnimationEditor::Impl {
   }
 
   [[nodiscard]] bool canEdit() const {
-    if (!loaded || updating || !owner->isVisible() || selected.pages.category() != ANIMATIONS_CATEGORY || selected.pages.file() != file) {
-      return false;
-    }
-
-    const auto& row = selected.value();
-    return row.is_object() && (animationType(row) == AnimationType::Cells) == cells;
+    return loaded && !updating && owner->isVisible() && controller.canEdit();
   }
 
   [[nodiscard]] bool current() const {
-    return canEdit() && selected.value() == before;
+    return loaded && !updating && owner->isVisible() && controller.current();
   }
 
   void write(const char* key, Json value) const {
-    if (!canEdit() || record::field(selected.value(), key) == value) {
-      return;
-    }
-
-    if (selected.set(key, std::move(value))) {
+    if (canEdit() && controller.write(key, std::move(value))) {
       owner->previewChanged.emit();
     }
   }
@@ -233,14 +216,14 @@ struct AnimationEditor::Impl {
       return;
     }
 
-    const auto& row = selected.value();
+    const auto& row = controller.row();
     scroll->setVisible(row.is_object());
     if (!row.is_object()) {
       return;
     }
 
     updating = true;
-    cells = animationType(row) == AnimationType::Cells;
+    cells = controller.cells();
     images->setVisible(cells);
     particles->setVisible(!cells);
     name->setEnabled(editable(row, "name"));
@@ -303,25 +286,28 @@ struct AnimationEditor::Impl {
       imagePicker = std::make_unique<ImagePicker>();
       imagePicker->accepted.connect([this] {
         const auto& key = imagePicker->selectedImage();
-        if (current() && ResourceManager::validSheetName(key) && key != record::text(before, SHEETS.at(sheet))) {
+        if (current() && ResourceManager::validSheetName(key) && key != record::text(controller.row(), SHEETS.at(sheet))) {
           write(SHEETS.at(sheet), key);
           refresh();
         }
       });
     }
 
-    before = selected.value();
+    if (!controller.begin()) {
+      return;
+    }
+
     sheet = index;
-    const auto folder = file.parent_path().parent_path() / "img" / "animations";
+    const auto folder = controller.project() / "img" / "animations";
     const int hue = numbers.at(index)->value();
-    imagePicker->open("animations", record::text(before, SHEETS.at(index)), [folder, hue](std::string_view key) {
+    imagePicker->open("animations", record::text(controller.row(), SHEETS.at(index)), [folder, hue](std::string_view key) {
       return ResourceManager::instance()->loadProjectImage(folder, std::string(key) + ".png", hue);
     });
   }
 
   void showEffects() const {
     ObjectPicker::Objects choices{{0, tr("(None)")}};
-    const auto name = record::text(before, "effectName");
+    const auto name = record::text(controller.row(), "effectName");
     int id = 0;
     for (const auto& entry : directory.entries()) {
       const int next = static_cast<int>(choices.size());
@@ -366,7 +352,7 @@ struct AnimationEditor::Impl {
       return;
     }
 
-    if (record::text(before, "effectName") != name) {
+    if (record::text(controller.row(), "effectName") != name) {
       write("effectName", std::move(name));
       refresh();
     }
@@ -384,27 +370,28 @@ struct AnimationEditor::Impl {
       });
     }
 
-    before = selected.value();
-    directory.open(file.parent_path().parent_path(), "effects", record::text(before, "effectName"), MediaDirectory::Type::Effect);
+    if (!controller.begin()) {
+      return;
+    }
+
+    directory.open(controller.project(), "effects", record::text(controller.row(), "effectName"), MediaDirectory::Type::Effect);
     showEffects();
   }
 
   [[nodiscard]] std::optional<std::string> checkFrames(int count) const {
-    if (!current()) {
+    using enum record::AnimationController::Resize;
+    switch (controller.checkFrames(count)) {
+    case Ready:
+      return std::string{};
+    case InvalidCount:
+      return trFormat("Choose a frame count between 1 and {}.", MAX_CELL_FRAMES);
+    case TimingConflict:
+      return trFormat("Check the timings and move or delete any keys after frame {} before reducing the frame count.", count);
+    case Stale:
       return tr("The animation has changed. Reopen Max Frames and try again.");
     }
 
-    if (std::cmp_less(count, before.at("frames").size()) && before.contains("timings")) {
-      const auto& keys = before.at("timings");
-      if (!keys.is_array() || std::ranges::any_of(keys, [count](const auto& key) {
-            const int frame = record::integer(key, "frame", -1);
-            return frame < 0 || frame >= count;
-          })) {
-        return trFormat("Check the timings and move or delete any keys after frame {} before reducing the frame count.", count);
-      }
-    }
-
-    return std::string{};
+    return std::nullopt;
   }
 
   void chooseFrames() {
@@ -415,17 +402,18 @@ struct AnimationEditor::Impl {
     if (!framePicker) {
       framePicker = std::make_unique<ObjectPicker>();
       framePicker->accepted.connect([this] {
-        if (current()) {
-          auto frames = before.at("frames");
-          frames.get_ref<Json::array_t&>().resize(static_cast<std::size_t>(framePicker->maximum()), Json::array());
-          write("frames", std::move(frames));
+        if (current() && controller.resize(framePicker->maximum())) {
+          owner->previewChanged.emit();
           refresh();
         }
       });
     }
 
-    before = selected.value();
-    const auto& frames = before.at("frames");
+    if (!controller.begin()) {
+      return;
+    }
+
+    const auto& frames = controller.row().at("frames");
     ObjectPicker::Objects rows;
     for (std::size_t index = 0; index < frames.size(); ++index) {
       rows.emplace(static_cast<int>(index + 1), trFormat("{} cells", frames.at(index).size()));
@@ -451,10 +439,7 @@ bool AnimationEditor::ready() const {
 
 void AnimationEditor::setRecord(std::string path) {
   closeOverlay();
-  const bool changed = path != m_state->selected.path || m_state->file != m_state->selected.pages.file();
-  m_state->file = m_state->selected.pages.file();
-  m_state->selected.path = std::move(path);
-  if (changed) {
+  if (m_state->controller.select(std::move(path))) {
     m_state->scroll->setScrollOffsetY(0);
   }
 
@@ -526,7 +511,7 @@ void AnimationEditor::closeOverlay() {
   }
 
   m_state->pending = false;
-  m_state->before = Json{};
+  m_state->controller.cancel();
 }
 
 void AnimationEditor::pollPopups() {

@@ -451,6 +451,10 @@
       "alias": "layouts/MapZoomOverlay.json"
     },
     {
+      "path": "../Editor/Map/Commands/PluginCommandDialog.ui.json",
+      "alias": "layouts/PluginCommandDialog.json"
+    },
+    {
       "path": "../Editor/Map/Commands/EventCommandDialog.ui.json",
       "alias": "layouts/EventCommandDialog.json"
     },

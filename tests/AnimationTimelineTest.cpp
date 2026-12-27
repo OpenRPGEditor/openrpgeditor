@@ -362,8 +362,9 @@ int editorIntegration() {
   CHECK(fs::create_directory(data, ec));
   std::ofstream(dir / "Game.rmmzproject") << "RPGMZ 1.0.0";
   const auto file = data / "Animations.json";
-  const auto original =
-      Json::parse(R"([null,{"id":1,"name":"Spark","soundTimings":[{"frame":0,"custom":42}],"flashTimings":[]},{"id":2,"name":"Legacy","frames":[[],[],[],[]],"timings":[]}])", nullptr, false);
+  const auto original = Json::parse(
+      R"([null,{"id":1,"name":"Spark","soundTimings":[{"frame":0,"custom":42}],"flashTimings":[]},{"id":2,"name":"Legacy","frames":[[],[],[],[]],"timings":[]},{"id":3,"name":"Blank","frames":[],"custom":42}])",
+      nullptr, false);
   std::ofstream(file) << original;
   std::ofstream(data / "Classes.json") << R"([null,{"id":1,"name":"Mage"}])";
   editor::DatabasePageEditor view;
@@ -438,6 +439,27 @@ int editorIntegration() {
   CHECK(send(MouseDown, 2, 2));
   CHECK(pages.document().at(2).at("timings").at(0).at("frame") == 2 && pages.save());
   CHECK(!pages.currentModified() && Json::parse(std::ifstream(file), nullptr, false) == pages.document());
+  const auto blank = glacier::util::rectCenter(records->rowRect(2));
+  CHECK(view.handle({.type = MouseDown, .x = blank.x, .y = blank.y, .button = 1}, blank));
+  auto* insert = dynamic_cast<glacier::PushButton*>(timeline->findChild("insertFrame"));
+  auto* add = dynamic_cast<glacier::PushButton*>(timeline->findChild("addTiming"));
+  CHECK(insert && insert->isEnabled() && add && !add->isEnabled());
+  const auto click = [&](glacier::PushButton* button) {
+    const auto point = glacier::util::rectCenter(button->geometry());
+    return view.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, point) && view.handle({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}, point);
+  };
+
+  CHECK(click(insert));
+  CHECK(add->isEnabled() && timeline->frame() == 0 && pages.document().at(3).at("frames") == Json::array({Json::array()}));
+  CHECK(click(add));
+  CHECK(pages.document().at(3).at("timings").front().at("frame") == 0);
+  CHECK(pages.undo() && !pages.document().at(3).contains("timings"));
+  CHECK(pages.undo() && pages.document().at(3) == original.at(3) && !pages.currentModified());
+  view.refresh();
+  CHECK(!add->isEnabled() && click(insert) && click(add));
+  CHECK(pages.document().at(3).at("custom") == 42 && pages.save());
+  CHECK(Json::parse(std::ifstream(file), nullptr, false) == pages.document());
+
   timeline->setPlaying(true);
   view.filter("unmatched", true);
   CHECK(!timeline->isVisible() && !timeline->isPlaying());
@@ -583,6 +605,17 @@ int main(int argc, char* const* argv) {
   timeline.advance(start + std::chrono::seconds(1));
   CHECK(!timeline.isPlaying() && timeline.frame() == 4);
   CHECK(played == std::vector<int>({0, 1, 2, 3, 4}));
+  record = {{"id", 3}, {"frames", Json::array()}};
+  timeline.setRecord(record);
+  const auto* add = dynamic_cast<glacier::PushButton*>(timeline.findChild("addTiming"));
+  const int unchanged = edits;
+  CHECK(!timeline.addKey(0));
+  CHECK(add && !add->isEnabled() && !record.contains("timings") && edits == unchanged);
+  record.at("frames").push_back(Json::array());
+  timeline.setRecord(record);
+  CHECK(add->isEnabled() && timeline.addKey(0));
+  CHECK(record.at("timings").size() == 1 && record.at("timings").front().at("frame") == 0);
+  CHECK(timeline.deleteKey() && record.at("timings").empty());
   record.at("timings") = "invalid";
   timeline.setRecord(record);
   CHECK(!timeline.addKey(0));

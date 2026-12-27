@@ -318,9 +318,35 @@ void mvTimings() {
   check(ordered.entries.dump() == expected.dump() && !Actions::reorder(record, *bell, 2));
   check(record.dump() == before);
 }
+
+void timingEdits() {
+  const Json empty = {{"frames", Json::array()}};
+  check(!Actions::addTiming(empty, Kind::Timing, 0));
+  const Json cells = {{"frames", Json::array({Json::array(), Json::array()})}};
+  check(!Actions::addTiming(cells, Kind::Flash, 0));
+  check(!Actions::addTiming(cells, Kind::Timing, 2));
+  const auto timing = require(Actions::addTiming(cells, Kind::Timing, 1));
+  check(timing.key == "timings" && timing.index == 0 && timing.entries.front().at("frame") == 1);
+  const Json effect = {{"effectName", "Hit"}};
+  check(!Actions::addTiming(effect, Kind::Timing, 0));
+  check(!Actions::addTiming(effect, Kind::Sound, -1));
+  check(!Actions::addTiming(effect, Kind::Flash, 999));
+  const auto sound = require(Actions::addTiming(effect, Kind::Sound, 998));
+  check(sound.key == "soundTimings" && sound.entries.front().at("se").at("pitch") == 100);
+  const auto flash = require(Actions::addTiming(effect, Kind::Flash, 0));
+  check(flash.key == "flashTimings" && !flash.entries.front().contains("se"));
+  const Json mixed = Json::parse(R"({"frames":[[],[]],"timings":[{"frame":0,"custom":7},{"frame":0,"custom":8}]})", nullptr, false);
+  check(!Actions::moveTiming(mixed, Kind::Timing, 0, 2));
+  const auto moved = require(Actions::moveTiming(mixed, Kind::Timing, 1, 1));
+  check(moved.entries.front() == mixed.at("timings").front() && moved.entries.back().at("custom") == 8 && moved.entries.back().at("frame") == 1);
+  check(!Actions::removeTiming(mixed, Kind::Flash, 0) && !Actions::removeTiming(mixed, Kind::Timing, 2));
+  const auto removed = require(Actions::removeTiming(mixed, Kind::Timing, 0));
+  check(removed.entries.size() == 1 && removed.entries.front() == mixed.at("timings").back());
+}
 } // namespace
 
 int main() {
+  timingEdits();
   emptyRecords();
   mzActions();
   mvCells();

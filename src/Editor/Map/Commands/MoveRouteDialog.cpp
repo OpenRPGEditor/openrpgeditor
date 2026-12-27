@@ -7,12 +7,14 @@
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
+#include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/MovementRoutePreview.hpp"
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include "glacier/core/Font.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -266,6 +268,10 @@ MoveRouteDialog::MoveRouteDialog()
   if (!m_ready) {
     return;
   }
+
+  m_commandFont = CommandView::bindCommandFont([this](const glacier::FontDescriptor& font) {
+    m_commands->setFont(font);
+  });
 
   m_undo->clicked.connect([this] {
     restore(false);

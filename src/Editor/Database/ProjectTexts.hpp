@@ -30,7 +30,7 @@ private:
   bool setupLocales();
   void readCatalog();
   void selectLanguages(int changed);
-  void showStrings(bool requireKey = false);
+  void showStrings(std::string_view added = {});
   void selectString(int row);
   void navigate(int direction);
   bool activateLanguage(int side);
@@ -75,8 +75,6 @@ private:
   glacier::CheckBox* m_missing{};
   glacier::TableView* m_strings{};
   glacier::Label* m_keyLabel{};
-  std::vector<std::string> m_keys;
-  std::string m_key;
   int m_active{};
 };
 } // namespace editor

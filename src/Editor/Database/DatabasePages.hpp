@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -39,6 +40,7 @@ public:
   bool replaceCommonEvent(int id, const Json& before, const Json& after);
 
   bool selectMapping(int category);
+  static constexpr int DOCUMENTATION_CATEGORY = 18;
   static constexpr int LOCALES_CATEGORY = 19;
   bool selectLocale(std::string_view language, int mapId);
   // Read through the editing cache without moving the active undo stack.
@@ -63,6 +65,9 @@ public:
 
   [[nodiscard]] RecordWatch watchRecord(std::string_view pointer) const;
 
+  // A topic occupies matching slots in two arrays. Structural changes invalidate both.
+  [[nodiscard]] RecordWatch watchDocumentation() const;
+
   // Absolute JSON pointer. The empty pointer replaces the complete document.
   // Replace a containing array or object for structural edits.
   bool set(std::string_view pointer, Json value);
@@ -84,6 +89,7 @@ public:
   void discard();
 
 private:
+  [[nodiscard]] RecordWatch watchSlot(std::size_t slot) const;
   bool stageConstants(rpgm::DatabaseSave& batch);
   bool stagePages(rpgm::DatabaseSave& batch, bool onlyConstants);
   bool saveImpl(bool onlyConstants);

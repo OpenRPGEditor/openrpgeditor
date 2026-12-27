@@ -1,5 +1,7 @@
 #include "Editor/Database/ProjectTexts.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/ScriptEditor.hpp"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -47,7 +49,7 @@ int main(int argc, char** argv) {
       std::ofstream(root / "locales/ja" / name) << R"({"first":"山"})";
     }
 
-    std::ofstream(root / "oreconfig/Documentation.json") << R"({"docs":[{"names":["Notes"],"texts":["~Inn"],"plugin":true}]})";
+    std::ofstream(root / "oreconfig/Documentation.json") << R"({"docs":[{"names":["Notes"],"texts":["~Inn"],"plugin":true},{"names":["Extra"],"texts":["Keep"],"owner":"plugin"}]})";
     std::ofstream(root / "locales/en/Map0001.json") << R"({"first":"First","second":"Second","third":"Third"})";
     std::ofstream(root / "locales/ja/Map0001.json") << R"({"third":"三","first":"一","last":"四"})";
   }
@@ -113,6 +115,63 @@ int main(int argc, char** argv) {
   draw();
   if (!click("topicUp") || !click("topicDown") || !click("removeTopic") || pages.document() != doc) {
     return 6;
+  }
+
+  if (argc == 1) {
+    auto* source = dynamic_cast<glacier::ScriptEditor*>(item("source"));
+    auto* name = dynamic_cast<glacier::LineEdit*>(item("topicName"));
+    if (source == nullptr || name == nullptr || !click("editTopic") || !pages.set("/docs/0/texts/0", "Revised")) {
+      return 31;
+    }
+
+    source->setText("Obsolete");
+    if (pages.document().at("docs").front().at("texts").front() != "Revised" || source->text() != "Revised" || !pages.undo() || pages.document() != doc) {
+      return 32;
+    }
+
+    panel.refresh();
+    if (!click("editTopic") || !pages.reload()) {
+      return 33;
+    }
+
+    name->setText("Expired");
+    if (pages.document() != doc || name->text() != "Notes" || pages.canUndo()) {
+      return 34;
+    }
+
+    panel.refresh();
+    if (!click("addTopic")) {
+      return 35;
+    }
+
+    name->setText("Second");
+    source->setText("Body");
+    if (!click("applyTopic")) {
+      return 36;
+    }
+
+    auto reordered = pages.document().at("docs");
+    auto& section = reordered.front();
+    section.at("names").front().swap(section.at("names").back());
+    section.at("texts").front().swap(section.at("texts").back());
+    if (!pages.set("/docs", reordered) || !click("removeTopic") || pages.document().at("docs") != reordered || !pages.undo()) {
+      return 37;
+    }
+
+    panel.filter("Second", true);
+    if (name->text() != "Second" || source->text() != "Body" || !click("topicUp") || !click("removeTopic") || pages.document() != doc) {
+      return 38;
+    }
+
+    panel.filter("", false);
+    if (!pages.undo() || pages.document().at("docs") != reordered || !pages.save() || !pages.reload() || pages.document().at("docs") != reordered || pages.currentModified()) {
+      return 39;
+    }
+
+    panel.refresh();
+    if (name->text() != "Second" || source->text() != "Body" || !click("removeTopic") || pages.document() != doc || !pages.save() || !pages.reload() || pages.document() != doc) {
+      return 40;
+    }
   }
 
   if (!pages.select(19)) {

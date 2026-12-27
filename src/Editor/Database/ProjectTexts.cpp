@@ -279,6 +279,7 @@ private:
 
 ProjectTexts::ProjectTexts(DatabasePages& pages)
 : m_pages(pages)
+, m_documentation(pages)
 , m_controller(pages) {
   m_docs = emplaceChild<glacier::JsonLayout>();
   m_locales = emplaceChild<glacier::JsonLayout>();
@@ -341,7 +342,12 @@ bool ProjectTexts::setupDocumentation() {
 
   m_topics->currentIndexChanged.connect([this](int index) {
     if (!m_updating && index >= 0 && index < int(m_topicIds.size())) {
-      m_topic = m_topicIds[index];
+      if (!m_documentation.current()) {
+        refresh();
+        return;
+      }
+
+      m_topic = m_topicIds.at(index);
       m_editing = false;
       showTopic();
     }
@@ -360,14 +366,20 @@ bool ProjectTexts::setupDocumentation() {
   });
 
   m_name->textChanged.connect([this](std::string_view name) {
-    if (!m_updating && m_editing && m_topic >= 0) {
-      m_pages.set(std::format("/docs/0/names/{}", m_topic), name);
+    if (!m_updating && m_editing && !m_documentation.rename(m_topic, name)) {
+      refresh();
     }
   });
 
   m_source->textChanged.connect([this](std::string_view text) {
-    if (!m_updating && m_editing && m_topic >= 0 && m_pages.set(std::format("/docs/0/texts/{}", m_topic), text)) {
+    if (m_updating || !m_editing) {
+      return;
+    }
+
+    if (m_documentation.write(m_topic, text)) {
       showHeadings();
+    } else {
+      refresh();
     }
   });
 
@@ -402,14 +414,13 @@ void ProjectTexts::showHeadings() {
 
 void ProjectTexts::showTopic() {
   m_updating = true;
-  const auto& docs = m_pages.document()["docs"];
-  const auto count = docs.empty() ? 0 : int(docs[0]["names"].size());
+  const auto count = m_documentation.count();
   m_docs->widget("addTopic")->setEnabled(m_filter.empty());
   m_docs->widget("removeTopic")->setEnabled(m_topic >= 0);
   m_docs->widget("topicUp")->setEnabled(m_topic > 0);
   m_docs->widget("topicDown")->setEnabled(m_topic >= 0 && m_topic + 1 < count);
-  m_name->setText(m_topic < 0 ? "" : docs[0]["names"][m_topic].get<std::string>());
-  auto text = m_topic < 0 ? "" : docs[0]["texts"][m_topic].get<std::string>();
+  m_name->setText(m_topic < 0 ? "" : m_documentation.name(m_topic));
+  auto text = m_topic < 0 ? "" : m_documentation.text(m_topic);
   if (text != m_source->text()) {
     m_source->setText(std::move(text));
   }
@@ -421,68 +432,39 @@ void ProjectTexts::showTopic() {
 
 void ProjectTexts::showTopics() {
   m_updating = true;
-  const auto& docs = m_pages.document()["docs"];
+  m_documentation.refresh();
   m_topicIds.clear();
   std::vector<std::string> names;
   int selected = 0;
-  if (!docs.empty()) {
-    const auto& data = docs[0];
-    for (int i = 0; i < int(data["names"].size()); ++i) {
-      const auto& name = data["names"][i].get_ref<const std::string&>();
-      if (!matches(name) && (m_byName || !matches(data["texts"][i].get_ref<const std::string&>()))) {
-        continue;
-      }
-
-      if (i <= m_topic) {
-        selected = int(names.size());
-      }
-
-      names.push_back(name.empty() ? glacier::tr("Untitled") : name);
-      m_topicIds.push_back(i);
+  const int count = m_documentation.count();
+  for (int index = 0; index < count; ++index) {
+    const auto& name = m_documentation.name(index);
+    if (!matches(name) && (m_byName || !matches(m_documentation.text(index)))) {
+      continue;
     }
+
+    if (index <= m_topic) {
+      selected = static_cast<int>(names.size());
+    }
+
+    names.push_back(name.empty() ? glacier::tr("Untitled") : name);
+    m_topicIds.push_back(index);
   }
 
-  m_topic = names.empty() ? -1 : m_topicIds[selected];
+  m_topic = names.empty() ? -1 : m_topicIds.at(selected);
   m_topics->setItems(std::move(names));
   m_topics->setCurrentIndex(selected);
   showTopic();
 }
 
 void ProjectTexts::changeTopic(TopicAction action) {
-  auto docs = m_pages.document()["docs"];
-  if (docs.empty()) {
-    docs.push_back({{"names", Json::array()}, {"texts", Json::array()}});
-  }
-
-  auto& names = docs[0]["names"];
-  auto& texts = docs[0]["texts"];
-  const int count = int(names.size());
-  int next = m_topic;
-  if (action == TopicAction::Add) {
-    names.push_back(glacier::tr("New topic"));
-    texts.push_back("");
-    next = count;
-  } else if (m_topic < 0 || m_topic >= count) {
+  if (!m_documentation.change(action, m_topic, glacier::tr("New topic"))) {
+    refresh();
     return;
-  } else if (action == TopicAction::Remove) {
-    names.erase(m_topic);
-    texts.erase(m_topic);
-    next = glacier::util::min(m_topic, count - 2);
-  } else {
-    next += action == TopicAction::Up ? -1 : 1;
-    if (next < 0 || next >= count) {
-      return;
-    }
-
-    names[next].swap(names[m_topic]);
-    texts[next].swap(texts[m_topic]);
   }
 
-  if (m_pages.set("/docs", std::move(docs))) {
-    m_topic = next;
-    m_editing = action == TopicAction::Add;
-    showTopics();
-  }
+  m_editing = action == TopicAction::Add;
+  showTopics();
 }
 
 namespace {
@@ -925,7 +907,11 @@ void ProjectTexts::refresh() {
     return;
   }
 
-  if (type == 18) {
+  if (type == DatabasePages::DOCUMENTATION_CATEGORY) {
+    if (!m_documentation.current()) {
+      m_editing = false;
+    }
+
     showTopics();
   } else {
     const auto project = m_pages.file().parent_path().parent_path().parent_path();

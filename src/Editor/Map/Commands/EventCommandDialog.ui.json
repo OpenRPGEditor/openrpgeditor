@@ -409,6 +409,12 @@
         },
         {
           "type": "PushButton",
+          "id": "runScript",
+          "text": "Run",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
           "id": "changeCommand",
           "text": "Change Command…",
           "translatable": true

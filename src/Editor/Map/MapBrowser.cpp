@@ -5,6 +5,7 @@
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/bars/MenuBar.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include <algorithm>
 #include <iterator>
 #include <SDL3/SDL_stdinc.h>
@@ -594,9 +595,8 @@ bool MapBrowser::handle(const glacier::render::InputEvent& event) {
     return true;
   }
 
-  if (m_search->isFocused() && event.type == KeyDelete) {
-    m_search->setText({});
-    return true;
+  if ((event.type == KeyUndo || event.type == KeyRedo) && m_search->isFocused()) {
+    return m_search->handleEvent(event);
   }
 
   return m_form.handleEvent(event);

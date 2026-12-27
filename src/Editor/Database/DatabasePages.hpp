@@ -67,6 +67,7 @@ public:
 
   // A topic occupies matching slots in two arrays. Structural changes invalidate both.
   [[nodiscard]] RecordWatch watchDocumentation() const;
+  [[nodiscard]] RecordWatch watchSystem() const;
 
   // Absolute JSON pointer. The empty pointer replaces the complete document.
   // Replace a containing array or object for structural edits.

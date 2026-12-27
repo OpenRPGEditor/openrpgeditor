@@ -1,6 +1,15 @@
 #include "Editor/App/ProjectWorkspace.hpp"
 #include "Database/ISettingsManager.hpp"
 #include "Database/ProjectExtensions.hpp"
+#include "Editor/Map/MapZoom.hpp"
+#include "glacier/util/Math.hpp"
+#include <array>
+#include <charconv>
+#include <cstddef>
+#include <optional>
+#include <string_view>
+#include <system_error>
+#include <utility>
 
 namespace editor {
 namespace {
@@ -10,7 +19,7 @@ using Settings = glacier::Settings;
 Json workspaceKeys(const Json& source) {
   auto result = Json::object();
   for (const auto& [key, value] : source.items()) {
-    if (key.starts_with("dock.") || key == "workspace" || key == "zoomStep" || key == "editorPage" || key == "mapMode") {
+    if (key.starts_with("dock.") || key == "workspace" || key == "zoomStep" || key == "zoomPercent" || key == "editorPage" || key == "mapMode") {
       result[key] = value;
     }
   }
@@ -60,6 +69,34 @@ Settings loadWorkspace(const std::filesystem::path& root, const Settings& global
   }
 
   return result;
+}
+
+int workspaceZoomStep(const Settings& settings) {
+  const auto number = [](std::string_view text) -> std::optional<int> {
+    int value{};
+    const auto* first = text.data();
+    const auto* end = first + text.size();
+    const auto parsed = std::from_chars(first, end, value);
+    if (parsed.ec == std::errc{} && parsed.ptr == end) {
+      return value;
+    }
+
+    return {};
+  };
+
+  constexpr int increment = 100 / MapZoom::ACTUAL;
+  if (const auto percent = number(settings.value("zoomPercent")); percent && *percent >= increment * MapZoom::MINIMUM && *percent <= increment * MapZoom::MAXIMUM && *percent % increment == 0) {
+    return *percent / increment;
+  }
+
+  // Legacy zoomStep was an index into a table of tile widths at 48 pixels per tile.
+  static constexpr std::array legacyWidths{5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48, 54, 60, 66, 72};
+  constexpr int quarter = 48 / MapZoom::ACTUAL;
+  if (const auto index = number(settings.value("zoomStep")); index && *index >= 0 && std::cmp_less(*index, legacyWidths.size())) {
+    return glacier::util::max(MapZoom::MINIMUM, (legacyWidths.at(static_cast<std::size_t>(*index)) + (quarter / 2)) / quarter);
+  }
+
+  return MapZoom::ACTUAL;
 }
 
 bool saveWorkspace(const std::filesystem::path& root, Settings& global, const Settings& state) {

@@ -52,6 +52,8 @@
 #include "Editor/Map/EventDialog.hpp"
 #include "Editor/Map/MapBrowser.hpp"
 #include "Editor/Map/MapViewport.hpp"
+#include "Editor/Map/MapZoom.hpp"
+#include "Editor/Map/MapZoomOverlay.hpp"
 #include "Editor/Map/PreviewClock.hpp"
 #include "Editor/Map/RegionEditor.hpp"
 #include "Editor/Map/RegionOverlay.hpp"
@@ -77,13 +79,13 @@
 #include "glacier/widgets/display/Toasts.hpp"
 #include "glacier/widgets/display/ToolTip.hpp"
 #include "Utils/Translation.hpp"
-#include <charconv>
 #include <chrono>
 #include <format>
 #include <iostream>
 #include <optional>
 #include <print>
 #include <ranges>
+#include <string>
 #include <thread>
 #include <unordered_map>
 #include <utility>
@@ -221,12 +223,31 @@ public:
   editor::MapViewport viewport;
   bool restoreScroll = true;
   editor::PreviewClock clock;
-  static constexpr std::array SCALES{5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48, 54, 60, 66, 72};
-  int zoomIndex = 19;
-  float wheelDelta{};
+  editor::MapZoom mapZoom;
+  editor::MapZoomOverlay zoomOverlay;
+
+  MapCanvas() {
+    zoomOverlay.zoomRequested.connect([this](int step) {
+      zoomTo(step);
+    });
+  }
+
+  [[nodiscard]] glacier::Rect contentsRect() const noexcept override {
+    return editor::MapZoomOverlay::viewportRect(geometry());
+  }
+
+  [[nodiscard]] bool zoomBlocked() {
+    return activeLayer().editing() || pluginBrush.drawing() || dragRow >= 0 || viewport.dragging() || regionOverlay.active();
+  }
+
+  void layoutZoom() {
+    const auto origin = viewport.origin();
+    const glacier::Rect map{.x = origin.x, .y = origin.y, .width = tileWidth() * static_cast<float>(document.width), .height = tileWidth() * static_cast<float>(document.height)};
+    zoomOverlay.layout(viewport.view(), map, mapZoom, zoomBlocked());
+  }
 
   float zoom() const {
-    return SCALES[zoomIndex] / 48.f;
+    return mapZoom.scale();
   }
 
   float tileWidth() const {
@@ -239,20 +260,26 @@ public:
     return {(view.x - origin.x + view.width / 2) / zoom(), (view.y - origin.y + view.height / 2) / zoom()};
   }
 
-  void zoomTo(int index) {
-    const auto next = glacier::util::clamp(index, 0, int(SCALES.size()) - 1);
-    if (next == zoomIndex) {
+  void zoomTo(int step, std::optional<glacier::Vec2> anchor = {}) {
+    if (!anchor) {
+      mapZoom.clearWheel();
+    }
+
+    const float before = zoom();
+    mapZoom.setStep(step);
+    if (before == zoom()) {
       return;
     }
 
-    if (!restoreScroll) {
-      const auto point = center();
-      entry.scrollX = point.x;
-      entry.scrollY = point.y;
+    if (restoreScroll || document.count == 0 || viewport.view().width <= 0 || viewport.view().height <= 0) {
+      restoreScroll = true;
+      return;
     }
 
-    zoomIndex = next;
-    restoreScroll = true;
+    viewport.rescale(contentsRect(), tileWidth() * static_cast<float>(document.width), tileWidth() * static_cast<float>(document.height), zoom() / before, anchor);
+    const auto point = center();
+    entry.scrollX = point.x;
+    entry.scrollY = point.y;
   }
 
   void setPreview(bool enabled) {
@@ -268,11 +295,15 @@ public:
   }
 
   void handle(const InputEvent& e, glacier::Vec2 pointer) {
+    if (e.type == InputEventType::MouseLeave || e.type == InputEventType::FocusLost) {
+      mapZoom.clearWheel();
+    }
+
     if (e.type == InputEventType::MouseWheel && e.control && viewport.view().contains(pointer)) {
-      wheelDelta += e.y;
-      const int steps = int(wheelDelta);
-      wheelDelta -= steps;
-      zoomTo(zoomIndex + steps);
+      if (!zoomBlocked()) {
+        zoomTo(mapZoom.wheelTarget(e.y), pointer);
+      }
+
       return;
     }
 
@@ -391,20 +422,42 @@ public:
     }
   }
 
-  void paint(glacier::render::Renderer& renderer, const glacier::Theme& theme) override {
-    viewport.layout(geometry(), tileWidth() * document.width, tileWidth() * document.height);
+  void layoutViewport() {
+    viewport.layout(contentsRect(), tileWidth() * static_cast<float>(document.width), tileWidth() * static_cast<float>(document.height));
     if (restoreScroll) {
       const auto view = viewport.view();
       viewport.scrollTo(std::round(entry.scrollX * zoom() - view.width / 2), std::round(entry.scrollY * zoom() - view.height / 2));
       restoreScroll = false;
     }
+  }
 
+  [[nodiscard]] std::string modeText() const {
+    if (!prisonMode) {
+      return glacier::tr("Game Preview");
+    }
+
+    if (events) {
+      return glacier::tr("Events");
+    }
+
+    if (layerIndex == 5) {
+      return glacier::trFormat("Region {}", brush);
+    }
+
+    return glacier::trFormat("Tile {}", brush);
+  }
+
+protected:
+  void paint(glacier::render::Renderer& renderer, const glacier::Theme& theme) override {
+    layoutViewport();
     renderer.pushClipRect(viewport.view());
     const auto start = std::chrono::steady_clock::now();
     paintMap(renderer, theme);
     mapMicros = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
     renderer.popClipRect();
     viewport.render(renderer, theme);
+    layoutZoom();
+    zoomOverlay.render(renderer, theme, geometry());
   }
 
   void paintMap(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
@@ -960,6 +1013,7 @@ int main(int argc, char** argv) {
   }
 
   mapDock.setObjectName("mapEditor");
+  mapDock.setContentMargins(editor::MapZoomOverlay::dockMargins());
   databaseDock.setObjectName("databaseEditor");
   mapPanel.setObjectName("mapPanel");
 
@@ -1072,15 +1126,15 @@ int main(int argc, char** argv) {
   }
 
   zoomIn.triggered.connect([&](bool) {
-    canvas.zoomTo(canvas.zoomIndex + 1);
+    canvas.zoomTo(canvas.mapZoom.step() + 1);
   });
 
   zoomOut.triggered.connect([&](bool) {
-    canvas.zoomTo(canvas.zoomIndex - 1);
+    canvas.zoomTo(canvas.mapZoom.step() - 1);
   });
 
   actualSize.triggered.connect([&](bool) {
-    canvas.zoomTo(19);
+    canvas.zoomTo(editor::MapZoom::ACTUAL);
   });
 
   glacier::Action vsync(trNoop("Vertical Sync"));
@@ -2102,7 +2156,6 @@ int main(int argc, char** argv) {
   };
 
   applyPreferences(current);
-  const int defaultZoom = canvas.zoomIndex;
   const auto restoreWorkspace = [&](const std::filesystem::path& root) {
     if (!interactive) {
       return;
@@ -2118,10 +2171,7 @@ int main(int argc, char** argv) {
       docks.restoreLayout(settings);
     }
 
-    const auto saved = settings.value("zoomStep");
-    int index{};
-    const auto parsed = std::from_chars(saved.data(), saved.data() + saved.size(), index);
-    canvas.zoomTo(parsed.ec == std::errc{} && parsed.ptr == saved.data() + saved.size() ? index : defaultZoom);
+    canvas.zoomTo(editor::workspaceZoomStep(settings));
     if (!args.has("--regions") && !args.has("--event") && commandLine.category < 0 && !preview) {
       canvas.events = settings.value("mapMode") != "tiles";
       page = settings.value("editorPage") == "database" ? 2 : canvas.events ? 0 : 1;
@@ -2134,7 +2184,7 @@ int main(int argc, char** argv) {
     }
 
     glacier::Settings settings;
-    settings.setValue("zoomStep", std::to_string(canvas.zoomIndex));
+    settings.setValue("zoomPercent", std::to_string(canvas.mapZoom.percent()));
     settings.setValue("editorPage", databaseActive ? "database" : "map");
     settings.setValue("mapMode", canvas.events ? "events" : "tiles");
     settings.setValue("dock.visible.Map Properties", "0");
@@ -2721,7 +2771,31 @@ int main(int argc, char** argv) {
         databaseActive = false;
       }
 
-      canvas.handle(e, source ? floatingPointers[source] : pointer);
+      if (canvas.restoreScroll) {
+        canvas.layoutViewport();
+      }
+
+      canvas.layoutZoom();
+      const bool keyboard = !databaseActive && !mapBrowser.focused();
+      if (canvas.zoomOverlay.handleEvent(e, keyboard)) {
+        return;
+      }
+
+      const auto at = source != nullptr ? floatingPointers[source] : pointer;
+      if (keyboard && !canvas.zoomBlocked()) {
+        if (const auto step = canvas.mapZoom.shortcut(e)) {
+          canvas.mapZoom.clearWheel();
+          if (canvas.viewport.view().contains(at)) {
+            canvas.zoomTo(*step, at);
+          } else {
+            canvas.zoomTo(*step);
+          }
+
+          return;
+        }
+      }
+
+      canvas.handle(e, at);
       if (!canvas.events && e.type == InputEventType::MouseDown && e.button == 3 && (!canvas.regionOverlay.enabled || canvas.layerIndex != 5) && canvas.viewport.view().contains(pos)) {
         palette.sample(canvas.brush);
         if (canvas.layerIndex == 5) {
@@ -2904,15 +2978,15 @@ int main(int argc, char** argv) {
     refreshHistoryActions();
     if (!hasProject()) {
       status.setSections({});
+    } else if (editingTiles) {
+      status.setSections({std::string(databaseEditor.name()), databaseEditor.categoryTitle(), fps});
     } else {
-      status.setSections(editingTiles
-                             ? std::vector<std::string>{std::string(databaseEditor.name()), databaseEditor.categoryTitle(), fps}
-                             : std::vector<std::string>{glacier::trFormat("{} × {} tiles", canvas.document.width, canvas.document.height), std::format("{}%", int(std::round(canvas.zoom() * 100))),
-                                                        !canvas.prisonMode       ? glacier::tr("Game Preview")
-                                                        : canvas.events          ? glacier::tr("Events")
-                                                        : canvas.layerIndex == 5 ? glacier::trFormat("Region {}", canvas.brush)
-                                                                                 : glacier::trFormat("Tile {}", canvas.brush),
-                                                        fps});
+      status.setSections({
+          glacier::trFormat("{} × {} tiles", canvas.document.width, canvas.document.height),
+          std::format("{}%", canvas.mapZoom.percent()),
+          canvas.modeText(),
+          fps,
+      });
     }
 
     const bool creating = newProject.isOpen();
@@ -3097,6 +3171,10 @@ int main(int argc, char** argv) {
     }
 
     refreshTitles();
+    if (!hasProject() || modal || menu.openMenuIndex() >= 0 || (!mapDock.isFloating() && !docks.isDockActive(&mapDock))) {
+      canvas.zoomOverlay.cancelInput();
+    }
+
     renderer.beginFrame(theme);
     paintMain();
     tools.renderPreview(renderer, theme);
@@ -3105,6 +3183,10 @@ int main(int argc, char** argv) {
         if (!bar->isFloating()) {
           toolTips.track(*bar);
         }
+      }
+
+      if (hasProject() && !mapDock.isFloating() && docks.isDockActive(&mapDock) && canvas.zoomOverlay.expanded()) {
+        toolTips.track(canvas.zoomOverlay.form());
       }
     }
 
@@ -3166,7 +3248,7 @@ int main(int argc, char** argv) {
     }
 
     int cell = -1;
-    if (hasProject() && !editingTiles && canvas.viewport.view().contains(pointer)) {
+    if (hasProject() && !editingTiles && !canvas.zoomOverlay.contains(pointer) && canvas.viewport.view().contains(pointer)) {
       const auto origin = canvas.viewport.origin();
       const int x = int((pointer.x - origin.x) / canvas.tileWidth());
       const int y = int((pointer.y - origin.y) / canvas.tileWidth());

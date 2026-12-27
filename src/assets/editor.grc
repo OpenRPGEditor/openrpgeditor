@@ -447,6 +447,10 @@
       "alias": "layouts/MapBrowser.json"
     },
     {
+      "path": "../Editor/Map/MapZoomOverlay.ui.json",
+      "alias": "layouts/MapZoomOverlay.json"
+    },
+    {
       "path": "../Editor/Map/Commands/EventCommandDialog.ui.json",
       "alias": "layouts/EventCommandDialog.json"
     },

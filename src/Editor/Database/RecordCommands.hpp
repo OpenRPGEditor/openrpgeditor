@@ -6,9 +6,14 @@
 #include "Editor/Map/Commands/CommandController.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
+#include "Editor/Map/Commands/CommandMenu.hpp"
+#include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/core/Signal.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
+#include <string>
 
 #include <functional>
 #include <set>
@@ -17,11 +22,15 @@
 namespace editor::record {
 class RecordCommands {
 public:
-  RecordCommands(Selection& record, Form& layout, CommandView& view, glacier::Signal<std::string, int>& signal)
+  RecordCommands(Selection& record, Form& layout, CommandView& view, glacier::Signal<std::string, int, bool>& signal)
   : selected(record)
   , form(layout)
-  , requested(signal)
+  , m_requested(signal)
   , commands(&view) {
+    m_menu.requested.connect([this](CommandAction action) {
+      invoke(action);
+    });
+
     commands->setColumnAlignment(0, glacier::Alignment::Trailing);
     commands->setColumnsResizable(true);
     commands->foldRequested.connect([this](int row) {
@@ -46,6 +55,7 @@ public:
   }
 
   void bind(std::string pointer) {
+    m_menu.closeMenus();
     key = std::move(pointer);
     folded.clear();
     m_snapshot = listValue();
@@ -69,10 +79,50 @@ public:
     return true;
   }
 
+  void refreshCommand(int index) {
+    m_snapshot = listValue();
+    folded.clear();
+    m_commandController.reset(false);
+    showCommands(index);
+    commands->setFocused(true);
+  }
+
+  [[nodiscard]] CommandMenu* openMenu() {
+    return m_menu.openMenuIndex() >= 0 ? &m_menu : nullptr;
+  }
+
   bool handle(const glacier::render::InputEvent& event, glacier::Vec2 pointer) {
     using enum glacier::render::InputEventType;
     if (!commands->isEnabled() || !selected.value().is_object()) {
       return false;
+    }
+
+    if (CommandMenu::dispatch(m_menu, event)) {
+      return true;
+    }
+
+    const bool keyboard = event.type == KeyMenu && commands->isFocused();
+    if (keyboard || (event.type == MouseDown && event.button == 3 && commands->geometry().contains(pointer))) {
+      const int visual = keyboard ? commands->selectedRow() : commands->rowAt(pointer);
+      if (visual < 0 || std::cmp_greater_equal(visual, visible.size())) {
+        return false;
+      }
+
+      if (!keyboard) {
+        for (auto* widget : glacier::FocusChain(*form.layout).tabStops()) {
+          widget->setFocused(widget == commands);
+        }
+      }
+
+      const EventCommandEditor model(m_snapshot);
+      if (!commands->isRowSelected(visual)) {
+        m_commandController.select(model, *commands, visible, visual);
+      }
+
+      m_menu.setLayoutDirection(commands->layoutDirection());
+      m_menu.prepare(model, m_commandController, visible.at(commands->selectedRow()));
+      CommandMenu::popup(m_menu, event, commands->rowRect(visual), form.layout->geometry());
+      return true;
     }
 
     if (commands->handleFold(event)) {
@@ -92,7 +142,7 @@ public:
 
       m_commandController.select(EventCommandEditor(m_snapshot), *commands, visible, visual, event.shift, event.control, event.alt);
       if (event.clicks == 2 && !event.shift && !event.control && !event.alt) {
-        requestCommand();
+        invoke(CommandAction::Edit);
       }
 
       return true;
@@ -107,12 +157,12 @@ public:
     }
 
     if (event.type == KeyEnter) {
-      requestCommand();
+      invoke(CommandAction::Edit);
       return true;
     }
 
-    if (const auto action = CommandController::shortcut(event.type)) {
-      editCommands(*action);
+    if (const auto action = CommandController::shortcut(event)) {
+      invoke(*action);
       return true;
     }
 
@@ -122,7 +172,7 @@ public:
 private:
   Selection& selected;
   Form& form;
-  glacier::Signal<std::string, int>& requested;
+  glacier::Signal<std::string, int, bool>& m_requested;
   std::string key;
   const Json* decoded{};
   std::function<bool(const Json&)> commit;
@@ -141,6 +191,7 @@ private:
   CommandView* commands{};
   CommandDocument document;
   CommandController m_commandController;
+  CommandMenu m_menu;
   Json m_snapshot;
   std::vector<int> visible;
   std::set<int> folded;
@@ -194,14 +245,7 @@ private:
     }
   }
 
-  void requestCommand() {
-    const int row = commands->selectedRow();
-    if (row >= 0 && size_t(row) < visible.size() && listValue().is_array() && size_t(visible[row]) < listValue().size()) {
-      requested.emit(selected.path + "/" + key, visible[row]);
-    }
-  }
-
-  void editCommands(CommandAction action) {
+  void invoke(CommandAction action) {
     const int row = commands->selectedRow();
     if (row < 0 || std::cmp_greater_equal(row, visible.size())) {
       return;
@@ -213,15 +257,17 @@ private:
       return;
     }
 
+    if (action == CommandAction::Insert || action == CommandAction::Edit) {
+      m_requested.emit(selected.path + "/" + key, index, action == CommandAction::Insert);
+      return;
+    }
+
     auto& list = m_snapshot;
     EventCommandEditor model(list);
     const int next = m_commandController.execute(model, index, action).selected;
     if (next >= 0) {
       const bool applied = commit ? commit(list) : selected.set(key, std::move(list));
-      m_snapshot = listValue();
-      folded.clear();
-      m_commandController.reset(false);
-      showCommands(applied ? next : index);
+      refreshCommand(applied ? next : index);
     }
   }
 };

@@ -1,6 +1,7 @@
 #pragma once
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/EventDialog.hpp"
+#include "glacier/core/Keyboard.hpp"
 
 inline bool testCommandSelection(editor::EventDialog& dialog, editor::CommandView& table, glacier::Rect viewport) {
   using enum glacier::render::InputEventType;
@@ -37,6 +38,12 @@ inline bool testCommandSelection(editor::EventDialog& dialog, editor::CommandVie
   }
 
   click(1, false, false, false);
+  dialog.handle({.type = KeyInput, .key = glacier::Key::Insert}, viewport);
+  dialog.handle({.type = KeyEscape}, viewport);
+  if (!dialog.isOpen() || dialog.event() != before) {
+    return false;
+  }
+
   dialog.handle({.type = KeySelectAll, .control = true}, viewport);
   if (!selected(0, 6) || dialog.event() != before) {
     return false;

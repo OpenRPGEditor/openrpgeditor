@@ -726,6 +726,10 @@ void TroopEditor::setRecord(std::string path) {
   refresh();
 }
 
+record::RecordCommands* TroopEditor::commandList() const {
+  return m->events.get();
+}
+
 void TroopEditor::refresh() {
   m->refresh();
 }

@@ -3,6 +3,7 @@
 
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Math.hpp"
 #include <algorithm>
@@ -31,9 +32,13 @@ public:
     bool copied{};
   };
 
-  [[nodiscard]] static std::optional<CommandAction> shortcut(glacier::render::InputEventType key) {
+  [[nodiscard]] static std::optional<CommandAction> shortcut(const glacier::render::InputEvent& event) {
     using enum glacier::render::InputEventType;
-    switch (key) {
+    if (event.type == KeyInput && event.matches(glacier::Key::Insert)) {
+      return CommandAction::Insert;
+    }
+
+    switch (event.type) {
     case KeyCopy:
       return CommandAction::Copy;
     case KeyCut:

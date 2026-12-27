@@ -69,6 +69,36 @@
       ]
     },
     {
+      "type": "HBox",
+      "id": "coordinates",
+      "height": 30,
+      "padding": 0,
+      "spacing": 6,
+      "visible": false,
+      "children": [
+        {
+          "text": "X",
+          "buddy": "positionX",
+          "translatable": true
+        },
+        {
+          "type": "LineEdit",
+          "id": "positionX",
+          "stretch": 1
+        },
+        {
+          "text": "Y",
+          "buddy": "positionY",
+          "translatable": true
+        },
+        {
+          "type": "LineEdit",
+          "id": "positionY",
+          "stretch": 1
+        }
+      ]
+    },
+    {
       "type": "Label",
       "id": "message",
       "height": 26

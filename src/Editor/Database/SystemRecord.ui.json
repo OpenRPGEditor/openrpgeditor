@@ -189,13 +189,87 @@
               "translatable": true,
               "padding": 5,
               "spacing": 3,
-              "stretch": 1,
+              "height": 153,
               "children": [
                 {
-                  "type": "TableView",
-                  "id": "positions",
-                  "tabStop": true,
-                  "stretch": 1
+                  "type": "HBox",
+                  "padding": 0,
+                  "spacing": 5,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "text": "Player",
+                      "translatable": true,
+                      "buddy": "playerStart",
+                      "width": 55
+                    },
+                    {
+                      "type": "EllipsisButton",
+                      "baseClass": "PushButton",
+                      "id": "playerStart",
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "padding": 0,
+                  "spacing": 5,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "text": "Boat",
+                      "translatable": true,
+                      "buddy": "boatStart",
+                      "width": 55
+                    },
+                    {
+                      "type": "EllipsisButton",
+                      "baseClass": "PushButton",
+                      "id": "boatStart",
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "padding": 0,
+                  "spacing": 5,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "text": "Ship",
+                      "translatable": true,
+                      "buddy": "shipStart",
+                      "width": 55
+                    },
+                    {
+                      "type": "EllipsisButton",
+                      "baseClass": "PushButton",
+                      "id": "shipStart",
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "padding": 0,
+                  "spacing": 5,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "text": "Airship",
+                      "translatable": true,
+                      "buddy": "airshipStart",
+                      "width": 55
+                    },
+                    {
+                      "type": "EllipsisButton",
+                      "baseClass": "PushButton",
+                      "id": "airshipStart",
+                      "stretch": 1
+                    }
+                  ]
                 }
               ]
             }

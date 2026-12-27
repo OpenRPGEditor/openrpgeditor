@@ -4,6 +4,7 @@
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Database/MapDraftsPriv.hpp"
+#include "Editor/Database/StartMaps.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Map/EventExtensions.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
@@ -52,6 +53,10 @@ public:
 
   void setPluginEditors(ore::script::CommandEditors editors) {
     m_databasePage->setPluginEditors(std::move(editors));
+  }
+
+  void setStartMaps(StartMaps maps) {
+    m_databasePage->setStartMaps(std::move(maps));
   }
 
   void setGroupedObjects(bool grouped) {

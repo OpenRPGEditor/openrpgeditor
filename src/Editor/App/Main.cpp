@@ -10,6 +10,7 @@
 #include "Editor/App/EngineRequirements.hpp"
 #include "Editor/App/FunctionKeys.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/StartMaps.hpp"
 #include "Editor/Database/TileFlags.hpp"
 #include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Map/DungeonGenerator.hpp"
@@ -955,6 +956,35 @@ int main(int argc, char** argv) {
   mapWorkspace.stagedSystem = [&] {
     return databaseEditor.stagedSystem();
   };
+
+  editor::StartMaps starts;
+  starts.names = [&project] {
+    editor::DatabasePages::Names names;
+    for (const auto& entry : project.maps) {
+      names.emplace(entry.id, entry.name);
+    }
+
+    return names;
+  };
+
+  starts.dimensions = [&project, &canvas, &mapWorkspace](int id) -> editor::StartMaps::Size {
+    if (project.indexOfMap(id) < 0) {
+      return {};
+    }
+
+    if (canvas.entry.id == id) {
+      return {.width = canvas.document.width, .height = canvas.document.height};
+    }
+
+    const auto* map = mapWorkspace.document().map(id);
+    if (map == nullptr) {
+      return {};
+    }
+
+    return {.width = map->at("width").get<int>(), .height = map->at("height").get<int>()};
+  };
+
+  databaseEditor.setStartMaps(std::move(starts));
 
   editor::ReferenceSearchDialog referenceSearch;
   editor::TilesetUsage tilesetUsage(project, canvas, mapWorkspace.document(), [&](std::string_view file, editor::Json& scratch) {

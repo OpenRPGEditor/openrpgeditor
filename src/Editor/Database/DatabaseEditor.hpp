@@ -102,7 +102,8 @@ public:
   }
 
   [[nodiscard]] bool isModified() const {
-    return m_databasePage->hasPendingProperty() || m_databasePage->pages().isModified() || m_items->isModified() || m_tiles->document().isModified() || m_actors->document().isModified();
+    return m_items->hasPendingInput() || m_actors->hasPendingInput() || m_databasePage->hasPendingProperty() || m_databasePage->pages().isModified() || m_items->isModified() ||
+           m_tiles->document().isModified() || m_actors->document().isModified();
   }
 
   ObjectPicker::Commit editNames(bool variables, ObjectPicker::Objects& names) {
@@ -224,6 +225,7 @@ private:
   static constexpr int TROOPS_CATEGORY = 7;
   static constexpr int TILESETS_CATEGORY = 10;
 
+  void commitRecordInput();
   void activateCategory(int category);
 
   void refreshRecords();

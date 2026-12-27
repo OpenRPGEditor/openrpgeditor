@@ -14,6 +14,7 @@
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -145,6 +146,7 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
   m_imagePicker.accepted.connect([this] {
     m_controller.acceptImage(m_imagePicker.selectedImage(), m_imagePicker.faceIndex(), m_imagePicker.image());
     if (m_controller.row() >= 0) {
+      syncFaceIndex();
       m_refreshGraphics = true;
       markChanged();
     }
@@ -352,6 +354,7 @@ void ActorEditor::populate() {
   m_initial->setValue(actor.initialLevel);
   m_maximum->setRange(actor.initialLevel, 99);
   m_maximum->setValue(actor.maxLevel);
+  syncFaceIndex();
   const auto index = std::ranges::find(m_classes, actor.classId) - m_classes.begin();
   if (index == std::ssize(m_classes)) {
     // A pasted actor can refer to a class absent from this project.
@@ -409,7 +412,24 @@ void ActorEditor::undo(bool redo) {
   }
 }
 
+bool ActorEditor::hasPendingInput() const {
+  return m_ready && isVisible() && m_controller.row() >= 0 && (m_initial->hasPendingChange() || m_maximum->hasPendingChange() || m_faceIndex->hasPendingChange());
+}
+
+void ActorEditor::commitInput() {
+  if (!m_ready || !isVisible() || m_controller.row() < 0) {
+    return;
+  }
+
+  for (auto* field : {m_initial, m_maximum, m_faceIndex}) {
+    if (field->isFocused()) {
+      field->handleEvent({.type = glacier::render::InputEventType::FocusLost});
+    }
+  }
+}
+
 bool ActorEditor::save() {
+  commitInput();
   if (!m_controller.document().isModified()) {
     return true;
   }
@@ -582,15 +602,19 @@ void ActorEditor::paint(glacier::render::Renderer&, const glacier::Theme&) {
   showEquipment();
 }
 
+void ActorEditor::syncFaceIndex() {
+  const auto& actor = m_controller.current();
+  const bool updating = std::exchange(m_updating, true);
+  m_faceIndex->setEnabled(!actor.image(Graphic::Face).empty());
+  m_faceIndex->setValue(actor.imageIndex(Graphic::Face) + 1);
+  m_updating = updating;
+}
+
 void ActorEditor::showImages() {
   const auto& actor = m_controller.current();
   auto* resources = ResourceManager::instance();
   const auto face = actor.image(Graphic::Face);
   const int faceIndex = actor.imageIndex(Graphic::Face);
-  m_updating = true;
-  m_faceIndex->setEnabled(!face.empty());
-  m_faceIndex->setValue(faceIndex + 1);
-  m_updating = false;
   m_face->setImage(face.empty() ? glacier::Image{} : resources->loadFaceImage(face), {float(faceIndex % 4) / 4, float(faceIndex / 4) / 2, .25f, .5f});
   const auto character = actor.image(Graphic::Character);
   const bool single = ResourceManager::characterPrefix(character).contains('$');

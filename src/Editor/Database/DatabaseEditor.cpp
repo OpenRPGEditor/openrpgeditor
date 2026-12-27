@@ -141,7 +141,7 @@ DatabaseEditor::DatabaseEditor()
       return;
     }
 
-    m_items->commitInput();
+    commitRecordInput();
     applied.emit();
     if (!isModified()) {
       finished.emit(true);
@@ -153,7 +153,7 @@ DatabaseEditor::DatabaseEditor()
       return;
     }
 
-    m_items->commitInput();
+    commitRecordInput();
     applied.emit();
   });
 
@@ -423,6 +423,11 @@ bool DatabaseEditor::showCategory(int category) {
   return currentCategory() == category;
 }
 
+void DatabaseEditor::commitRecordInput() {
+  m_items->commitInput();
+  m_actors->commitInput();
+}
+
 void DatabaseEditor::activateCategory(int category) {
   m_tiles->closePicker();
   if (m_limitPicker.isOpen()) {
@@ -434,7 +439,7 @@ void DatabaseEditor::activateCategory(int category) {
   }
 
   m_actors->hidePopup();
-  m_items->commitInput();
+  commitRecordInput();
   m_items->hidePopup();
   if (!showingPage()) {
     m_databasePage->refreshChoices();
@@ -839,7 +844,7 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
     return;
   }
 
-  if (showingItems() && event.type == KeySave) {
+  if ((showingItems() || showingActors()) && event.type == KeySave) {
     m_footer.back()->click();
     return;
   }
@@ -1242,7 +1247,7 @@ bool DatabaseEditor::save(const std::filesystem::path& file) {
   }
 
   // Application Save and Save on Exit can run before the inline field loses focus.
-  m_items->commitInput();
+  commitRecordInput();
   if (!m_databasePage->commitProperty()) {
     m_error = glacier::tr("Unable to apply this value.");
     return false;

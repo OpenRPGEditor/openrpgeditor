@@ -21,6 +21,7 @@ public:
   ~ItemEditor() override;
   bool load(const std::filesystem::path& file, const nlohmann::ordered_json* events = nullptr, bool reload = false);
   [[nodiscard]] const nlohmann::ordered_json& items() const;
+  [[nodiscard]] bool hasPendingInput() const;
   void commitInput();
   bool save();
   [[nodiscard]] bool stage(rpgm::DatabaseSave& batch);

@@ -1,6 +1,7 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseSave.hpp"
+#include "Editor/App/EditorExit.hpp"
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/AnimationDetails.hpp"
 #include "Editor/Database/AnimationTimeline.hpp"
@@ -688,6 +689,12 @@ void checkItemDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& re
     ++saves;
   });
 
+  typePrice("010");
+  require(!panel.isModified());
+  typePrice("412");
+  require(panel.isModified() && price->value() == 10 && read(items) == expected);
+  panel.handle(renderer, {.type = KeyEscape});
+  require(!panel.isModified());
   typePrice("412");
   click(panel.findChild("databaseApply"));
   expected.at(1).at("price") = 412;
@@ -702,7 +709,20 @@ void checkItemDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& re
   require(!panel.isModified() && price->value() == 412 && read(items) == expected);
 
   typePrice("415");
-  require(panel.save(file));
+  editor::EditorExit prompt;
+  prompt.inspect = [&] {
+    return editor::EditorExit::State{.project = "Herb Garden", .modified = panel.isModified()};
+  };
+  prompt.save = [&] {
+    require(panel.isModified() && panel.save(file));
+    return std::string{};
+  };
+
+  require(prompt.handle({.type = Quit}, panel.geometry(), false) && prompt.active());
+  require(prompt.handle({.type = KeyEscape}, panel.geometry()));
+  require(!prompt.active() && !prompt.confirmed() && panel.isModified() && price->value() == 412 && read(items) == expected);
+  require(prompt.handle({.type = Quit}, panel.geometry(), false) && prompt.active());
+  require(prompt.handle({.type = KeyEnter}, panel.geometry()) && prompt.confirmed());
   expected.at(1).at("price") = 415;
   require(!panel.isModified() && read(items) == expected);
 
@@ -715,6 +735,28 @@ void checkItemDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& re
   click(panel.findChild("databaseAccept"));
   expected.at(1).at("price") = 417;
   require(saves == 3 && read(items) == expected && !panel.isModified());
+
+  panel.showActors(true);
+  require(panel.showingActors());
+  const auto actors = file.parent_path() / rpgm::files::ACTORS;
+  const auto hero = read(actors);
+  for (const auto* id : {"initialLevel", "maxLevel", "faceIndex"}) {
+    const auto* field = dynamic_cast<const glacier::SpinBox*>(panel.findChild(id));
+    require(field != nullptr && field->isEnabled());
+    const auto original = field->value();
+    click(field);
+    panel.handle(renderer, {.type = KeySelectAll, .control = true});
+    panel.handle(renderer, {.type = TextInput, .text = "5"});
+    require(panel.isModified() && field->value() == original && read(actors) == hero);
+    click(panel.findChild("tilesetCancel"));
+    require(!panel.isModified() && field->value() == original && read(actors) == hero);
+  }
+
+  click(panel.findChild("initialLevel"));
+  panel.handle(renderer, {.type = KeySelectAll, .control = true});
+  panel.handle(renderer, {.type = TextInput, .text = "6"});
+  panel.handle(renderer, {.type = KeySave, .control = true});
+  require(saves == 4 && !panel.isModified() && read(actors).at(1).at("initialLevel") == 6);
 }
 
 void checkDatabaseFrame(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer) {
@@ -1033,6 +1075,8 @@ int main() {
     std::ofstream(file)
         << R"([null,{"id":1,"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[],"plugin":42},{"id":2,"name":"Town","tilesetNames":["","","","","","","","",""],"flags":[16]}])";
     std::ofstream(fixture / rpgm::files::ITEMS) << R"([null,{"id":1,"name":"Herb","price":10,"effects":[],"plugin":{"tag":"rare"}}])";
+    std::ofstream(fixture / rpgm::files::ACTORS) << R"([null,{"id":1,"name":"Hero","classId":1,"initialLevel":1,"maxLevel":99,"faceName":"Actor1","faceIndex":0}])";
+    std::ofstream(fixture / rpgm::files::CLASSES) << R"([null,{"id":1,"name":"Knight"}])";
     rpgm::DatabaseDocuments sheets(fixture);
     editor::DatabaseEditor panel;
     require(panel.isEnabled() && panel.tilesets().loadTilesets(file, {}, sheets.open(file)));

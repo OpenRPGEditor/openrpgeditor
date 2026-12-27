@@ -607,8 +607,12 @@ int main(int argc, char* const* argv) {
   click("dropItems/2");
   click("accept");
   require(record().at("dropItems").size() == 1);
-  const Json drops = Json::array(
-      {{{"kind", 1}, {"dataId", 37}, {"denominator", 2000}, {"plugin", true}}, {{"kind", 0}, {"dataId", 4}, {"denominator", 1800}}, {{"kind", 0}}, {{"kind", 3}, {"dataId", 2}, {"denominator", 42}}});
+  const Json drops = Json::array({
+      {{"kind", 1}, {"dataId", 37}, {"denominator", 2000}, {"plugin", true}},
+      {{"kind", 0}, {"dataId", 4}, {"denominator", 1800}},
+      {{"kind", 0}, {"plugin", 42}},
+      {{"kind", 3}, {"dataId", 2}, {"denominator", 42}},
+  });
   require(pages.set("/1/dropItems", drops));
   view.refresh();
   click("dropItems/0");
@@ -620,6 +624,51 @@ int main(int argc, char* const* argv) {
   require(!spin("denominator")->isEnabled());
   click("accept");
   require(record().at("dropItems") == drops);
+
+  click("dropItems/2");
+  combo("kind")->setCurrentIndex(2);
+  require(button("dataId")->text().contains("Sword") && spin("denominator")->value() == 1);
+  click("cancel");
+  require(record().at("dropItems") == drops);
+  click("dropItems/2");
+  combo("kind")->setCurrentIndex(2);
+  click("accept");
+  auto enabledDrops = drops;
+  enabledDrops.at(2).update(Json{{"kind", 2}, {"dataId", 1}, {"denominator", 1}});
+  require(record().at("dropItems") == enabledDrops);
+  require(pages.undo() && record().at("dropItems") == drops);
+  view.refresh();
+
+  click("dropItems/1");
+  combo("kind")->setCurrentIndex(3);
+  click("dataId");
+  require(kind == "armors");
+  view.setObject(1);
+  click("accept");
+  auto armorDrops = drops;
+  armorDrops.at(1).update(Json{{"kind", 3}, {"dataId", 1}});
+  require(record().at("dropItems") == armorDrops);
+  require(pages.undo() && record().at("dropItems") == drops);
+  view.refresh();
+
+  auto partial = drops;
+  partial.at(0).erase("dataId");
+  partial.at(1).erase("denominator");
+  require(pages.set("/1/dropItems", partial));
+  view.refresh();
+  click("dropItems/0");
+  spin("denominator")->setValue(5);
+  click("accept");
+  partial.at(0).emplace("dataId", 1);
+  partial.at(0).at("denominator") = 5;
+  require(record().at("dropItems") == partial);
+  click("dropItems/1");
+  combo("kind")->setCurrentIndex(2);
+  click("accept");
+  partial.at(1).update(Json{{"kind", 2}, {"dataId", 1}, {"denominator", 1}});
+  require(record().at("dropItems") == partial);
+  require(pages.undo() && pages.undo() && pages.undo() && record().at("dropItems") == drops);
+  view.refresh();
 
   const auto editRating = [&](int type, double first, double second) {
     const Json original = {{"conditionType", type}, {"conditionParam1", first}, {"conditionParam2", second}, {"rating", 12}, {"skillId", 1}, {"extra", 42}};

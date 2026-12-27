@@ -2,9 +2,11 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordListController.hpp"
+#include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include "glacier/Glacier.hpp"
 #include <functional>
 #include <set>
+#include <utility>
 
 namespace editor {
 class AnimationEditor;
@@ -44,6 +46,11 @@ public:
   void refresh();
   glacier::Signal<std::string, std::string, std::string, std::string> imagePairRequested;
   void setImagePair(const std::string& first, const std::string& second);
+
+  void setPluginEditors(ore::script::CommandEditors editors) {
+    m_pluginEditors = std::move(editors);
+  }
+
   void setGroupedObjects(bool grouped);
 
   [[nodiscard]] bool groupedObjects() const {
@@ -98,6 +105,7 @@ private:
   bool m_groupedObjects{};
   RecordEditor* m_recordsPanel{};
   std::unique_ptr<RecordPickers> m_pickers;
+  ore::script::CommandEditors m_pluginEditors;
   std::unique_ptr<EventCommandDialog> m_command;
   void editCommand(std::string path, int row);
   SystemRecords* m_system{};

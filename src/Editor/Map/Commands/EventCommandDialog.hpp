@@ -5,12 +5,18 @@
 #include "Editor/Picker/AudioPicker.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
+#include "Editor/Scripting/Plugins/CommandRegistration.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 #include <array>
 #include <chrono>
 #include <map>
+#include <memory>
 #include <nlohmann/json.hpp>
+#include <utility>
+#include <vector>
 
 namespace editor {
+class PluginCommandDialog;
 class EventPageExtras;
 class ShowTextForm;
 class VariableOperandForm;
@@ -20,6 +26,12 @@ class MessageInputForm;
 class EventCommandDialog final : public glacier::Dialog {
 public:
   EventCommandDialog();
+
+  ~EventCommandDialog() override;
+
+  void setPluginEditors(ore::script::CommandEditors editors) {
+    m_pluginEditors = std::move(editors);
+  }
 
   void setRouteContext(const MapState* map, const nlohmann::ordered_json& event, const nlohmann::ordered_json& page) {
     m_route.setContext(map, event, page);
@@ -124,6 +136,21 @@ private:
   void validate();
   void edit(std::string_view text);
 
+  bool openPlugin(const nlohmann::ordered_json& item, bool fromPicker);
+  void refreshPlugins();
+  void refreshCommands();
+  void choosePluginCommand();
+
+  ore::script::CommandEditors m_pluginEditors;
+  std::unique_ptr<PluginCommandDialog> m_plugin;
+  std::vector<ore::script::CommandRegistration> m_registrations;
+  std::vector<size_t> m_commands;
+  glacier::Widget* m_pluginRow{};
+  glacier::Widget* m_pluginGroup{};
+  glacier::ComboBox* m_plugins{};
+  glacier::ComboBox* m_registered{};
+  glacier::PushButton* m_openPlugin{};
+  bool m_fromPicker{};
   nlohmann::ordered_json m_command;
   nlohmann::ordered_json m_baseline;
   bool m_hadElse{};

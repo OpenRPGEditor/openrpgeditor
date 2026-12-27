@@ -8,6 +8,48 @@ const ::glacier::LayoutDefinition EVENT_COMMAND_DIALOG{
     .padding = 0.0f,
     .children = {
       {
+        .type = "HBox",
+        .id = "pluginSelector",
+        .spacing = 8.0f,
+        .padding = 0.0f,
+        .children = {
+          {
+            .type = "HeaderedGroupBox",
+            .id = "registeredPluginGroup",
+            .text = "Plugin",
+            .translatable = true,
+            .stretch = 1,
+            .padding = 0.0f,
+            .children = {
+              {
+                .type = "ComboBox",
+                .id = "registeredPlugin",
+              },
+            },
+          },
+          {
+            .type = "HeaderedGroupBox",
+            .id = "registeredCommandGroup",
+            .text = "Registered command",
+            .translatable = true,
+            .stretch = 1,
+            .padding = 0.0f,
+            .children = {
+              {
+                .type = "ComboBox",
+                .id = "registeredCommand",
+              },
+            },
+          },
+          {
+            .type = "PushButton",
+            .id = "openRegistered",
+            .text = "Open Editor\342\200\246",
+            .translatable = true,
+          },
+        },
+      },
+      {
         .type = "ShowTextForm",
         .baseClass = "Widget",
         .id = "showText",

@@ -3,6 +3,48 @@
   "spacing": 8,
   "children": [
     {
+      "type": "HBox",
+      "id": "pluginSelector",
+      "spacing": 8,
+      "padding": 0,
+      "children": [
+        {
+          "type": "HeaderedGroupBox",
+          "id": "registeredPluginGroup",
+          "text": "Plugin",
+          "translatable": true,
+          "padding": 0,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "ComboBox",
+              "id": "registeredPlugin"
+            }
+          ]
+        },
+        {
+          "type": "HeaderedGroupBox",
+          "id": "registeredCommandGroup",
+          "text": "Registered command",
+          "translatable": true,
+          "padding": 0,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "ComboBox",
+              "id": "registeredCommand"
+            }
+          ]
+        },
+        {
+          "type": "PushButton",
+          "id": "openRegistered",
+          "text": "Open Editor…",
+          "translatable": true
+        }
+      ]
+    },
+    {
       "type": "ShowTextForm",
       "id": "showText",
       "baseClass": "Widget"

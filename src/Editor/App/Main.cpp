@@ -1477,9 +1477,9 @@ int main(int argc, char** argv) {
   });
 
   using Pref = editor::Preferences;
-  eventDialog.setPluginEditors([&editorTools](const nlohmann::ordered_json& command, ore::script::PluginUi& target) {
-    return editorTools.openCommandEditor(command, target);
-  });
+  const auto commandEditors = editorTools.commandEditors();
+  databaseEditor.setPluginEditors(commandEditors);
+  eventDialog.setPluginEditors(commandEditors.open, commandEditors.list);
 
   eventDialog.setTiles(&canvas.tiles);
   eventDialog.setRouteMap(&canvas);

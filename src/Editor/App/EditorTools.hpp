@@ -1,5 +1,6 @@
 #pragma once
 #include "Editor/App/Translation.hpp"
+#include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include "glacier/core/Action.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/render/Renderer.hpp"
@@ -7,6 +8,7 @@
 #include "glacier/widgets/bars/ToolBar.hpp"
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -51,15 +53,7 @@ public:
     m_manager.startInstalled(explicitPlugin);
   }
 
-  bool openCommandEditor(const nlohmann::ordered_json& command, ore::script::PluginUi& target) {
-    for (auto& [path, plugin] : m_managed) {
-      if (plugin.runtime.openCommandEditor(command, target)) {
-        return true;
-      }
-    }
-
-    return m_editor.preview().openCommandEditor(command, target) || m_plugin.openCommandEditor(command, target);
-  }
+  [[nodiscard]] ore::script::CommandEditors commandEditors();
 
   glacier::Action& pluginDebuggerAction() noexcept {
     return m_pluginDebug;
@@ -134,5 +128,10 @@ private:
   std::filesystem::path m_layout;
   std::string m_savedLayout;
   int m_cell{};
+
+  // Detached command dialogs may outlive the tools object during shutdown.
+  struct Lifetime {};
+
+  std::shared_ptr<Lifetime> m_lifetime = std::make_shared<Lifetime>();
 };
 } // namespace editor

@@ -8,6 +8,7 @@
 #include "Editor/Map/EventExtensions.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
+#include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/core/Signal.hpp"
 #include "glacier/core/Theme.hpp"
@@ -31,6 +32,7 @@
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace editor {
@@ -47,6 +49,10 @@ public:
   void handle(glacier::render::Renderer&, const glacier::render::InputEvent&);
   glacier::Signal<bool> finished;
   glacier::Signal<int> battleTestRequested;
+
+  void setPluginEditors(ore::script::CommandEditors editors) {
+    m_databasePage->setPluginEditors(std::move(editors));
+  }
 
   void setGroupedObjects(bool grouped) {
     m_databasePage->setGroupedObjects(grouped);

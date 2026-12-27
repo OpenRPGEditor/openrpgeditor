@@ -2,6 +2,7 @@
 #define ORE_ANIMATION_CONTROLLER_HPP
 
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/RecordBindingPriv.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #include <algorithm>
@@ -31,7 +32,7 @@ public:
     m_file = m_selected.pages.file();
     m_selected.path = std::move(path);
     m_type = animationType(row());
-    m_id = integer(row(), "id");
+    m_binding = RecordBinding(m_selected);
     return changed;
   }
 
@@ -48,8 +49,16 @@ public:
   }
 
   [[nodiscard]] bool canEdit() const {
-    const auto& value = row();
-    return m_type != AnimationType::Unknown && m_file == m_selected.pages.file() && animationType(value) == m_type && integer(value, "id") == m_id;
+    return m_type != AnimationType::Unknown && m_binding.matches(m_selected) && animationType(row()) == m_type;
+  }
+
+  [[nodiscard]] bool rebind() {
+    if (m_file != m_selected.pages.file() || !row().is_object()) {
+      return false;
+    }
+
+    static_cast<void>(select(m_selected.path));
+    return true;
   }
 
   [[nodiscard]] bool begin() {
@@ -123,7 +132,7 @@ private:
   DatabasePages::RecordWatch m_watch;
   std::filesystem::path m_file;
   AnimationType m_type{AnimationType::Unknown};
-  int m_id{};
+  RecordBinding m_binding;
 };
 } // namespace editor::record
 

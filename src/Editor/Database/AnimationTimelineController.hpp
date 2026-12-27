@@ -2,9 +2,10 @@
 #define ORE_ANIMATION_TIMELINE_CONTROLLER_HPP
 
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/RecordBindingPriv.hpp"
+#include "Editor/Database/RecordSelection.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include <cstdint>
-#include <filesystem>
 #include <string>
 #include <utility>
 
@@ -24,17 +25,17 @@ public:
   };
 
   AnimationTimelineController(DatabasePages& pages, Path slot)
-  : m_pages(&pages)
-  , m_file(pages.file())
+  : m_selected{.pages = pages, .category = CATEGORY, .path = slot.to_string()}
+  , m_binding(m_selected)
   , m_slot(std::move(slot)) {}
 
   [[nodiscard]] bool active(const Path& slot) const {
-    return slot == m_slot && m_pages->category() == CATEGORY && m_pages->file() == m_file && m_pages->document().contains(slot);
+    return slot == m_slot && m_selected.pages.category() == CATEGORY && m_selected.pages.document().contains(slot);
   }
 
   [[nodiscard]] Result replace(const Json& snapshot, Json value) const {
     // Frame insertion can shift several timings. Keep the entire change in one undo step.
-    if (!active(m_slot) || m_pages->document().at(m_slot) != snapshot) {
+    if (!m_binding.matches(m_selected) || m_selected.value() != snapshot) {
       return Result::Stale;
     }
 
@@ -42,7 +43,7 @@ public:
   }
 
   [[nodiscard]] Result edit(const Json& snapshot, const std::string& relative, Json value) const {
-    if (!active(m_slot)) {
+    if (!m_binding.matches(m_selected)) {
       return Result::Stale;
     }
 
@@ -50,7 +51,7 @@ public:
       return Result::Invalid;
     }
 
-    const auto& current = m_pages->document().at(m_slot);
+    const auto& current = m_selected.value();
     const Path field(relative);
     const auto component = relative.substr(1, relative.find('/', 1) - 1);
     // A name change can coexist with a drag. Reordering timings or changing
@@ -93,11 +94,11 @@ private:
   }
 
   [[nodiscard]] Result save(const Path& path, Json value) const {
-    return m_pages->set(path.to_string(), std::move(value)) ? Result::Applied : Result::Failed;
+    return m_selected.pages.set(path.to_string(), std::move(value)) ? Result::Applied : Result::Failed;
   }
 
-  DatabasePages* m_pages;
-  std::filesystem::path m_file;
+  record::Selection m_selected;
+  record::RecordBinding m_binding;
   Path m_slot;
 };
 } // namespace editor

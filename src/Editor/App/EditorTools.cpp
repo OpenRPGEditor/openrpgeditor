@@ -3,6 +3,7 @@
 #include "Editor/App/DesignerWidgets.hpp"
 #include "Editor/Database/DatabaseEditor.hpp"
 #include "Editor/Map/PluginBrush.hpp"
+#include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #include "glacier/core/Action.hpp"
 #include "glacier/core/Theme.hpp"
@@ -21,6 +22,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -183,6 +185,7 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
         it->second.panel->close();
       }
 
+      it->second.runtime.retireCommandEditors();
       m_pendingStops.push_back(manifest);
     }
   });
@@ -363,6 +366,25 @@ bool EditorTools::load(const std::filesystem::path& script, const std::filesyste
 
   showPlugin(edit);
   return m_panel.isOpen();
+}
+
+ore::script::CommandEditors EditorTools::commandEditors() {
+  return ore::script::CommandEditors::resolve([this, lifetime = std::weak_ptr{m_lifetime}] {
+    std::vector<const ore::script::PluginUi*> providers;
+    if (lifetime.expired()) {
+      return providers;
+    }
+
+    for (const auto& [path, plugin] : m_managed) {
+      if (!std::ranges::contains(m_pendingStops, path)) {
+        providers.push_back(&plugin.runtime);
+      }
+    }
+
+    providers.push_back(&m_editor.preview());
+    providers.push_back(&m_plugin);
+    return providers;
+  });
 }
 
 std::vector<std::pair<std::string, std::string>> EditorTools::fileExtensions() const {

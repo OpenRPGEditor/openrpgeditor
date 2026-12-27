@@ -744,6 +744,7 @@ void DatabasePageEditor::editCommand(std::string path, int row) {
   const bool hasElse = !insert && model.elseRow(row) >= 0;
   m_command = std::make_unique<EventCommandDialog>();
   m_command->setMZ(m_mz);
+  m_command->setPluginEditors(m_pluginEditors);
   m_command->accepted.connect([this, key, path, row, insert, encoded, original = std::move(list), file = m_pages.file()] {
     const auto& current = m_pages.document();
     if (!m_open || file != m_pages.file() || (encoded ? m_panel != m_templates || m_templates->commands(path) != original : !current.contains(key) || current[key] != original)) {

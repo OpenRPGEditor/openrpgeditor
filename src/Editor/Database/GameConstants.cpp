@@ -1,73 +1,80 @@
-#if !ORE_COMPILE_LAYOUTS
-#include "glacier/core/Resource.hpp"
-#endif
-
-#include "Editor/App/Translation.hpp"
+#include "Editor/Database/GameConstants.hpp"
+#include "Editor/App/FormBindings.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
-#include "Editor/Database/GameConstants.hpp"
-#include "Editor/Database/GameConstantsController.hpp"
-#include "glacier/Glacier.hpp"
-#if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/GameConstants.ui.hpp"
-#endif
-#if ORE_LIVE_LAYOUTS
-#include "Editor/App/LiveLayouts.hpp"
-#endif
+#include "Editor/Database/GameConstantsController.hpp"
+#include "glacier/core/Signal.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <cstddef>
+#include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
-#include <vector>
 
 namespace editor {
 struct GameConstants::Impl {
-  using Entry = GameConstantsController::Entry;
-
   GameConstantsController controller;
-  DatabasePages& pages;
   glacier::JsonLayout* form;
   glacier::TabWidget* tabs{};
   glacier::TableView* table{};
   glacier::LineEdit* alias{};
-  std::vector<Entry> rows;
-  bool adding{};
+  glacier::Label* summary{};
+  glacier::CheckBox* automatic{};
+  glacier::PushButton* apply{};
+  glacier::PushButton* remove{};
+  glacier::PushButton* add{};
   bool updating{};
   glacier::Vec2 pointer{};
   glacier::ScopedConnection translation;
 
-  template <class T>
-  T* get(std::string_view id) const {
-    return dynamic_cast<T*>(form->widget(id));
+  [[nodiscard]] const constants::Group& group() const {
+    return constants::GROUPS.at(static_cast<std::size_t>(tabs->currentIndex()));
   }
 
-  const constants::Group& group() const {
-    return constants::GROUPS[tabs->currentIndex()];
-  }
-
-  void status(std::string text) {
-    get<glacier::Label>("summary")->setText(std::move(text));
+  void status(std::string text) const {
+    summary->setText(std::move(text));
   }
 
   explicit Impl(GameConstants& owner, DatabasePages& data)
   : controller(data)
-  , pages(data)
   , form(owner.emplaceChild<glacier::JsonLayout>()) {
-    glacier::DiagnosticBag diagnostics;
-#if ORE_COMPILE_LAYOUTS
-    if (!form->load(glacier::generated::GAME_CONSTANTS, diagnostics)) {
+    FormBindings bindings(*form, "GameConstants");
+    if (!bindings.load<glacier::generated::GAME_CONSTANTS>()) {
       return;
     }
-#else
-    const auto bytes = glacier::Resource::read(":/assets/layouts/GameConstants.json");
-    if (!bytes || !form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics)) {
+
+    glacier::PushButton* generate{};
+    glacier::PushButton* save{};
+    bindings.bind(tabs, "sections");
+    bindings.bind(table, "entries");
+    bindings.bind(alias, "alias");
+    bindings.bind(summary, "summary");
+    bindings.bind(automatic, "generateJS");
+    bindings.bind(generate, "generate");
+    bindings.bind(save, "save");
+    bindings.bind(apply, "apply");
+    bindings.bind(remove, "remove");
+    bindings.bind(add, "add");
+    if (!bindings.valid()) {
+      tabs = nullptr;
+      table = nullptr;
       return;
     }
-#endif
-#if ORE_LIVE_LAYOUTS
-    LiveLayouts::track(*form, "GameConstants");
-#endif
-    tabs = get<glacier::TabWidget>("sections");
-    table = get<glacier::TableView>("entries");
-    alias = get<glacier::LineEdit>("alias");
+
     for (const auto& item : constants::GROUPS) {
       tabs->addTab(glacier::tr(item.title));
     }
@@ -85,33 +92,33 @@ struct GameConstants::Impl {
       }
     });
 
-    get<glacier::CheckBox>("generateJS")->toggled.connect([this](bool on) {
+    automatic->toggled.connect([this](bool on) {
       if (!updating && controller.active() && !controller.setAutomatic(on)) {
         updating = true;
-        get<glacier::CheckBox>("generateJS")->setChecked(controller.automatic());
+        automatic->setChecked(controller.automatic());
         updating = false;
-        status(pages.error());
+        status(controller.error());
       }
     });
 
-    get<glacier::PushButton>("generate")->clicked.connect([this] {
-      status(pages.generateConstants() ? glacier::tr("Generated Constants.js.") : pages.error());
+    generate->clicked.connect([this] {
+      status(controller.generate() ? glacier::tr("Generated Constants.js.") : controller.error());
     });
 
-    get<glacier::PushButton>("save")->clicked.connect([this] {
-      status(pages.saveConstants() ? glacier::tr("Saved Constants.json.") : pages.error());
+    save->clicked.connect([this] {
+      status(controller.save() ? glacier::tr("Saved Constants.json.") : controller.error());
     });
 
-    get<glacier::PushButton>("apply")->clicked.connect([this] {
+    apply->clicked.connect([this] {
       commit(false);
     });
 
-    get<glacier::PushButton>("remove")->clicked.connect([this] {
+    remove->clicked.connect([this] {
       commit(true);
     });
 
-    get<glacier::PushButton>("add")->clicked.connect([this] {
-      adding = !adding;
+    add->clicked.connect([this] {
+      controller.toggleAdd();
       rebuild();
     });
 
@@ -120,30 +127,24 @@ struct GameConstants::Impl {
     });
   }
 
-  const Entry* selected() const {
-    const int row = table->selectedRow();
-    return row >= 0 && std::cmp_less(row, rows.size()) ? &rows.at(static_cast<std::size_t>(row)) : nullptr;
-  }
-
   void select() {
-    const auto* entry = selected();
-    alias->setEnabled(entry);
-    alias->setText(entry ? entry->alias : "");
-    get<glacier::PushButton>("apply")->setEnabled(entry);
-    get<glacier::PushButton>("remove")->setEnabled(entry && !adding);
+    const auto* entry = controller.select(table->selectedRow());
+    alias->setEnabled(entry != nullptr);
+    alias->setText(entry != nullptr ? entry->alias : "");
+    apply->setEnabled(entry != nullptr);
+    remove->setEnabled(entry != nullptr && !controller.adding());
   }
 
-  void commit(bool remove) {
-    const auto* entry = selected();
-    if (entry == nullptr || !controller.active() || (adding && remove)) {
+  void commit(bool erase) {
+    const int row = table->selectedRow();
+    if (row < 0 || !controller.active() || (controller.adding() && erase)) {
       return;
     }
 
     using Result = GameConstantsController::Result;
-    switch (controller.commit(*entry, alias->text(), adding, remove)) {
+    switch (controller.commit(row, alias->text(), erase)) {
     case Result::Applied:
-      adding = false;
-      rebuild(remove ? 0 : entry->id);
+      rebuild();
       break;
     case Result::Stale:
       refresh();
@@ -156,7 +157,7 @@ struct GameConstants::Impl {
       status(glacier::tr("Use letters A–Z, numbers, underscores or $ in aliases."));
       break;
     case Result::Failed:
-      status(pages.error());
+      status(controller.error());
       break;
     }
   }
@@ -166,40 +167,34 @@ struct GameConstants::Impl {
       return;
     }
 
-    adding = false;
-    for (size_t i = 0; i < constants::GROUPS.size(); ++i) {
-      tabs->setTabText(i, glacier::tr(constants::GROUPS[i].title));
+    for (std::size_t index = 0; index < constants::GROUPS.size(); ++index) {
+      tabs->setTabText(static_cast<int>(index), glacier::tr(constants::GROUPS.at(index).title));
     }
 
     controller.load(group());
     updating = true;
-    get<glacier::CheckBox>("generateJS")->setChecked(controller.automatic());
+    automatic->setChecked(controller.automatic());
     table->setHeaders({glacier::tr("ID"), glacier::tr("Name"), glacier::tr("Alias")});
     updating = false;
     rebuild();
   }
 
-  void rebuild(int target = 0) {
+  void rebuild() {
     if (tabs == nullptr || !controller.active()) {
       return;
     }
 
     updating = true;
     table->clearRows();
-    rows = controller.rows(adding, glacier::tr("Missing record"));
-    int selection = 0;
-    for (const auto& entry : rows) {
-      if (entry.id == target) {
-        selection = table->rowCount();
-      }
-
+    const int selection = controller.rebuild(glacier::tr("Missing record"));
+    for (const auto& entry : controller.rows()) {
       table->addRow({entry.number, entry.name, entry.alias});
     }
 
-    status(adding ? glacier::tr("Select a record and apply its alias to add it.") : glacier::trFormat("Constants.js prefix: {}", group().prefix));
-    get<glacier::PushButton>("add")->setText(adding ? glacier::tr("Cancel") : glacier::tr("Add"));
-    table->setSelectedRow(rows.empty() ? -1 : selection);
-    if (!rows.empty()) {
+    status(controller.adding() ? glacier::tr("Select a record and apply its alias to add it.") : glacier::trFormat("Constants.js prefix: {}", group().prefix));
+    add->setText(controller.adding() ? glacier::tr("Cancel") : glacier::tr("Add"));
+    table->setSelectedRow(selection);
+    if (selection >= 0) {
       table->scrollToRow(selection);
     }
 
@@ -219,8 +214,7 @@ void GameConstants::refresh() {
 
 void GameConstants::filter(std::string_view text, bool byName) {
   if (m->controller.filter(text, byName) && m->table != nullptr) {
-    const auto* entry = m->selected();
-    m->rebuild(entry != nullptr ? entry->id : 0);
+    m->rebuild();
   }
 }
 
@@ -236,7 +230,7 @@ bool GameConstants::handle(const glacier::render::InputEvent& event, glacier::Re
   }
 
   if (event.type == MouseMove || event.type == MouseDown || event.type == MouseUp) {
-    m->pointer = {event.x, event.y};
+    m->pointer = {.x = event.x, .y = event.y};
   }
 
   if ((event.type == MouseDown || event.type == MouseWheel) && !viewport.contains(m->pointer)) {
@@ -257,7 +251,7 @@ bool GameConstants::handle(const glacier::render::InputEvent& event, glacier::Re
   }
 
   if (event.type == MouseDown && event.button == 1 && table->geometry().contains(m->pointer)) {
-    bool handled = table->handleClick(m->pointer, event.clicks);
+    const bool handled = table->handleClick(m->pointer, event.clicks);
     for (auto* widget : glacier::FocusChain(*m->form).tabStops()) {
       widget->setFocused(widget == (event.clicks > 1 ? static_cast<glacier::Widget*>(m->alias) : table));
     }
@@ -265,8 +259,8 @@ bool GameConstants::handle(const glacier::render::InputEvent& event, glacier::Re
     return handled;
   }
 
-  if (event.type == KeyEscape && m->adding) {
-    m->adding = false;
+  if (event.type == KeyEscape && m->controller.adding()) {
+    m->controller.toggleAdd();
     m->rebuild();
     return true;
   }
@@ -277,13 +271,13 @@ bool GameConstants::handle(const glacier::render::InputEvent& event, glacier::Re
   }
 
   if (table->isFocused()) {
-    if (event.type == KeyDelete && !m->adding) {
+    if (event.type == KeyDelete && !m->controller.adding()) {
       m->commit(true);
       return true;
     }
 
     if (event.type == KeyUp || event.type == KeyDown) {
-      int next = table->selectedRow() + (event.type == KeyUp ? -1 : 1);
+      const int next = table->selectedRow() + (event.type == KeyUp ? -1 : 1);
       if (next >= 0 && next < table->rowCount()) {
         table->setSelectedRow(next);
         table->scrollToRow(next);

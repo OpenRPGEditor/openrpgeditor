@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Editor/App/ViewInput.hpp"
+#include "Editor/Map/MapEncounterController.hpp"
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 
@@ -34,6 +35,7 @@ public:
     return m_name;
   }
 
+  [[nodiscard]] glacier::Dialog* activeDialog();
   void layout(glacier::Rect area);
   void handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Rect area);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
@@ -50,6 +52,7 @@ private:
   void editEncounter(int row);
   void removeEncounter();
   void commitEncounter();
+  [[nodiscard]] MapEncounterController::Regions encounterRegions() const;
   void updateEncounter();
   void commit(bool close);
   void remember();
@@ -68,13 +71,13 @@ private:
   ObjectPicker::Objects m_tilesets, m_troops;
   AudioPicker m_audio;
   ImagePicker m_image;
-  Json m_map, m_original, m_entry, m_candidate;
+  Json m_map, m_original;
+  MapEncounterController m_encounterController;
   std::string m_name, m_originalName;
   std::function<bool()> m_validator;
   glacier::ScopedConnection m_translation;
   ViewPointer m_pointer;
   bool m_pendingPopup{};
-  int m_row{-1};
   int m_troop{};
   bool m_ready{}, m_loading{}, m_new{}, m_grouped{}, m_music{}, m_battleback{};
 };

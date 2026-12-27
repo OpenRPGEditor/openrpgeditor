@@ -194,7 +194,10 @@ void ObjectPicker::open(std::string title, Objects objects, int current, bool gr
   m_original = m_commit ? m_objects : Objects{};
   m_editing->setVisible(bool(m_commit));
   m_buttons[2]->setVisible(bool(m_commit));
-  m_pressed = nullptr;
+  if (auto* button = std::exchange(m_pressed, nullptr)) {
+    button->setPressed(false);
+  }
+
   m_rebuilding = true;
   m_search->setText({});
   m_rebuilding = false;
@@ -534,6 +537,12 @@ bool ObjectPicker::handle(const glacier::render::InputEvent& event) {
   using enum glacier::render::InputEventType;
   const glacier::Vec2 point{event.x, event.y};
   glacier::FocusChain focus(*this);
+  const bool lost = (event.type == MouseMove || event.type == MouseLeave) && event.leftButtonHeld == false;
+  if (m_pressed != nullptr && (lost || event.type == KeyEscape || event.type == MouseDown || event.type == FocusLost)) {
+    m_pressed->setPressed(false);
+    m_pressed = nullptr;
+  }
+
   if (event.type == KeyEscape) {
     if (m_editingMaximum && !m_limit) {
       editMaximum(false);
@@ -641,10 +650,10 @@ bool ObjectPicker::handle(const glacier::render::InputEvent& event) {
       m_pressed = button;
       button->setPressed(true);
     }
-  } else if ((event.type == MouseUp && event.button == 1) || event.type == FocusLost) {
+  } else if (event.type == MouseUp && event.button == 1) {
     if (auto* button = std::exchange(m_pressed, nullptr)) {
       button->setPressed(false);
-      if (event.type == MouseUp && button->geometry().contains(point)) {
+      if (button->isFocused() && button->isVisible() && button->isEnabled() && button->geometry().contains(point)) {
         button->click();
       }
     }

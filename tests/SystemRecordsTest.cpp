@@ -10,6 +10,7 @@
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/render/RenderTypes.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
@@ -54,7 +55,7 @@ void exercise(bool mz) {
   require(!ec && fs::create_directories(root / "data", ec));
   Fixture fixture{root};
   auto document = Json::parse(R"({
-    "gameoverMe":{"name":"End","pitch":93,"custom":32},"battleBgm":{"name":"Battle1"},"gameTitle":"Sample","currencyUnit":"G","partyMembers":[1,2],"magicSkills":[2],"optDisplayTp":true,"optSideView":false,"optDrawTitle":true,
+    "gameoverMe":{"name":"End","pitch":93,"custom":32},"battleBgm":{"name":"Battle1"},"gameTitle":"Sample","currencyUnit":"G","menuCommands":[true,false,true,false,true,false,42],"partyMembers":[1,2],"magicSkills":[2],"optDisplayTp":true,"optSideView":false,"optDrawTitle":true,
     "battleback1Name":"Sea","battleback2Name":"Sky","title1Name":"Clouds","title2Name":"Castle","titleBgm":{"name":"Theme","pitch":100,"extra":15},"sounds":[{"name":"Cursor","volume":90}],
     "elements":["","Fire","Ice"],"armorTypes":["","Shield"],"skillTypes":["","Magic"],"weaponTypes":["","Sword","Wand","Bow","Axe","Claw"],"equipTypes":["","Weapon"],
     "terms":{"basic":["Level","Lv"],"params":["Max HP","Max MP"],"commands":["Fight",null],"messages":{"a/b~c":"Value %1","actorDamage":"%1 took %2 damage!","victory":"%1 won!","bgmVolume":"Music","alwaysDash":"Run","custom":{"line":"Text"},"pluginFlag":false}},
@@ -417,6 +418,44 @@ void exercise(bool mz) {
   editor.refresh();
   click(find.operator()<glacier::TabWidget>("sections")->tabRect(1));
   require(find.operator()<glacier::Widget>("categories")->isVisible() == mz);
+  const auto checkGroup = [&](const std::string& key, int count, int columns) {
+    const auto before = pages.document();
+    const auto& flags = before.at(key);
+    for (int index = 0; index < count; ++index) {
+      const auto* box = find.operator()<glacier::CheckBox>(std::format("{}/{}", key, index));
+      const auto* column = find.operator()<glacier::CheckBox>(std::format("{}/{}", key, index % columns));
+      const auto* row = find.operator()<glacier::CheckBox>(std::format("{}/{}", key, index - (index % columns)));
+      const auto bounds = box->geometry();
+      const auto slot = static_cast<std::size_t>(index);
+      require(box->isVisible() && box->isChecked() == flags.at(slot).get<bool>());
+      require(bounds.width > 0 && bounds.height > 0 && bounds.x == column->geometry().x && bounds.y == row->geometry().y);
+      click(bounds);
+      auto expectedFlags = flags;
+      expectedFlags.at(slot) = !flags.at(slot).get<bool>();
+      require(pages.document().at(key) == expectedFlags && box->isChecked() == expectedFlags.at(slot).get<bool>());
+      require(pages.undo() && pages.document() == before);
+      editor.refresh();
+    }
+  };
+
+  checkGroup("menuCommands", 6, mz ? 2 : 3);
+  if (mz) {
+    checkGroup("itemCategories", 4, 2);
+    const auto* skill = find.operator()<glacier::CheckBox>("menuCommands/1");
+    const auto* weapon = find.operator()<glacier::CheckBox>("itemCategories/1");
+    require(skill->geometry().x == weapon->geometry().x);
+    editor.setGeometry({.x = area.x, .y = area.y, .width = 800, .height = area.height});
+    require(skill->geometry().x == weapon->geometry().x);
+    require(weapon->geometry().right() <= find.operator()<glacier::Widget>("categories")->geometry().right());
+    editor.setGeometry(area);
+  }
+
+  require(pages.set("/menuCommands", Json::array()));
+  editor.refresh();
+  require(!find.operator()<glacier::Widget>("menus")->isVisible());
+  require(pages.undo());
+  editor.refresh();
+  require(find.operator()<glacier::Widget>("menus")->isVisible());
   click(find.operator()<glacier::PushButton>("add")->geometry());
   require(editor.handleDialog({.type = KeyEnter}));
   auto* skills = find.operator()<glacier::TableView>("magicSkills");

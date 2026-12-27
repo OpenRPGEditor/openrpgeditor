@@ -463,48 +463,58 @@
               "translatable": true,
               "padding": 5,
               "spacing": 3,
+              "id": "menus",
               "children": [
                 {
-                  "type": "CheckBox",
-                  "id": "menuCommands/0",
-                  "text": "Item",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "menuCommands/1",
-                  "text": "Skill",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "menuCommands/2",
-                  "text": "Equip",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "menuCommands/3",
-                  "text": "Status",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "menuCommands/4",
-                  "text": "Formation",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "menuCommands/5",
-                  "text": "Save",
-                  "translatable": true,
-                  "height": 24
+                  "type": "Grid",
+                  "id": "menuGrid",
+                  "columns": 3,
+                  "padding": 0,
+                  "spacing": 3,
+                  "children": [
+                    {
+                      "type": "CheckBox",
+                      "id": "menuCommands/0",
+                      "text": "Item",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "menuCommands/1",
+                      "text": "Skill",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "menuCommands/2",
+                      "text": "Equip",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "menuCommands/3",
+                      "text": "Status",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "menuCommands/4",
+                      "text": "Formation",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "menuCommands/5",
+                      "text": "Save",
+                      "translatable": true,
+                      "height": 24
+                    }
+                  ]
                 }
               ]
             },
@@ -517,32 +527,41 @@
               "id": "categories",
               "children": [
                 {
-                  "type": "CheckBox",
-                  "id": "itemCategories/0",
-                  "text": "Item",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "itemCategories/1",
-                  "text": "Weapon",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "itemCategories/2",
-                  "text": "Armor",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "itemCategories/3",
-                  "text": "Key Item",
-                  "translatable": true,
-                  "height": 24
+                  "type": "Grid",
+                  "id": "categoryGrid",
+                  "columns": 2,
+                  "padding": 0,
+                  "spacing": 3,
+                  "children": [
+                    {
+                      "type": "CheckBox",
+                      "id": "itemCategories/0",
+                      "text": "Item",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "itemCategories/1",
+                      "text": "Weapon",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "itemCategories/2",
+                      "text": "Armor",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "itemCategories/3",
+                      "text": "Key Item",
+                      "translatable": true,
+                      "height": 24
+                    }
+                  ]
                 }
               ]
             },

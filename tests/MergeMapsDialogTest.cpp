@@ -155,6 +155,19 @@ int main() {
     send({.type = MouseMove, .x = center.x + 72 + dx, .y = center.y + dy, .leftButtonHeld = true});
   };
 
+  const auto zoom = [&](float steps) {
+    send({.type = MouseMove, .x = center.x, .y = center.y});
+    send({.type = MouseWheel, .y = steps});
+  };
+
+  zoom(3);
+  drag(-15, 0);
+  require(ready() && dialog.placements().back().x == 6);
+  send({.type = KeyEscape});
+  drag(-30, 0);
+  require(!ready() && dialog.placements().back().x == 5);
+  send({.type = KeyEscape});
+  zoom(-4);
   drag(-15, 0);
   require(!ready() && dialog.placements().back() == MapPlacement{.mapId = 4, .x = 5, .y = 0});
   send({.type = KeyEscape});
@@ -262,6 +275,27 @@ int main() {
   require(text("settings").contains("10003  Bridge"));
   click("cancel");
   require(!dialog.isOpen() && accepted == 1);
+  for (const auto* neighbor : {"East", "Tower"}) {
+    require(dialog.open(project, document, 1));
+    dialog.layout(area);
+    for (const auto* axis : {"x", "y"}) {
+      click(axis);
+      send({.type = KeySelectAll, .control = true});
+      send({.type = TextInput, .text = "999"});
+    }
+
+    add(neighbor);
+    const auto positions = dialog.placements();
+    require(ready() && positions.size() == 2 && positions.front() == MapPlacement{.mapId = 1, .x = 999, .y = 999});
+    if (positions.back().mapId == 4) {
+      require(positions.back() == MapPlacement{.mapId = 4, .x = 993, .y = 999} && text("dimensions") == "12 × 4 tiles");
+    } else {
+      require(positions.back() == MapPlacement{.mapId = 7, .x = 999, .y = 996} && text("dimensions") == "256 × 7 tiles");
+    }
+
+    click("cancel");
+  }
+
   require(document.isModified() && document.undo() && !document.isModified());
   return 0;
 }

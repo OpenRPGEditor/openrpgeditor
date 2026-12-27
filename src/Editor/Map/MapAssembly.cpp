@@ -1,5 +1,6 @@
 #include "Editor/Map/MapAssembly.hpp"
 #include "Database/MapData.hpp"
+#include "Editor/Map/MapMergeBounds.hpp"
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/MapPlacement.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
@@ -23,7 +24,6 @@ using Json = MapAssembly::Json;
 using Source = MapAssembly::Source;
 using glacier::tr;
 using glacier::trFormat;
-constexpr int MAX_DIMENSION = rpgm::mapData::STANDARD_SIDE;
 constexpr int MAX_REGION = 255;
 constexpr int LAYERS = 6;
 constexpr int REGION_LAYER = 5;
@@ -287,11 +287,7 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
     return fail(tr("Choose a free destination map ID."));
   }
 
-  // Normalize in a wider type so even extreme input offsets cannot overflow.
-  std::int64_t left = placements.front().x;
-  std::int64_t top = placements.front().y;
-  auto right = left;
-  auto bottom = top;
+  MapMergeBounds bounds;
   std::set<int> seen;
   std::vector<Input> inputs;
   std::vector<Source> transformed;
@@ -332,12 +328,9 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
 
     input.width = map->at("width").get<int>();
     input.height = map->at("height").get<int>();
-    left = std::min<std::int64_t>(left, position.x);
-    top = std::min<std::int64_t>(top, position.y);
-    right = std::max(right, static_cast<std::int64_t>(position.x) + input.width);
-    bottom = std::max(bottom, static_cast<std::int64_t>(position.y) + input.height);
-
-    if (right - left > MAX_DIMENSION || bottom - top > MAX_DIMENSION) {
+    const auto footprint = MapMergeBounds::from(position, input.width, input.height);
+    bounds.include(footprint);
+    if (!bounds.fits()) {
       return fail(tr("The merged map must fit within 256 × 256 tiles."));
     }
 
@@ -347,8 +340,8 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
     for (std::size_t index = 0; index + 1 < inputs.size(); ++index) {
       const auto& other = placements.at(index);
 
-      if (position.x < static_cast<std::int64_t>(other.x) + inputs.at(index).width && other.x < static_cast<std::int64_t>(position.x) + input.width &&
-          position.y < static_cast<std::int64_t>(other.y) + inputs.at(index).height && other.y < static_cast<std::int64_t>(position.y) + input.height) {
+      const auto& prior = inputs.at(index);
+      if (footprint.overlaps(MapMergeBounds::from(other, prior.width, prior.height))) {
         return fail(trFormat("Map {} overlaps map {}.", position.mapId, other.mapId));
       }
     }
@@ -384,14 +377,14 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
     }
   }
 
-  const auto width = static_cast<int>(right - left);
-  const auto height = static_cast<int>(bottom - top);
+  const auto width = static_cast<int>(bounds.width);
+  const auto height = static_cast<int>(bounds.height);
 
   for (std::size_t index = 0; index < inputs.size(); ++index) {
     auto& source = transformed.at(index);
     source.denseEventCount = static_cast<int>(eventCount);
-    source.x = static_cast<int>(placements.at(index).x - left);
-    source.y = static_cast<int>(placements.at(index).y - top);
+    source.x = static_cast<int>(placements.at(index).x - bounds.left);
+    source.y = static_cast<int>(placements.at(index).y - bounds.top);
   }
 
   std::vector<std::string> notices;

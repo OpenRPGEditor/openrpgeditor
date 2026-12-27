@@ -1,11 +1,12 @@
 #ifndef ORE_MERGE_MAPS_DIALOG_HPP
 #define ORE_MERGE_MAPS_DIALOG_HPP
 
+#include "Editor/Map/MapMergeBounds.hpp"
 #include "Editor/Map/MapPlacement.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 
-#include "glacier/core/Image.hpp"
+#include "Editor/Map/MergeTilePreview.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -48,12 +49,12 @@ private:
     MapPlacement position;
     int width{}, height{};
     std::string badge;
-    glacier::Image thumbnail;
+    std::optional<MergeTilePreview> tiles;
     bool overlaps{};
-  };
 
-  struct Bounds {
-    int left{}, top{}, width{}, height{};
+    [[nodiscard]] MapMergeBounds bounds() const {
+      return MapMergeBounds::from(position, width, height);
+    }
   };
 
   struct View {
@@ -79,7 +80,7 @@ private:
   void placeControls();
   [[nodiscard]] View view() const;
   [[nodiscard]] int hit(glacier::Vec2 point) const;
-  void paintPreview(glacier::render::Renderer& renderer, const glacier::Theme& theme) const;
+  void paintPreview(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   bool handleDrag(const glacier::render::InputEvent& event);
   void previewOffset();
 
@@ -104,8 +105,9 @@ private:
   MapTiles m_tiles;
   int m_tileset{};
   std::vector<Part> m_parts;
-  Bounds m_bounds;
+  MapMergeBounds m_bounds;
   std::optional<Drag> m_drag;
+  std::optional<View> m_zoom;
   glacier::Vec2 m_pointer{.x = -1, .y = -1};
   Validator m_validator;
   std::string m_warning;

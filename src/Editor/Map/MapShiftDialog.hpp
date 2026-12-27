@@ -1,6 +1,7 @@
 #pragma once
 
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 
 namespace editor {
 class MapShiftDialog final : public glacier::Dialog {
@@ -20,11 +21,15 @@ public:
   }
 
 private:
+  void placeControls();
+
+  glacier::Widget* m_buttonRow{};
   glacier::JsonLayout* m_form{};
   glacier::SpinBox* m_x{};
   glacier::SpinBox* m_y{};
   glacier::DialogButtonBox::Buttons m_footer{};
   glacier::DialogButtonBox m_box;
+  bool m_rtl{};
   bool m_ready{};
 };
 } // namespace editor

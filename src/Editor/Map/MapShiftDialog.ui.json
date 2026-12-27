@@ -1,65 +1,95 @@
-[
-  {
-    "type": "GroupBox",
-    "text": "Offset",
-    "translatable": true,
-    "x": 10,
-    "y": 36,
-    "width": 236,
-    "height": 84,
-    "children": [
-      {
-        "text": "X:",
-        "translatable": true,
-        "x": 10,
-        "y": 2,
-        "width": 104,
-        "height": 21
-      },
-      {
-        "text": "Y:",
-        "translatable": true,
-        "x": 122,
-        "y": 2,
-        "width": 104,
-        "height": 21
-      },
-      {
-        "type": "SpinBox",
-        "id": "x",
-        "x": 10,
-        "y": 25,
-        "width": 104,
-        "height": 27
-      },
-      {
-        "type": "SpinBox",
-        "id": "y",
-        "x": 122,
-        "y": 25,
-        "width": 104,
-        "height": 27
-      }
-    ]
-  },
-  {
-    "type": "PushButton",
-    "id": "ok",
-    "text": "OK",
-    "translatable": true,
-    "x": 69,
-    "y": 126,
-    "width": 82,
-    "height": 28
-  },
-  {
-    "type": "PushButton",
-    "id": "cancel",
-    "text": "Cancel",
-    "translatable": true,
-    "x": 159,
-    "y": 126,
-    "width": 82,
-    "height": 28
-  }
-]
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 0,
+  "children": [
+    {
+      "type": "GroupBox",
+      "text": "Offset",
+      "translatable": true,
+      "padding": 6,
+      "spacing": 0,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 8,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "VBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 2,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "xLabel",
+                  "text": "X:",
+                  "translatable": true,
+                  "buddy": "x",
+                  "height": 21
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "x",
+                  "toolTip": "Horizontal shift in tiles. Positive values move the map right.",
+                  "translatable": true,
+                  "height": 27
+                }
+              ]
+            },
+            {
+              "type": "VBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 2,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "yLabel",
+                  "text": "Y:",
+                  "translatable": true,
+                  "buddy": "y",
+                  "height": 21
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "y",
+                  "toolTip": "Vertical shift in tiles. Positive values move the map down.",
+                  "translatable": true,
+                  "height": 27
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "id": "footer",
+      "padding": 0,
+      "spacing": 6,
+      "height": 40,
+      "children": [
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "ok",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

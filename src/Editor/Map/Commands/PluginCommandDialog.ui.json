@@ -1,0 +1,55 @@
+{
+  "type": "VBox",
+  "padding": 12,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "VBox",
+      "id": "commandContent",
+      "padding": 0,
+      "spacing": 0,
+      "stretch": 1,
+      "children": []
+    },
+    {
+      "type": "Label",
+      "id": "commandValidation",
+      "text": "Check the command arguments and try again.",
+      "translatable": true,
+      "visible": false
+    },
+    {
+      "type": "HBox",
+      "id": "commandFooter",
+      "height": 32,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "standardEditor",
+          "text": "Standard Editor",
+          "translatable": true,
+          "tabIndex": 2
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "applyCommand",
+          "text": "OK",
+          "translatable": true,
+          "tabIndex": 0
+        },
+        {
+          "type": "PushButton",
+          "id": "cancelCommand",
+          "text": "Cancel",
+          "translatable": true,
+          "tabIndex": 1
+        }
+      ]
+    }
+  ]
+}

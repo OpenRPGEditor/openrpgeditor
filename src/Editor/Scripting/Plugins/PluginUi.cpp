@@ -1273,6 +1273,12 @@ bool PluginUi::openDatabaseTab(std::string_view id, PluginUi& target) const {
   return loaded;
 }
 
+void PluginUi::cancelCommandEditor() noexcept {
+  if (m_session) {
+    m_session->cancelCommand();
+  }
+}
+
 bool PluginUi::openCommandEditor(const Json& command, PluginUi& target) const {
   if (m_running || target.m_running || this == &target) {
     return false;
@@ -1281,9 +1287,7 @@ bool PluginUi::openCommandEditor(const Json& command, PluginUi& target) const {
   m_running = true;
   target.m_running = true;
   target.m_diagnostics.clear();
-  if (target.m_session) {
-    target.m_session->cancelCommand();
-  }
+  target.cancelCommandEditor();
 
   const bool result = target.install(m_session ? m_session->open(command, target) : nullptr);
   m_running = false;

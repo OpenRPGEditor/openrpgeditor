@@ -66,6 +66,8 @@ add_library(ore_project STATIC
     Editor/Map/Tilemap/MapTiles.cpp
     Editor/App/Managers/ClipboardManager.cpp
     Editor/Map/Commands/CommandPicker.cpp
+    Editor/Map/Commands/PluginCommandController.cpp
+    Editor/Map/Commands/PluginCommandDialog.cpp
     Editor/Map/Commands/EventCommandDialog.cpp
     Editor/Map/Commands/CommandReference.cpp
     Editor/Map/Commands/MessageInputForm.cpp

@@ -1,9 +1,14 @@
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "Editor/Scripting/Bindings.hpp"
 
+#include "Database/EventCode.hpp"
+#include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 #include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -30,6 +35,234 @@ bool click(ore::script::PluginUi& panel, const std::string& id) {
   panel.handleEvent(event);
   event.type = glacier::render::InputEventType::MouseUp;
   return panel.handleEvent(event);
+}
+
+bool commandLifetime() {
+  using ore::script::CommandEditors;
+  using ore::script::CommandEngine;
+  using ore::script::PluginUi;
+  using Json = nlohmann::ordered_json;
+  constexpr std::string_view source = R"(
+    void buildUi() {
+      ui::registerMvCommand("Wind","editorForm","apply");
+    }
+
+    void editorForm() {
+      ui::button("probe","Active");
+    }
+
+    bool apply() {
+      return ui::setArgument("","saved");
+    }
+
+    void onUiEvent(const string &in id,const string &in action,const string &in value) {
+      if (id=="probe") {
+        host::record("called");
+      }
+    }
+  )";
+
+  Host host;
+  const auto bind = [&host](ore::script::Bindings& api) {
+    api.scope("host").method("record", host, &Host::record);
+  };
+  const Json initial{{"code", std::to_underlying(EventCode::Plugin_Command_del_MV)}, {"parameters", Json::array({"Wind east"})}};
+  auto command = initial;
+  PluginUi form;
+  form.setGeometry({.width = 400, .height = 300});
+  PluginUi primary;
+  PluginUi backup;
+  const auto editors = CommandEditors::resolve([&] {
+    return std::vector<const PluginUi*>{&primary, &backup};
+  });
+
+  // A broken builder must not select the hidden duplicate.
+  if (!primary.loadScript(R"(
+    void buildUi() {
+      ui::registerMvCommand("Wind","editorForm","apply");
+    }
+
+    void editorForm() {
+      ui::load("{");
+    }
+
+    bool apply() {
+      return true;
+    }
+  )") ||
+      !backup.loadScript(source, bind) || editors.list(CommandEngine::MV).size() != 1 || editors.open(command, form)) {
+    return false;
+  }
+
+  if (!primary.loadScript(source, bind) || !editors.open(command, form) || !click(form, "probe") || host.value != "called") {
+    return false;
+  }
+
+  const auto revision = primary.revision();
+  if (primary.loadScript("void buildUi() {", bind) || primary.revision() != revision || !form.applyCommandEditor(command) || command.at("parameters").at(0) != "Wind saved") {
+    return false;
+  }
+
+  command = initial;
+  host.value.clear();
+  if (!editors.open(command, form) || !primary.loadScript(source, bind)) {
+    return false;
+  }
+
+  click(form, "probe");
+  if (!host.value.empty() || form.applyCommandEditor(command) || !form.diagnostics().hasErrors() || command != initial || !editors.open(command, form)) {
+    return false;
+  }
+
+  primary.retireCommandEditors();
+  if (!primary.commandEditors(CommandEngine::MV).empty() || form.applyCommandEditor(command) || !editors.open(command, form) || !form.applyCommandEditor(command)) {
+    return false;
+  }
+
+  command = initial;
+  {
+    PluginUi temporary;
+    if (!temporary.loadScript(source, bind) || !temporary.openCommandEditor(command, form)) {
+      return false;
+    }
+  }
+
+  return !form.applyCommandEditor(command) && command == initial;
+}
+
+bool registeredCommands() {
+  using Json = nlohmann::ordered_json;
+  using ore::script::CommandEngine;
+
+  ore::script::PluginUi plugin;
+  constexpr std::string_view source = R"(
+    void buildUi() {
+      ui::registerCommand(ui::CommandEngine::Both, "Weather", "Wind", "Set wind", "buildWind", "saveWind");
+      ui::registerCommand(ui::CommandEngine::MV, "", "Season", "Season", "buildWind", "saveWind");
+      ui::registerCommand(ui::CommandEngine::MZ, "Weather", "Fog", "Fog", "buildWind", "saveWind");
+    }
+
+    void buildWind() {
+      const bool mv = ui::commandEngine() == ui::CommandEngine::MV;
+      ui::lineEdit("direction", ui::argument(mv ? "" : "direction"));
+    }
+
+    bool saveWind() {
+      const string direction = ui::value("direction");
+      if (direction == "missing") {
+        return true;
+      }
+
+      if (ui::commandEngine() == ui::CommandEngine::MV) {
+        if (direction == "wrong") {
+          return ui::finishCommand("Other east");
+        }
+
+        return ui::finishCommand("Wind " + direction);
+      }
+
+      if (direction == "wrong") {
+        return ui::finishCommand("Wind east");
+      }
+
+      dictionary values;
+      values.set("direction", direction);
+      if (direction == "bad type") {
+        values.set("strength", 1);
+      } else {
+        values.set("strength", "3");
+      }
+
+      return ui::finishCommand(values) && direction != "cancel";
+    }
+  )";
+
+  std::string compiled;
+  if (!plugin.compileScript(source, "Weather.as", compiled) || compiled.empty() || !plugin.loadScript(source)) {
+    return false;
+  }
+
+  const auto mv = plugin.commandEditors(CommandEngine::MV);
+  const auto mz = plugin.commandEditors(CommandEngine::MZ);
+  if (mv.size() != 2 || mz.size() != 2 || mv.front().command != "Season" || mz.front().command != "Fog" || mv.back().name != "Set wind" || mz.back().engines != CommandEngine::Both ||
+      mv.front().supports(CommandEngine::MZ)) {
+    return false;
+  }
+
+  ore::script::PluginUi form;
+  const Json start{{"code", 356}, {"indent", 4}, {"parameters", Json::array({"Other 42"})}, {"extra", true}};
+  if (!mv.front().draft(start, CommandEngine::MZ).is_null()) {
+    return false;
+  }
+
+  auto line = mv.back().draft(start, CommandEngine::MV);
+  if (!mv.back().matches(line) || line.at("parameters") != Json::array({"Wind"}) || !plugin.openCommandEditor(line, form)) {
+    return false;
+  }
+
+  const auto initialLine = line;
+  for (const auto* value : {"missing", "wrong", "line\nbreak"}) {
+    if (!form.view().setValue("direction", value) || form.applyCommandEditor(line) || line != initialLine) {
+      return false;
+    }
+  }
+
+  if (!form.view().setValue("direction", "east  3") || !form.applyCommandEditor(line) || line.at("parameters").at(0) != "Wind east  3" || line.at("extra") != true || line.at("indent") != 4 ||
+      !plugin.openCommandEditor(line, form) || form.view().value("direction") != "east  3") {
+    return false;
+  }
+
+  auto properties = mz.back().draft(line, CommandEngine::MZ);
+  if (properties.at("parameters") != Json::array({"Weather", "Wind", "Set wind", Json::object()})) {
+    return false;
+  }
+
+  properties.at("parameters").at(3) = Json{{"unknown", 7}, {"direction", "north"}};
+  const auto initial = properties;
+  if (mz.back().draft(properties, CommandEngine::MZ) != initial || !plugin.openCommandEditor(properties, form) || form.view().value("direction") != "north") {
+    return false;
+  }
+
+  for (const auto* value : {"missing", "wrong", "bad type", "cancel"}) {
+    if (!form.view().setValue("direction", value) || form.applyCommandEditor(properties) || properties != initial) {
+      return false;
+    }
+  }
+
+  if (!form.view().setValue("direction", "west") || !form.applyCommandEditor(properties) || properties.at("parameters").at(3) != Json{{"unknown", 7}, {"direction", "west"}, {"strength", "3"}} ||
+      !plugin.openCommandEditor(properties, form) || form.view().value("direction") != "west") {
+    return false;
+  }
+
+  for (const auto* invalid : {"ui::CommandEngine::None", "ui::CommandEngine(9)"}) {
+    auto script = std::string(source);
+    script.replace(script.find("ui::CommandEngine::Both"), std::string_view("ui::CommandEngine::Both").size(), invalid);
+    if (plugin.loadScript(script) || plugin.commandEditors(CommandEngine::MZ).size() != 2) {
+      return false;
+    }
+  }
+
+  if (!plugin.loadScript(R"(
+    class Weather : EditorPlugin {
+      void onLoad() override {
+        ui::registerCommand(ui::CommandEngine::MV, "", "Wind", "Set wind", "form", "save");
+      }
+    }
+
+    void form() {
+      ui::label("caption", "Wind");
+    }
+
+    bool save() {
+      return ui::finishCommand("Wind NE");
+    }
+  )") ||
+      plugin.commandEditors(CommandEngine::MV).size() != 1 || !plugin.commandEditors(CommandEngine::MZ).empty() || !plugin.openCommandEditor(line, form) || !form.applyCommandEditor(line) ||
+      line.at("parameters").at(0) != "Wind NE") {
+    return false;
+  }
+
+  return plugin.loadScript(R"(void buildUi() { ui::label("status", "Ready"); })") && plugin.commandEditors(CommandEngine::MZ).empty();
 }
 
 bool registeredFileExtensions() {
@@ -117,6 +350,14 @@ bool registeredDatabaseTabs() {
 } // namespace
 
 int main() {
+  if (!commandLifetime()) {
+    return 91;
+  }
+
+  if (!registeredCommands()) {
+    return 90;
+  }
+
   if (!registeredFileExtensions()) {
     return 26;
   }

@@ -14,6 +14,34 @@ Json command(int code, Json args = Json::array()) {
   return {{"code", code}, {"indent", 0}, {"parameters", std::move(args)}};
 }
 
+bool checkEditTargets() {
+  using enum EventCode;
+  auto rows = Json::array();
+  EventCommandEditor model(rows);
+  const auto empty = model.prepare(0);
+  if (!empty || !empty->inserting() || model.prepare(-1) || model.prepare(1)) {
+    return false;
+  }
+
+  rows.push_back(command(std::to_underlying(Show_Text), {"", 0, 0, 2}));
+  rows.push_back(command(std::to_underlying(Next_Text), {"First"}));
+  rows.push_back(command(std::to_underlying(Next_Text), {"Second"}));
+  rows.push_back(command(std::to_underlying(Event_Dummy)));
+  const auto message = model.prepare(0);
+  const auto insert = model.prepare(0, true);
+  if (!message || message->inserting() || message->dialogue != "First\nSecond" || !insert || !insert->inserting() || !insert->dialogue.empty()) {
+    return false;
+  }
+
+  rows.at(2).at("parameters") = Json::array();
+  if (model.prepare(0) || model.prepare(1)) {
+    return false;
+  }
+
+  rows.erase(rows.begin());
+  return !model.prepare(0);
+}
+
 bool checkChoiceTargets() {
   using enum EventCode;
   const auto choices = [](Json labels) {
@@ -129,6 +157,10 @@ bool checkMovementRoute() {
 } // namespace
 
 int main() {
+  if (!checkEditTargets()) {
+    return 185;
+  }
+
   if (!checkChoiceTargets()) {
     return 184;
   }

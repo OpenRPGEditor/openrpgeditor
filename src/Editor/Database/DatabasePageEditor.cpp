@@ -609,7 +609,7 @@ void DatabasePageEditor::refresh() {
 }
 
 bool DatabasePageEditor::selectReference(int id, int entry) {
-  if (!m_ready || !m_open || !m_pages.hasReference(m_pages.category(), id, entry)) {
+  if (!m_ready || !m_open || editingEffects() || !m_pages.hasReference(m_pages.category(), id, entry)) {
     return false;
   }
 

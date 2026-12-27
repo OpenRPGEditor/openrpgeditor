@@ -2,10 +2,9 @@
 #define ORE_DATABASE_COMMAND_CONTROLLER_HPP
 
 #include "Database/CommandSequence.hpp"
-#include "Database/EventCode.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/TemplateController.hpp"
-#include <cstddef>
+#include "Editor/Map/Commands/EventCommands.hpp"
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -40,15 +39,15 @@ public:
   }
 
   [[nodiscard]] const Json& command() const {
-    return m_command;
+    return m_target.command;
   }
 
   [[nodiscard]] const std::string& dialogue() const {
-    return m_dialogue;
+    return m_target.dialogue;
   }
 
   [[nodiscard]] bool hasElse() const {
-    return m_hasElse;
+    return m_target.hasElse;
   }
 
   [[nodiscard]] bool current() const {
@@ -65,7 +64,7 @@ public:
     }
 
     // A refused edit leaves the snapshot intact for the next submission.
-    edit.inserting = m_insert;
+    edit.inserting = m_target.inserting();
     rpgm::CommandSequence sequence(m_list);
     if (sequence.apply(m_row, command, edit) < 0) {
       return false;
@@ -81,34 +80,14 @@ public:
 
 private:
   bool prepare(const Json& list) {
-    if (!list.is_array() || m_row < 0 || static_cast<std::size_t>(m_row) >= list.size()) {
+    auto snapshot = list;
+    auto target = EventCommandEditor(snapshot).prepare(m_row);
+    if (!target) {
       return false;
     }
 
-    const auto& header = list.at(m_row);
-    if (!header.contains("code") || !header.at("code").is_number_integer()) {
-      return false;
-    }
-
-    m_list = list;
-    const rpgm::CommandSequence sequence(m_list);
-    m_insert = sequence.insertionPoint(m_row);
-    if (!m_insert && sequence.generated(m_row)) {
-      return false;
-    }
-
-    const auto& code = header.at("code");
-    if (code == std::to_underlying(EventCode::Show_Text) || code == std::to_underlying(EventCode::Show_Scrolling_Text)) {
-      auto text = sequence.messageText(m_row);
-      if (!text) {
-        return false;
-      }
-
-      m_dialogue = std::move(*text);
-    }
-
-    m_command = m_insert ? Json::object() : sequence.merged(m_row);
-    m_hasElse = !m_insert && sequence.elseRow(m_row) >= 0;
+    m_list = std::move(snapshot);
+    m_target = std::move(*target);
     return true;
   }
 
@@ -119,10 +98,7 @@ private:
   DatabasePages::RecordWatch m_watch;
   TemplateController* m_template{};
   Json m_list;
-  Json m_command;
-  std::string m_dialogue;
-  bool m_insert{};
-  bool m_hasElse{};
+  EventCommandEditor::Target m_target;
 };
 } // namespace editor
 

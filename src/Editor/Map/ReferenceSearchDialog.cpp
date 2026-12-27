@@ -18,21 +18,19 @@
 #include "glacier/layout/SizePolicy.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
-#include "glacier/util/Math.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cstddef>
 #include <format>
 #include <iterator>
 #include <limits>
 #include <SDL3/SDL_stdinc.h>
 #include <string>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -420,6 +418,10 @@ void ReferenceSearchDialog::translate() {
 }
 
 void ReferenceSearchDialog::focus(Widget* control) {
+  if (control != m_id && m_id->isFocused()) {
+    m_id->handleEvent({.type = render::InputEventType::FocusLost});
+  }
+
   for (auto* field : {m_query, m_filter}) {
     if (field != control) {
       field->deselect();
@@ -429,8 +431,6 @@ void ReferenceSearchDialog::focus(Widget* control) {
   for (auto* item : FocusChain(*m_form).controls()) {
     item->setFocused(item == control);
   }
-
-  m_replaceId = control == m_id;
 }
 
 void ReferenceSearchDialog::open() {
@@ -1090,6 +1090,8 @@ bool ReferenceSearchDialog::handle(render::Renderer& renderer, const render::Inp
   if (event.type == KeyEscape) {
     if (m_searching) {
       cancelSearch();
+    } else if (m_id->isFocused() && m_id->handleEvent(event)) {
+      return true;
     } else if (m_filter->isFocused() && m_clear->isEnabled()) {
       m_clear->click();
     } else {
@@ -1143,30 +1145,18 @@ bool ReferenceSearchDialog::handle(render::Renderer& renderer, const render::Inp
     return true;
   }
 
-  if (m_id->isVisible() && m_id->isFocused() && (event.type == TextInput || event.type == KeyBackspace || event.type == KeyDelete)) {
-    if (event.type == TextInput) {
-      const auto digits = (m_replaceId ? std::string{} : std::to_string(m_id->value())) + event.text;
-      int id{};
-      const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), id);
-      if (error == std::errc{} && end == digits.data() + digits.size() && id > 0) {
-        m_id->setValue(id);
-        m_replaceId = false;
-      }
-    } else {
-      const int id = event.type == KeyDelete ? 0 : m_id->value() / 10;
-      m_id->setValue(glacier::util::max(id, 1));
-      m_replaceId = id == 0;
-    }
+  // Select the old ID on first focus. Subsequent clicks position the caret.
+  const bool enteringId = click && !m_id->isFocused() && m_id->isVisible() && m_id->geometry().contains(point) && !m_id->minusButtonRect().contains(point) && !m_id->plusButtonRect().contains(point);
 
-    return true;
+  // Enter commits the numeric edit and runs the search in a single keystroke.
+  const bool submitId = event.type == KeyEnter && m_id->isFocused();
+  const bool handled = m_form->handleEvent(event);
+  if (enteringId && m_id->isFocused()) {
+    m_id->handleEvent({.type = KeySelectAll, .control = true});
   }
 
-  if (!m_form->handleEvent(event) && event.type == KeyEnter && m_search->isEnabled()) {
+  if (event.type == KeyEnter && (!handled || submitId) && m_search->isEnabled()) {
     run();
-  }
-
-  if (click || event.type == KeyTab) {
-    m_replaceId = m_id->isFocused();
   }
 
   return true;

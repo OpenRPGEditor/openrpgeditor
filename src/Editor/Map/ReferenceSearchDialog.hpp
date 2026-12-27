@@ -131,7 +131,6 @@ private:
   bool m_grouped{};
   bool m_searching{};
   bool m_searched{};
-  bool m_replaceId{};
 };
 } // namespace editor
 

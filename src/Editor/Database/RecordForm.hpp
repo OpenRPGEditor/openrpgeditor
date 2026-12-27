@@ -74,30 +74,36 @@ struct Form {
     return layout->handleEvent(e);
   }
 
-  bool tableInput(glacier::TableView& table, const glacier::render::InputEvent& e, glacier::Vec2 p) {
+  bool tableInput(glacier::TableView& table, const glacier::render::InputEvent& event, glacier::Vec2 point) {
+    return tableInput(table, event, point, [&] {
+      return table.handleClick(point, event.clicks);
+    });
+  }
+
+  bool tableInput(glacier::TableView& table, const glacier::render::InputEvent& event, glacier::Vec2 point, const auto& click) {
     using enum glacier::render::InputEventType;
-    if (table.handleScrollBarEvent(e)) {
+    if (table.handleScrollBarEvent(event)) {
       return true;
     }
 
-    if (e.type == MouseMove) {
-      table.handleMouseMove(p);
+    if (event.type == MouseMove) {
+      table.handleMouseMove(point);
     }
 
-    if (e.type == MouseWheel && table.handleWheel(e.y, p)) {
+    if (event.type == MouseWheel && table.handleWheel(event.y, point)) {
       return true;
     }
 
-    if (e.type == MouseDown && e.button == 1 && table.geometry().contains(p)) {
+    if (event.type == MouseDown && event.button == 1 && table.geometry().contains(point)) {
       for (auto* widget : glacier::FocusChain(*layout).tabStops()) {
         widget->setFocused(widget == &table);
       }
 
-      return table.handleClick(p, e.clicks);
+      return click();
     }
 
-    if (table.isFocused() && (e.type == KeyDown || e.type == KeyUp)) {
-      int next = table.selectedRow() + (e.type == KeyDown ? 1 : -1);
+    if (table.isFocused() && (event.type == KeyDown || event.type == KeyUp)) {
+      const int next = table.selectedRow() + (event.type == KeyDown ? 1 : -1);
       if (next >= 0 && next < table.rowCount()) {
         table.setSelectedRow(next);
       }

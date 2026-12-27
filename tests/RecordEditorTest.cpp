@@ -683,6 +683,17 @@ int main(int argc, char* const* argv) {
     const auto& source = pages.document().at(3).at("list");
     const auto group = Json::array({source.front(), source.at(1)});
     commands->setFocused(true);
+    const auto full = Json::array({source.front(), source.at(1), source.at(2)});
+    require(host.handle({.type = KeyDown, .shift = true}, {}));
+    require(commands->selectedRow() == 2 && commands->isRowSelected(0) && commands->isRowSelected(1));
+    require(host.handle({.type = KeyCut}, {}));
+    require(clipboard.getJson({"application/rpgmv-EventCommand"}) == full);
+    require(source.size() == 1 && source.front().at("code") == 0);
+    require(host.handle({.type = KeyPaste}, {}) && source.size() == 4);
+    require(pages.undo() && pages.undo() && !pages.isModified());
+    host.refresh();
+    require(host.selectReference(3, 1));
+    commands->setFocused(true);
     require(host.handle({.type = KeyCopy}, {}));
     require(clipboard.getJson({"application/rpgmv-EventCommand"}) == group && clipboard.getJson({"application/rpgmz-EventCommand"}) == group);
     require(!pages.isModified() && host.selectReference(1, 0));
@@ -727,6 +738,48 @@ int main(int argc, char* const* argv) {
     require(host.handle({.type = KeyCut}, {}) && target == loop);
     require(clipboard.getJson({"application/rpgmv-EventCommand"}) == nested);
     require(pages.undo() && pages.undo() && pages.undo() && !pages.isModified());
+    host.refresh();
+
+    const auto branch = Json::parse(R"([{"code":111,"indent":0,"parameters":[0,1,0]},
+      {"code":230,"indent":1,"parameters":[15]},{"code":0,"indent":1,"parameters":[]},
+      {"code":411,"indent":0,"parameters":[]},{"code":230,"indent":1,"parameters":[90]},
+      {"code":0,"indent":1,"parameters":[]},{"code":412,"indent":0,"parameters":[]},{"code":0,"indent":0,"parameters":[]}])",
+                                    nullptr, false);
+    require(pages.set("/1/list", branch));
+    host.refresh();
+    require(host.selectReference(1, 1));
+    const auto clickRow = [&](int row, bool shift, bool control, bool alt) {
+      const auto area = commands->rowRect(row);
+      const glacier::Vec2 point{.x = area.x + 135, .y = area.y + 11};
+      for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+        host.handle({.type = type, .x = point.x, .y = point.y, .button = 1, .clicks = 1, .shift = shift, .control = control, .alt = alt}, point);
+      }
+    };
+
+    const auto checkRange = [&](int first, int last) {
+      for (int row = 0; row < commands->rowCount(); ++row) {
+        require(commands->isRowSelected(row) == (row >= first && row <= last));
+      }
+    };
+
+    clickRow(3, true, false, true);
+    checkRange(0, 3);
+    clickRow(3, true, false, true);
+    checkRange(3, 6);
+    clickRow(1, true, false, false);
+    clickRow(2, true, false, false);
+    checkRange(1, 1);
+    clickRow(3, false, true, false);
+    checkRange(0, 6);
+    require(host.handle({.type = KeyCopy}, {}));
+    auto block = branch;
+    block.erase(block.end() - 1);
+    require(clipboard.getJson({"application/rpgmz-EventCommand"}) == block);
+    require(host.handle({.type = KeyHome}, {}) && host.handle({.type = KeyLeft}, {}));
+    require(commands->rowCount() < 8);
+    require(host.handle({.type = KeyRight}, {}) && commands->rowCount() == 8);
+    require(host.handle({.type = KeyEnd}, {}) && commands->selectedRow() == 7);
+    require(pages.undo() && !pages.isModified());
     host.refresh();
   }
 

@@ -580,11 +580,10 @@ void EventDialog::setTiles(const MapTiles* tiles) {
 void EventDialog::refreshCommands(int selected, bool keepFolds) {
   if (!keepFolds) {
     m_folded.clear();
-    m_reversed.clear();
   }
 
   m_visibleCommands.clear();
-  m_anchor = m_selectionFirst = m_selectionLast = -1;
+  m_selection.reset(keepFolds);
   m_commands->reset();
   m_commands->setHeaders({glacier::tr("Step"), glacier::tr("Command Operation")});
   m_commands->setColumnAlignment(0, glacier::Alignment::Trailing);
@@ -650,37 +649,7 @@ void EventDialog::selectCommand(int visualRow, bool extend, bool whole, bool alt
   }
 
   EventCommandEditor model((*page)["list"]);
-  const int row = m_visibleCommands.at(m_commands->ownerRow(visualRow));
-  if (!extend || m_anchor < 0) {
-    m_anchor = row;
-  }
-
-  const bool partner = alt && !whole;
-  bool reverse = false;
-  if (partner && model.previousArm(row).first >= 0) {
-    reverse = !m_reversed.erase(row);
-    if (reverse) {
-      m_reversed.insert(row);
-    }
-  }
-
-  // Alt+Shift resolves a partner without replacing the Shift anchor.
-  // The focused separator is highlighted independently from the editable arm.
-  const auto range = partner ? model.partnerSelection(row, reverse) : model.selection(m_anchor, row, whole);
-  if (extend && !alt && !whole && number((*page)["list"][row], "code", -1) == 0 && range.last != row) {
-    return;
-  }
-
-  m_selectionFirst = range.first;
-  m_selectionLast = range.last;
-  m_commands->selectGroup(visualRow);
-  const auto first = std::ranges::lower_bound(m_visibleCommands, range.first);
-  const auto end = std::ranges::upper_bound(m_visibleCommands, range.last);
-  if (first < end) {
-    m_commands->setSelectionRange(int(first - m_visibleCommands.begin()), int(end - m_visibleCommands.begin()) - 1);
-  } else {
-    m_commands->setSelectionRange(-1, -1);
-  }
+  m_selection.select(model, *m_commands, m_visibleCommands, visualRow, extend, whole, alt);
 }
 
 EventCommandDialog::CommitResult EventDialog::commitCommand(int row, const Json& command, rpgm::CommandSequence::Edit edit) {
@@ -752,11 +721,8 @@ void EventDialog::commandAction(std::string_view action) {
     return;
   }
 
-  EventCommandEditor::Range selection{m_selectionFirst, m_selectionLast};
+  const auto selection = m_selection.range(model, row, action == "Cut" || action == "Delete");
   const auto block = model.block(row);
-  if ((action == "Cut" || action == "Delete") && block.first == row && selection.first == row && selection.last < block.last) {
-    selection = block;
-  }
 
   if (action == "Copy" || action == "Cut") {
     if (!model.copyToClipboard(selection)) {
@@ -861,7 +827,7 @@ bool EventDialog::handleContextMenu(const glacier::render::InputEvent& event, gl
     EventCommandEditor model((*page)["list"]);
     const int row = m_visibleCommands[m_commands->selectedRow()];
     const bool canEdit = !model.generated(row) && number((*page)["list"][row], "code", 0) > 0;
-    const bool canCopy = model.editable({m_selectionFirst, m_selectionLast}).first >= 0;
+    const bool canCopy = model.editable(m_selection.range(model, row)).first >= 0;
     const auto block = model.block(row);
     const bool canRemove = canCopy || (block.first == row && block.last > row);
     m_commandActions[size_t(CommandAction::Edit)]->setEnabled(canEdit);
@@ -1123,24 +1089,9 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
     return;
   }
 
-  if (m_commands->isFocused() && (event.type == KeyLeft || event.type == KeyRight)) {
-    const auto selected = m_commands->selectedRow();
-    if (selected >= 0 && selected < int(m_visibleCommands.size())) {
-      const int row = m_visibleCommands[selected];
-      auto* page = currentPage();
-      if (page && EventCommandEditor((*page)["list"]).foldEnd(row) > row && m_folded.contains(row) == (event.type == KeyRight)) {
-        m_commands->foldRequested.emit(selected);
-      }
-    }
-
-    return;
-  }
-
-  if (m_commands->isFocused() && (event.type == KeyUp || event.type == KeyDown || event.type == KeyHome || event.type == KeyEnd)) {
-    const int last = m_commands->rowCount() - 1;
-    if (last >= 0) {
-      const int index = event.type == KeyHome ? 0 : event.type == KeyEnd ? last : m_commands->adjacentRow(event.type == KeyUp ? -1 : 1);
-      selectCommand(glacier::util::clamp(index, 0, last), event.shift, event.control);
+  if (m_commands->isFocused() && CommandSelection::navigation(event.type)) {
+    if (auto* page = currentPage(); page != nullptr && page->contains("list")) {
+      m_selection.navigate(EventCommandEditor(page->at("list")), *m_commands, m_visibleCommands, m_folded, event);
     }
 
     return;

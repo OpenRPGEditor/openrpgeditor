@@ -1,6 +1,7 @@
 #include "Editor/Map/Commands/EventCommands.hpp"
 
 #include "Database/EventCode.hpp"
+#include "Editor/Map/Commands/LocaleKeysPriv.hpp"
 #include "glacier/core/Translation.hpp"
 #include <nlohmann/json.hpp>
 #include <system_error>
@@ -25,16 +26,6 @@ using glacier::trFormat;
 Json* arguments(Json& command) {
   const auto args = command.find("parameters");
   return args != command.end() && args->is_array() ? &*args : nullptr;
-}
-
-std::string_view trim(std::string_view line) {
-  constexpr std::string_view spaces = " \t\r";
-  const auto first = line.find_first_not_of(spaces);
-  if (first == std::string_view::npos) {
-    return {};
-  }
-
-  return line.substr(first, line.find_last_not_of(spaces) - first + 1);
 }
 } // namespace
 
@@ -193,8 +184,7 @@ std::string EventCommandEditor::insertLocaleKeys(std::string_view input, const J
   std::vector<std::string> keys;
   keys.reserve(targets.keys);
   while (!input.empty()) {
-    const auto end = input.find('\n');
-    auto key = trim(input.substr(0, end));
+    auto key = localeKeys::takeLine(input);
     if (!known.contains(key) && !key.empty()) {
       std::size_t index{};
       const auto* first = key.data();
@@ -207,16 +197,14 @@ std::string EventCommandEditor::insertLocaleKeys(std::string_view input, const J
       key = names.at(index);
     }
 
-    if (key.empty() || key != trim(key) || key.find_first_of("{}\r\n") != std::string_view::npos || key.contains('\0')) {
+    if (!localeKeys::valid(key)) {
       return trFormat("Invalid locale key on line {}.", keys.size() + 1);
     }
 
     keys.emplace_back("{" + std::string(key) + "}");
-    if (end == std::string_view::npos || keys.size() > targets.keys) {
+    if (keys.size() > targets.keys) {
       break;
     }
-
-    input.remove_prefix(end + 1);
   }
 
   if (keys.size() != targets.keys) {

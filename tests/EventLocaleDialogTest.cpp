@@ -5,10 +5,12 @@
 #include "Editor/Map/EventDialog.hpp"
 #include "glacier/core/Application.hpp"
 #include "glacier/core/LayoutDirection.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
@@ -25,8 +27,8 @@ using enum glacier::render::InputEventType;
 using glacier::DialogCode;
 using glacier::Rect;
 
-void click(auto& dialog, const glacier::PushButton& button, Rect viewport) {
-  const auto point = glacier::util::rectCenter(button.geometry());
+void click(auto& dialog, const glacier::Widget& widget, Rect viewport) {
+  const auto point = glacier::util::rectCenter(widget.geometry());
   dialog.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, viewport);
   dialog.handle({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}, viewport);
 }
@@ -190,6 +192,32 @@ int main() {
   const auto* cancel = dynamic_cast<glacier::PushButton*>(dialog.findChild("cancelKeys"));
   if (keys == nullptr || status == nullptr || ok == nullptr || cancel == nullptr || !keys->isFocused() || keys->wordWrap() || ok->isEnabled()) {
     return 2;
+  }
+
+  for (const auto* input : {"one\n   ", "one\n\n", "one\n{two}", "one\ntw}o"}) {
+    dialog.handle({.type = KeySelectAll}, viewport);
+    dialog.handle({.type = TextInput, .text = input}, viewport);
+    if (keys->text() != input || ok->isEnabled() || status->text() != glacier::trFormat("Invalid locale key on line {}.", 2)) {
+      return 16;
+    }
+
+    dialog.handle({.type = KeyEnter, .control = true}, viewport);
+    click(dialog, *ok, viewport);
+    click(dialog, *keys, viewport);
+    if (attempts != 0 || !dialog.isOpen()) {
+      return 17;
+    }
+  }
+
+  dialog.handle({.type = KeySelectAll}, viewport);
+  dialog.handle({.type = TextInput, .text = " 0 \r\n内\r\n"}, viewport);
+  if (!ok->isEnabled()) {
+    return 18;
+  }
+
+  click(dialog, *cancel, viewport);
+  if (dialog.isOpen() || attempts != 0 || dialog.result() != DialogCode::Rejected || !dialog.open(2, insert) || !keys->text().empty() || keys->canUndo()) {
+    return 19;
   }
 
   dialog.handle({.type = TextInput, .text = "one"}, viewport);

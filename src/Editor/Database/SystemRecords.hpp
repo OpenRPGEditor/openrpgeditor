@@ -1,6 +1,7 @@
 #pragma once
 
 #include "glacier/widgets/core/Widget.hpp"
+#include <array>
 #include <memory>
 
 namespace editor {
@@ -19,6 +20,8 @@ public:
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
   glacier::Signal<std::string, std::string, std::string, std::string> imagePairRequested;
+  glacier::Signal<std::array<int, 3>> toneRequested;
+  [[nodiscard]] bool setWindowTone(const std::array<int, 3>& tone);
   void setImagePair(const std::string& first, const std::string& second);
 
 private:

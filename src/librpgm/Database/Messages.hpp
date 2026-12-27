@@ -1,8 +1,11 @@
 #pragma once
-#include "Database/Globals.hpp"
-#include "Database/Trait.hpp"
+#include "Database/IModifiable.hpp"
+#include "Utils/SignalSlot.hpp"
 
-#include <nlohmann/json.hpp>
+#include <nlohmann/json.hpp> // IWYU pragma: keep
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -11,6 +14,10 @@ class Messages final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& from, Messages& messages);
 
 public:
+  [[nodiscard]] const std::string& autosave() const;
+  void setAutosave(const std::string& value);
+  [[nodiscard]] const std::string& touchUI() const;
+  void setTouchUI(const std::string& value);
   const std::string& actionFailure();
   void setActionFailure(const std::string&);
   const std::string& actorDamage();
@@ -166,19 +173,22 @@ public:
   rpgmutils::signal<void(Messages*, const std::string&)>& useItemModified();
   rpgmutils::signal<void(Messages*, const std::string&)>& victoryModified();
 
+  rpgmutils::signal<void(Messages*, const std::string&)>& autosaveModified();
+  rpgmutils::signal<void(Messages*, const std::string&)>& touchUIModified();
+
   bool operator==(const Messages& other) const {
-    return m_actionFailure == other.m_actionFailure && m_actorDamage == other.m_actorDamage && m_actorDrain == other.m_actorDrain && m_actorGain == other.m_actorGain &&
-           m_actorLoss == other.m_actorLoss && m_actorNoDamage == other.m_actorNoDamage && m_actorNoHit == other.m_actorNoHit && m_actorRecovery == other.m_actorRecovery &&
-           m_alwaysDash == other.m_alwaysDash && m_bgmVolume == other.m_bgmVolume && m_bgsVolume == other.m_bgsVolume && m_buffAdd == other.m_buffAdd && m_buffRemove == other.m_buffRemove &&
-           m_commandRemember == other.m_commandRemember && m_counterAttack == other.m_counterAttack && m_criticalToActor == other.m_criticalToActor && m_criticalToEnemy == other.m_criticalToEnemy &&
-           m_debuffAdd == other.m_debuffAdd && m_defeat == other.m_defeat && m_emerge == other.m_emerge && m_enemyDamage == other.m_enemyDamage && m_enemyDrain == other.m_enemyDrain &&
-           m_enemyGain == other.m_enemyGain && m_enemyLoss == other.m_enemyLoss && m_enemyNoDamage == other.m_enemyNoDamage && m_enemyNoHit == other.m_enemyNoHit &&
-           m_enemyRecovery == other.m_enemyRecovery && m_escapeFailure == other.m_escapeFailure && m_escapeStart == other.m_escapeStart && m_evasion == other.m_evasion &&
-           m_expNext == other.m_expNext && m_expTotal == other.m_expTotal && m_file == other.m_file && m_levelUp == other.m_levelUp && m_loadMessage == other.m_loadMessage &&
-           m_magicEvasion == other.m_magicEvasion && m_magicReflection == other.m_magicReflection && m_meVolume == other.m_meVolume && m_obtainExp == other.m_obtainExp &&
-           m_obtainGold == other.m_obtainGold && m_obtainItem == other.m_obtainItem && m_obtainSkill == other.m_obtainSkill && m_partyName == other.m_partyName && m_possession == other.m_possession &&
-           m_preemptive == other.m_preemptive && m_saveMessage == other.m_saveMessage && m_seVolume == other.m_seVolume && m_substitute == other.m_substitute && m_surprise == other.m_surprise &&
-           m_useItem == other.m_useItem && m_victory == other.m_victory;
+    return m_extensions == other.m_extensions && m_autosave == other.m_autosave && m_touchUI == other.m_touchUI && m_actionFailure == other.m_actionFailure && m_actorDamage == other.m_actorDamage &&
+           m_actorDrain == other.m_actorDrain && m_actorGain == other.m_actorGain && m_actorLoss == other.m_actorLoss && m_actorNoDamage == other.m_actorNoDamage &&
+           m_actorNoHit == other.m_actorNoHit && m_actorRecovery == other.m_actorRecovery && m_alwaysDash == other.m_alwaysDash && m_bgmVolume == other.m_bgmVolume &&
+           m_bgsVolume == other.m_bgsVolume && m_buffAdd == other.m_buffAdd && m_buffRemove == other.m_buffRemove && m_commandRemember == other.m_commandRemember &&
+           m_counterAttack == other.m_counterAttack && m_criticalToActor == other.m_criticalToActor && m_criticalToEnemy == other.m_criticalToEnemy && m_debuffAdd == other.m_debuffAdd &&
+           m_defeat == other.m_defeat && m_emerge == other.m_emerge && m_enemyDamage == other.m_enemyDamage && m_enemyDrain == other.m_enemyDrain && m_enemyGain == other.m_enemyGain &&
+           m_enemyLoss == other.m_enemyLoss && m_enemyNoDamage == other.m_enemyNoDamage && m_enemyNoHit == other.m_enemyNoHit && m_enemyRecovery == other.m_enemyRecovery &&
+           m_escapeFailure == other.m_escapeFailure && m_escapeStart == other.m_escapeStart && m_evasion == other.m_evasion && m_expNext == other.m_expNext && m_expTotal == other.m_expTotal &&
+           m_file == other.m_file && m_levelUp == other.m_levelUp && m_loadMessage == other.m_loadMessage && m_magicEvasion == other.m_magicEvasion && m_magicReflection == other.m_magicReflection &&
+           m_meVolume == other.m_meVolume && m_obtainExp == other.m_obtainExp && m_obtainGold == other.m_obtainGold && m_obtainItem == other.m_obtainItem && m_obtainSkill == other.m_obtainSkill &&
+           m_partyName == other.m_partyName && m_possession == other.m_possession && m_preemptive == other.m_preemptive && m_saveMessage == other.m_saveMessage && m_seVolume == other.m_seVolume &&
+           m_substitute == other.m_substitute && m_surprise == other.m_surprise && m_useItem == other.m_useItem && m_victory == other.m_victory;
   }
 
 protected:
@@ -186,6 +196,22 @@ protected:
   void restoreValues() override;
 
 private:
+  struct Field {
+    const char* key{};
+    std::string Messages::* value{};
+    std::optional<std::string> Messages::* original{};
+    bool mzOnly{};
+  };
+
+  static std::span<const Field> fields();
+  using ChangeSignal = rpgmutils::signal<void(Messages*, const std::string&)>;
+  void setText(std::string& current, std::optional<std::string>& original, std::optional<ChangeSignal>& signal, const std::string& value);
+
+  // A missing key is distinct from an explicitly empty message.
+  std::optional<std::vector<std::string>> m_keyOrder;
+  nlohmann::ordered_json m_extensions;
+  std::string m_autosave;
+  std::string m_touchUI;
   std::string m_actionFailure;
   std::string m_actorDamage;
   std::string m_actorDrain;
@@ -238,6 +264,8 @@ private:
   std::string m_useItem;
   std::string m_victory;
 
+  std::optional<std::string> m_oldautosave;
+  std::optional<std::string> m_oldtouchUI;
   std::optional<std::string> m_oldactionFailure;
   std::optional<std::string> m_oldactorDamage;
   std::optional<std::string> m_oldactorDrain;
@@ -290,6 +318,8 @@ private:
   std::optional<std::string> m_olduseItem;
   std::optional<std::string> m_oldvictory;
 
+  std::optional<rpgmutils::signal<void(Messages*, const std::string&)>> m_autosaveModified;
+  std::optional<rpgmutils::signal<void(Messages*, const std::string&)>> m_touchUIModified;
   std::optional<rpgmutils::signal<void(Messages*, const std::string&)>> m_actionFailureModified;
   std::optional<rpgmutils::signal<void(Messages*, const std::string&)>> m_actorDamageModified;
   std::optional<rpgmutils::signal<void(Messages*, const std::string&)>> m_actorDrainModified;

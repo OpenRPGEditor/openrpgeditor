@@ -1,20 +1,38 @@
 #include "Database/Messages.hpp"
+#include "Utils/SignalSlot.hpp"
+#include <algorithm>
+#include <array>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+
+void Messages::setText(std::string& current, std::optional<std::string>& original, std::optional<ChangeSignal>& signal, const std::string& value) {
+  if (current == value) {
+    return;
+  }
+
+  const bool notify = !signalsDisabled();
+  if (notify && !original) {
+    original = current;
+  }
+
+  current = value;
+  if (notify && signal) {
+    emit_signal(*signal, this, value);
+  }
+
+  setModified();
+}
 
 const std::string& Messages::actionFailure() {
   return m_actionFailure;
 }
 
 void Messages::setActionFailure(const std::string& value) {
-  if (m_actionFailure == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(actionFailure);
-  if (!signalsDisabled()) {
-    emit_signal(actionFailureModified(), this, value);
-  }
-
-  setModified();
+  setText(m_actionFailure, m_oldactionFailure, m_actionFailureModified, value);
 }
 
 const std::string& Messages::actorDamage() {
@@ -22,17 +40,7 @@ const std::string& Messages::actorDamage() {
 }
 
 void Messages::setActorDamage(const std::string& value) {
-  if (m_actorDamage == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(actorDamage);
-  m_actorDamage = value;
-  if (!signalsDisabled()) {
-    emit_signal(actorDamageModified(), this, value);
-  }
-
-  setModified();
+  setText(m_actorDamage, m_oldactorDamage, m_actorDamageModified, value);
 }
 
 const std::string& Messages::actorDrain() {
@@ -40,17 +48,7 @@ const std::string& Messages::actorDrain() {
 }
 
 void Messages::setActorDrain(const std::string& value) {
-  if (m_actorDrain == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(actorDrain);
-  m_actorDrain = value;
-  if (!signalsDisabled()) {
-    emit_signal(actorDrainModified(), this, value);
-  }
-
-  setModified();
+  setText(m_actorDrain, m_oldactorDrain, m_actorDrainModified, value);
 }
 
 const std::string& Messages::actorGain() {
@@ -58,17 +56,7 @@ const std::string& Messages::actorGain() {
 }
 
 void Messages::setActorGain(const std::string& value) {
-  if (m_actorGain == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(actorGain);
-  m_actorGain = value;
-  if (!signalsDisabled()) {
-    emit_signal(actorGainModified(), this, value);
-  }
-
-  setModified();
+  setText(m_actorGain, m_oldactorGain, m_actorGainModified, value);
 }
 
 const std::string& Messages::actorLoss() {
@@ -76,17 +64,7 @@ const std::string& Messages::actorLoss() {
 }
 
 void Messages::setActorLoss(const std::string& value) {
-  if (m_actorLoss == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(actorLoss);
-  m_actorLoss = value;
-  if (!signalsDisabled()) {
-    emit_signal(actorLossModified(), this, value);
-  }
-
-  setModified();
+  setText(m_actorLoss, m_oldactorLoss, m_actorLossModified, value);
 }
 
 const std::string& Messages::actorNoDamage() {
@@ -94,17 +72,7 @@ const std::string& Messages::actorNoDamage() {
 }
 
 void Messages::setActorNoDamage(const std::string& value) {
-  if (m_actorNoDamage == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(actorNoDamage);
-  m_actorNoDamage = value;
-  if (!signalsDisabled()) {
-    emit_signal(actorNoDamageModified(), this, value);
-  }
-
-  setModified();
+  setText(m_actorNoDamage, m_oldactorNoDamage, m_actorNoDamageModified, value);
 }
 
 const std::string& Messages::actorNoHit() {
@@ -112,17 +80,7 @@ const std::string& Messages::actorNoHit() {
 }
 
 void Messages::setActorNoHit(const std::string& value) {
-  if (m_actorNoHit == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(actorNoHit);
-  m_actorNoHit = value;
-  if (!signalsDisabled()) {
-    emit_signal(actorNoHitModified(), this, value);
-  }
-
-  setModified();
+  setText(m_actorNoHit, m_oldactorNoHit, m_actorNoHitModified, value);
 }
 
 const std::string& Messages::actorRecovery() {
@@ -130,17 +88,7 @@ const std::string& Messages::actorRecovery() {
 }
 
 void Messages::setActorRecovery(const std::string& value) {
-  if (m_actorRecovery == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(actorRecovery);
-  m_actorRecovery = value;
-  if (!signalsDisabled()) {
-    emit_signal(actorRecoveryModified(), this, value);
-  }
-
-  setModified();
+  setText(m_actorRecovery, m_oldactorRecovery, m_actorRecoveryModified, value);
 }
 
 const std::string& Messages::alwaysDash() {
@@ -148,17 +96,7 @@ const std::string& Messages::alwaysDash() {
 }
 
 void Messages::setAlwaysDash(const std::string& value) {
-  if (m_alwaysDash == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(alwaysDash);
-  m_alwaysDash = value;
-  if (!signalsDisabled()) {
-    emit_signal(alwaysDashModified(), this, value);
-  }
-
-  setModified();
+  setText(m_alwaysDash, m_oldalwaysDash, m_alwaysDashModified, value);
 }
 
 const std::string& Messages::bgmVolume() {
@@ -166,17 +104,7 @@ const std::string& Messages::bgmVolume() {
 }
 
 void Messages::setBgmVolume(const std::string& value) {
-  if (m_bgmVolume == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(bgmVolume);
-  m_bgmVolume = value;
-  if (!signalsDisabled()) {
-    emit_signal(bgmVolumeModified(), this, value);
-  }
-
-  setModified();
+  setText(m_bgmVolume, m_oldbgmVolume, m_bgmVolumeModified, value);
 }
 
 const std::string& Messages::bgsVolume() {
@@ -184,17 +112,7 @@ const std::string& Messages::bgsVolume() {
 }
 
 void Messages::setBgsVolume(const std::string& value) {
-  if (m_bgsVolume == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(bgsVolume);
-  m_bgsVolume = value;
-  if (!signalsDisabled()) {
-    emit_signal(bgsVolumeModified(), this, value);
-  }
-
-  setModified();
+  setText(m_bgsVolume, m_oldbgsVolume, m_bgsVolumeModified, value);
 }
 
 const std::string& Messages::buffAdd() {
@@ -202,17 +120,7 @@ const std::string& Messages::buffAdd() {
 }
 
 void Messages::setBuffAdd(const std::string& value) {
-  if (m_buffAdd == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(buffAdd);
-  m_buffAdd = value;
-  if (!signalsDisabled()) {
-    emit_signal(buffAddModified(), this, value);
-  }
-
-  setModified();
+  setText(m_buffAdd, m_oldbuffAdd, m_buffAddModified, value);
 }
 
 const std::string& Messages::buffRemove() {
@@ -220,17 +128,7 @@ const std::string& Messages::buffRemove() {
 }
 
 void Messages::setBuffRemove(const std::string& value) {
-  if (m_buffRemove == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(buffRemove);
-  m_buffRemove = value;
-  if (!signalsDisabled()) {
-    emit_signal(buffRemoveModified(), this, value);
-  }
-
-  setModified();
+  setText(m_buffRemove, m_oldbuffRemove, m_buffRemoveModified, value);
 }
 
 const std::string& Messages::commandRemember() {
@@ -238,17 +136,7 @@ const std::string& Messages::commandRemember() {
 }
 
 void Messages::setCommandRemember(const std::string& value) {
-  if (m_commandRemember == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(commandRemember);
-  m_commandRemember = value;
-  if (!signalsDisabled()) {
-    emit_signal(commandRememberModified(), this, value);
-  }
-
-  setModified();
+  setText(m_commandRemember, m_oldcommandRemember, m_commandRememberModified, value);
 }
 
 const std::string& Messages::counterAttack() {
@@ -256,17 +144,7 @@ const std::string& Messages::counterAttack() {
 }
 
 void Messages::setCounterAttack(const std::string& value) {
-  if (m_counterAttack == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(counterAttack);
-  m_counterAttack = value;
-  if (!signalsDisabled()) {
-    emit_signal(counterAttackModified(), this, value);
-  }
-
-  setModified();
+  setText(m_counterAttack, m_oldcounterAttack, m_counterAttackModified, value);
 }
 
 const std::string& Messages::criticalToActor() {
@@ -274,17 +152,7 @@ const std::string& Messages::criticalToActor() {
 }
 
 void Messages::setCriticalToActor(const std::string& value) {
-  if (m_criticalToActor == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(criticalToActor);
-  m_criticalToActor = value;
-  if (!signalsDisabled()) {
-    emit_signal(criticalToActorModified(), this, value);
-  }
-
-  setModified();
+  setText(m_criticalToActor, m_oldcriticalToActor, m_criticalToActorModified, value);
 }
 
 const std::string& Messages::criticalToEnemy() {
@@ -292,17 +160,7 @@ const std::string& Messages::criticalToEnemy() {
 }
 
 void Messages::setCriticalToEnemy(const std::string& value) {
-  if (m_criticalToEnemy == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(criticalToEnemy);
-  m_criticalToEnemy = value;
-  if (!signalsDisabled()) {
-    emit_signal(criticalToEnemyModified(), this, value);
-  }
-
-  setModified();
+  setText(m_criticalToEnemy, m_oldcriticalToEnemy, m_criticalToEnemyModified, value);
 }
 
 const std::string& Messages::debuffAdd() {
@@ -310,17 +168,7 @@ const std::string& Messages::debuffAdd() {
 }
 
 void Messages::setDebuffAdd(const std::string& value) {
-  if (m_debuffAdd == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(debuffAdd);
-  m_debuffAdd = value;
-  if (!signalsDisabled()) {
-    emit_signal(debuffAddModified(), this, value);
-  }
-
-  setModified();
+  setText(m_debuffAdd, m_olddebuffAdd, m_debuffAddModified, value);
 }
 
 const std::string& Messages::defeat() {
@@ -328,17 +176,7 @@ const std::string& Messages::defeat() {
 }
 
 void Messages::setDefeat(const std::string& value) {
-  if (m_defeat == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(defeat);
-  m_defeat = value;
-  if (!signalsDisabled()) {
-    emit_signal(defeatModified(), this, value);
-  }
-
-  setModified();
+  setText(m_defeat, m_olddefeat, m_defeatModified, value);
 }
 
 const std::string& Messages::emerge() {
@@ -346,17 +184,7 @@ const std::string& Messages::emerge() {
 }
 
 void Messages::setEmerge(const std::string& value) {
-  if (m_emerge == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(emerge);
-  m_emerge = value;
-  if (!signalsDisabled()) {
-    emit_signal(emergeModified(), this, value);
-  }
-
-  setModified();
+  setText(m_emerge, m_oldemerge, m_emergeModified, value);
 }
 
 const std::string& Messages::enemyDamage() {
@@ -364,17 +192,7 @@ const std::string& Messages::enemyDamage() {
 }
 
 void Messages::setEnemyDamage(const std::string& value) {
-  if (m_enemyDamage == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(enemyDamage);
-  m_enemyDamage = value;
-  if (!signalsDisabled()) {
-    emit_signal(enemyDamageModified(), this, value);
-  }
-
-  setModified();
+  setText(m_enemyDamage, m_oldenemyDamage, m_enemyDamageModified, value);
 }
 
 const std::string& Messages::enemyDrain() {
@@ -382,17 +200,7 @@ const std::string& Messages::enemyDrain() {
 }
 
 void Messages::setEnemyDrain(const std::string& value) {
-  if (m_enemyDrain == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(enemyDrain);
-  m_enemyDrain = value;
-  if (!signalsDisabled()) {
-    emit_signal(enemyDrainModified(), this, value);
-  }
-
-  setModified();
+  setText(m_enemyDrain, m_oldenemyDrain, m_enemyDrainModified, value);
 }
 
 const std::string& Messages::enemyGain() {
@@ -400,17 +208,7 @@ const std::string& Messages::enemyGain() {
 }
 
 void Messages::setEnemyGain(const std::string& value) {
-  if (m_enemyGain == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(enemyGain);
-  m_enemyGain = value;
-  if (!signalsDisabled()) {
-    emit_signal(enemyGainModified(), this, value);
-  }
-
-  setModified();
+  setText(m_enemyGain, m_oldenemyGain, m_enemyGainModified, value);
 }
 
 const std::string& Messages::enemyLoss() {
@@ -418,17 +216,7 @@ const std::string& Messages::enemyLoss() {
 }
 
 void Messages::setEnemyLoss(const std::string& value) {
-  if (m_enemyLoss == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(enemyLoss);
-  m_enemyLoss = value;
-  if (!signalsDisabled()) {
-    emit_signal(enemyLossModified(), this, value);
-  }
-
-  setModified();
+  setText(m_enemyLoss, m_oldenemyLoss, m_enemyLossModified, value);
 }
 
 const std::string& Messages::enemyNoDamage() {
@@ -436,17 +224,7 @@ const std::string& Messages::enemyNoDamage() {
 }
 
 void Messages::setEnemyNoDamage(const std::string& value) {
-  if (m_enemyNoDamage == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(enemyNoDamage);
-  m_enemyNoDamage = value;
-  if (!signalsDisabled()) {
-    emit_signal(enemyNoDamageModified(), this, value);
-  }
-
-  setModified();
+  setText(m_enemyNoDamage, m_oldenemyNoDamage, m_enemyNoDamageModified, value);
 }
 
 const std::string& Messages::enemyNoHit() {
@@ -454,17 +232,7 @@ const std::string& Messages::enemyNoHit() {
 }
 
 void Messages::setEnemyNoHit(const std::string& value) {
-  if (m_enemyNoHit == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(enemyNoHit);
-  m_enemyNoHit = value;
-  if (!signalsDisabled()) {
-    emit_signal(enemyNoHitModified(), this, value);
-  }
-
-  setModified();
+  setText(m_enemyNoHit, m_oldenemyNoHit, m_enemyNoHitModified, value);
 }
 
 const std::string& Messages::enemyRecovery() {
@@ -472,17 +240,7 @@ const std::string& Messages::enemyRecovery() {
 }
 
 void Messages::setEnemyRecovery(const std::string& value) {
-  if (m_enemyRecovery == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(enemyRecovery);
-  m_enemyRecovery = value;
-  if (!signalsDisabled()) {
-    emit_signal(enemyRecoveryModified(), this, value);
-  }
-
-  setModified();
+  setText(m_enemyRecovery, m_oldenemyRecovery, m_enemyRecoveryModified, value);
 }
 
 const std::string& Messages::escapeFailure() {
@@ -490,17 +248,7 @@ const std::string& Messages::escapeFailure() {
 }
 
 void Messages::setEscapeFailure(const std::string& value) {
-  if (m_escapeFailure == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(escapeFailure);
-  m_escapeFailure = value;
-  if (!signalsDisabled()) {
-    emit_signal(escapeFailureModified(), this, value);
-  }
-
-  setModified();
+  setText(m_escapeFailure, m_oldescapeFailure, m_escapeFailureModified, value);
 }
 
 const std::string& Messages::escapeStart() {
@@ -508,17 +256,7 @@ const std::string& Messages::escapeStart() {
 }
 
 void Messages::setEscapeStart(const std::string& value) {
-  if (m_escapeStart == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(escapeStart);
-  m_escapeStart = value;
-  if (!signalsDisabled()) {
-    emit_signal(escapeStartModified(), this, value);
-  }
-
-  setModified();
+  setText(m_escapeStart, m_oldescapeStart, m_escapeStartModified, value);
 }
 
 const std::string& Messages::evasion() {
@@ -526,17 +264,7 @@ const std::string& Messages::evasion() {
 }
 
 void Messages::setEvasion(const std::string& value) {
-  if (m_evasion == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(evasion);
-  m_evasion = value;
-  if (!signalsDisabled()) {
-    emit_signal(evasionModified(), this, value);
-  }
-
-  setModified();
+  setText(m_evasion, m_oldevasion, m_evasionModified, value);
 }
 
 const std::string& Messages::expNext() {
@@ -544,17 +272,7 @@ const std::string& Messages::expNext() {
 }
 
 void Messages::setExpNext(const std::string& value) {
-  if (m_expNext == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(expNext);
-  m_expNext = value;
-  if (!signalsDisabled()) {
-    emit_signal(expNextModified(), this, value);
-  }
-
-  setModified();
+  setText(m_expNext, m_oldexpNext, m_expNextModified, value);
 }
 
 const std::string& Messages::expTotal() {
@@ -562,17 +280,7 @@ const std::string& Messages::expTotal() {
 }
 
 void Messages::setExpTotal(const std::string& value) {
-  if (m_expTotal == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(expTotal);
-  m_expTotal = value;
-  if (!signalsDisabled()) {
-    emit_signal(expTotalModified(), this, value);
-  }
-
-  setModified();
+  setText(m_expTotal, m_oldexpTotal, m_expTotalModified, value);
 }
 
 const std::string& Messages::file() {
@@ -580,17 +288,7 @@ const std::string& Messages::file() {
 }
 
 void Messages::setFile(const std::string& value) {
-  if (m_file == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(file);
-  m_file = value;
-  if (!signalsDisabled()) {
-    emit_signal(fileModified(), this, value);
-  }
-
-  setModified();
+  setText(m_file, m_oldfile, m_fileModified, value);
 }
 
 const std::string& Messages::levelUp() {
@@ -598,17 +296,7 @@ const std::string& Messages::levelUp() {
 }
 
 void Messages::setLevelUp(const std::string& value) {
-  if (m_levelUp == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(levelUp);
-  m_levelUp = value;
-  if (!signalsDisabled()) {
-    emit_signal(levelUpModified(), this, value);
-  }
-
-  setModified();
+  setText(m_levelUp, m_oldlevelUp, m_levelUpModified, value);
 }
 
 const std::string& Messages::loadMessage() {
@@ -616,17 +304,7 @@ const std::string& Messages::loadMessage() {
 }
 
 void Messages::setLoadMessage(const std::string& value) {
-  if (m_loadMessage == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(loadMessage);
-  m_loadMessage = value;
-  if (!signalsDisabled()) {
-    emit_signal(loadMessageModified(), this, value);
-  }
-
-  setModified();
+  setText(m_loadMessage, m_oldloadMessage, m_loadMessageModified, value);
 }
 
 const std::string& Messages::magicEvasion() {
@@ -634,17 +312,7 @@ const std::string& Messages::magicEvasion() {
 }
 
 void Messages::setMagicEvasion(const std::string& value) {
-  if (m_magicEvasion == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(magicEvasion);
-  m_magicEvasion = value;
-  if (!signalsDisabled()) {
-    emit_signal(magicEvasionModified(), this, value);
-  }
-
-  setModified();
+  setText(m_magicEvasion, m_oldmagicEvasion, m_magicEvasionModified, value);
 }
 
 const std::string& Messages::magicReflection() {
@@ -652,17 +320,7 @@ const std::string& Messages::magicReflection() {
 }
 
 void Messages::setMagicReflection(const std::string& value) {
-  if (m_magicReflection == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(magicReflection);
-  m_magicReflection = value;
-  if (!signalsDisabled()) {
-    emit_signal(magicReflectionModified(), this, value);
-  }
-
-  setModified();
+  setText(m_magicReflection, m_oldmagicReflection, m_magicReflectionModified, value);
 }
 
 const std::string& Messages::meVolume() {
@@ -670,17 +328,7 @@ const std::string& Messages::meVolume() {
 }
 
 void Messages::setMeVolume(const std::string& value) {
-  if (m_meVolume == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(meVolume);
-  m_meVolume = value;
-  if (!signalsDisabled()) {
-    emit_signal(meVolumeModified(), this, value);
-  }
-
-  setModified();
+  setText(m_meVolume, m_oldmeVolume, m_meVolumeModified, value);
 }
 
 const std::string& Messages::obtainExp() {
@@ -688,17 +336,7 @@ const std::string& Messages::obtainExp() {
 }
 
 void Messages::setObtainExp(const std::string& value) {
-  if (m_obtainExp == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(obtainExp);
-  m_obtainExp = value;
-  if (!signalsDisabled()) {
-    emit_signal(obtainExpModified(), this, value);
-  }
-
-  setModified();
+  setText(m_obtainExp, m_oldobtainExp, m_obtainExpModified, value);
 }
 
 const std::string& Messages::obtainGold() {
@@ -706,17 +344,7 @@ const std::string& Messages::obtainGold() {
 }
 
 void Messages::setObtainGold(const std::string& value) {
-  if (m_obtainGold == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(obtainGold);
-  m_obtainGold = value;
-  if (!signalsDisabled()) {
-    emit_signal(obtainGoldModified(), this, value);
-  }
-
-  setModified();
+  setText(m_obtainGold, m_oldobtainGold, m_obtainGoldModified, value);
 }
 
 const std::string& Messages::obtainItem() {
@@ -724,17 +352,7 @@ const std::string& Messages::obtainItem() {
 }
 
 void Messages::setObtainItem(const std::string& value) {
-  if (m_obtainItem == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(obtainItem);
-  m_obtainItem = value;
-  if (!signalsDisabled()) {
-    emit_signal(obtainItemModified(), this, value);
-  }
-
-  setModified();
+  setText(m_obtainItem, m_oldobtainItem, m_obtainItemModified, value);
 }
 
 const std::string& Messages::obtainSkill() {
@@ -742,17 +360,7 @@ const std::string& Messages::obtainSkill() {
 }
 
 void Messages::setObtainSkill(const std::string& value) {
-  if (m_obtainSkill == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(obtainSkill);
-  m_obtainSkill = value;
-  if (!signalsDisabled()) {
-    emit_signal(obtainSkillModified(), this, value);
-  }
-
-  setModified();
+  setText(m_obtainSkill, m_oldobtainSkill, m_obtainSkillModified, value);
 }
 
 const std::string& Messages::partyName() {
@@ -760,17 +368,7 @@ const std::string& Messages::partyName() {
 }
 
 void Messages::setPartyName(const std::string& value) {
-  if (m_partyName == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(partyName);
-  m_partyName = value;
-  if (!signalsDisabled()) {
-    emit_signal(partyNameModified(), this, value);
-  }
-
-  setModified();
+  setText(m_partyName, m_oldpartyName, m_partyNameModified, value);
 }
 
 const std::string& Messages::possession() {
@@ -778,17 +376,7 @@ const std::string& Messages::possession() {
 }
 
 void Messages::setPossession(const std::string& value) {
-  if (m_possession == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(possession);
-  m_possession = value;
-  if (!signalsDisabled()) {
-    emit_signal(possessionModified(), this, value);
-  }
-
-  setModified();
+  setText(m_possession, m_oldpossession, m_possessionModified, value);
 }
 
 const std::string& Messages::preemptive() {
@@ -796,17 +384,7 @@ const std::string& Messages::preemptive() {
 }
 
 void Messages::setPreemptive(const std::string& value) {
-  if (m_preemptive == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(preemptive);
-  m_preemptive = value;
-  if (!signalsDisabled()) {
-    emit_signal(preemptiveModified(), this, value);
-  }
-
-  setModified();
+  setText(m_preemptive, m_oldpreemptive, m_preemptiveModified, value);
 }
 
 const std::string& Messages::saveMessage() {
@@ -814,17 +392,7 @@ const std::string& Messages::saveMessage() {
 }
 
 void Messages::setSaveMessage(const std::string& value) {
-  if (m_saveMessage == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(saveMessage);
-  m_saveMessage = value;
-  if (!signalsDisabled()) {
-    emit_signal(saveMessageModified(), this, value);
-  }
-
-  setModified();
+  setText(m_saveMessage, m_oldsaveMessage, m_saveMessageModified, value);
 }
 
 const std::string& Messages::seVolume() {
@@ -832,17 +400,7 @@ const std::string& Messages::seVolume() {
 }
 
 void Messages::setSeVolume(const std::string& value) {
-  if (m_seVolume == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(seVolume);
-  m_seVolume = value;
-  if (!signalsDisabled()) {
-    emit_signal(seVolumeModified(), this, value);
-  }
-
-  setModified();
+  setText(m_seVolume, m_oldseVolume, m_seVolumeModified, value);
 }
 
 const std::string& Messages::substitute() {
@@ -850,17 +408,7 @@ const std::string& Messages::substitute() {
 }
 
 void Messages::setSubstitute(const std::string& value) {
-  if (m_substitute == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(substitute);
-  m_substitute = value;
-  if (!signalsDisabled()) {
-    emit_signal(substituteModified(), this, value);
-  }
-
-  setModified();
+  setText(m_substitute, m_oldsubstitute, m_substituteModified, value);
 }
 
 const std::string& Messages::surprise() {
@@ -868,17 +416,7 @@ const std::string& Messages::surprise() {
 }
 
 void Messages::setSurprise(const std::string& value) {
-  if (m_surprise == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(surprise);
-  m_surprise = value;
-  if (!signalsDisabled()) {
-    emit_signal(surpriseModified(), this, value);
-  }
-
-  setModified();
+  setText(m_surprise, m_oldsurprise, m_surpriseModified, value);
 }
 
 const std::string& Messages::useItem() {
@@ -886,17 +424,7 @@ const std::string& Messages::useItem() {
 }
 
 void Messages::setUseItem(const std::string& value) {
-  if (m_useItem == value) {
-    return;
-  }
-
-  MODIFIABLE_SET_OLD_VALUE(useItem);
-  m_useItem = value;
-  if (!signalsDisabled()) {
-    emit_signal(useItemModified(), this, value);
-  }
-
-  setModified();
+  setText(m_useItem, m_olduseItem, m_useItemModified, value);
 }
 
 const std::string& Messages::victory() {
@@ -904,125 +432,55 @@ const std::string& Messages::victory() {
 }
 
 void Messages::setVictory(const std::string& value) {
-  if (m_victory == value) {
-    return;
+  setText(m_victory, m_oldvictory, m_victoryModified, value);
+}
+
+const std::string& Messages::autosave() const {
+  return m_autosave;
+}
+
+void Messages::setAutosave(const std::string& value) {
+  setText(m_autosave, m_oldautosave, m_autosaveModified, value);
+}
+
+rpgmutils::signal<void(Messages*, const std::string&)>& Messages::autosaveModified() {
+  if (!m_autosaveModified) {
+    m_autosaveModified.emplace();
   }
 
-  MODIFIABLE_SET_OLD_VALUE(victory);
-  m_victory = value;
-  if (!signalsDisabled()) {
-    emit_signal(victoryModified(), this, value);
+  return *m_autosaveModified;
+}
+
+const std::string& Messages::touchUI() const {
+  return m_touchUI;
+}
+
+void Messages::setTouchUI(const std::string& value) {
+  setText(m_touchUI, m_oldtouchUI, m_touchUIModified, value);
+}
+
+rpgmutils::signal<void(Messages*, const std::string&)>& Messages::touchUIModified() {
+  if (!m_touchUIModified) {
+    m_touchUIModified.emplace();
   }
 
-  setModified();
+  return *m_touchUIModified;
 }
 
 void Messages::acceptValues() {
-  MODIFIABLE_ACCEPT_VALUE(actionFailure);
-  MODIFIABLE_ACCEPT_VALUE(actorDamage);
-  MODIFIABLE_ACCEPT_VALUE(actorDrain);
-  MODIFIABLE_ACCEPT_VALUE(actorGain);
-  MODIFIABLE_ACCEPT_VALUE(actorLoss);
-  MODIFIABLE_ACCEPT_VALUE(actorNoDamage);
-  MODIFIABLE_ACCEPT_VALUE(actorNoHit);
-  MODIFIABLE_ACCEPT_VALUE(actorRecovery);
-  MODIFIABLE_ACCEPT_VALUE(alwaysDash);
-  MODIFIABLE_ACCEPT_VALUE(bgmVolume);
-  MODIFIABLE_ACCEPT_VALUE(bgsVolume);
-  MODIFIABLE_ACCEPT_VALUE(buffAdd);
-  MODIFIABLE_ACCEPT_VALUE(buffRemove);
-  MODIFIABLE_ACCEPT_VALUE(commandRemember);
-  MODIFIABLE_ACCEPT_VALUE(counterAttack);
-  MODIFIABLE_ACCEPT_VALUE(criticalToActor);
-  MODIFIABLE_ACCEPT_VALUE(criticalToEnemy);
-  MODIFIABLE_ACCEPT_VALUE(debuffAdd);
-  MODIFIABLE_ACCEPT_VALUE(defeat);
-  MODIFIABLE_ACCEPT_VALUE(emerge);
-  MODIFIABLE_ACCEPT_VALUE(enemyDamage);
-  MODIFIABLE_ACCEPT_VALUE(enemyDrain);
-  MODIFIABLE_ACCEPT_VALUE(enemyGain);
-  MODIFIABLE_ACCEPT_VALUE(enemyLoss);
-  MODIFIABLE_ACCEPT_VALUE(enemyNoDamage);
-  MODIFIABLE_ACCEPT_VALUE(enemyNoHit);
-  MODIFIABLE_ACCEPT_VALUE(enemyRecovery);
-  MODIFIABLE_ACCEPT_VALUE(escapeFailure);
-  MODIFIABLE_ACCEPT_VALUE(escapeStart);
-  MODIFIABLE_ACCEPT_VALUE(evasion);
-  MODIFIABLE_ACCEPT_VALUE(expNext);
-  MODIFIABLE_ACCEPT_VALUE(expTotal);
-  MODIFIABLE_ACCEPT_VALUE(file);
-  MODIFIABLE_ACCEPT_VALUE(levelUp);
-  MODIFIABLE_ACCEPT_VALUE(loadMessage);
-  MODIFIABLE_ACCEPT_VALUE(magicEvasion);
-  MODIFIABLE_ACCEPT_VALUE(magicReflection);
-  MODIFIABLE_ACCEPT_VALUE(meVolume);
-  MODIFIABLE_ACCEPT_VALUE(obtainExp);
-  MODIFIABLE_ACCEPT_VALUE(obtainGold);
-  MODIFIABLE_ACCEPT_VALUE(obtainItem);
-  MODIFIABLE_ACCEPT_VALUE(obtainSkill);
-  MODIFIABLE_ACCEPT_VALUE(partyName);
-  MODIFIABLE_ACCEPT_VALUE(possession);
-  MODIFIABLE_ACCEPT_VALUE(preemptive);
-  MODIFIABLE_ACCEPT_VALUE(saveMessage);
-  MODIFIABLE_ACCEPT_VALUE(seVolume);
-  MODIFIABLE_ACCEPT_VALUE(substitute);
-  MODIFIABLE_ACCEPT_VALUE(surprise);
-  MODIFIABLE_ACCEPT_VALUE(useItem);
-  MODIFIABLE_ACCEPT_VALUE(victory);
+  for (const auto& field : fields()) {
+    (this->*field.original).reset();
+  }
 }
 
 void Messages::restoreValues() {
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actionFailure);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorDamage);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorDrain);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorGain);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorLoss);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorNoDamage);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorNoHit);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorRecovery);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(alwaysDash);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(bgmVolume);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(bgsVolume);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(buffAdd);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(buffRemove);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(commandRemember);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(counterAttack);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(criticalToActor);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(criticalToEnemy);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(debuffAdd);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(defeat);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(emerge);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyDamage);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyDrain);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyGain);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyLoss);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyNoDamage);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyNoHit);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyRecovery);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(escapeFailure);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(escapeStart);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(evasion);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(expNext);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(expTotal);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(file);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(levelUp);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(loadMessage);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(magicEvasion);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(magicReflection);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(meVolume);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(obtainExp);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(obtainGold);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(obtainItem);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(obtainSkill);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(partyName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(possession);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(preemptive);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(saveMessage);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(seVolume);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(substitute);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(surprise);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(useItem);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(victory);
+  for (const auto& field : fields()) {
+    auto& original = this->*field.original;
+    if (original) {
+      this->*field.value = std::move(*original);
+      original.reset();
+    }
+  }
 }
 
 rpgmutils::signal<void(Messages*, const std::string&)>& Messages::actionFailureModified() {
@@ -1433,112 +891,111 @@ rpgmutils::signal<void(Messages*, const std::string&)>& Messages::victoryModifie
   return *m_victoryModified;
 }
 
-void to_json(nlohmann::ordered_json& to, const Messages& messages) {
-  to = {
-      {"actionFailure", messages.m_actionFailure},
-      {"actorDamage", messages.m_actorDamage},
-      {"actorDrain", messages.m_actorDrain},
-      {"actorGain", messages.m_actorGain},
-      {"actorLoss", messages.m_actorLoss},
-      {"actorNoDamage", messages.m_actorNoDamage},
-      {"actorNoHit", messages.m_actorNoHit},
-      {"actorRecovery", messages.m_actorRecovery},
-      {"alwaysDash", messages.m_alwaysDash},
-      {"bgmVolume", messages.m_bgmVolume},
-      {"bgsVolume", messages.m_bgsVolume},
-      {"buffAdd", messages.m_buffAdd},
-      {"buffRemove", messages.m_buffRemove},
-      {"commandRemember", messages.m_commandRemember},
-      {"counterAttack", messages.m_counterAttack},
-      {"criticalToActor", messages.m_criticalToActor},
-      {"criticalToEnemy", messages.m_criticalToEnemy},
-      {"debuffAdd", messages.m_debuffAdd},
-      {"defeat", messages.m_defeat},
-      {"emerge", messages.m_emerge},
-      {"enemyDamage", messages.m_enemyDamage},
-      {"enemyDrain", messages.m_enemyDrain},
-      {"enemyGain", messages.m_enemyGain},
-      {"enemyLoss", messages.m_enemyLoss},
-      {"enemyNoDamage", messages.m_enemyNoDamage},
-      {"enemyNoHit", messages.m_enemyNoHit},
-      {"enemyRecovery", messages.m_enemyRecovery},
-      {"escapeFailure", messages.m_escapeFailure},
-      {"escapeStart", messages.m_escapeStart},
-      {"evasion", messages.m_evasion},
-      {"expNext", messages.m_expNext},
-      {"expTotal", messages.m_expTotal},
-      {"file", messages.m_file},
-      {"levelUp", messages.m_levelUp},
-      {"loadMessage", messages.m_loadMessage},
-      {"magicEvasion", messages.m_magicEvasion},
-      {"magicReflection", messages.m_magicReflection},
-      {"meVolume", messages.m_meVolume},
-      {"obtainExp", messages.m_obtainExp},
-      {"obtainGold", messages.m_obtainGold},
-      {"obtainItem", messages.m_obtainItem},
-      {"obtainSkill", messages.m_obtainSkill},
-      {"partyName", messages.m_partyName},
-      {"possession", messages.m_possession},
-      {"preemptive", messages.m_preemptive},
-      {"saveMessage", messages.m_saveMessage},
-      {"seVolume", messages.m_seVolume},
-      {"substitute", messages.m_substitute},
-      {"surprise", messages.m_surprise},
-      {"useItem", messages.m_useItem},
-      {"victory", messages.m_victory},
+std::span<const Messages::Field> Messages::fields() {
+  static constexpr std::array messageFields{
+      Field{.key = "actionFailure", .value = &Messages::m_actionFailure, .original = &Messages::m_oldactionFailure},
+      Field{.key = "actorDamage", .value = &Messages::m_actorDamage, .original = &Messages::m_oldactorDamage},
+      Field{.key = "actorDrain", .value = &Messages::m_actorDrain, .original = &Messages::m_oldactorDrain},
+      Field{.key = "actorGain", .value = &Messages::m_actorGain, .original = &Messages::m_oldactorGain},
+      Field{.key = "actorLoss", .value = &Messages::m_actorLoss, .original = &Messages::m_oldactorLoss},
+      Field{.key = "actorNoDamage", .value = &Messages::m_actorNoDamage, .original = &Messages::m_oldactorNoDamage},
+      Field{.key = "actorNoHit", .value = &Messages::m_actorNoHit, .original = &Messages::m_oldactorNoHit},
+      Field{.key = "actorRecovery", .value = &Messages::m_actorRecovery, .original = &Messages::m_oldactorRecovery},
+      Field{.key = "alwaysDash", .value = &Messages::m_alwaysDash, .original = &Messages::m_oldalwaysDash},
+      Field{.key = "bgmVolume", .value = &Messages::m_bgmVolume, .original = &Messages::m_oldbgmVolume},
+      Field{.key = "bgsVolume", .value = &Messages::m_bgsVolume, .original = &Messages::m_oldbgsVolume},
+      Field{.key = "buffAdd", .value = &Messages::m_buffAdd, .original = &Messages::m_oldbuffAdd},
+      Field{.key = "buffRemove", .value = &Messages::m_buffRemove, .original = &Messages::m_oldbuffRemove},
+      Field{.key = "commandRemember", .value = &Messages::m_commandRemember, .original = &Messages::m_oldcommandRemember},
+      Field{.key = "counterAttack", .value = &Messages::m_counterAttack, .original = &Messages::m_oldcounterAttack},
+      Field{.key = "criticalToActor", .value = &Messages::m_criticalToActor, .original = &Messages::m_oldcriticalToActor},
+      Field{.key = "criticalToEnemy", .value = &Messages::m_criticalToEnemy, .original = &Messages::m_oldcriticalToEnemy},
+      Field{.key = "debuffAdd", .value = &Messages::m_debuffAdd, .original = &Messages::m_olddebuffAdd},
+      Field{.key = "defeat", .value = &Messages::m_defeat, .original = &Messages::m_olddefeat},
+      Field{.key = "emerge", .value = &Messages::m_emerge, .original = &Messages::m_oldemerge},
+      Field{.key = "enemyDamage", .value = &Messages::m_enemyDamage, .original = &Messages::m_oldenemyDamage},
+      Field{.key = "enemyDrain", .value = &Messages::m_enemyDrain, .original = &Messages::m_oldenemyDrain},
+      Field{.key = "enemyGain", .value = &Messages::m_enemyGain, .original = &Messages::m_oldenemyGain},
+      Field{.key = "enemyLoss", .value = &Messages::m_enemyLoss, .original = &Messages::m_oldenemyLoss},
+      Field{.key = "enemyNoDamage", .value = &Messages::m_enemyNoDamage, .original = &Messages::m_oldenemyNoDamage},
+      Field{.key = "enemyNoHit", .value = &Messages::m_enemyNoHit, .original = &Messages::m_oldenemyNoHit},
+      Field{.key = "enemyRecovery", .value = &Messages::m_enemyRecovery, .original = &Messages::m_oldenemyRecovery},
+      Field{.key = "escapeFailure", .value = &Messages::m_escapeFailure, .original = &Messages::m_oldescapeFailure},
+      Field{.key = "escapeStart", .value = &Messages::m_escapeStart, .original = &Messages::m_oldescapeStart},
+      Field{.key = "evasion", .value = &Messages::m_evasion, .original = &Messages::m_oldevasion},
+      Field{.key = "expNext", .value = &Messages::m_expNext, .original = &Messages::m_oldexpNext},
+      Field{.key = "expTotal", .value = &Messages::m_expTotal, .original = &Messages::m_oldexpTotal},
+      Field{.key = "file", .value = &Messages::m_file, .original = &Messages::m_oldfile},
+      Field{.key = "levelUp", .value = &Messages::m_levelUp, .original = &Messages::m_oldlevelUp},
+      Field{.key = "loadMessage", .value = &Messages::m_loadMessage, .original = &Messages::m_oldloadMessage},
+      Field{.key = "magicEvasion", .value = &Messages::m_magicEvasion, .original = &Messages::m_oldmagicEvasion},
+      Field{.key = "magicReflection", .value = &Messages::m_magicReflection, .original = &Messages::m_oldmagicReflection},
+      Field{.key = "meVolume", .value = &Messages::m_meVolume, .original = &Messages::m_oldmeVolume},
+      Field{.key = "obtainExp", .value = &Messages::m_obtainExp, .original = &Messages::m_oldobtainExp},
+      Field{.key = "obtainGold", .value = &Messages::m_obtainGold, .original = &Messages::m_oldobtainGold},
+      Field{.key = "obtainItem", .value = &Messages::m_obtainItem, .original = &Messages::m_oldobtainItem},
+      Field{.key = "obtainSkill", .value = &Messages::m_obtainSkill, .original = &Messages::m_oldobtainSkill},
+      Field{.key = "partyName", .value = &Messages::m_partyName, .original = &Messages::m_oldpartyName},
+      Field{.key = "possession", .value = &Messages::m_possession, .original = &Messages::m_oldpossession},
+      Field{.key = "preemptive", .value = &Messages::m_preemptive, .original = &Messages::m_oldpreemptive},
+      Field{.key = "saveMessage", .value = &Messages::m_saveMessage, .original = &Messages::m_oldsaveMessage},
+      Field{.key = "seVolume", .value = &Messages::m_seVolume, .original = &Messages::m_oldseVolume},
+      Field{.key = "substitute", .value = &Messages::m_substitute, .original = &Messages::m_oldsubstitute},
+      Field{.key = "surprise", .value = &Messages::m_surprise, .original = &Messages::m_oldsurprise},
+      Field{.key = "useItem", .value = &Messages::m_useItem, .original = &Messages::m_olduseItem},
+      Field{.key = "victory", .value = &Messages::m_victory, .original = &Messages::m_oldvictory},
+      Field{.key = "autosave", .value = &Messages::m_autosave, .original = &Messages::m_oldautosave, .mzOnly = true},
+      Field{.key = "touchUI", .value = &Messages::m_touchUI, .original = &Messages::m_oldtouchUI, .mzOnly = true},
   };
+
+  return messageFields;
+}
+
+void to_json(nlohmann::ordered_json& to, const Messages& messages) {
+  to = nlohmann::ordered_json::object();
+  if (messages.m_keyOrder) {
+    for (const auto& key : *messages.m_keyOrder) {
+      to.emplace(key, nullptr);
+    }
+  }
+
+  for (const auto& [key, value] : messages.m_extensions.items()) {
+    to.at(key) = value;
+  }
+
+  for (const auto& field : Messages::fields()) {
+    const auto& text = messages.*field.value;
+    const bool present = messages.m_keyOrder ? to.contains(field.key) : !field.mzOnly;
+    if (!text.empty() || (present && !messages.m_extensions.contains(field.key))) {
+      if (const auto item = to.find(field.key); item != to.end()) {
+        *item = text;
+      } else {
+        to.emplace(field.key, text);
+      }
+    }
+  }
 }
 
 void from_json(const nlohmann::ordered_json& from, Messages& messages) {
-  messages.m_actionFailure = from.value("actionFailure", messages.m_actionFailure);
-  messages.m_actorDamage = from.value("actorDamage", messages.m_actorDamage);
-  messages.m_actorNoHit = from.value("actorNoHit", messages.m_actorNoHit);
-  messages.m_actorDrain = from.value("actorDrain", messages.m_actorDrain);
-  messages.m_actorGain = from.value("actorGain", messages.m_actorGain);
-  messages.m_actorLoss = from.value("actorLoss", messages.m_actorLoss);
-  messages.m_actorNoDamage = from.value("actorNoDamage", messages.m_actorNoDamage);
-  messages.m_actorRecovery = from.value("actorRecovery", messages.m_actorRecovery);
-  messages.m_alwaysDash = from.value("alwaysDash", messages.m_alwaysDash);
-  messages.m_bgmVolume = from.value("bgmVolume", messages.m_bgmVolume);
-  messages.m_bgsVolume = from.value("bgsVolume", messages.m_bgsVolume);
-  messages.m_buffAdd = from.value("buffAdd", messages.m_buffAdd);
-  messages.m_buffRemove = from.value("buffRemove", messages.m_buffRemove);
-  messages.m_commandRemember = from.value("commandRemember", messages.m_commandRemember);
-  messages.m_counterAttack = from.value("counterAttack", messages.m_counterAttack);
-  messages.m_criticalToActor = from.value("criticalToActor", messages.m_criticalToActor);
-  messages.m_criticalToEnemy = from.value("criticalToEnemy", messages.m_criticalToEnemy);
-  messages.m_debuffAdd = from.value("debuffAdd", messages.m_debuffAdd);
-  messages.m_defeat = from.value("defeat", messages.m_defeat);
-  messages.m_emerge = from.value("emerge", messages.m_emerge);
-  messages.m_enemyDamage = from.value("enemyDamage", messages.m_enemyDamage);
-  messages.m_enemyDrain = from.value("enemyDrain", messages.m_enemyDrain);
-  messages.m_enemyGain = from.value("enemyGain", messages.m_enemyGain);
-  messages.m_enemyLoss = from.value("enemyLoss", messages.m_enemyLoss);
-  messages.m_enemyNoDamage = from.value("enemyNoDamage", messages.m_enemyNoDamage);
-  messages.m_enemyNoHit = from.value("enemyNoHit", messages.m_enemyNoHit);
-  messages.m_enemyRecovery = from.value("enemyRecovery", messages.m_enemyRecovery);
-  messages.m_escapeFailure = from.value("escapeFailure", messages.m_escapeFailure);
-  messages.m_escapeStart = from.value("escapeStart", messages.m_escapeStart);
-  messages.m_evasion = from.value("evasion", messages.m_evasion);
-  messages.m_expNext = from.value("expNext", messages.m_expNext);
-  messages.m_expTotal = from.value("expTotal", messages.m_expTotal);
-  messages.m_file = from.value("file", messages.m_file);
-  messages.m_levelUp = from.value("levelUp", messages.m_levelUp);
-  messages.m_loadMessage = from.value("loadMessage", messages.m_loadMessage);
-  messages.m_magicEvasion = from.value("magicEvasion", messages.m_magicEvasion);
-  messages.m_magicReflection = from.value("magicReflection", messages.m_magicReflection);
-  messages.m_meVolume = from.value("meVolume", messages.m_meVolume);
-  messages.m_obtainExp = from.value("obtainExp", messages.m_obtainExp);
-  messages.m_obtainGold = from.value("obtainGold", messages.m_obtainGold);
-  messages.m_obtainItem = from.value("obtainItem", messages.m_obtainItem);
-  messages.m_obtainSkill = from.value("obtainSkill", messages.m_obtainSkill);
-  messages.m_partyName = from.value("partyName", messages.m_partyName);
-  messages.m_possession = from.value("possession", messages.m_possession);
-  messages.m_preemptive = from.value("preemptive", messages.m_preemptive);
-  messages.m_saveMessage = from.value("saveMessage", messages.m_saveMessage);
-  messages.m_seVolume = from.value("seVolume", messages.m_seVolume);
-  messages.m_substitute = from.value("substitute", messages.m_substitute);
-  messages.m_surprise = from.value("surprise", messages.m_surprise);
-  messages.m_useItem = from.value("useItem", messages.m_useItem);
-  messages.m_victory = from.value("victory", messages.m_victory);
+  if (!from.is_object()) {
+    return;
+  }
+
+  const auto fields = Messages::fields();
+  for (const auto& field : fields) {
+    (messages.*field.value).clear();
+  }
+
+  auto& order = messages.m_keyOrder.emplace();
+  order.reserve(from.size());
+  messages.m_extensions = nullptr;
+  for (const auto& [key, value] : from.items()) {
+    order.push_back(key);
+    const auto field = std::ranges::find(fields, std::string_view(key), &Messages::Field::key);
+    if (field != fields.end() && value.is_string()) {
+      messages.*field->value = value.get<std::string>();
+    } else {
+      messages.m_extensions.emplace(key, nlohmann::ordered_json(value));
+    }
+  }
 }

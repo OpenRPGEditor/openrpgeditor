@@ -20,6 +20,8 @@
 #include "Database/Weapon.hpp"
 #include <concepts>
 #include <nlohmann/json.hpp>
+#include <print>
+#include <string>
 
 namespace {
 using Json = nlohmann::ordered_json;
@@ -55,6 +57,73 @@ static_assert(std::default_initializable<Troop::Page>);
 static_assert(std::default_initializable<Vehicle>);
 static_assert(std::default_initializable<Weapon>);
 
+struct MessageObserver {
+  int changes{};
+  bool stored{};
+
+  void changed(Messages* messages, const std::string& text) {
+    ++changes;
+    stored = messages->actionFailure() == text;
+  }
+};
+
+bool checkMessages() {
+  const Json source{{"touchUI", "Touch"}, {"actionFailure", "Missed %1!"}, {"custom", {{"text", "%2"}}}, {"autosave", "Auto"}, {"actorDamage", "%1 lost %2"}};
+  auto messages = source.get<Messages>();
+  MessageObserver observer;
+  messages.actionFailureModified().connect<&MessageObserver::changed>(&observer);
+  const bool roundTrip = Json(messages) == source;
+  messages.setActionFailure("No effect on %1");
+  messages.setActionFailure("No effect on %1");
+  const bool edited = observer.stored && observer.changes == 1 && messages.hasPendingChanges() && messages.isModified();
+  if (!roundTrip || !edited) {
+    std::println(stderr, "Round trip {}, stored before notification {}, notifications {}", roundTrip, observer.stored, observer.changes);
+    return false;
+  }
+
+  messages.restoreOriginal();
+  if (messages.isModified() || Json(messages) != source) {
+    return false;
+  }
+
+  messages.setActionFailure("%1 escaped!");
+  messages.acceptChanges();
+  messages.setActionFailure("Again");
+  messages.restoreOriginal();
+  auto expected = source;
+  expected.at("actionFailure") = "%1 escaped!";
+  if (messages.hasPendingChanges() || !messages.isModified() || Json(messages) != expected) {
+    return false;
+  }
+
+  messages.markSaved();
+  if (messages.isModified() || Json(expected.get<Messages>()) != expected || messages.touchUI() != "Touch" || messages.autosave() != "Auto") {
+    return false;
+  }
+
+  messages.setTouchUI("Tap");
+  messages.setAutosave("Quick save");
+  if (Json(messages).at("touchUI") != "Tap" || Json(messages).at("autosave") != "Quick save") {
+    return false;
+  }
+
+  messages.restoreOriginal();
+  if (Json(messages) != expected) {
+    return false;
+  }
+
+  const Json mv{{"actionFailure", "Miss"}, {"bgmVolume", ""}, {"victory", nullptr}};
+  mv.get_to(messages);
+  if (Json(messages) != mv || !messages.touchUI().empty() || !messages.autosave().empty()) {
+    return false;
+  }
+
+  messages.setAutosave("Save");
+  messages.restoreOriginal();
+  const Json fresh = Messages{};
+  return Json(messages) == mv && fresh.size() == 51 && !fresh.contains("touchUI") && !fresh.contains("autosave");
+}
+
 template <typename T>
 bool sparseRecord() {
   // A local record and a value-initialized serializer row must supply the same defaults.
@@ -88,6 +157,10 @@ int main() {
   const Troop::Page page{};
   if (page.span() != 0) {
     return 5;
+  }
+
+  if (!checkMessages()) {
+    return 6;
   }
 
   return 0;

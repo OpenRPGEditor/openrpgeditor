@@ -101,6 +101,11 @@ endif()
 add_test(NAME download_view COMMAND ore_download_view_test)
 list(APPEND editor_targets ore_download_view_test)
 
+add_executable(ore_nwjs_runtime_test "${CMAKE_CURRENT_LIST_DIR}/NWJSRuntimeTest.cpp")
+target_link_libraries(ore_nwjs_runtime_test PRIVATE ore_project)
+add_test(NAME nwjs_runtime COMMAND ore_nwjs_runtime_test)
+list(APPEND editor_targets ore_nwjs_runtime_test)
+
 add_executable(ore_steam_resolver_test ${CMAKE_CURRENT_LIST_DIR}/SteamResolverTest.cpp)
 target_link_libraries(ore_steam_resolver_test PRIVATE ore_project)
 add_test(NAME steam_resolver COMMAND ore_steam_resolver_test)

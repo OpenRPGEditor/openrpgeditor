@@ -40,6 +40,7 @@ public:
   ~DatabasePageEditor() override;
 
   [[nodiscard]] bool editingProperty() const;
+  [[nodiscard]] bool hasPendingProperty() const;
   bool commitProperty();
   [[nodiscard]] bool playingSounds() const;
 

@@ -1185,6 +1185,12 @@ bool DatabaseEditor::save(const std::filesystem::path& file) {
     return false;
   }
 
+  // Application Save and Save on Exit can run before the inline field loses focus.
+  if (!m_databasePage->commitProperty()) {
+    m_error = glacier::tr("Unable to apply this value.");
+    return false;
+  }
+
   // Map edits and undo can change references after the user confirms a resize.
   // Wait before staging any files so polling never rewrites a temporary file.
   const auto& sets = tilesets().document();

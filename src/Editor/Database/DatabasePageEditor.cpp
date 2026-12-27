@@ -933,6 +933,10 @@ bool DatabasePageEditor::editingProperty() const {
   return m_timeline != nullptr && m_timeline->isVisible() && m_timeline->editingProperty();
 }
 
+bool DatabasePageEditor::hasPendingProperty() const {
+  return m_timeline != nullptr && m_timeline->isVisible() && m_timeline->hasPendingProperty();
+}
+
 bool DatabasePageEditor::commitProperty() {
   return !editingProperty() || m_timeline->commitProperty();
 }

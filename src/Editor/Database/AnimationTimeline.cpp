@@ -173,6 +173,10 @@ bool AnimationTimeline::editingProperty() const {
   return detailsVisible() && m_details->editing();
 }
 
+bool AnimationTimeline::hasPendingProperty() const {
+  return editingProperty() && m_details->hasPendingEdit();
+}
+
 bool AnimationTimeline::commitProperty() {
   return !editingProperty() || m_details->commitEdit();
 }

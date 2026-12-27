@@ -35,6 +35,11 @@ public:
   void setWriter(Writer write);
   bool editInput(const glacier::render::InputEvent& event, glacier::Vec2 cursor);
   [[nodiscard]] bool editing() const;
+
+  [[nodiscard]] bool hasPendingEdit() const {
+    return editing() && m_input->text() != m_initialText;
+  }
+
   bool commitEdit();
   void cancelEdit();
   void setGeometry(const glacier::Rect& bounds) override;
@@ -135,6 +140,7 @@ private:
   glacier::LineEdit* m_input{};
   int m_pressedField{-1};
   std::optional<Target> m_edit;
+  std::string m_initialText;
   std::string m_error;
   [[nodiscard]] int sectionAt(int row) const;
   [[nodiscard]] glacier::detail::ViewScrollBar::Track scrollTrack() const;

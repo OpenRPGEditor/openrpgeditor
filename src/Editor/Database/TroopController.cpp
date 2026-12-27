@@ -69,6 +69,19 @@ bool TroopController::removeMember(int index) const {
   return Formation::removeMember(troop, index, lookup) && pages.set(m_path, std::move(troop));
 }
 
+void TroopController::setPreview(Battleback images) {
+  if (!current()) {
+    return;
+  }
+
+  // Choosing the System pair again resumes following edits and undo.
+  if (images == m_settings.background) {
+    m_preview.reset();
+  } else {
+    m_preview = std::move(images);
+  }
+}
+
 int TroopController::loadCatalog(int row) {
   const auto* previous = enemyAt(row);
   const int selected = previous == nullptr ? 0 : previous->slot;
@@ -122,8 +135,8 @@ int TroopController::loadCatalog(int row) {
     m_settings.sideView = flag(*system, "optSideView");
     m_settings.width = glacier::util::clamp(integer(advanced, "screenWidth", TroopLayout::SCREEN_WIDTH), 1, 16384);
     m_settings.height = glacier::util::clamp(integer(advanced, "screenHeight", TroopLayout::SCREEN_HEIGHT), 1, 16384);
-    m_settings.back = text(*system, "battleback1Name");
-    m_settings.front = text(*system, "battleback2Name");
+    m_settings.background.back = text(*system, "battleback1Name");
+    m_settings.background.front = text(*system, "battleback2Name");
   }
 
   return m_enemies.empty() ? -1 : next;

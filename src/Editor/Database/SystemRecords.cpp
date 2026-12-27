@@ -15,9 +15,13 @@
 #include "glacier/Glacier.hpp"
 #include "glacier/layout/SizePolicy.hpp"
 #include "glacier/render/RenderTypes.hpp"
+#include "glacier/util/Math.hpp"
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/SystemRecord.ui.hpp"
 #include "Editor/Database/TermsRecord.ui.hpp"
@@ -93,6 +97,36 @@ std::string display(const Json& value) {
   return value.dump(-1, ' ', false, Json::error_handler_t::replace);
 }
 
+// Window.png places the background above its repeating pattern on the left.
+glacier::Image windowPreview(const glacier::Image& sheet, const SystemController::Tone& tone) {
+  constexpr std::size_t side = 96;
+  const auto pixels = sheet.rgba8();
+  const auto stride = static_cast<std::size_t>(sheet.width()) * 4;
+  const bool valid = sheet.width() >= side && sheet.height() >= side * 2 && pixels.size() >= stride * side * 2;
+  const auto sample = [pixels](std::size_t offset) {
+    return pixels.subspan(offset, 1).front();
+  };
+
+  std::vector<std::uint8_t> data;
+  data.reserve(side * side * 4);
+  for (std::size_t row = 0; row < side; ++row) {
+    for (std::size_t col = 0; col < side; ++col) {
+      const auto back = (row * stride) + (col * 4);
+      const auto front = back + (side * stride);
+      const int alpha = valid ? sample(front + 3) : 0;
+      const int base = valid ? sample(back + 3) * (255 - alpha) / 255 : 255;
+      for (std::size_t channel = 0; channel < tone.size(); ++channel) {
+        const int color = valid ? ((sample(front + channel) * alpha) + (sample(back + channel) * base)) / glacier::util::max(1, alpha + base) : 128;
+        data.push_back(static_cast<std::uint8_t>(glacier::util::clamp(color + tone.at(channel), 0, 255)));
+      }
+
+      data.push_back(static_cast<std::uint8_t>(alpha + base));
+    }
+  }
+
+  return glacier::Image::fromRGBA8(side, side, data);
+}
+
 bool visible(const glacier::Widget* widget) {
   for (auto* current = widget; current; current = current->parentWidget()) {
     if (!current->isVisible()) {
@@ -108,6 +142,8 @@ struct SystemRecords::Impl {
   SystemRecords& owner;
   SystemController controller;
   std::unique_ptr<ImagePicker> vehiclePicker;
+  glacier::Image windowSheet;
+  std::optional<SystemController::Tone> previewTone;
   glacier::JsonLayout* form{};
   glacier::TabWidget* tabs{};
   int category{-1};
@@ -214,6 +250,18 @@ struct SystemRecords::Impl {
             chooseVehicle(slot);
           });
         }
+
+        auto* color = get<CheckerboardButton>("windowColor");
+        if (color == nullptr) {
+          return false;
+        }
+
+        color->setSizePolicy(glacier::SizePolicy::ignored());
+        color->clicked.connect([this] {
+          if (auto tone = controller.requestTone()) {
+            owner.toneRequested.emit(*tone);
+          }
+        });
 
         get<glacier::PushButton>("titleImages")->clicked.connect([this] {
           chooseImages(true);
@@ -446,6 +494,28 @@ struct SystemRecords::Impl {
     }
   }
 
+  void showTone() {
+    auto* color = get<CheckerboardButton>("windowColor");
+    const auto tone = controller.windowTone();
+    color->setEnabled(tone.has_value());
+    if (!tone) {
+      color->setImage({});
+      color->setToolTip(glacier::tr("Unavailable"));
+      previewTone.reset();
+      windowSheet = {};
+      return;
+    }
+
+    const auto sheet = ResourceManager::instance()->loadSystemImage("Window");
+    if (tone != previewTone || sheet != windowSheet || color->image().isNull()) {
+      color->setImage(windowPreview(sheet, *tone));
+      previewTone = tone;
+      windowSheet = sheet;
+    }
+
+    color->setToolTip(glacier::trFormat("Red {} · Green {} · Blue {}", tone->at(0), tone->at(1), tone->at(2)));
+  }
+
   void chooseVehicle(std::size_t slot) {
     if (owner.activeImage() != nullptr) {
       return;
@@ -490,6 +560,7 @@ struct SystemRecords::Impl {
     }
 
     showVehicles();
+    showTone();
     get<glacier::PushButton>("titleImages")->setEnabled(controller.hasImages(true));
     get<glacier::PushButton>("battleImages")->setEnabled(controller.hasImages(false));
     get<glacier::GroupBox>("categories")->setVisible(controller.document().contains("itemCategories"));
@@ -752,6 +823,15 @@ void SystemRecords::filter(std::string_view text, bool byName) {
   m->query = text;
   m->byName = byName;
   refresh();
+}
+
+bool SystemRecords::setWindowTone(const std::array<int, 3>& tone) {
+  if (!m->controller.acceptTone(tone)) {
+    return false;
+  }
+
+  refresh();
+  return true;
 }
 
 void SystemRecords::setImagePair(const std::string& first, const std::string& second) {

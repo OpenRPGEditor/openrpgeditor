@@ -996,6 +996,10 @@ RecordEditor::RecordEditor(DatabasePages& pages, std::shared_ptr<EffectChoices> 
 
 RecordEditor::~RecordEditor() = default;
 
+record::RecordCommands* RecordEditor::commandList() const {
+  return m->commands.get();
+}
+
 void RecordEditor::refresh() {
   m->refresh();
 }

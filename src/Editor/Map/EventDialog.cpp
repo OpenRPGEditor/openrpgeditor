@@ -33,6 +33,7 @@
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/CommandController.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
+#include "Editor/Map/Commands/CommandMenu.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Map/EventDefaults.hpp"
@@ -286,24 +287,10 @@ EventDialog::EventDialog()
   addAction(PageAction::Paste, modifier + "V");
   addAction(PageAction::Remove, "Ctrl+Delete");
   addAction(PageAction::Clear, "Delete");
-  auto* commands = m_commandMenu.addMenu("");
-  const auto addCommand = [this, commands](CommandAction action, std::string shortcut) {
-    auto* item = commands->emplaceChild<glacier::Action>("");
-    item->setShortcut(std::move(shortcut));
-    item->triggered.connect([this, action](bool) {
-      commandAction(action);
-    });
+  m_commandMenu.requested.connect([this](CommandAction action) {
+    commandAction(action);
+  });
 
-    commands->addAction(item);
-    m_commandActions[size_t(action)] = item;
-  };
-
-  addCommand(CommandAction::Insert, "");
-  addCommand(CommandAction::Edit, "Enter");
-  addCommand(CommandAction::Cut, modifier + "X");
-  addCommand(CommandAction::Copy, modifier + "C");
-  addCommand(CommandAction::Paste, modifier + "V");
-  addCommand(CommandAction::Delete, "Delete");
   for (const auto& choice : CHOICES) {
     auto* combo = dynamic_cast<glacier::ComboBox*>(m_form->widget(choice.key));
     if (!combo) {
@@ -354,12 +341,8 @@ EventDialog::EventDialog()
     m_pageActions[size_t(PageAction::Paste)]->setText(glacier::tr("Paste Event Page"));
     m_pageActions[size_t(PageAction::Remove)]->setText(glacier::tr("Delete Event Page"));
     m_pageActions[size_t(PageAction::Clear)]->setText(glacier::tr("Reset Page"));
-    m_commandActions[size_t(CommandAction::Insert)]->setText(glacier::tr("New…"));
-    m_commandActions[size_t(CommandAction::Edit)]->setText(glacier::tr("Edit…"));
-    m_commandActions[size_t(CommandAction::Cut)]->setText(glacier::tr("Cut"));
-    m_commandActions[size_t(CommandAction::Copy)]->setText(glacier::tr("Copy"));
-    m_commandActions[size_t(CommandAction::Paste)]->setText(glacier::tr("Paste"));
-    m_commandActions[size_t(CommandAction::Delete)]->setText(glacier::tr("Delete"));
+    m_commandMenu.translate();
+
     for (const auto& choice : CHOICES) {
       std::vector<std::string> labels;
       for (const auto* label : choice.labels) {
@@ -759,46 +742,14 @@ void EventDialog::commandAction(CommandAction action) {
 bool EventDialog::handleContextMenu(const glacier::render::InputEvent& event, glacier::Rect viewport) {
   using enum glacier::render::InputEventType;
   const glacier::Vec2 point{event.x, event.y};
-  for (auto* menu : {&m_pageMenu, &m_commandMenu}) {
-    if (menu->openMenuIndex() >= 0) {
-      if (event.type == FocusLost) {
-        menu->closeMenus();
-        return false;
-      }
-
-      if (event.type == MouseDown) {
-        if (event.button == 1) {
-          menu->handleClick(point);
-        } else {
-          menu->closeMenus();
-        }
-      } else if (event.type == MouseMove) {
-        menu->handleMouseMove(point);
-      } else {
-        menu->handleKey(event);
-      }
-
-      return true;
-    }
+  if (CommandMenu::dispatch(m_pageMenu, event) || CommandMenu::dispatch(m_commandMenu, event)) {
+    return true;
   }
 
   const bool keyboard = event.type == KeyMenu;
   if (!keyboard && !(event.type == MouseDown && event.button == 3 && m_viewport->geometry().contains(point))) {
     return false;
   }
-
-  const auto open = [&](glacier::MenuBar& menu, glacier::Rect target) {
-    const auto anchor = keyboard ? glacier::Vec2{target.x, target.bottom()} : point;
-    const auto popup = menu.dropdownRect(0);
-    menu.setGeometry({glacier::util::max(viewport.x, glacier::util::min(anchor.x, viewport.right() - popup.width)) - (popup.x - menu.geometry().x),
-                      glacier::util::max(viewport.y, glacier::util::min(anchor.y, viewport.bottom() - popup.height)), 0, 0});
-    menu.clearHover();
-    if (keyboard) {
-      menu.handleKey(event);
-    } else {
-      menu.setOpenMenuIndex(0);
-    }
-  };
 
   if (keyboard ? m_commands->isFocused() : m_commands->geometry().contains(point)) {
     auto* page = currentPage();
@@ -817,16 +768,8 @@ bool EventDialog::handleContextMenu(const glacier::render::InputEvent& event, gl
     record();
     EventCommandEditor model((*page)["list"]);
     const int row = m_visibleCommands[m_commands->selectedRow()];
-    const bool canEdit = !model.generated(row) && number((*page)["list"][row], "code", 0) > 0;
-    const bool canCopy = model.editable(m_commandController.range(model, row)).first >= 0;
-    const auto block = model.block(row);
-    const bool canRemove = canCopy || (block.first == row && block.last > row);
-    m_commandActions[size_t(CommandAction::Edit)]->setEnabled(canEdit);
-    m_commandActions[size_t(CommandAction::Cut)]->setEnabled(canRemove);
-    m_commandActions[size_t(CommandAction::Copy)]->setEnabled(canCopy);
-    m_commandActions[size_t(CommandAction::Paste)]->setEnabled(::ClipboardManager::instance().has(Kind::EventCommand));
-    m_commandActions[size_t(CommandAction::Delete)]->setEnabled(canRemove);
-    open(m_commandMenu, m_commands->rowRect(visual));
+    m_commandMenu.prepare(model, m_commandController, row);
+    CommandMenu::popup(m_commandMenu, event, m_commands->rowRect(visual), viewport);
     return true;
   }
 
@@ -853,7 +796,7 @@ bool EventDialog::handleContextMenu(const glacier::render::InputEvent& event, gl
   m_pageActions[size_t(PageAction::Remove)]->setEnabled(canRemove);
   m_pageActions[size_t(PageAction::Clear)]->setEnabled(currentPage());
   const auto tab = m_tabs->count() ? m_tabs->tabRect(m_tabs->currentIndex()) : m_tabs->geometry();
-  open(m_pageMenu, tab);
+  CommandMenu::popup(m_pageMenu, event, tab, viewport);
   return true;
 }
 
@@ -1099,7 +1042,7 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
   }
 
   if (m_commands->isFocused()) {
-    if (const auto action = CommandController::shortcut(event.type)) {
+    if (const auto action = CommandController::shortcut(event)) {
       commandAction(*action);
       return;
     }

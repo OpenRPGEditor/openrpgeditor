@@ -7,6 +7,7 @@
 #include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "glacier/core/ClipboardManager.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/render/Renderer.hpp"
@@ -538,8 +539,8 @@ int main(int argc, char* const* argv) {
   trigger->setCurrentIndex(1);
   require(switchButton->isEnabled() && record().at("switchId") == 9);
   std::string command;
-  view.commandRequested.connect([&](std::string path, int index) {
-    command = std::format("{}/{}", path, index);
+  view.commandRequested.connect([&](std::string path, int index, bool insert) {
+    command = std::format("{}/{}{}", path, index, insert ? "/new" : "");
   });
 
   auto* list = find.operator()<glacier::TableView>("list");
@@ -550,6 +551,8 @@ int main(int argc, char* const* argv) {
   list->setSelectedRow(0);
   view.handle({.type = KeyEnter}, bounds);
   require(command == "/1/list/0");
+  require(view.handle({.type = KeyInput, .key = glacier::Key::Insert}, bounds));
+  require(command == "/1/list/0/new");
   view.handle({.type = KeyDelete}, bounds);
   require(record()["list"].size() == 1 && record()["list"][0]["code"] == 0);
   view.handle({.type = KeyDelete}, bounds);
@@ -764,6 +767,35 @@ int main(int argc, char* const* argv) {
         require(commands->isRowSelected(row) == (row >= first && row <= last));
       }
     };
+
+    const auto rect = commands->rowRect(1);
+    const glacier::Vec2 position{.x = rect.x + 135, .y = rect.y + 11};
+    require(host.handle({.type = MouseDown, .x = position.x, .y = position.y, .button = 3}, position));
+    require(host.editingEffects() && commands->selectedRow() == 1);
+    require(host.handle({.type = KeyEscape}, {}) && !host.editingEffects());
+    require(host.handle({.type = KeyMenu}, {}) && host.editingEffects());
+    require(host.handle({.type = KeyEnter}, {}));
+    auto* insert = host.commandEditor();
+    require(insert != nullptr && insert->commandPicker().isOpen());
+    auto* tabs = dynamic_cast<glacier::TabWidget*>(insert->commandPicker().findChild("commandTabs"));
+    require(tabs != nullptr);
+    tabs->setCurrentIndex(3);
+    auto* message = dynamic_cast<glacier::PushButton*>(insert->commandPicker().findChild("command101"));
+    require(message != nullptr && message->isVisible());
+    message->click();
+    auto* text = dynamic_cast<glacier::ScriptEditor*>(insert->findChild("dialogue"));
+    auto* accept = dynamic_cast<glacier::PushButton*>(insert->findChild("ok"));
+    require(text != nullptr && accept != nullptr && text->text().empty());
+    text->setText("Before the wait");
+    accept->click();
+    require(!host.editingEffects() && target.size() == branch.size() + 2);
+    require(target.at(1).at("code") == 101 && target.at(1).at("indent") == 1);
+    require(target.at(2).at("code") == 401 && target.at(2).at("indent") == 1 && target.at(2).at("parameters").front() == "Before the wait");
+    require(commands->isFocused() && commands->selectedRow() == 1);
+    checkRange(1, 2);
+    require(target.at(3) == branch.at(1) && pages.undo() && target == branch);
+    host.refresh();
+    require(host.selectReference(1, 1));
 
     clickRow(3, true, false, true);
     checkRange(0, 3);

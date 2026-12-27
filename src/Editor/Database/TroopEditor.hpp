@@ -7,6 +7,10 @@
 #include <string>
 
 namespace editor {
+namespace record {
+class RecordCommands;
+} // namespace record
+
 class DatabasePages;
 
 class TroopEditor final : public glacier::Widget {
@@ -24,7 +28,8 @@ public:
   glacier::Signal<std::string, std::string, std::string, std::string> imagePairRequested;
   void setImagePair(const std::string& first, const std::string& second);
   glacier::Signal<int> battleTestRequested;
-  glacier::Signal<std::string, int> commandRequested;
+  glacier::Signal<std::string, int, bool> commandRequested;
+  [[nodiscard]] record::RecordCommands* commandList() const;
 
 private:
   struct Impl;

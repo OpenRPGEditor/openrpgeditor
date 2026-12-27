@@ -1,8 +1,11 @@
 #pragma once
 #include "Editor/Database/RecordCommands.hpp"
 #include "Editor/Database/TemplateController.hpp"
+#include "glacier/core/Signal.hpp"
+#include <string>
 
 namespace editor {
+
 class TemplateEditor final : public glacier::Widget {
 public:
   explicit TemplateEditor(DatabasePages& pages);
@@ -11,7 +14,8 @@ public:
   void setGeometry(const glacier::Rect& rect) override;
   bool handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
-  glacier::Signal<std::string, int> commandRequested;
+  glacier::Signal<std::string, int, bool> commandRequested;
+  [[nodiscard]] record::RecordCommands* commandList() const;
 
   [[nodiscard]] TemplateController& controller() {
     return m_controller;

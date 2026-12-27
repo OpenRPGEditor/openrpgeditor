@@ -438,26 +438,72 @@ void checkSheets(editor::DatabaseEditor& panel, glacier::render::Renderer& rende
     return control;
   };
 
+  const auto click = [&](glacier::PushButton* control) {
+    require(control->isEnabled() && control->isVisible());
+    const auto point = glacier::util::rectCenter(control->geometry());
+    const auto press = [&] {
+      panel.handle(renderer, {.type = MouseMove, .x = point.x, .y = point.y});
+      panel.handle(renderer, {.type = MouseDown, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = true});
+      require(control->isPressed() && !panel.editingOverlay());
+    };
+
+    const bool checked = control->isChecked();
+    press();
+    const auto outside = glacier::util::rectCenter(panel.tilesets().grid());
+    panel.handle(renderer, {.type = MouseMove, .x = outside.x, .y = outside.y, .leftButtonHeld = true});
+    panel.handle(renderer, {.type = MouseUp, .x = outside.x, .y = outside.y, .button = 1});
+    require(!control->isPressed() && control->isChecked() == checked && !panel.editingOverlay());
+    press();
+    key(KeyEscape);
+    panel.handle(renderer, {.type = MouseUp, .x = point.x, .y = point.y, .button = 1});
+    require(!control->isPressed() && control->isChecked() == checked && !panel.editingOverlay());
+    press();
+    panel.handle(renderer, {.type = MouseUp, .x = point.x, .y = point.y, .button = 1});
+    require(!control->isPressed());
+  };
+
+  click(button("tilesetMaximum"));
+  require(panel.editingOverlay());
+  key(KeyEscape);
   const auto original = read(file);
   for (const auto* slot : {"A1", "A2", "A3", "A4", "A5", "B", "C", "D", "E"}) {
     auto* field = button(std::format("tileset{}", slot));
     require(field->isEnabled() && field->text().empty());
-    field->click();
+    click(field);
     require(panel.editingOverlay());
     key(KeyDown);
     key(KeyEscape);
     require(!panel.editingOverlay() && !panel.isModified());
   }
 
+  for (const auto* slot : {"A1", "B", "C", "D", "E"}) {
+    auto* field = button(std::format("tileset{}", slot));
+    click(field);
+    key(KeyDown);
+    key(KeyEnter);
+    require(field->text() == "Town.v2");
+  }
+
+  for (const auto* slot : {"A", "B", "C", "D", "E"}) {
+    auto* tab = button(std::format("tilesetPage{}", slot));
+    click(tab);
+    require(tab->isChecked());
+  }
+
+  for (int sheet = 0; sheet < 5; ++sheet) {
+    panel.undo();
+  }
+
+  require(!panel.isModified());
   auto* field = button("tilesetE");
   const auto* page = button("tilesetPageE");
   require(!page->isVisible());
-  field->click();
+  click(field);
   key(KeyDown);
   panel.tilesets().selectSet(1);
   require(!panel.editingOverlay() && !panel.isModified() && field->text().empty());
   panel.tilesets().selectSet(0);
-  field->click();
+  click(field);
   key(KeyDown);
   key(KeyEnter);
   require(!panel.editingOverlay() && field->text() == "Town.v2" && page->isVisible() && page->isChecked());
@@ -469,6 +515,30 @@ void checkSheets(editor::DatabaseEditor& panel, glacier::render::Renderer& rende
   require(staged == expected && read(file) == original);
 
   // The newly assigned E sheet should supply the first visible flag.
+  struct Flag {
+    const char* name;
+    int mask;
+  };
+
+  constexpr std::array flags{
+      Flag{.name = "directions", .mask = 2},    Flag{.name = "ladder", .mask = 32},       Flag{.name = "bush", .mask = 64},    Flag{.name = "counter", .mask = 128},
+      Flag{.name = "damageFloor", .mask = 256}, Flag{.name = "terrainTag", .mask = 4096}, Flag{.name = "passage", .mask = 15},
+  };
+  for (const auto& flag : flags) {
+    auto* mode = button(flag.name);
+    click(mode);
+    require(mode->isChecked());
+    const auto bounds = panel.tilesets().grid();
+    const float middle = bounds.y + (bounds.width / 16);
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      panel.handle(renderer, {.type = type, .x = bounds.x + 1, .y = middle, .button = 1});
+    }
+
+    require(std::cmp_equal(panel.tilesets().flag(768), flag.mask));
+    panel.undo();
+    require(panel.tilesets().flag(768) == 0 && field->text() == "Town.v2");
+  }
+
   const auto grid = panel.tilesets().grid();
   // Drag from both rails across an editable sheet through the complete
   // database event path. Releasing over a tile must not change its flag.

@@ -249,7 +249,7 @@ private:
   glacier::Widget* m_footerRow{};
   bool m_rtl{};
   glacier::AbstractButton* m_hoveredFormButton{};
-  glacier::AbstractButton* m_pressedNavigation{};
+  glacier::AbstractButton* m_pressedFormButton{};
   glacier::HeaderedGroupBox* m_filterGroup{};
   glacier::LineEdit* m_filter{};
   glacier::CheckBox* m_byHeader{};

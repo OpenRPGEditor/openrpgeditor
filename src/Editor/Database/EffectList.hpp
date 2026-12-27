@@ -65,7 +65,7 @@ public:
   [[nodiscard]] std::shared_ptr<EffectChoices> choices() const;
   ~EffectList() override;
   void setProject(const std::filesystem::path& dataDirectory, const nlohmann::ordered_json* events = nullptr);
-  void setEntries(bool traits, const nlohmann::ordered_json& entries);
+  void setEntries(bool traits, const nlohmann::ordered_json& entries, bool reset = false);
   [[nodiscard]] bool selectEntry(int row);
   [[nodiscard]] bool isEditing() const;
   void poll();

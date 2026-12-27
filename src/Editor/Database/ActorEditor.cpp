@@ -328,7 +328,9 @@ void ActorEditor::populate() {
   m_form->widget("actorFields")->setVisible(row >= 0);
   m_form->widget("actorDetails")->setVisible(row >= 0);
   hidePopup();
+  const bool reset = std::exchange(m_traitRow, row) != row;
   if (row < 0) {
+    m_traits->setEntries(true, Json::array(), true);
     return;
   }
 
@@ -352,7 +354,7 @@ void ActorEditor::populate() {
   }
 
   m_class->setCurrentIndex(int(index));
-  m_traits->setEntries(true, actor.traits());
+  m_traits->setEntries(true, actor.traits(), reset);
   m_refreshGraphics = true;
   m_updating = false;
 }

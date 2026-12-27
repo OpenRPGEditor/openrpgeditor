@@ -2,6 +2,7 @@
 #include "Editor/Database/DatabaseFieldController.hpp"
 #include "Editor/Database/DatabaseFieldTree.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/EffectController.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordListController.hpp"
 #include "Editor/Scripting/Plugins/CommandRegistration.hpp"
@@ -136,6 +137,7 @@ private:
   glacier::Widget* m_previewArea{};
   EffectList* m_effects{};
   std::string m_effectKey;
+  record::EffectController m_effectController;
   void showEffects(const Json* record);
   RecordPanel* m_column{};
   glacier::TableView* m_records{};

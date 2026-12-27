@@ -796,12 +796,12 @@ void EffectList::setProject(const std::filesystem::path& path, const nlohmann::o
   m->project->setProject(path, events);
 }
 
-void EffectList::setEntries(bool traits, const Json& entries) {
+void EffectList::setEntries(bool traits, const Json& entries, bool reset) {
   if (!m->ready) {
     return;
   }
 
-  if (m->entries == entries && m->isTrait == traits) {
+  if (!reset && m->entries == entries && m->isTrait == traits) {
     return;
   }
 

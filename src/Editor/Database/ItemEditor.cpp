@@ -152,6 +152,7 @@ struct ItemEditor::Impl {
   Section notes;
   glacier::ScriptEditor* note;
   EffectList* effects{};
+  int effectRow{-1};
   IconPicker icons;
   CheckerboardButton* preview{};
   glacier::SpinBox* iconIndex{};
@@ -477,7 +478,9 @@ struct ItemEditor::Impl {
     }
 
     form->setGeometry(form->geometry());
+    const bool reset = std::exchange(effectRow, row) != row;
     if (row < 0) {
+      effects->setEntries(false, Json::array(), true);
       preview->setImage({});
       return;
     }
@@ -516,7 +519,7 @@ struct ItemEditor::Impl {
     updating = false;
     const auto& entries = item.effects();
     effects->setEnabled(entries.is_null() || entries.is_array());
-    effects->setEntries(false, entries);
+    effects->setEntries(false, entries, reset);
   }
 
   void refresh(int preferred) {

@@ -19,10 +19,6 @@ public:
   explicit ClassController(Selection& selected)
   : m_selected(&selected) {}
 
-  void setTraits(Json entries) const {
-    static_cast<void>(m_selected->set("traits", std::move(entries)));
-  }
-
   void setName(std::string_view name) const {
     static_cast<void>(m_selected->set("name", std::string(name)));
   }

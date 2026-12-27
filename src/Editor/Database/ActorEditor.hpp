@@ -83,6 +83,7 @@ private:
   glacier::TableView* m_list{};
   glacier::TableView* m_equipment{};
   EffectList* m_traits{};
+  int m_traitRow{-1};
   CheckerboardButton* m_face{};
   CheckerboardButton* m_character{};
   CheckerboardButton* m_battler{};

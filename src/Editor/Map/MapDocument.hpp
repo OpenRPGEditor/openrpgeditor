@@ -202,6 +202,9 @@ public:
   }
 
 private:
+  // A gesture records one undo step for all affected layers and neighbors.
+  friend class TilePainter;
+
   struct History {
     Layer cells;
     std::string label;

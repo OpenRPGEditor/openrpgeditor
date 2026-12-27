@@ -282,6 +282,37 @@
           "children": [
             {
               "type": "GroupBox",
+              "id": "battleModes",
+              "text": "Battle System",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 2,
+              "children": [
+                {
+                  "type": "RadioButton",
+                  "id": "turnBased",
+                  "text": "Turn-based",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "RadioButton",
+                  "id": "activeTpb",
+                  "text": "Time Progress (Active)",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "RadioButton",
+                  "id": "waitTpb",
+                  "text": "Time Progress (Wait)",
+                  "translatable": true,
+                  "height": 24
+                }
+              ]
+            },
+            {
+              "type": "GroupBox",
               "text": "Music",
               "translatable": true,
               "padding": 5,

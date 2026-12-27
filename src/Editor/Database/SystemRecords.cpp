@@ -54,6 +54,8 @@ namespace {
 using Json = DatabasePages::Json;
 using Path = Json::json_pointer;
 using MotionField = SystemController::MotionField;
+using BattleMode = SystemController::BattleMode;
+constexpr std::array BATTLE_MODES{std::pair{"turnBased", BattleMode::TurnBased}, std::pair{"activeTpb", BattleMode::Active}, std::pair{"waitTpb", BattleMode::Wait}};
 constexpr std::array START_BUTTONS{"playerStart", "boatStart", "shipStart", "airshipStart"};
 constexpr std::array AUDIO_KEYS{"volume", "pitch", "pan"};
 constexpr std::array TYPE_KEYS{"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"};
@@ -260,6 +262,19 @@ struct SystemRecords::Impl {
     } else {
       bindFields(*form->rootWidget());
       if (category == SystemController::SYSTEM) {
+        for (const auto& [id, mode] : BATTLE_MODES) {
+          auto* button = get<glacier::RadioButton>(id);
+          auto policy = button->sizePolicy();
+          policy.setHorizontalPolicy(glacier::SizePolicy::Minimum);
+          button->setSizePolicy(policy);
+          button->toggled.connect([this, mode](bool checked) {
+            if (checked && !updating) {
+              controller.setBattleMode(mode);
+              refresh();
+            }
+          });
+        }
+
         bindSizes();
         for (const auto* id : {"menus", "categories"}) {
           auto* group = get<glacier::GroupBox>(id);
@@ -981,6 +996,12 @@ struct SystemRecords::Impl {
       showSettings("advanced");
     }
 
+    const auto battleMode = controller.battleMode();
+    form->widget("battleModes")->setVisible(battleMode.has_value());
+    for (const auto& [id, mode] : BATTLE_MODES) {
+      get<glacier::RadioButton>(id)->setChecked(battleMode == mode);
+    }
+
     showSizes();
     showMotions();
     showVehicles();
@@ -992,6 +1013,10 @@ struct SystemRecords::Impl {
 
     for (const auto& [key, value] : controller.document().items()) {
       if (controller.isMZ() && (key == "editor" || key == "advanced")) {
+        continue;
+      }
+
+      if (key == "battleSystem" && battleMode && query.empty()) {
         continue;
       }
 

@@ -4,6 +4,9 @@
 #include "Editor/Database/MappingController.hpp"
 #include "Editor/Database/RecordForm.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/ProjectMappings.ui.hpp"
 #endif
@@ -320,6 +323,14 @@ bool MappingEditor::handle(const glacier::render::InputEvent& e, glacier::Rect v
   }
 
   if (m_tab == Controller::IMPORT_TAB && e.type == KeyEnter) {
+    auto* current = glacier::FocusChain(*m_form.layout).current();
+    if (auto* spin = dynamic_cast<glacier::SpinBox*>(current)) {
+      // The spin box owns the typed digits until it processes Enter.
+      spin->handleEvent(e);
+    } else if (current != m_table && current != m_form.edit("sourceName") && current != m_form.edit("targetName")) {
+      return m_form.handle(e, m_pointer);
+    }
+
     editMapping(false);
     return true;
   }

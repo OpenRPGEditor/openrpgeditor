@@ -1,6 +1,7 @@
 #include "Database/CommandPairs.hpp"
 #include "Database/CommandParser.hpp"
 #include "Database/CommandRows.hpp"
+#include "Database/CommandSequence.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/TrackedVector.hpp"
 #include <memory>
@@ -35,6 +36,28 @@ int main() {
   ])json",
                                   nullptr, false);
   if (source.is_discarded()) {
+    return EXIT_FAILURE;
+  }
+
+  auto pluginRows = Json::array({source.at(source.size() - 3), source.at(source.size() - 2), source.back()});
+  pluginRows.at(1).emplace("extension", "Weather");
+  rpgm::CommandSequence sequence(pluginRows);
+  auto change = pluginRows.front();
+  auto& args = change.at("parameters");
+  args.at(3).at("dir") = "north";
+  if (sequence.replace(0, change) != 0 || pluginRows.at(1).at("parameters").front() != "Direction = north" || !pluginRows.at(1).contains("extension")) {
+    return EXIT_FAILURE;
+  }
+
+  args.at(0) = "Lighting";
+  if (sequence.replace(0, change) != 0 || pluginRows.at(1).at("parameters").front() != "dir = north" || pluginRows.at(1).contains("extension")) {
+    return EXIT_FAILURE;
+  }
+
+  pluginRows.at(1).at("parameters").front() = "Lighting direction = north";
+  args.at(1) = "glow";
+  args.at(3).at("dir") = "east";
+  if (sequence.replace(0, change) != 0 || pluginRows.size() != 3 || pluginRows.at(1).at("parameters").front() != "dir = east" || pluginRows.back() != source.back()) {
     return EXIT_FAILURE;
   }
 

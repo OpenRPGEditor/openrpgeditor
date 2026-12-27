@@ -110,11 +110,11 @@ const ::glacier::LayoutDefinition PROJECT_LOCALES{
     node19.placeholder = "Search both languages";
     node19.stretch = 1;
     auto& node20 = node6.children.at(0);
-    node20.type = "ScriptEditor";
+    node20.type = "TextEdit";
     node20.id = "left";
     node20.stretch = 1;
     auto& node21 = node6.children.at(1);
-    node21.type = "ScriptEditor";
+    node21.type = "TextEdit";
     node21.id = "right";
     node21.stretch = 1;
     return root;

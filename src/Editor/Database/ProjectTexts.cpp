@@ -531,7 +531,6 @@ bool ProjectTexts::setupLocales() {
       }
     });
 
-    m_translations[i]->setLanguage({.name = "Text", .quotes = ""});
     m_translations[i]->textChanged.connect([this, i](std::string_view text) {
       if (!m_updating) {
         editString(i, text);
@@ -791,7 +790,7 @@ void ProjectTexts::selectString(int row) {
   m_updating = true;
   const bool valid = row >= 0 && row < int(m_keys.size());
   m_key = valid ? m_keys.at(row) : "";
-  m_controller.select(m_key);
+  const auto reset = m_controller.select(m_key);
   const auto documents = m_controller.documents();
   m_keyLabel->setText(valid ? m_key : glacier::tr("No matching translations"));
   m_strings->setSelectedRow(row);
@@ -800,7 +799,12 @@ void ProjectTexts::selectString(int row) {
   }
 
   for (int side = 0; side < 2; ++side) {
-    auto* text = m_translations[side];
+    auto* const text = m_translations.at(side);
+    if (reset.at(side) || !valid) {
+      text->clearHistory();
+      text->setCursorPosition(0);
+    }
+
     text->setEnabled(valid && documents.at(side));
     const auto value = valid ? translation(documents.at(side), m_key) : std::string_view{};
     if (text->text() != value) {
@@ -980,24 +984,30 @@ bool ProjectTexts::handle(const glacier::render::InputEvent& event, glacier::Rec
     }
   }
 
-  if (event.type == MouseDown && event.button == 1) {
-    glacier::FocusChain(*m_form).handleEvent(event);
+  const bool pressed = event.type == MouseDown && event.button == 1;
+  if (pressed || (!docs && event.type == KeyTab)) {
+    const bool handled = glacier::FocusChain(*m_form).handleEvent(event);
+    if (!docs && handled) {
+      for (int side = 0; side < 2; ++side) {
+        if (m_translations.at(side)->isFocused()) {
+          activateLanguage(side);
+          return true;
+        }
+      }
+    }
+
+    if (!pressed) {
+      return handled;
+    }
+
     if (table->handleClick(m_pointer, event.clicks)) {
       return true;
     }
 
-    if (auto* combo = dynamic_cast<glacier::ComboBox*>(m_form->widgetAt(m_pointer)); combo && combo->isEnabled()) {
+    if (auto* combo = dynamic_cast<glacier::ComboBox*>(m_form->widgetAt(m_pointer)); combo != nullptr && combo->isEnabled()) {
       m_popup = combo;
       m_pending = true;
       return true;
-    }
-
-    if (!docs) {
-      for (int side = 0; side < 2; ++side) {
-        if (m_translations[side]->isFocused()) {
-          activateLanguage(side);
-        }
-      }
     }
   }
 

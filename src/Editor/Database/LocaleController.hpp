@@ -19,6 +19,7 @@ class LocaleController {
     int mapId{};
     std::weak_ptr<const Json> document;
     std::optional<std::string> original;
+    bool replaced{};
   };
 
 public:
@@ -27,6 +28,7 @@ public:
 
   bool bind(int side, std::string_view code, int mapId) {
     auto& language = m_languages.at(side);
+    const auto previous = language.document.lock();
     language = {};
     if (code.empty()) {
       return false;
@@ -35,7 +37,9 @@ public:
     language.code = code;
     language.mapId = mapId;
     language.document = m_pages->watchLocale(code, mapId);
-    return !language.document.expired();
+    const auto current = language.document.lock();
+    language.replaced = current != previous;
+    return current != nullptr;
   }
 
   [[nodiscard]] auto documents() const {
@@ -52,12 +56,20 @@ public:
     return &m_pages->document() == document.get() || (m_pages->selectLocale(language.code, language.mapId) && &m_pages->document() == document.get());
   }
 
-  void select(std::string_view key) {
+  // Equal text can belong to unrelated keys, maps or languages.
+  [[nodiscard]] std::array<bool, 2> select(std::string_view key) {
+    const bool changed = m_key != key;
     m_key = key;
-    for (auto& language : m_languages) {
+    std::array<bool, 2> reset{};
+    for (std::size_t side = 0; side < m_languages.size(); ++side) {
+      auto& language = m_languages.at(side);
+      reset.at(side) = changed || language.replaced;
+      language.replaced = false;
       const auto document = language.document.lock();
       language.original = document ? value(*document) : std::nullopt;
     }
+
+    return reset;
   }
 
   [[nodiscard]] bool contains(int side) const {

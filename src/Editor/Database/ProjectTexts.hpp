@@ -3,6 +3,7 @@
 #include "Editor/Database/DocumentationController.hpp"
 #include "Editor/Database/LocaleController.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include <array>
 
 namespace editor {
@@ -64,7 +65,7 @@ private:
   std::filesystem::path m_project;
   glacier::ComboBox* m_maps{};
   std::array<glacier::ComboBox*, 2> m_languages{};
-  std::array<glacier::ScriptEditor*, 2> m_translations{};
+  std::array<glacier::TextEdit*, 2> m_translations{};
   LocaleController m_controller;
   std::vector<int> m_mapIds;
   std::vector<std::string> m_codes;

@@ -24,6 +24,7 @@
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
@@ -945,6 +946,226 @@ bool pageControllerTest() {
   draft.at("pages") = false;
   return !pages.canInsert() && !pages.canRemove() && pages.page(0) == nullptr && !pages.move(0, 1);
 }
+
+bool checkPageActions(glacier::render::Renderer& renderer, const glacier::Theme& theme, const nlohmann::ordered_json& waits) {
+  using enum glacier::render::InputEventType;
+  using Json = nlohmann::ordered_json;
+  const auto& metrics = renderer.window().displayMetrics();
+  const glacier::Rect viewport{.width = metrics.logicalViewportWidth(), .height = metrics.logicalViewportHeight()};
+  editor::EventDialog dialog;
+  const auto draw = [&] {
+    renderer.beginFrame(theme);
+    dialog.render(renderer, theme);
+    renderer.endFrame(false);
+  };
+
+  const auto click = [&](glacier::Rect bounds) {
+    const auto point = glacier::util::rectCenter(bounds);
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      dialog.handle({.type = type, .x = point.x, .y = point.y, .button = 1}, viewport);
+    }
+  };
+
+  const auto send = [&](glacier::render::InputEventType key) {
+    dialog.handle({.type = key}, viewport);
+  };
+
+  const auto* tabs = dynamic_cast<const glacier::TabWidget*>(dialog.findChild("pages"));
+  const auto* settings = dynamic_cast<const glacier::ScrollArea*>(dialog.findChild("settingsScroll"));
+  const auto* route = dynamic_cast<const glacier::PushButton*>(dialog.findChild("route"));
+  if (tabs == nullptr || settings == nullptr || route == nullptr) {
+    return false;
+  }
+
+  auto overflow = waits;
+  auto& pages = overflow.at("pages");
+  while (pages.size() < 24) {
+    pages.push_back(editor::defaultEventPage());
+  }
+
+  for (const auto direction : {glacier::LayoutDirection::LeftToRight, glacier::LayoutDirection::RightToLeft}) {
+    const bool rtl = direction == glacier::LayoutDirection::RightToLeft;
+    dialog.setLayoutDirection(direction);
+    dialog.open(overflow, 20, 20);
+    draw();
+    const float start = tabs->tabRect(0).x;
+    click(tabs->scrollButtonRect(!rtl));
+    draw();
+    if (tabs->currentIndex() != 0 || (rtl ? tabs->tabRect(0).x <= start : tabs->tabRect(0).x >= start)) {
+      return false;
+    }
+
+    click(tabs->scrollButtonRect(rtl));
+    draw();
+    if (std::abs(tabs->tabRect(0).x - start) > .5F) {
+      return false;
+    }
+
+    click(tabs->tabRect(0));
+    for (int index = 1; index < tabs->count(); ++index) {
+      send(rtl ? KeyLeft : KeyRight);
+      if (tabs->currentIndex() != index) {
+        return false;
+      }
+
+      click(tabs->tabRect(index - 1));
+      if (tabs->currentIndex() != index - 1) {
+        return false;
+      }
+
+      click(tabs->tabRect(index));
+      if (tabs->currentIndex() != index || dialog.event() != overflow) {
+        return false;
+      }
+    }
+  }
+
+  dialog.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
+  auto custom = waits;
+  custom.at("pages").at(1).at("moveType") = 3;
+  dialog.open(custom, 20, 20);
+  draw();
+  int requests = 0;
+  dialog.routeRequested.connect([&](const Json* target) {
+    if (target == &dialog.event().at("pages").at(1)) {
+      ++requests;
+    }
+  });
+
+  click(route->geometry());
+  if (route->isEnabled() || requests != 0) {
+    return false;
+  }
+
+  click(tabs->tabRect(1));
+  draw();
+  click(route->geometry());
+  if (!route->isEnabled() || requests != 1 || dialog.event() != custom) {
+    return false;
+  }
+
+  const auto pointer = glacier::util::rectCenter(settings->geometry());
+  dialog.handle({.type = MouseMove, .x = pointer.x, .y = pointer.y}, viewport);
+  dialog.handle({.type = MouseWheel, .y = -12}, viewport);
+  draw();
+  for (const auto* id : {"walkAnime", "stepAnime", "directionFix", "through"}) {
+    const auto* box = dynamic_cast<const glacier::CheckBox*>(dialog.findChild(id));
+    if (box == nullptr || !settings->geometry().contains(glacier::util::rectCenter(box->geometry()))) {
+      return false;
+    }
+
+    auto changed = custom;
+    auto& value = changed.at("pages").at(1).at(id);
+    value = !value.get<bool>();
+    click(box->geometry());
+    if (dialog.event() != changed || box->isChecked() != value.get<bool>()) {
+      return false;
+    }
+
+    send(KeyUndo);
+    if (dialog.event() != custom || tabs->currentIndex() != 1 || box->isChecked() == value.get<bool>()) {
+      return false;
+    }
+
+    send(KeyRedo);
+    if (dialog.event() != changed || tabs->currentIndex() != 1) {
+      return false;
+    }
+
+    send(KeyUndo);
+    draw();
+  }
+
+  dialog.open(waits, 20, 20);
+  draw();
+  const auto command = [&](std::string_view id) {
+    const auto* button = dynamic_cast<const glacier::PushButton*>(dialog.findChild(id));
+    if (button == nullptr || !button->isEnabled() || !button->isVisible()) {
+      return false;
+    }
+
+    click(button->geometry());
+    return true;
+  };
+
+  for (const auto* id : {"cmdInsert", "cmdEdit"}) {
+    if (!dialog.selectReference(0, 0) || !command(id) || dialog.selectReference(1, 0)) {
+      return false;
+    }
+
+    send(KeyEscape);
+    if (!dialog.isOpen() || dialog.event() != waits || !dialog.selectReference(0, 0)) {
+      return false;
+    }
+
+    draw();
+  }
+
+  if (!command("cmdEdit")) {
+    return false;
+  }
+
+  draw();
+  send(KeyUp);
+  send(KeyEnter);
+  auto edited = waits;
+  edited.at("pages").front().at("list").front().at("parameters").front() = 16;
+  if (dialog.event() != edited) {
+    return false;
+  }
+
+  send(KeyUndo);
+  draw();
+  if (dialog.event() != waits || !dialog.selectReference(0, 0) || !command("cmdInsert")) {
+    return false;
+  }
+
+  // Open Menu Screen is the first command on the System tab and needs no parameters.
+  draw();
+  dialog.handle({.type = KeyTab, .shift = true, .control = true}, viewport);
+  draw();
+  send(KeyDown);
+  send(KeyEnter);
+  auto inserted = waits;
+  auto& commands = inserted.at("pages").front().at("list");
+  const Json menu{{"indent", 0}, {"code", std::to_underlying(EventCode::Open_Menu_Screen)}, {"parameters", Json::array()}};
+  commands.insert(commands.begin(), menu);
+  if (dialog.event() != inserted) {
+    return false;
+  }
+
+  send(KeyUndo);
+  draw();
+  if (dialog.event() != waits || !dialog.selectReference(0, 0)) {
+    return false;
+  }
+
+  const auto& first = waits.at("pages").front().at("list").front();
+  if (!command("cmdCopy") || glacier::ClipboardManager::instance().getJson({"application/rpgmv-EventCommand"}) != Json::array({first})) {
+    return false;
+  }
+
+  draw();
+  auto pasted = waits;
+  auto& list = pasted.at("pages").at(1).at("list");
+  list.insert(list.begin(), first);
+  if (!dialog.selectReference(1, 0) || !command("cmdPaste") || dialog.event() != pasted) {
+    return false;
+  }
+
+  draw();
+  if (!dialog.selectReference(1, 0) || !command("cmdDelete") || dialog.event() != waits) {
+    return false;
+  }
+
+  send(KeyUndo);
+  if (dialog.event() != pasted) {
+    return false;
+  }
+
+  send(KeyUndo);
+  return dialog.event() == waits;
+}
 } // namespace
 
 int main() {
@@ -1030,6 +1251,10 @@ int main() {
 
   waits.at("pages").at(0).at("list") = wait(15);
   waits.at("pages").at(1).at("list") = wait(90);
+  if (!checkPageActions(renderer, theme, waits)) {
+    return 565;
+  }
+
   dialog.open(waits, 20, 20);
   auto* editCommand = dynamic_cast<glacier::PushButton*>(dialog.findChild("cmdEdit"));
   if (editCommand == nullptr || !dialog.selectReference(0, 0)) {

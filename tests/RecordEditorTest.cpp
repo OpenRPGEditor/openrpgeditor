@@ -4,6 +4,7 @@
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
+#include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/Glacier.hpp"
@@ -729,7 +730,30 @@ int main(int argc, char* const* argv) {
     require(!dialog->isOpen() && current() == expected);
     require(host.pages().undo() && current() == original);
     require(host.pages().undo(true) && current() == expected);
-    require(host.pages().undo() && host.pages().undo() && host.pages().undo() && !host.pages().isModified());
+    require(host.pages().undo() && host.pages().undo() && current() == original);
+    host.refresh();
+
+    auto* conversion = edit();
+    auto* change = dynamic_cast<glacier::PushButton*>(conversion->findChild("changeCommand"));
+    require(change != nullptr && change->isEnabled());
+    change->click();
+    const bool scrolling = conversion->isMessage();
+    auto* target = dynamic_cast<glacier::PushButton*>(conversion->commandPicker().findChild(scrolling ? "command105" : "command101"));
+    require(target != nullptr && target->isVisible());
+    target->click();
+    require(conversion->isScrolling() == scrolling && conversion->dialogue() == "New\nBody");
+    auto* confirm = dynamic_cast<glacier::PushButton*>(conversion->findChild("ok"));
+    require(confirm != nullptr && confirm->isEnabled());
+    confirm->click();
+    const auto type = scrolling ? EventCode::Show_Scrolling_Text : EventCode::Show_Text;
+    const auto line = scrolling ? EventCode::Next_Scrolling_Text : EventCode::Next_Text;
+    require(current().size() == original.size() && current().front().at("code") == std::to_underlying(type));
+    require(current().at(1).at("code") == std::to_underlying(line) && current().at(2).at("code") == std::to_underlying(line));
+    require(current().at(1).at("extra") == 1 && current().at(1).at("parameters").front() == "New" && current().at(2).at("parameters").front() == "Body");
+    const auto converted = current().dump();
+    require(host.pages().undo() && current() == original);
+    require(host.pages().undo(true) && current().dump() == converted);
+    require(host.pages().undo() && host.pages().undo() && !host.pages().isModified());
   };
 
   checkDialogue("dialogue", Json::parse(R"([{"code":101,"indent":0,"parameters":["",0,0,2]},

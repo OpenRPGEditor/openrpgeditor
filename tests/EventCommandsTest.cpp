@@ -1,14 +1,59 @@
+#include "Editor/Map/Commands/EventCommands.hpp"
 #include "Database/CommandRows.hpp"
 #include "Database/CommandValidation.hpp"
+#include "Database/EventCode.hpp"
 #include "Database/EventCommands/ShowChoice.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/CommandPresets.hpp"
+#include <utility>
 using editor::EventCommandEditor;
 using Json = EventCommandEditor::Json;
 
 namespace {
 Json command(int code, Json args = Json::array()) {
   return {{"code", code}, {"indent", 0}, {"parameters", std::move(args)}};
+}
+
+bool checkChanges() {
+  using enum EventCode;
+  const auto make = [](EventCode code, Json args = Json::array()) {
+    return command(std::to_underlying(code), std::move(args));
+  };
+
+  const auto wait = make(Wait, {30});
+  const auto condition = make(Conditional_Branch, {0, 1, 0});
+  const auto script = make(Script, {"first()\nsecond()"});
+  const auto message = make(Show_Text, {"", 0, 0, 2});
+  Json page = Json::array({make(Event_Dummy)});
+  EventCommandEditor model(page);
+  if (model.insert(0, make(Loop)) != 0 || model.apply(1, script, {.inserting = true}) != 1 || model.apply(1, message, {.message = "One\nTwo"}) != 1) {
+    return false;
+  }
+
+  if (model.messageText(1) != "One\nTwo" || page.at(3).at("indent") != 1 || page.at(4).at("code") != 0 || page.at(5).at("code") != std::to_underlying(Repeat_Above)) {
+    return false;
+  }
+
+  const auto original = page;
+  if (model.apply(1, message, {.message = "1\n2\n3\n4\n5"}) != -1 || page != original || model.apply(0, wait, {}) != -1 || page != original) {
+    return false;
+  }
+
+  if (model.apply(1, condition, {.withElse = true}) != 1 || model.elseRow(1) != 3 || page.at(2).at("indent") != 2 || page.at(5).at("code") != std::to_underlying(End)) {
+    return false;
+  }
+
+  if (model.apply(4, wait, {.inserting = true}) != 4) {
+    return false;
+  }
+
+  const auto populated = page;
+  const auto changed = make(Conditional_Branch, {0, 9, 0});
+  if (model.apply(1, changed, {}) != -1 || page != populated || model.apply(1, script, {}) != -1 || page != populated) {
+    return false;
+  }
+
+  return model.erase(4) && model.apply(1, wait, {}) == 1 && page.size() == 5 && page.at(1).at("indent") == 1 && page.at(2).at("code") == 0 && page.at(3).at("code") == std::to_underlying(Repeat_Above);
 }
 
 bool checkMovementRoute() {
@@ -40,6 +85,10 @@ bool checkMovementRoute() {
 } // namespace
 
 int main() {
+  if (!checkChanges()) {
+    return 183;
+  }
+
   if (!checkMovementRoute()) {
     return 182;
   }

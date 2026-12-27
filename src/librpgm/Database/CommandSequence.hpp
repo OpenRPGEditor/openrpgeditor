@@ -72,6 +72,17 @@ public:
 
   int replace(int row, const Json& command);
 
+  struct Edit {
+    std::optional<std::string_view> message;
+    bool inserting{};
+    bool batch{};
+    bool withElse{};
+  };
+
+  // Apply an editor transaction to one logical command. A failed conversion
+  // must leave the original group and its surrounding branch intact.
+  [[nodiscard]] int apply(int row, const Json& command, Edit edit);
+
 private:
   // Choices are identified by their numeric slot, battles by outcome.
   // Keep each body and its own terminator. Refuse to silently drop a nonempty

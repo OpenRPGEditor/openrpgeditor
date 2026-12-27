@@ -31,6 +31,10 @@ public:
     return static_cast<EventCode>(m_code);
   }
 
+  [[nodiscard]] bool hasDraft(int code) const {
+    return m_drafts.contains(code);
+  }
+
   [[nodiscard]] bool picking() const {
     return m_picking;
   }

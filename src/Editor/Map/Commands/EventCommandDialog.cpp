@@ -1104,6 +1104,15 @@ void EventCommandDialog::choose(int code) {
     return;
   }
 
+  if (!m_draft.picking() && !m_draft.hasDraft(code)) {
+    if (isMessage() && code == std::to_underlying(EventCode::Show_Scrolling_Text)) {
+      m_scrollText->setText(std::string(dialogue()));
+    } else if (isScrolling() && code == std::to_underlying(EventCode::Show_Text)) {
+      m_message->reset(std::string(dialogue()));
+      m_batch->setChecked(m_message->multiplePages());
+    }
+  }
+
   // Closing the direct form reads the selected row from the previous command.
   useForm(false);
   if (!m_draft.select(code, m_mz)) {

@@ -1,12 +1,12 @@
 #pragma once
 #include "Editor/Database/DatabaseFieldController.hpp"
+#include "Editor/Database/DatabaseFieldTree.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordListController.hpp"
 #include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include "glacier/Glacier.hpp"
 #include <functional>
-#include <set>
 #include <utility>
 
 namespace editor {
@@ -124,7 +124,7 @@ private:
 
   void showTimeline(const Json* record);
   void selectTiming(const std::string& track, int index);
-  void showFields(std::string selected = {});
+  void showFields(const DatabaseFieldTree::Row& selected);
   void append(glacier::TreeNode& node, const Path& path, const Json& value);
   void showValue(int row);
   void apply();
@@ -150,9 +150,7 @@ private:
   std::function<DatabasePages::Names()> m_actorNames;
   DatabasePages m_pages;
   RecordListController m_rows;
-  std::vector<Path> m_paths;
-  std::set<std::string> m_expanded;
-  std::set<std::string> m_collapsed;
+  DatabaseFieldTree m_tree;
   std::string m_name;
   DatabaseFieldController m_fieldController{m_pages};
   int m_record = -1;

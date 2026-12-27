@@ -331,5 +331,31 @@ int main() {
   click("battleTest");
   require(requestedSlot == 3);
 
+  const auto group = Json::parse(R"({
+    "members":[{"enemyId":1},{"enemyId":4},{"enemyId":1,"custom":"last"}],
+    "pages":[
+      {"conditions":{"enemyValid":true,"enemyIndex":2,"enemyHp":60},"list":[{"code":335,"indent":0,"parameters":[2]}]},
+      {"conditions":{"enemyValid":true,"enemyIndex":1},"list":[{"code":336,"indent":1,"parameters":[1,4]}]}
+    ]
+  })",
+                                 nullptr, false);
+  require(pages.set("/3", group));
+  view.refresh();
+  spin("index")->setValue(2);
+  click("removeMember");
+  const auto& reduced = pages.document().at(3);
+  require(reduced.at("members").size() == 2 && reduced.at("members").back().at("custom") == "last");
+  const auto& battlePages = reduced.at("pages");
+  require(battlePages.front().at("conditions").at("enemyIndex") == 1);
+  require(battlePages.front().at("list").front().at("parameters").front() == 1);
+  require(battlePages.back().at("conditions").at("enemyIndex") == 2);
+  require(battlePages.back().at("list").front().at("parameters") == Json::array({2, 4}));
+  click("pages/0/conditions");
+  require(find.operator()<glacier::ComboBox>("enemyIndex")->currentIndex() == 1);
+  click("cancel");
+  const auto afterRemoval = reduced;
+  require(pages.undo() && pages.document().at(3) == group);
+  require(pages.undo(true) && pages.document().at(3) == afterRemoval);
+
   fs::remove_all(root, ec);
 }

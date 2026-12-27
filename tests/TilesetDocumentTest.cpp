@@ -78,6 +78,57 @@ bool verifyHistory(const Json& data) {
   return require(!model.canRedo() && saved.at(5).at("name") == "New" && saved.at(5).at("mode") == 0 && saved.at(5).at("note") == "Text" && saved.at(5).at("extra") == data.at(5).at("extra"));
 }
 
+bool verifyFieldHistory(const Json& data) {
+  TilesetDocument model;
+  if (!require(model.load(data))) {
+    return false;
+  }
+
+  model.setFlags(0, 1, 1, 15);
+  model.setName(1, "Forest");
+  model.setKind(1, 0);
+  model.setSheet(1, 2, "Outside");
+  model.setFlags(1, 2048, 48, 0);
+
+  const auto sheet = model.undo(0);
+  if (!require(sheet.row == 1 && sheet.sheet == 2 && model.records().at(1).sheets.at(2).empty())) {
+    return false;
+  }
+
+  if (!require(model.undo(0).row == 1 && model.records().at(1).kind == 1 && model.records().at(1).name == "Forest")) {
+    return false;
+  }
+
+  if (!require(model.undo(0).row == 1 && model.records().at(1).name == "Cave" && model.flag(0, 1) == 15)) {
+    return false;
+  }
+
+  model.undo(1);
+  if (!require(!model.canUndo() && !model.isModified() && model.flag(0, 1) == 2)) {
+    return false;
+  }
+
+  model.setName(1, "Cave");
+  model.setKind(1, 1);
+  model.setFlags(0, 1, 1, 2);
+  model.setFlags(1, 2048, 48, 0);
+  if (!require(!model.canUndo() && model.canRedo())) {
+    return false;
+  }
+
+  model.undo(1, true);
+  model.undo(0, true);
+  model.checkpoint();
+  model.undo(0, true);
+  if (!require(model.isModified() && model.records().at(1).kind == 0 && model.records().at(1).name == "Forest" && model.flag(0, 1) == 15)) {
+    return false;
+  }
+
+  model.undo(1);
+  model.setName(1, "Forest");
+  return require(!model.isModified() && model.canRedo());
+}
+
 bool verifyLoad(const Json& data) {
   TilesetDocument model;
   auto malformed = data;
@@ -96,5 +147,5 @@ int main() {
   const auto data = Json::parse(R"([null,null,{"id":2,"name":"Field","flags":[0,2],"tilesetNames":["","","","","","","","",""]},null,null,
     {"id":5,"extra":{"value":2},"name":"Cave","tilesetNames":["","","","","","","","",""],"flags":[1]}])",
                                 nullptr, false);
-  return verifyResize(data) && verifyHistory(data) && verifyLoad(data) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return verifyResize(data) && verifyHistory(data) && verifyFieldHistory(data) && verifyLoad(data) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

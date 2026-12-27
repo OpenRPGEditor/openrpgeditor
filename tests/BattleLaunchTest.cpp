@@ -425,6 +425,24 @@ void checkTilesetForm(editor::DatabaseEditor& panel, glacier::render::Renderer& 
   click(record->widget("passage"));
   require(!directions->isChecked() && !panel.isModified());
 
+  auto* kind = dynamic_cast<glacier::ComboBox*>(record->widget("tilesetKind"));
+  require(kind != nullptr);
+  const int originalKind = kind->currentIndex();
+  const int otherKind = originalKind == 0 ? 1 : 0;
+  name->setText("Village");
+  kind->setCurrentIndex(otherKind);
+  panel.undo();
+  require(kind->currentIndex() == originalKind && name->text() == "Village" && panel.canRedo());
+  panel.tilesets().selectSet(0);
+  panel.undo();
+  require(panel.tilesets().selectedId() == 2 && name->text() == "Town" && records->cellText(1, 0) == "0002: Town" && !panel.isModified());
+  panel.undo(true);
+  panel.undo(true);
+  require(name->text() == "Village" && kind->currentIndex() == otherKind && panel.isModified());
+  panel.undo();
+  panel.undo();
+  require(!panel.isModified());
+
   panel.tilesets().selectSet(0);
   click(note);
   require(note->isFocused());

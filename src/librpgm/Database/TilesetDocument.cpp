@@ -120,6 +120,7 @@ std::uint16_t TilesetDocument::flag(size_t row, int id) const {
 
 void TilesetDocument::setKind(size_t row, int kind) {
   if (row < m_records.size() && m_records.at(row).kind != kind) {
+    remember(KindChange{.row = row, .previous = m_records.at(row).kind});
     m_records.at(row).kind = kind;
     changed();
   }
@@ -127,6 +128,7 @@ void TilesetDocument::setKind(size_t row, int kind) {
 
 void TilesetDocument::setName(size_t row, std::string_view name) {
   if (row < m_records.size() && m_records.at(row).name != name) {
+    remember(NameChange{.row = row, .previous = m_records.at(row).name});
     m_records.at(row).name = name;
     changed();
   }
@@ -154,6 +156,16 @@ void TilesetDocument::setSheet(size_t row, size_t slot, std::string_view name) {
 
 void TilesetDocument::setFlags(size_t row, int base, int count, std::uint16_t value) {
   if (row >= m_records.size() || base < 0 || count < 1 || base > TileHelper::TILE_ID_MAX - count) {
+    return;
+  }
+
+  // Omitted trailing flags read as zero. A no-op must preserve the redo stack.
+  int offset = 0;
+  while (offset < count && flag(row, base + offset) == value) {
+    ++offset;
+  }
+
+  if (offset == count) {
     return;
   }
 
@@ -237,6 +249,12 @@ TilesetDocument::Selection TilesetDocument::undo(int selected, bool redo) {
 
     std::swap_ranges(change->previous.begin(), change->previous.end(), set.flags.begin() + change->base);
     set.trimFlags();
+  } else if (auto* name = std::get_if<NameChange>(&item)) {
+    m_records.at(name->row).name.swap(name->previous);
+    selection.row = static_cast<int>(name->row);
+  } else if (auto* kind = std::get_if<KindChange>(&item)) {
+    std::swap(m_records.at(kind->row).kind, kind->previous);
+    selection.row = static_cast<int>(kind->row);
   } else if (auto* sheet = std::get_if<SheetChange>(&item)) {
     m_records.at(sheet->row).sheets.at(sheet->slot).swap(sheet->previous);
     selection = {.row = static_cast<int>(sheet->row), .sheet = static_cast<int>(sheet->slot)};

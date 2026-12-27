@@ -47,6 +47,7 @@ namespace editor {
 namespace {
 using Json = DatabasePages::Json;
 using Path = Json::json_pointer;
+using MotionField = SystemController::MotionField;
 constexpr std::array START_BUTTONS{"playerStart", "boatStart", "shipStart", "airshipStart"};
 constexpr std::array AUDIO_KEYS{"volume", "pitch", "pan"};
 constexpr std::array TYPE_KEYS{"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"};
@@ -147,7 +148,10 @@ struct SystemRecords::Impl {
   SystemRecords& owner;
   SystemController controller;
   std::unique_ptr<ImagePicker> vehiclePicker;
-  std::unique_ptr<ObjectPicker> startPicker;
+  std::unique_ptr<ObjectPicker> objectPicker;
+  std::vector<std::size_t> motionSlots;
+  std::vector<SystemController::MotionRow> motions;
+  bool editingMotion{};
   StartMaps maps;
   bool grouped{};
   glacier::Image windowSheet;
@@ -269,6 +273,18 @@ struct SystemRecords::Impl {
           button->setSizePolicy(glacier::SizePolicy::ignored());
           button->clicked.connect([this, slot] {
             chooseStart(slot);
+          });
+        }
+
+        for (const auto field : {MotionField::Type, MotionField::Image}) {
+          auto* button = motionButton(field);
+          if (button == nullptr) {
+            return false;
+          }
+
+          button->setSizePolicy(glacier::SizePolicy::ignored());
+          button->clicked.connect([this, field] {
+            chooseMotion(field);
           });
         }
 
@@ -447,13 +463,6 @@ struct SystemRecords::Impl {
           part = std::format("{}", index + 1);
           if (table.objectName() == "sounds" && index < SOUND_NAMES.size()) {
             part = glacier::tr(SOUND_NAMES[index]);
-          } else if (table.objectName() == "attackMotions") {
-            const auto* types = find(Path("/weaponTypes"));
-            if (index == 0) {
-              part = glacier::tr("Bare Hands");
-            } else if (types && types->is_array() && index < types->size() && (*types)[index].is_string()) {
-              part = (*types)[index].get<std::string>();
-            }
           }
         }
 
@@ -551,6 +560,84 @@ struct SystemRecords::Impl {
     }
   }
 
+  [[nodiscard]] ObjectPicker& objects(bool motion) {
+    editingMotion = motion;
+    if (!objectPicker) {
+      objectPicker = std::make_unique<ObjectPicker>();
+      objectPicker->accepted.connect([this] {
+        const bool applied = !editingMotion || controller.acceptMotion(objectPicker->selectedId());
+        refresh();
+        if (!applied && category == SystemController::SYSTEM) {
+          get<glacier::Label>("selection")->setText(glacier::tr("Motion unchanged"));
+        }
+      });
+    }
+
+    objectPicker->setLayoutDirection(owner.layoutDirection());
+    return *objectPicker;
+  }
+
+  [[nodiscard]] EllipsisButton* motionButton(MotionField field) const {
+    return get<EllipsisButton>(field == MotionField::Image ? "motionImage" : "motionType");
+  }
+
+  void showMotions() {
+    auto* table = get<glacier::TableView>("attackMotions");
+    table->setHeaders({glacier::tr("Type"), glacier::tr("Motion"), glacier::tr("Image")});
+    table->setToolTip(glacier::tr("Double-click a motion or image to edit it. Press Enter to choose a motion."));
+    motionSlots.clear();
+    motions = controller.motionRows();
+    const auto types = controller.motionChoices(MotionField::Type);
+    const auto images = controller.motionChoices(MotionField::Image);
+    const auto label = [](const ObjectPicker::Objects& names, std::optional<int> id) {
+      if (!id) {
+        return glacier::tr("Unavailable");
+      }
+
+      const auto found = names.find(*id);
+      return found == names.end() ? glacier::trFormat("ID {}", *id) : found->second;
+    };
+
+    auto& paths = rows.at(table);
+    for (std::size_t index = 0; index < motions.size(); ++index) {
+      const auto& entry = motions.at(index);
+      const auto type = label(types, entry.type);
+      const auto image = label(images, entry.image);
+      if (matches(entry.weapon, type) || matches(entry.weapon, image)) {
+        motionSlots.push_back(index);
+        paths.push_back(Path("/attackMotions") / index);
+        table->addRow({entry.weapon, type, image});
+      }
+    }
+  }
+
+  void showMotionControls(bool show) const {
+    form->widget("motionControls")->setVisible(show);
+    for (const auto* id : {"value", "remove", "apply"}) {
+      form->widget(id)->setVisible(!show);
+    }
+  }
+
+  void chooseMotion(MotionField field) {
+    if (owner.activeDialog() != nullptr || !visible(motionButton(field))) {
+      return;
+    }
+
+    const auto row = get<glacier::TableView>("attackMotions")->selectedRow();
+    if (row < 0 || row >= std::ssize(motionSlots)) {
+      return;
+    }
+
+    const auto id = controller.requestMotion(motionSlots.at(static_cast<std::size_t>(row)), field);
+    if (!id) {
+      return;
+    }
+
+    auto names = controller.motionChoices(field);
+    names.try_emplace(*id, glacier::trFormat("ID {}", *id));
+    objects(true).open(field == MotionField::Image ? glacier::tr("Weapon Image") : glacier::tr("Attack Motion"), std::move(names), *id, false);
+  }
+
   void chooseStart(std::size_t slot) {
     if (!maps.names || !maps.dimensions || owner.activeDialog() != nullptr) {
       return;
@@ -564,16 +651,8 @@ struct SystemRecords::Impl {
     auto names = maps.names();
     names.insert_or_assign(0, glacier::tr("None"));
     names.try_emplace(position->mapId, glacier::trFormat("Missing ID {}", position->mapId));
-    if (!startPicker) {
-      startPicker = std::make_unique<ObjectPicker>();
-      startPicker->accepted.connect([this] {
-        refresh();
-      });
-    }
-
     const std::array titles{glacier::tr("Player Starting Position"), glacier::tr("Boat Starting Position"), glacier::tr("Ship Starting Position"), glacier::tr("Airship Starting Position")};
-    startPicker->setLayoutDirection(owner.layoutDirection());
-    startPicker->openPosition(titles.at(slot), std::move(names), {.mapId = position->mapId, .x = position->x, .y = position->y}, grouped, [this](ObjectPicker::Position target) {
+    objects(false).openPosition(titles.at(slot), std::move(names), {.mapId = position->mapId, .x = position->x, .y = position->y}, grouped, [this](ObjectPicker::Position target) {
       return controller.acceptStart({.mapId = target.mapId, .x = target.x, .y = target.y}, maps);
     });
   }
@@ -643,6 +722,7 @@ struct SystemRecords::Impl {
       get<glacier::TableView>(id)->setHeaders({glacier::tr("Type"), glacier::tr("Filename")});
     }
 
+    showMotions();
     showVehicles();
     showTone();
     showStarts();
@@ -674,7 +754,11 @@ struct SystemRecords::Impl {
       }
 
       std::string target = "advanced";
-      if (key == "partyMembers" || key == "magicSkills" || key == "attackMotions" || key == "sounds" || key == "editor") {
+      if (key == "attackMotions" && value.is_array()) {
+        continue;
+      }
+
+      if (key == "partyMembers" || key == "magicSkills" || key == "sounds" || key == "editor") {
         target = key;
       } else if (key == "titleBgm" || key == "battleBgm" || key == "victoryMe" || key == "defeatMe" || key == "gameoverMe") {
         target = "music";
@@ -705,8 +789,9 @@ struct SystemRecords::Impl {
       return;
     }
 
-    const auto* value = find(paths[row]);
-    if (!value) {
+    const bool motion = table.objectName() == "attackMotions";
+    const auto* value = find(paths.at(static_cast<std::size_t>(row)));
+    if (value == nullptr && !motion) {
       return;
     }
 
@@ -717,8 +802,24 @@ struct SystemRecords::Impl {
       }
     }
 
-    selected = paths[row];
-    if (category == SystemController::TERMS) {
+    selected = paths.at(static_cast<std::size_t>(row));
+    if (category == SystemController::SYSTEM) {
+      showMotionControls(motion);
+    }
+
+    if (motion) {
+      form->widget("audio")->setVisible(false);
+      get<glacier::Label>("selection")->setText(std::string(table.cellText(row, 0)));
+      const auto& entry = motions.at(motionSlots.at(static_cast<std::size_t>(row)));
+      for (const auto field : {MotionField::Type, MotionField::Image}) {
+        const bool image = field == MotionField::Image;
+        auto* button = motionButton(field);
+        button->setEnabled((image ? entry.image : entry.type).has_value());
+        button->setText(std::string(table.cellText(row, image ? 2 : 1)));
+      }
+
+      form->setGeometry(owner.geometry());
+    } else if (category == SystemController::TERMS) {
       auto* edit = get<glacier::LineEdit>("messageText");
       edit->setEnabled(value->is_string());
       edit->setText(display(*value));
@@ -799,6 +900,7 @@ struct SystemRecords::Impl {
       edit->setEnabled(false);
       edit->setText("");
       if (category == SystemController::SYSTEM) {
+        showMotionControls(false);
         form->widget("audio")->setVisible(false);
         get<glacier::Label>("selection")->setText(glacier::tr("Select a setting"));
         get<glacier::PushButton>("apply")->setEnabled(false);
@@ -905,20 +1007,20 @@ void SystemRecords::setStartMaps(StartMaps maps, bool grouped) {
 }
 
 ObjectPicker* SystemRecords::activeStart() const {
-  return m->startPicker && m->startPicker->isOpen() ? m->startPicker.get() : nullptr;
+  return !m->editingMotion && m->objectPicker && m->objectPicker->isOpen() ? m->objectPicker.get() : nullptr;
 }
 
 glacier::Dialog* SystemRecords::activeDialog() const {
-  if (auto* picker = activeStart(); picker != nullptr) {
-    return picker;
+  if (m->objectPicker && m->objectPicker->isOpen()) {
+    return m->objectPicker.get();
   }
 
   return activeImage();
 }
 
 bool SystemRecords::handleDialog(const glacier::render::InputEvent& event) const {
-  if (auto* picker = activeStart(); picker != nullptr) {
-    return picker->handle(event);
+  if (m->objectPicker && m->objectPicker->isOpen()) {
+    return m->objectPicker->handle(event);
   }
 
   auto* image = activeImage();
@@ -981,7 +1083,7 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
     return true;
   }
 
-  if (event.type == KeyEnter && m->category == SystemController::SYSTEM && m->get<glacier::LineEdit>("value")->isFocused()) {
+  if (event.type == KeyEnter && m->category == SystemController::SYSTEM && visible(m->form->widget("value")) && m->get<glacier::LineEdit>("value")->isFocused()) {
     m->apply();
     return true;
   }
@@ -1008,7 +1110,13 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
         widget->setFocused(widget == table);
       }
 
-      return table->handleClick(m->pointer, event.clicks);
+      const bool handled = table->handleClick(m->pointer, event.clicks);
+      if (handled && event.clicks == 2 && table->objectName() == "attackMotions") {
+        const float imageStart = table->geometry().x + table->columnWidth(0) + table->columnWidth(1);
+        m->chooseMotion(m->pointer.x >= imageStart ? MotionField::Image : MotionField::Type);
+      }
+
+      return handled;
     }
 
     if (!table->isFocused()) {
@@ -1021,6 +1129,11 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
         table->setSelectedRow(row);
       }
 
+      return true;
+    }
+
+    if (event.type == KeyEnter && table->objectName() == "attackMotions") {
+      m->chooseMotion(MotionField::Type);
       return true;
     }
 

@@ -575,7 +575,7 @@
               "translatable": true,
               "padding": 5,
               "spacing": 3,
-              "stretch": 1,
+              "stretch": 2,
               "children": [
                 {
                   "type": "TableView",
@@ -732,6 +732,38 @@
           "type": "LineEdit",
           "id": "value",
           "stretch": 1
+        },
+        {
+          "type": "HBox",
+          "id": "motionControls",
+          "stretch": 1,
+          "visible": false,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "text": "Motion",
+              "translatable": true,
+              "buddy": "motionType"
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "motionType",
+              "baseClass": "PushButton",
+              "stretch": 1
+            },
+            {
+              "text": "Image",
+              "translatable": true,
+              "buddy": "motionImage"
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "motionImage",
+              "baseClass": "PushButton",
+              "stretch": 1
+            }
+          ]
         },
         {
           "type": "PushButton",

@@ -149,7 +149,7 @@ struct AnimationEditor::Impl {
 
     name->textChanged.connect([this](std::string_view text) {
       if (canEdit()) {
-        selected.set("name", std::string(text));
+        static_cast<void>(selected.set("name", std::string(text)));
       }
     });
 

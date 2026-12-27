@@ -9,6 +9,7 @@
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/IconSheet.hpp"
 #include "Editor/Database/RecordCommands.hpp"
+#include "Editor/Database/RecordController.hpp"
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/ScopeChoices.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
@@ -37,26 +38,8 @@ using glacier::tr;
 using glacier::trFormat;
 
 namespace {
-enum Category {
-  Skill = 2,
-  Weapon = 4,
-  Armor = 5,
-  Enemy = 6,
-  State = 8,
-  CommonEvent = 11
-};
-
-enum class Picker {
-  None,
-  Icon,
-  Battler,
-  Animation,
-  Trigger,
-  Drop,
-  Skill,
-  State,
-  Switch
-};
+using enum record::Category;
+using record::Picker;
 
 constexpr std::array CONDITION_IDS{"always", "turn", "hp", "mp", "state", "party", "switch"};
 constexpr std::array DROP_KINDS{"", "items", "weapons", "armors"};
@@ -75,7 +58,7 @@ bool load(record::Form& form, size_t index) {
 }
 
 int formIndex(int page) {
-  switch (page) {
+  switch (static_cast<record::Category>(page)) {
   case Skill:
     return 0;
   case Weapon:
@@ -133,7 +116,7 @@ struct RecordEditor::Impl {
   std::map<glacier::ComboBox*, std::vector<int>> values;
   glacier::ComboBox* popup{};
   bool opening{};
-  Picker pending{};
+  record::RecordController controller{selected};
   glacier::Vec2 pointer{};
   rpgm::EnemyEntries::Drop dropValue;
   std::array<int, DROP_KINDS.size()> dropIds{};
@@ -178,7 +161,7 @@ struct RecordEditor::Impl {
       active->layout->setVisible(true);
     }
 
-    pending = Picker::None;
+    controller.cancel();
   }
 
   const auto& object() const {
@@ -190,7 +173,7 @@ struct RecordEditor::Impl {
   }
 
   void choose(Picker picker, const std::string& type, int id) {
-    pending = picker;
+    controller.begin(picker, slot);
     owner.objectRequested.emit(type, id);
   }
 
@@ -263,18 +246,18 @@ struct RecordEditor::Impl {
   }
 
   void connectMain() {
-    effects = main.get<EffectList>(selected.category == Skill ? "effects" : "traits");
+    effects = main.get<EffectList>(selected.category == std::to_underlying(Skill) ? "effects" : "traits");
     if (effects) {
       effects->changed.connect([this](record::Json entries) {
         if (!syncing && active == &main) {
-          selected.set(selected.category == Skill ? "effects" : "traits", std::move(entries));
+          controller.setEffects(std::move(entries));
         }
       });
     }
 
     if (auto* button = main.button("iconIndex")) {
       button->clicked.connect([this] {
-        pending = Picker::Icon;
+        controller.begin(Picker::Icon);
         owner.iconRequested.emit(value("iconIndex"));
       });
     }
@@ -293,14 +276,14 @@ struct RecordEditor::Impl {
 
     if (auto* button = main.button("battlerName")) {
       button->clicked.connect([this] {
-        pending = Picker::Battler;
+        controller.begin(Picker::Battler);
         owner.imageRequested.emit(sideView ? "sv_enemies" : "enemies", record::text(object(), "battlerName"));
       });
     }
 
     if (auto* preview = main.button("previewCommonEvent")) {
       preview->clicked.connect([this] {
-        if (selected.category == CommonEvent && active == &main) {
+        if (selected.category == std::to_underlying(CommonEvent) && active == &main) {
           owner.previewRequested.emit(record::field(object(), "list"));
         }
       });
@@ -310,7 +293,7 @@ struct RecordEditor::Impl {
       commands = std::make_unique<record::RecordCommands>(selected, main, *list, owner.commandRequested);
     }
 
-    if (selected.category == Enemy) {
+    if (selected.category == std::to_underlying(Enemy)) {
       connectEnemies();
     }
 
@@ -383,22 +366,12 @@ struct RecordEditor::Impl {
   }
 
   void commit(const std::string& key, record::Json data) {
-    if (!object().is_object()) {
+    const auto edit = controller.commit(key, std::move(data));
+    if (edit == record::RecordController::Edit::Ignored) {
       return;
     }
 
-    if ((selected.category == Armor && (key == "wtypeId" || key == "animationId")) || (selected.category == Weapon && (key == "atypeId" || key == "etypeId"))) {
-      return;
-    }
-
-    if (selected.category == State && (key == "minTurns" || key == "maxTurns")) {
-      const rpgm::StateRemoval removal(object());
-      const int turns = record::number(data);
-      if (removal.timed()) {
-        auto next = key == "minTurns" ? removal.withMinimum(turns) : removal.withMaximum(turns);
-        selected.pages.set(selected.path, std::move(next));
-      }
-
+    if (edit == record::RecordController::Edit::RefreshTurns) {
       // Resync both controls from the accepted record, including failed edits.
       syncing = true;
       const rpgm::StateRemoval current(object());
@@ -408,12 +381,8 @@ struct RecordEditor::Impl {
       return;
     }
 
-    if (!selected.set(key, std::move(data))) {
-      return;
-    }
-
     if (key == "name") {
-      switch (selected.category) {
+      switch (static_cast<record::Category>(selected.category)) {
       case Skill:
         choices->renameRecord("skills", selected.path, record::text(object(), key));
         break;
@@ -438,7 +407,7 @@ struct RecordEditor::Impl {
   }
 
   void dependencies() {
-    switch (selected.category) {
+    switch (static_cast<record::Category>(selected.category)) {
     case Skill:
       for (auto* key : {"damage/variance", "damage/critical", "damage/formula", "damage/elementId"}) {
         main.layout->widget(key)->setEnabled(value("damage/type") != 0);
@@ -446,8 +415,8 @@ struct RecordEditor::Impl {
 
       break;
     case CommonEvent: {
-      const auto trigger = value("trigger");
-      const bool automatic = trigger == static_cast<int>(CommonEventTriggerType::Autorun) || trigger == static_cast<int>(CommonEventTriggerType::Parallel);
+      const bool automatic = controller.automatic();
+
       auto* button = main.button("switchId");
       if (auto* label = main.layout->widget("switchLabel")) {
         label->setEnabled(automatic);
@@ -478,7 +447,7 @@ struct RecordEditor::Impl {
     int low = 0, high = 100;
     if (key.starts_with("params/")) {
       bool hp = key.ends_with('0'), mp = key.ends_with('1');
-      if (selected.category == Enemy) {
+      if (selected.category == std::to_underlying(Enemy)) {
         low = mp ? 0 : 1;
         high = hp ? 999999 : mp ? 9999 : 999;
       } else {
@@ -614,6 +583,7 @@ struct RecordEditor::Impl {
   }
 
   void refresh() {
+    controller.cancel();
     owner.pickersInvalidated.emit();
     show(nullptr);
     const auto page = selected.pages.category();
@@ -667,13 +637,13 @@ struct RecordEditor::Impl {
     }
 
     choices->setProject(folder);
-    if (page == Weapon || page == Armor) {
+    if (page == std::to_underlying(Weapon) || page == std::to_underlying(Armor)) {
       for (auto key : {"weaponTypeRow", "animationRow"}) {
-        main.layout->widget(key)->setVisible(page == Weapon);
+        main.layout->widget(key)->setVisible(page == std::to_underlying(Weapon));
       }
 
       for (auto key : {"armorTypeRow", "equipTypeRow"}) {
-        main.layout->widget(key)->setVisible(page == Armor);
+        main.layout->widget(key)->setVisible(page == std::to_underlying(Armor));
       }
     }
 
@@ -707,14 +677,14 @@ struct RecordEditor::Impl {
     }
 
     if (effects) {
-      effects->setEntries(page != Skill, record::field(object(), page == Skill ? "effects" : "traits"));
+      effects->setEntries(page != std::to_underlying(Skill), record::field(object(), page == std::to_underlying(Skill) ? "effects" : "traits"));
     }
 
     if (commands) {
       commands->bind("list");
     }
 
-    if (page == Enemy) {
+    if (page == std::to_underlying(Enemy)) {
       showEnemy();
     }
 
@@ -825,6 +795,7 @@ struct RecordEditor::Impl {
       auto* combo = drop.get<glacier::ComboBox>("kind");
       combo->currentIndexChanged.connect([this](int type) {
         if (!syncing && type >= 0 && static_cast<std::size_t>(type) < dropIds.size()) {
+          controller.cancel();
           dropIds.at(dropValue.kind) = dropValue.id;
           dropValue.kind = type;
           dropValue.id = dropIds.at(type);
@@ -879,6 +850,10 @@ struct RecordEditor::Impl {
   }
 
   void updateAction(int type) {
+    if (condition != type) {
+      controller.changeCondition();
+    }
+
     condition = type;
     for (int i = 0; i < int(CONDITION_IDS.size()); ++i) {
       action.get<glacier::RadioButton>(CONDITION_IDS[i])->setChecked(type == i);
@@ -1036,29 +1011,16 @@ EffectList* RecordEditor::effects() const {
   return m->active == &m->main ? m->effects : nullptr;
 }
 
+void RecordEditor::cancelPicker() {
+  m->controller.cancel();
+}
+
 void RecordEditor::setObject(int id) {
-  if (!m->object().is_object()) {
-    return;
-  }
-
-  auto picker = std::exchange(m->pending, Picker::None);
-  if (picker == Picker::Animation && id >= -1) {
-    if (m->selected.set("animationId", id)) {
-      m->main.button("animationId")->setText(m->reference("animations", id));
-    }
-
-    return;
-  }
-
-  if (id <= 0) {
-    return;
-  }
-
-  if (picker == Picker::Trigger) {
-    const auto* button = m->main.button("switchId");
-    if (m->selected.category == CommonEvent && button != nullptr && button->isEnabled() && m->selected.set("switchId", id)) {
-      m->dependencies();
-    }
+  const auto picker = m->controller.acceptObject(id);
+  if (picker == Picker::Animation) {
+    m->main.button("animationId")->setText(m->reference("animations", id));
+  } else if (picker == Picker::Trigger) {
+    m->dependencies();
   } else if (picker == Picker::Drop) {
     m->dropValue.id = id;
     m->updateDrop();
@@ -1073,20 +1035,19 @@ IconSheet RecordEditor::iconSheet() const {
 }
 
 void RecordEditor::setIcon(int index) {
-  if (m->pending == Picker::Icon) {
-    m->pending = Picker::None;
-    if (index >= 0 && m->selected.set("iconIndex", index)) {
-      m->showImage();
-    }
+  if (m->controller.acceptIcon(index)) {
+    m->showImage();
   }
 }
 
 void RecordEditor::setImage(std::string name) {
-  if (m->pending == Picker::Battler) {
-    m->pending = Picker::None;
-    if (ResourceManager::validSheetName(name) && m->selected.set("battlerName", std::move(name))) {
-      m->showImage();
-    }
+  if (!ResourceManager::validSheetName(name)) {
+    cancelPicker();
+    return;
+  }
+
+  if (m->controller.acceptImage(std::move(name))) {
+    m->showImage();
   }
 }
 

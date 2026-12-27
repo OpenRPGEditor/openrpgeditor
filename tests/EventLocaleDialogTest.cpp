@@ -139,6 +139,10 @@ bool checkLocaleInsertion() {
   dialog.handle({.type = MouseMove}, viewport);
   click(dialog, *insert, viewport);
   dialog.handle({.type = TextInput, .text = "absent"}, viewport);
+  if (dialog.selectReference(1, -1)) {
+    return false;
+  }
+
   dialog.handle({.type = KeyEnter, .control = true}, viewport);
   if (reads != 1 || dialog.event() != event) {
     return false;

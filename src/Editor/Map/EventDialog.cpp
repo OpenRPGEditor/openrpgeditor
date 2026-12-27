@@ -467,7 +467,8 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool exte
 }
 
 bool EventDialog::selectReference(int page, int step) {
-  if (!isOpen() || m_commandDialog.isOpen()) {
+  // Rebinding the page would dismiss its picker or invalidate the pending edit.
+  if (!isOpen() || m_commandDialog.isOpen() || m_image->pickerOpen() || m_extras->pickerOpen() || m_resetPrompt || m_locale) {
     return false;
   }
 

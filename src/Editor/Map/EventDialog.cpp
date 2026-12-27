@@ -203,14 +203,6 @@ EventDialog::EventDialog()
     commitCommand(m_commandDialog.command());
   });
 
-  m_pluginDialog.accepted.connect([this] {
-    commitCommand(m_pluginDialog.command());
-  });
-
-  m_pluginDialog.standardRequested.connect([this] {
-    m_commandDialog.open(m_pluginDialog.command());
-  });
-
   m_tabs->setMovable(true);
   m_tabs->setScrollButtonsVisible(true);
   m_tabs->tabAddRequested.connect([this] {
@@ -420,10 +412,6 @@ void EventDialog::chooseLocaleKeys() {
 void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool extensionsEnabled) {
   if (!m_ready || !event.is_object() || mapWidth <= 0 || mapHeight <= 0) {
     return;
-  }
-
-  if (m_pluginDialog.isOpen()) {
-    m_pluginDialog.reject();
   }
 
   if (m_commandDialog.isOpen()) {
@@ -728,10 +716,6 @@ void EventDialog::commandAction(std::string_view action) {
 
     const auto command = m_insert ? Json::object() : model.merged(row);
     const auto code = number(command, "code", 0);
-    if ((code == std::to_underlying(EventCode::Plugin_Command_del_MV) || code == std::to_underlying(EventCode::Plugin_Command_del_MZ)) && m_pluginDialog.open(command, m_openEditor)) {
-      return;
-    }
-
     m_commandDialog.setRouteContext(m_routeMap, m_draft, *page);
     auto dialogue = (code == std::to_underlying(EventCode::Show_Text) || code == std::to_underlying(EventCode::Show_Scrolling_Text)) ? model.messageText(row) : std::optional<std::string>("");
     if (!dialogue) {
@@ -1095,11 +1079,6 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
     return;
   }
 
-  if (m_pluginDialog.isOpen()) {
-    m_pluginDialog.handle(event, viewport);
-    return;
-  }
-
   if (m_commandDialog.isOpen()) {
     m_commandDialog.handle(event, viewport);
     return;
@@ -1383,7 +1362,6 @@ void EventDialog::render(glacier::render::Renderer& renderer, const glacier::The
   m_extras->renderPopups(renderer, theme);
   m_image->renderPopups(renderer, theme);
   m_commandDialog.render(renderer, theme);
-  m_pluginDialog.render(renderer, theme);
   if (m_locale) {
     m_locale->setLayoutDirection(layoutDirection());
     m_locale->render(renderer, theme);

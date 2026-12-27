@@ -144,6 +144,7 @@ add_library(ore_plugin_ui STATIC
 add_library(OpenRPGEditor::PluginUi ALIAS ore_plugin_ui)
 target_include_directories(ore_plugin_ui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(ore_plugin_ui PUBLIC librpgm ore_script Glacier::UI PRIVATE ore_script_types PNG::PNG nlohmann_json::nlohmann_json)
+target_link_libraries(ore_project PRIVATE ore_plugin_ui)
 target_link_libraries(OpenRPGEditor PRIVATE ore_plugin_ui)
 
 add_library(ore_dungeon_generator STATIC Editor/Map/DungeonGenerator.cpp)

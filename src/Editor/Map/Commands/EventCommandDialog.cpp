@@ -1,4 +1,5 @@
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "Database/EventCode.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
@@ -7,21 +8,32 @@
 #include "Editor/Map/Commands/EventCommandDialog.ui.hpp"
 #include "Editor/Map/Commands/EventCommandField.ui.hpp"
 #include "Editor/Map/Commands/MessageInputForm.hpp"
+#include "Editor/Map/Commands/PluginCommandDialog.hpp"
 #include "Editor/Map/Commands/ShowTextForm.hpp"
 #include "Editor/Map/Commands/VariableOperandForm.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
+#include <tuple>
+#include <utility>
 
+#include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include <algorithm>
 #include <charconv>
 #include <format>
 #include <limits>
+#include <memory>
 
 namespace editor {
 namespace {
 using Json = nlohmann::ordered_json;
+constexpr int MV_PLUGIN = std::to_underlying(EventCode::Plugin_Command_del_MV);
+constexpr int MZ_PLUGIN = std::to_underlying(EventCode::Plugin_Command_del_MZ);
+constexpr float SELECTOR_HEADER = 36.F;
+constexpr float MV_SELECTOR_WIDTH = 280.F;
+constexpr float MZ_SELECTOR_WIDTH = 440.F;
+
 const Json DEFAULT_AUDIO = {{"name", ""}, {"volume", 90}, {"pitch", 100}, {"pan", 0}};
 
 std::optional<AudioCategory> category(int code) {
@@ -160,8 +172,9 @@ const Command COMMANDS[] = {
     {353, trNoop("Game Over"), Json::array()},
     {354, trNoop("Return to Title Screen"), Json::array()},
     {355, trNoop("Script"), {""}},
-    {356, trNoop("Plugin Command (MV)"), {""}},
-    {357, trNoop("Plugin Command (MZ)"), {"", "", "", Json::object()}}};
+    {.code = MV_PLUGIN, .name = trNoop("Plugin Command (MV)"), .defaults = {""}},
+    {.code = MZ_PLUGIN, .name = trNoop("Plugin Command (MZ)"), .defaults = {"", "", "", Json::object()}},
+};
 
 const Command* definition(int code) {
   const auto it = std::ranges::find(COMMANDS, code, &Command::code);
@@ -185,7 +198,7 @@ std::string caption(int code) {
 }
 
 bool plainText(int code) {
-  return code == 401 || code == 405 || code == 108 || code == 408 || code == 355 || code == 655 || code == 356 || code == 118 || code == 119;
+  return code == 401 || code == 405 || code == 108 || code == 408 || code == 355 || code == 655 || code == MV_PLUGIN || code == 118 || code == 119;
 }
 
 bool supported(int code, const Json& args) {
@@ -865,7 +878,8 @@ void EventCommandDialog::validateFields() {
     fail(trNoop("Choose none, rain, storm or snow."));
   }
 
-  if (m_code == 357 && args.size() > 1 && (args[0] == "" || args[1] == "")) {
+  if (m_code == MZ_PLUGIN &&
+      (args.size() < 2 || !args.at(0).is_string() || !args.at(1).is_string() || args.at(0).get_ref<const std::string&>().empty() || args.at(1).get_ref<const std::string&>().empty())) {
     fail(trNoop("Enter a plugin and a command name."));
   }
 }
@@ -882,6 +896,11 @@ bool EventCommandDialog::loadForm() {
     return false;
   }
 
+  form.bind(m_pluginRow, "pluginSelector");
+  form.bind(m_pluginGroup, "registeredPluginGroup");
+  form.bind(m_plugins, "registeredPlugin");
+  form.bind(m_registered, "registeredCommand");
+  form.bind(m_openPlugin, "openRegistered");
   form.bind(m_assetRow, "assetRow");
   form.bind(m_heading, "assetLabel");
   form.bind(m_chooseImage, "chooseImage");
@@ -956,6 +975,14 @@ EventCommandDialog::EventCommandDialog()
   if (!m_ready) {
     return;
   }
+
+  m_pluginRow->setVisible(false);
+  m_plugins->currentIndexChanged.connect([this](int) {
+    refreshCommands();
+  });
+  m_openPlugin->clicked.connect([this] {
+    choosePluginCommand();
+  });
 
   m_change->clicked.connect([this] {
     m_window.open(m_mz, m_code);
@@ -1041,6 +1068,12 @@ EventCommandDialog::EventCommandDialog()
     m_message->hidePopups();
     m_input->hidePopups();
     m_branch->hidePopups();
+    m_plugins->hidePopup();
+    m_registered->hidePopup();
+    if (m_plugin && m_plugin->isOpen()) {
+      m_plugin->setOpen(false);
+    }
+
     m_letter->hidePopup();
     m_variables->category()->hidePopup();
     if (m_switchPicker.isOpen()) {
@@ -1296,6 +1329,7 @@ bool EventCommandDialog::addFieldRow() {
     return false;
   }
 
+  row.text->setLineNumbersVisible(false);
   row.text->setSizePolicy(glacier::SizePolicy::ignored());
   m_fieldRows->layout()->addWidget(row.form);
   const auto i = m_rows.size();
@@ -1543,6 +1577,125 @@ void EventCommandDialog::renderScroll(glacier::render::Renderer& renderer, const
   renderer.popClipRect();
 }
 
+EventCommandDialog::~EventCommandDialog() = default;
+
+bool EventCommandDialog::openPlugin(const Json& item, bool fromPicker) {
+  if (!m_pluginEditors.open) {
+    return false;
+  }
+
+  if (!m_plugin) {
+    m_plugin = std::make_unique<PluginCommandDialog>();
+    m_plugin->finished.connect([this](glacier::DialogCode result) {
+      if (result == glacier::DialogCode::Accepted) {
+        m_command = m_plugin->command();
+        accept();
+      } else if (m_plugin->returningToStandard()) {
+        m_command = m_plugin->command();
+        populate();
+      } else if (!m_fromPicker) {
+        reject();
+      }
+    });
+  }
+
+  m_fromPicker = fromPicker;
+  return m_plugin->open(item, m_pluginEditors.open);
+}
+
+void EventCommandDialog::refreshPlugins() {
+  using ore::script::CommandEngine;
+  m_pluginRow->setVisible(false);
+  m_registrations.clear();
+  m_commands.clear();
+  m_plugins->setItems({});
+  m_registered->setItems({});
+  if ((m_code != MV_PLUGIN && m_code != MZ_PLUGIN) || !m_pluginEditors.open || !m_pluginEditors.list) {
+    return;
+  }
+
+  const auto engine = m_code == MV_PLUGIN ? CommandEngine::MV : CommandEngine::MZ;
+  m_registrations = m_pluginEditors.list(engine);
+  std::erase_if(m_registrations, [engine](const auto& entry) {
+    return !entry.supports(engine);
+  });
+  if (m_registrations.empty()) {
+    return;
+  }
+
+  std::ranges::sort(m_registrations, [engine](const auto& left, const auto& right) {
+    if (engine == CommandEngine::MZ && left.plugin != right.plugin) {
+      return left.plugin < right.plugin;
+    }
+
+    return std::tie(left.name, left.command) < std::tie(right.name, right.command);
+  });
+
+  m_pluginRow->setVisible(true);
+  m_pluginGroup->setVisible(engine == CommandEngine::MZ);
+  if (engine == CommandEngine::MZ) {
+    std::vector<std::string> names;
+    int selected = 0;
+    for (const auto& entry : m_registrations) {
+      if (names.empty() || names.back() != entry.plugin) {
+        names.push_back(entry.plugin);
+      }
+
+      if (entry.matches(m_command)) {
+        selected = static_cast<int>(names.size()) - 1;
+      }
+    }
+
+    m_plugins->setItems(std::move(names));
+    m_plugins->setCurrentIndex(selected);
+  }
+
+  refreshCommands();
+}
+
+void EventCommandDialog::refreshCommands() {
+  m_commands.clear();
+  std::vector<std::string> names;
+  int selected = 0;
+  for (size_t index = 0; index < m_registrations.size(); ++index) {
+    const auto& entry = m_registrations.at(index);
+    if (m_code == MZ_PLUGIN && entry.plugin != m_plugins->currentText()) {
+      continue;
+    }
+
+    if (entry.matches(m_command)) {
+      selected = static_cast<int>(names.size());
+    }
+
+    m_commands.push_back(index);
+    names.push_back(entry.name == entry.command ? entry.command : std::format("{} ({})", entry.name, entry.command));
+  }
+
+  m_registered->setItems(std::move(names));
+  m_registered->setCurrentIndex(selected);
+  m_openPlugin->setEnabled(!m_commands.empty());
+}
+
+void EventCommandDialog::choosePluginCommand() {
+  using ore::script::CommandEngine;
+  const int index = m_registered->currentIndex();
+  if (index < 0 || static_cast<size_t>(index) >= m_commands.size()) {
+    return;
+  }
+
+  const auto engine = m_code == MV_PLUGIN ? CommandEngine::MV : CommandEngine::MZ;
+  const auto entry = m_registrations.at(m_commands.at(static_cast<size_t>(index)));
+  const auto available = m_pluginEditors.list ? m_pluginEditors.list(engine) : std::vector<ore::script::CommandRegistration>{};
+  const bool current = std::ranges::any_of(available, [&](const auto& candidate) {
+    return candidate.command == entry.command && candidate.plugin == entry.plugin && candidate.name == entry.name && candidate.source.lock() == entry.source.lock();
+  });
+
+  if (!current || !openPlugin(entry.draft(m_command, engine), true)) {
+    refreshPlugins();
+    m_status->setText(glacier::tr("This editor is unavailable. You can still edit the command here."));
+  }
+}
+
 void EventCommandDialog::open(const Json& command, bool hasElse, std::string dialogue) {
   if (!m_ready) {
     return;
@@ -1577,7 +1730,15 @@ void EventCommandDialog::open(const Json& command, bool hasElse, std::string dia
   m_drafts.clear();
   m_conditions.clear();
   m_window.setOpen(false);
+  if (m_plugin && m_plugin->isOpen()) {
+    m_plugin->setOpen(false);
+  }
+
   setOpen(true);
+  if ((m_code == MV_PLUGIN || m_code == MZ_PLUGIN) && openPlugin(m_command, false)) {
+    return;
+  }
+
   if (m_initial) {
     if (!m_command.contains("indent")) {
       m_command["indent"] = 0;
@@ -1634,6 +1795,7 @@ void EventCommandDialog::choose(int code) {
 
 void EventCommandDialog::populate() {
   useForm(false);
+  refreshPlugins();
   m_loading = true;
   const Json args = m_command.contains("parameters") ? m_command.at("parameters") : Json::array();
   if (m_code == 205 && args.is_array() && args.size() >= 2 && args[0].is_number_integer() && args[0] >= -1 && args[0] <= std::numeric_limits<int>::max() && args[1].is_object() &&
@@ -1693,7 +1855,9 @@ void EventCommandDialog::populate() {
 
   m_body->setVisible(m_mode == Mode::Text);
   m_bodyLabel->setVisible(false);
-  if (m_code == 355 || m_code == 655) {
+  const bool script = m_code == 355 || m_code == 655;
+  m_body->setLineNumbersVisible(script);
+  if (script) {
     ore::script::configureGameScript(*m_body, m_mz);
   } else {
     m_body->setLanguage({});
@@ -1951,6 +2115,15 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
     return;
   }
 
+  if (m_plugin && m_plugin->isOpen()) {
+    m_plugin->handle(event, viewport);
+    return;
+  }
+
+  if (m_plugins->handlePopupEvent(event) || m_registered->handlePopupEvent(event)) {
+    return;
+  }
+
   if (m_switchPicker.handle(event) || (m_mode == Mode::MessageInput && !m_window.isOpen() && m_input->handle(event)) || (m_mode == Mode::SelfSwitch && m_letter->handlePopupEvent(event)) ||
       (m_mode == Mode::Conditional && !m_window.isOpen() && m_branch->handle(event)) || (m_mode == Mode::Variables && m_variables->category()->handlePopupEvent(event)) || m_images.handle(event) ||
       (isMessage() && m_message->handlePopup(event))) {
@@ -2102,6 +2275,12 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
     labelWidth = glacier::util::max(labelWidth, glacier::measureDefaultText(label->text()).width + 8.f);
   };
 
+  if (m_pluginRow->isVisible()) {
+    m_pluginRow->setFixedHeight(control + SELECTOR_HEADER);
+    const float fields = m_code == MV_PLUGIN ? MV_SELECTOR_WIDTH : MZ_SELECTOR_WIDTH;
+    width = glacier::util::max(width, fields + m_openPlugin->sizeHint().width + (2 * gap));
+  }
+
   const float input = glacier::util::max(line + 12, 38.f);
   const float footerHeight = glacier::util::max(control, metrics.height);
   float bodyHeight = input;
@@ -2126,6 +2305,10 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
     // Prefer the direct MV-style controls. Long forms retain the scrollable
     // field list when the viewport cannot fit the whole form at readable size.
     float formHeight = TITLE_BAR_HEIGHT + 2 * padding + footerHeight + gap;
+    if (m_pluginRow->isVisible()) {
+      formHeight += control + SELECTOR_HEADER + gap;
+    }
+
     if (!m_status->text().empty()) {
       formHeight += line + gap;
     }
@@ -2270,6 +2453,11 @@ void EventCommandDialog::render(glacier::render::Renderer& renderer, const glaci
     return;
   }
 
+  if (m_plugin && m_plugin->isOpen()) {
+    m_plugin->render(renderer, theme);
+    return;
+  }
+
   if (m_window.isOpen()) {
     m_window.render(renderer, theme);
     return;
@@ -2292,6 +2480,13 @@ void EventCommandDialog::render(glacier::render::Renderer& renderer, const glaci
   for (size_t i = 0; i < m_rows.size(); ++i) {
     auto* combo = m_rows[i].combo;
     if (combo->isVisible()) {
+      combo->pollPopupEvents();
+      combo->renderPopup(renderer, theme);
+    }
+  }
+
+  if (m_pluginRow->isVisible()) {
+    for (auto* combo : {m_plugins, m_registered}) {
       combo->pollPopupEvents();
       combo->renderPopup(renderer, theme);
     }

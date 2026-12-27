@@ -2,10 +2,10 @@
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
-#include "Editor/Map/Commands/PluginCommandDialog.hpp"
 #include "Editor/Map/EventExtensions.hpp"
 #include "Editor/Map/EventPageController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 
 #include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
@@ -30,8 +30,8 @@ public:
   EventDialog();
   ~EventDialog() override;
 
-  void setPluginEditors(PluginCommandDialog::OpenEditor openEditor) {
-    m_openEditor = std::move(openEditor);
+  void setPluginEditors(ore::script::CommandEditors::Open openEditor, ore::script::CommandEditors::List list = {}) {
+    m_commandDialog.setPluginEditors({.open = std::move(openEditor), .list = std::move(list)});
   }
 
   void configureExtensions(EventExtensions extensions) {
@@ -118,8 +118,6 @@ private:
   EventImageBox* m_image{};
   const MapState* m_routeMap{};
   EventCommandDialog m_commandDialog;
-  PluginCommandDialog m_pluginDialog;
-  PluginCommandDialog::OpenEditor m_openEditor;
   int m_commandRow{};
   bool m_insert{};
   void commandAction(std::string_view action);

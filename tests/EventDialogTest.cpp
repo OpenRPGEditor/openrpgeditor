@@ -9,6 +9,7 @@
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Project/Project.hpp"
+#include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "EventCommandFormTest.hpp"
 #include "EventCommandSelectionTest.hpp"
 #include "glacier/core/ClipboardManager.hpp"

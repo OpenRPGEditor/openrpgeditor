@@ -345,9 +345,19 @@ bool exerciseRecord(render::Renderer& renderer, bool mz) {
   check(pages.undo());
   view.refresh();
   check(icon->source() == view.iconSheet().source(76));
+  // A second form edits System while the picker is still showing the old grid.
+  icon->click();
+  check(pickers.handle({.type = KeyRight}));
+  check(pages.select(12) && pages.set("/iconSize", 8));
+  check(pages.select(2));
+  check(pickers.handle({.type = KeyEnter}) && !pickers.isOpen());
+  check(pages.document().at(1).at("iconIndex") == (mz ? 76 : 77));
   if (mz) {
-    check(pages.select(12) && pages.set("/iconSize", 8));
-    check(pages.select(2));
+    check(icon->source().width == 1.F / 32);
+    icon->click();
+    check(pickers.handle({.type = KeyRight}) && pickers.handle({.type = KeyEnter}));
+    check(pages.document().at(1).at("iconIndex") == 77);
+    check(pages.undo());
     view.setRecord("/1");
     check(icon->source().width == 1.F / 32);
     check(icon->source() == view.iconSheet().source(76));

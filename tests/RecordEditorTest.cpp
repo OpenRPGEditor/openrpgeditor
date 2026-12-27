@@ -323,6 +323,12 @@ int main(int argc, char* const* argv) {
   view.refresh();
   click("battlerName");
   require(kind == "sv_enemies");
+  require(pages.select(12) && pages.set("/optSideView", false) && pages.select(6));
+  view.setImage("SideOnly");
+  require(record().at("battlerName").get_ref<const std::string&>().empty());
+  click("battlerName");
+  require(kind == "enemies");
+  require(pages.select(12) && pages.set("/iconSize", 16) && pages.select(6));
   view.setImage("Raven");
   require(record()["battlerName"] == "Raven");
   const auto snapshot = [&record] {

@@ -1,7 +1,5 @@
 #include "Editor/Database/RecordEditor.hpp"
 #include "Database/Database.hpp"
-#include "Database/DatabaseDocuments.hpp"
-#include "Database/DatabaseFiles.hpp"
 #include "Database/EnemyEntries.hpp"
 #include "Database/Globals.hpp"
 #include "Database/StateRemoval.hpp"
@@ -114,8 +112,7 @@ struct RecordEditor::Impl {
   EffectList* effects{};
   record::EffectController effectController;
   std::unique_ptr<record::RecordCommands> commands;
-  bool syncing{}, sideView{};
-  int iconSize{IconSheet::STANDARD_SIZE};
+  bool syncing{};
   std::filesystem::path directory;
   std::vector<glacier::Widget*> fields;
   std::map<glacier::ComboBox*, std::vector<int>> values;
@@ -279,7 +276,7 @@ struct RecordEditor::Impl {
     if (auto* button = main.button("battlerName")) {
       button->clicked.connect([this] {
         controller.begin(Picker::Battler);
-        owner.imageRequested.emit(sideView ? "sv_enemies" : "enemies", record::text(object(), "battlerName"));
+        owner.imageRequested.emit(controller.graphics().sideView ? "sv_enemies" : "enemies", record::text(object(), "battlerName"));
       });
     }
 
@@ -580,7 +577,13 @@ struct RecordEditor::Impl {
     if (auto* button = main.get<CheckerboardButton>("battlerName")) {
       const auto name = record::text(object(), "battlerName");
       const int hue = value("battlerHue");
-      button->setImage(name.empty() ? glacier::Image{} : sideView ? resources->loadSVEnemyImage(name, hue) : resources->loadEnemyImage(name, hue));
+      if (name.empty()) {
+        button->setImage({});
+      } else if (controller.graphics().sideView) {
+        button->setImage(resources->loadSVEnemyImage(name, hue));
+      } else {
+        button->setImage(resources->loadEnemyImage(name, hue));
+      }
     }
   }
 
@@ -625,28 +628,9 @@ struct RecordEditor::Impl {
 
     syncing = true;
     show(&main);
-    const auto folder = selected.pages.file().parent_path();
-    const auto updateSystem = [this](const record::Json& system) {
-      sideView = record::flag(system, "optSideView");
-      const auto* db = ::Database::instance();
-      const bool mz = db && db->basePath == directory.parent_path() ? db->isMZ() : system.contains("advanced") || system.contains("battleSystem");
-      iconSize = mz ? record::integer(system, "iconSize", IconSheet::STANDARD_SIZE) : IconSheet::STANDARD_SIZE;
-    };
-
-    if (const auto* system = selected.pages.editedCatalogue("switches")) {
-      directory = folder;
-      updateSystem(*system);
-    } else if (folder != directory) {
-      directory = folder;
-      if (const auto input = rpgm::databaseInput(rpgm::files::dataFile(folder, rpgm::files::SYSTEM))) {
-        updateSystem(input->value());
-      } else {
-        sideView = false;
-        iconSize = IconSheet::STANDARD_SIZE;
-      }
-    }
-
-    choices->setProject(folder);
+    directory = selected.pages.file().parent_path();
+    controller.refreshGraphics();
+    choices->setProject(directory);
     if (page == std::to_underlying(Weapon) || page == std::to_underlying(Armor)) {
       for (auto key : {"weaponTypeRow", "animationRow"}) {
         main.layout->widget(key)->setVisible(page == std::to_underlying(Weapon));
@@ -1045,11 +1029,12 @@ void RecordEditor::setObject(int id) {
 }
 
 IconSheet RecordEditor::iconSheet() const {
-  return {ResourceManager::instance()->loadSystemImage("IconSet"), m->iconSize};
+  return {ResourceManager::instance()->loadSystemImage("IconSet"), m->controller.graphics().iconSize};
 }
 
 void RecordEditor::setIcon(int index) {
-  if (m->controller.acceptIcon(index)) {
+  const int size = m->controller.graphics().iconSize;
+  if (m->controller.acceptIcon(index) || size != m->controller.graphics().iconSize) {
     m->showImage();
   }
 }
@@ -1060,7 +1045,8 @@ void RecordEditor::setImage(std::string name) {
     return;
   }
 
-  if (m->controller.acceptImage(std::move(name))) {
+  const bool sideView = m->controller.graphics().sideView;
+  if (m->controller.acceptImage(std::move(name)) || sideView != m->controller.graphics().sideView) {
     m->showImage();
   }
 }

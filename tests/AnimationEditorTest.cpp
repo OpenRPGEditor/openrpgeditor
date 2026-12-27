@@ -22,12 +22,14 @@
 #include <format>
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <png.h>
 #include <print>
 #include <source_location>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace {
 namespace fs = std::filesystem;
@@ -72,6 +74,18 @@ T* control(glacier::Widget& panel, std::string_view id) {
   return dynamic_cast<T*>(panel.findChild(id));
 }
 
+bool writeSheet(const fs::path& path) {
+  png_image image{};
+  image.version = PNG_IMAGE_VERSION;
+  image.width = 192;
+  image.height = 192;
+  image.format = PNG_FORMAT_RGBA;
+  const std::vector<unsigned char> pixels(PNG_IMAGE_SIZE(image), 255);
+  const bool saved = png_image_write_to_file(&image, path.string().c_str(), 0, pixels.data(), 0, nullptr) != 0;
+  png_image_free(&image);
+  return saved;
+}
+
 bool checkEditor(bool mz) {
   std::error_code ec;
   const auto root = fs::current_path(ec) / std::format("ore-animation-form-{}", std::chrono::steady_clock::now().time_since_epoch().count());
@@ -79,6 +93,8 @@ bool checkEditor(bool mz) {
   const Fixture fixture{root};
   ResourceManager::instance()->setBasepath(root.string());
   std::ofstream(root / (mz ? "Game.rmmzproject" : "Game.rpgproject")) << (mz ? "RPGMZ 1.0.0" : "RPGMV 1.6.0");
+  CHECK(fs::create_directories(root / "img/animations/Magic", ec));
+  CHECK(writeSheet(root / "img/animations/Magic/Aura.png"));
   CHECK(fs::create_directories(root / "effects/Magic", ec));
   std::ofstream(root / "effects/Magic/Ice.efkefc") << "asset";
   std::ofstream(root / "effects/Magic/Ice.ogg") << "ignored";
@@ -114,6 +130,8 @@ bool checkEditor(bool mz) {
   auto* placement = control<glacier::ComboBox>(panel, "placement");
   auto* bottom = control<glacier::CheckBox>(panel, "alignBottom");
   auto* sheet = control<PushButton>(panel, "animation1Name");
+  const auto* secondSheet = control<PushButton>(panel, "animation2Name");
+  CHECK(secondSheet != nullptr);
   auto* hue = control<SpinBox>(panel, "animation2Hue");
   auto* frames = control<PushButton>(panel, "frameLimit");
   auto* effect = control<PushButton>(panel, "effectName");
@@ -125,6 +143,13 @@ bool checkEditor(bool mz) {
   CHECK(scale != nullptr && speed != nullptr && angle != nullptr && offset != nullptr);
   const auto send = [&](render::InputEventType type, std::string text = {}) {
     return panel.handle({.type = type, .text = std::move(text)}, area);
+  };
+
+  const auto click = [&](glacier::Rect bounds) {
+    const auto point = glacier::util::rectCenter(bounds);
+    panel.handle({.type = MouseMove, .x = point.x, .y = point.y}, area);
+    CHECK(panel.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, area));
+    return panel.handle({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}, area);
   };
 
   CHECK(images->isVisible() && !particles->isVisible() && !bottom->isVisible());
@@ -149,8 +174,23 @@ bool checkEditor(bool mz) {
   CHECK(pages.document().at(1).at("position") == 3 && pages.document().at(1).at("animation2Hue") == 120 && previews == 2);
   CHECK(pages.undo() && pages.undo() && pages.document() == source);
   panel.setRecord("/1");
-  sheet->click();
-  CHECK(panel.editingOverlay());
+  CHECK(click(secondSheet->geometry()) && panel.editingOverlay());
+  CHECK(send(KeyEnd) && send(KeyEnter) && panel.editingOverlay());
+  CHECK(send(KeyEnd) && send(KeyEnter) && !panel.editingOverlay());
+  auto withSheet = source;
+  withSheet.at(1).emplace("animation2Name", "Magic/Aura");
+  CHECK(pages.document() == withSheet && secondSheet->text() == "Magic/Aura");
+  CHECK(click(secondSheet->geometry()) && send(KeyHome) && send(KeyEscape));
+  CHECK(!panel.editingOverlay() && pages.document() == withSheet);
+
+  // The first click after switching record type must work without an intervening paint.
+  panel.setRecord("/2");
+  CHECK(click(bottom->indicatorRect()) && bottom->isChecked());
+  CHECK(pages.document().at(2).at("alignBottom") == true);
+  CHECK(pages.undo() && pages.document() == withSheet);
+  CHECK(pages.undo() && pages.document() == source);
+  panel.setRecord("/1");
+  CHECK(click(sheet->geometry()) && panel.editingOverlay());
   CHECK(send(KeyEnter));
   CHECK(!panel.editingOverlay() && !pages.isModified());
   sheet->click();
@@ -195,7 +235,7 @@ bool checkEditor(bool mz) {
   CHECK(!discardWatch.valid() && pages.document() == source);
   panel.setRecord("/1");
   const auto resize = [&](std::string count) {
-    frames->click();
+    CHECK(click(frames->geometry()));
     CHECK(panel.activeDialog());
     CHECK(send(TextInput, std::move(count)));
     return send(KeyEnter);
@@ -255,7 +295,7 @@ bool checkEditor(bool mz) {
   CHECK(scroll->scrollOffsetY() == scroll->maxScrollY() && !pages.isModified());
   panel.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
   panel.setGeometry(area);
-  effect->click();
+  CHECK(click(effect->geometry()));
   CHECK(send(KeyEnter));
   CHECK(panel.activeDialog() == nullptr && !pages.isModified());
   effect->click();

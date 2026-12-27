@@ -31,7 +31,6 @@
 #include "glacier/widgets/input/DoubleSpinBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <limits>
@@ -287,6 +286,9 @@ struct AnimationEditor::Impl {
 
     updating = false;
     owner->setGeometry(owner->geometry());
+    // Switching between cells and particles can leave the scroll viewport unchanged.
+    // Refresh child hit targets before the next input event, even before painting.
+    form->setGeometry(form->geometry());
   }
 
   void chooseSheet(std::size_t index) {

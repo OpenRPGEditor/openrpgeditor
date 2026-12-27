@@ -32,6 +32,12 @@ public:
   bool select(int category);
   // Check staged records without changing the active page or its undo history.
   [[nodiscard]] bool hasReference(int category, int id, int entry);
+  static constexpr int COMMON_EVENTS_CATEGORY = 11;
+  static constexpr int MAPPINGS_CATEGORY = 17;
+  [[nodiscard]] const Json* lcfMappings();
+  [[nodiscard]] const Json* commonEvents();
+  bool replaceCommonEvent(int id, const Json& before, const Json& after);
+
   bool selectMapping(int category);
   bool selectLocale(std::string_view language, int mapId);
   // Read through the editing cache without moving the active undo stack.

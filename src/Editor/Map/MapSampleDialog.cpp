@@ -4,6 +4,14 @@
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/MapSampleDialog.ui.hpp"
 #include "Editor/Map/MapSampleNames.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/layout/SizePolicy.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/display/Label.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cstddef>
@@ -82,6 +90,7 @@ MapSampleDialog::MapSampleDialog(MapPresetStore store)
 
   bindings.bind(m_list, "maps");
   bindings.bind(m_preview, "preview");
+  bindings.bind(m_buttonRow, "footer");
   bindings.bind(m_caption, "caption");
   bindings.bind(m_browse, "browse");
   bindings.bind(m_library, "library");
@@ -93,6 +102,12 @@ MapSampleDialog::MapSampleDialog(MapPresetStore store)
   if (!m_ready) {
     return;
   }
+
+  m_list->setSizePolicy(glacier::SizePolicy::ignored());
+  m_preview->setSizePolicy(glacier::SizePolicy::ignored());
+  m_description->textChanged.connect([this](std::string_view text) {
+    m_description->setVisible(!text.empty());
+  });
 
   m_list->rowSelected.connect([this](int row) {
     select(row);
@@ -110,7 +125,6 @@ MapSampleDialog::MapSampleDialog(MapPresetStore store)
     m_request = Browse::Names;
   });
 
-  m_names->setToolTip(glacier::tr("Choose an extracted Dialog_MapLoader.qml for the sample names."));
   m_picker.accepted.connect([this] {
     if (!m_selectingNames) {
       browse(m_picker.selectedPath());
@@ -318,12 +332,23 @@ void MapSampleDialog::layout(glacier::Rect area) {
   }
 
   layoutIn(area, {670, 536});
-  const auto bounds = geometry();
-  m_form->setGeometry(bounds);
-  m_box.layout({bounds.x + 10, bounds.bottom() - 44, bounds.width - 20, 40}, m_footer, {m_library, m_browse, m_names});
+  placeControls();
 }
 
-void MapSampleDialog::handle(const glacier::render::InputEvent& event, glacier::Rect area) {
+void MapSampleDialog::placeControls() {
+  if (m_rtl != isRightToLeft()) {
+    m_rtl = isRightToLeft();
+    m_pointer = {};
+    m_list->handleScrollBarEvent({.type = glacier::render::InputEventType::FocusLost});
+    m_list->clearHover();
+  }
+
+  m_picker.setLayoutDirection(layoutDirection());
+  m_form->setGeometry(contentsRect().inset({.left = 10, .top = 8, .right = 10, .bottom = 4}));
+  m_box.layout(m_buttonRow->geometry(), m_footer, {m_library, m_browse, m_names});
+}
+
+void MapSampleDialog::handle(const glacier::render::InputEvent& event, glacier::Rect area, glacier::render::RenderWindow* owner) {
   using enum glacier::render::InputEventType;
   if (!isOpen()) {
     return;
@@ -336,8 +361,13 @@ void MapSampleDialog::handle(const glacier::render::InputEvent& event, glacier::
   }
 
   if (handleMove(event, area)) {
+    placeControls();
     m_pointer = {};
     return;
+  }
+
+  if (m_rtl != isRightToLeft()) {
+    placeControls();
   }
 
   if (event.type == KeyEscape) {
@@ -371,13 +401,11 @@ void MapSampleDialog::handle(const glacier::render::InputEvent& event, glacier::
   if (!m_form->handleEvent(event) && event.type == KeyEnter) {
     confirm();
   }
+
+  openPicker(owner);
 }
 
-void MapSampleDialog::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
-  if (!isOpen()) {
-    return;
-  }
-
+void MapSampleDialog::openPicker(glacier::render::RenderWindow* owner) {
   if (const auto pending = std::exchange(m_request, Browse::None); pending != Browse::None) {
     std::error_code ec;
     m_selectingNames = pending == Browse::Names;
@@ -392,13 +420,23 @@ void MapSampleDialog::render(glacier::render::Renderer& renderer, const glacier:
       options.filters = {{glacier::tr("Sample names"), "*.qml"}};
     }
 
-    m_picker.open(std::move(options), &renderer.window());
+    m_picker.open(std::move(options), owner);
+  }
+}
+
+void MapSampleDialog::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  if (!isOpen()) {
+    return;
+  }
+
+  if (m_rtl != isRightToLeft()) {
+    placeControls();
   }
 
   m_picker.poll();
   renderer.drawRectFilled(renderer.currentClipRect(), glacier::Color::fromHex(0, .38f));
   glacier::Dialog::render(renderer, theme);
-  if (!m_image.isNull()) {
+  if (!m_image.isNull() && m_preview->geometry().width > 0 && m_preview->geometry().height > 0) {
     const glacier::Rect box = m_preview->geometry();
     const auto size = m_image.fittedSize({box.width, box.height});
     renderer.drawImage({box.x + (box.width - size.width) * .5f, box.y + (box.height - size.height) * .5f, size.width, size.height}, m_image);

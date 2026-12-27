@@ -2,6 +2,10 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Editor/Map/MapOperations.hpp"
 
+#include "glacier/core/LayoutDirection.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include <fstream>
 
 int main(int argc, char** argv) {
@@ -196,6 +200,54 @@ int main(int argc, char** argv) {
     }
 
     dialog.reject();
+  }
+
+  const auto press = [&](const char* id) {
+    dialog.layout(area);
+    const auto* button = dynamic_cast<glacier::Widget*>(dialog.findChild(id));
+
+    if (button == nullptr || !button->isVisible() || !button->isEnabled()) {
+      return false;
+    }
+
+    const auto point = glacier::util::rectCenter(button->geometry());
+
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      dialog.handle({.type = type, .x = point.x, .y = point.y, .button = 1}, area);
+    }
+
+    return true;
+  };
+
+  dialog.setLayoutDirection(glacier::LayoutDirection::RightToLeft);
+  dialog.open(project);
+
+  if (!press("browse")) {
+    return 25;
+  }
+
+  dialog.handle({.type = TextInput, .text = loose.string()}, area);
+  dialog.handle({.type = KeyEnter}, area);
+
+  if (!dialog.isOpen() || dialog.map() != first || list->currentText() != "North" || !press("names")) {
+    return 26;
+  }
+
+  std::ofstream(explicitIndex) << R"(property var mapNames: [qsTr("Lake"), qsTr("Hill"), qsTr("Tower")])";
+  dialog.handle({.type = TextInput, .text = explicitIndex.string()}, area);
+  dialog.handle({.type = KeyEnter}, area);
+
+  if (!dialog.isOpen() || list->currentText() != "Lake" || !press("cancel") || dialog.isOpen() || accepted != 2) {
+    return 27;
+  }
+
+  dialog.open(loose);
+  dialog.layout(area);
+  const auto boundsRtl = list->geometry();
+  dialog.handle({.type = MouseDown, .x = boundsRtl.x + 15, .y = boundsRtl.y + (1.5F * list->rowHeight()), .button = 1, .clicks = 2}, area);
+
+  if (dialog.isOpen() || accepted != 3 || dialog.map() != last) {
+    return 28;
   }
 
   return 0;

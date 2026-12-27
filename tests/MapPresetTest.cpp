@@ -3,10 +3,15 @@
 #include "Editor/Map/MapSampleDialog.hpp"
 #include "Editor/Map/SaveMapPresetDialog.hpp"
 
+#include "glacier/core/LayoutDirection.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include <chrono>
 #include <cstdio>
 #include <fstream>
 #include <png.h>
+#include <print>
 
 namespace {
 namespace fs = std::filesystem;
@@ -43,12 +48,10 @@ std::vector<uint8_t> screenshot() {
 } // namespace
 
 #define CHECK(test)                                                                                                                                                                                    \
-  do {                                                                                                                                                                                                 \
-    if (!(test)) {                                                                                                                                                                                     \
-      std::fprintf(stderr, "MapPresetTest:%d: %s\n", __LINE__, #test);                                                                                                                                 \
-      return 1;                                                                                                                                                                                        \
-    }                                                                                                                                                                                                  \
-  } while (false)
+  if (const bool passed = static_cast<bool>(test); !passed) {                                                                                                                                          \
+    std::println(stderr, "MapPresetTest:{}: {}", __LINE__, #test);                                                                                                                                     \
+    return 1;                                                                                                                                                                                          \
+  }
 
 int main() {
   using enum glacier::render::InputEventType;
@@ -81,14 +84,34 @@ int main() {
   save.layout(area);
   save.handle({.type = KeyEscape}, area);
   CHECK(!save.isOpen() && !fs::exists(config));
+  CHECK(save.open(map, "Unsaved", true, png));
+  save.layout(area);
+  auto* cancel = dynamic_cast<glacier::Widget*>(save.findChild("cancel"));
+  CHECK(cancel != nullptr);
+  click(save, cancel);
+  CHECK(!save.isOpen() && !fs::exists(config));
+
   CHECK(save.open(map, "", true, png));
   save.layout(area);
   auto* name = dynamic_cast<glacier::LineEdit*>(save.findChild("name"));
   auto* description = dynamic_cast<glacier::LineEdit*>(save.findChild("description"));
   auto* ok = dynamic_cast<glacier::PushButton*>(save.findChild("ok"));
   CHECK(name && description && ok && !ok->isEnabled());
-  name->setText("森の道");
-  description->setText("Along the river");
+  auto* nameLabel = dynamic_cast<glacier::Widget*>(save.findChild("nameLabel"));
+  auto* detailLabel = dynamic_cast<glacier::Widget*>(save.findChild("descriptionLabel"));
+  const auto* savePreview = dynamic_cast<glacier::Widget*>(save.findChild("preview"));
+  CHECK(nameLabel != nullptr && detailLabel != nullptr && savePreview != nullptr);
+  CHECK(nameLabel->geometry().right() <= name->geometry().x);
+  constexpr glacier::Rect compact{.x = 10, .y = 12, .width = 530, .height = 360};
+  save.setLayoutDirection(glacier::LayoutDirection::RightToLeft);
+  save.layout(compact);
+  CHECK(name->geometry().right() <= nameLabel->geometry().x && description->geometry().right() <= detailLabel->geometry().x);
+  CHECK(savePreview->geometry().bottom() <= ok->geometry().y && savePreview->geometry().right() <= save.geometry().right());
+  click(save, detailLabel);
+  save.handle({.type = TextInput, .text = "Along the river"}, compact);
+  CHECK(description->text() == "Along the river" && !ok->isEnabled());
+  click(save, nameLabel);
+  save.handle({.type = TextInput, .text = "森の道"}, compact);
   CHECK(ok->isEnabled());
   click(save, ok);
   CHECK(!save.isOpen() && save.result() == glacier::DialogCode::Accepted);
@@ -103,16 +126,30 @@ int main() {
   load.open();
   load.layout(area);
   CHECK(load.isOpen() && load.name() == "森の道" && load.map() == map);
-  load.handle({.type = KeyEnter}, area);
+  load.setLayoutDirection(glacier::LayoutDirection::RightToLeft);
+  load.layout(compact);
+  const auto* list = dynamic_cast<glacier::Widget*>(load.findChild("maps"));
+  const auto* preview = dynamic_cast<glacier::Widget*>(load.findChild("preview"));
+  const auto* details = dynamic_cast<glacier::Widget*>(load.findChild("description"));
+  auto* accept = dynamic_cast<glacier::Widget*>(load.findChild("ok"));
+  CHECK(list != nullptr && preview != nullptr && details != nullptr && accept != nullptr);
+  CHECK(preview->geometry().right() <= list->geometry().x && details->isVisible() && details->geometry().bottom() <= accept->geometry().y);
+  CHECK(details->geometry().width > preview->geometry().width && details->geometry().y >= list->geometry().bottom());
+  const auto previewHeight = preview->geometry().height;
+  click(load, accept);
   CHECK(!load.isOpen() && load.result() == glacier::DialogCode::Accepted && load.map() == map);
   load.open(base);
+  load.layout(compact);
+  CHECK(load.map().is_null() && !details->isVisible() && preview->geometry().height > previewHeight);
   load.layout(area);
-  CHECK(load.map().is_null());
   auto* library = dynamic_cast<glacier::PushButton*>(load.findChild("library"));
   CHECK(library && library->isEnabled());
   click(load, library);
   CHECK(load.name() == "森の道" && load.map() == map);
-  load.reject();
+  auto* close = dynamic_cast<glacier::Widget*>(load.findChild("cancel"));
+  CHECK(close != nullptr);
+  click(load, close);
+  CHECK(!load.isOpen() && load.result() == glacier::DialogCode::Rejected);
   CHECK(store.save(map, first.front().name, "", false, png) && store.entries().size() == 2);
   CHECK(store.save(map, "../../escape", "", false, png) && !fs::exists(config / "escape"));
   CHECK(!store.entries().front().mz);

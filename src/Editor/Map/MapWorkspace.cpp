@@ -1171,7 +1171,7 @@ bool MapWorkspace::handle(glacier::render::Renderer& renderer, const glacier::re
   } else if (m_impl->shift.isOpen()) {
     m_impl->shift.handle(event, area);
   } else if (m_impl->samples.isOpen()) {
-    m_impl->samples.handle(event, area);
+    m_impl->samples.handle(event, area, &renderer.window());
   } else if (m_impl->preset.isOpen()) {
     m_impl->preset.handle(event, area);
   } else if (m_impl->dungeon.isOpen()) {

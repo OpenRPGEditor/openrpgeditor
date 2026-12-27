@@ -2,6 +2,12 @@
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/SaveMapPresetDialog.ui.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/layout/SizePolicy.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/display/Label.hpp"
 
 namespace editor {
 
@@ -20,6 +26,7 @@ SaveMapPresetDialog::SaveMapPresetDialog(MapPresetStore store)
   form.bind(m_status, "status");
   form.bind(m_details, "details");
   form.bind(m_preview, "preview");
+  form.bind(m_buttonRow, "footer");
   form.bind(m_footer[0], "ok");
   form.bind(m_footer[1], "cancel");
   m_ready = form.valid();
@@ -27,7 +34,7 @@ SaveMapPresetDialog::SaveMapPresetDialog(MapPresetStore store)
     return;
   }
 
-  m_description->setPlaceholderText(glacier::tr("Optional"));
+  m_preview->setSizePolicy(glacier::SizePolicy::ignored());
   m_name->textChanged.connect([this](auto) {
     validate();
   });
@@ -102,15 +109,28 @@ void SaveMapPresetDialog::layout(glacier::Rect area) {
   }
 
   layoutIn(area, {630, 524});
-  const auto bounds = geometry();
-  m_form->setGeometry(bounds);
-  m_box.layout({bounds.x + 14, bounds.bottom() - 46, bounds.width - 28, 40}, m_footer);
+  placeControls();
+}
+
+void SaveMapPresetDialog::placeControls() {
+  m_rtl = isRightToLeft();
+  m_form->setGeometry(contentsRect().inset({.left = 14, .top = 14, .right = 14, .bottom = 6}));
+  m_box.layout(m_buttonRow->geometry(), m_footer);
 }
 
 void SaveMapPresetDialog::handle(const glacier::render::InputEvent& event, glacier::Rect area) {
   using enum glacier::render::InputEventType;
-  if (!isOpen() || handleMove(event, area)) {
+  if (!isOpen()) {
     return;
+  }
+
+  if (handleMove(event, area)) {
+    placeControls();
+    return;
+  }
+
+  if (m_rtl != isRightToLeft()) {
+    placeControls();
   }
 
   if (event.type == KeyEscape) {
@@ -128,9 +148,17 @@ void SaveMapPresetDialog::render(glacier::render::Renderer& renderer, const glac
     return;
   }
 
+  if (m_rtl != isRightToLeft()) {
+    placeControls();
+  }
+
   renderer.drawRectFilled(renderer.currentClipRect(), glacier::Color::fromHex(0, .38f));
   glacier::Dialog::render(renderer, theme);
   const glacier::Rect box = m_preview->geometry();
+  if (box.width <= 0 || box.height <= 0) {
+    return;
+  }
+
   const auto size = m_image.fittedSize({box.width, box.height});
   renderer.drawImage({box.x + (box.width - size.width) * .5f, box.y + (box.height - size.height) * .5f, size.width, size.height}, m_image);
 }

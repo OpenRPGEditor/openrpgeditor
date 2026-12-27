@@ -1,5 +1,6 @@
 #pragma once
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/LocaleController.hpp"
 #include "glacier/Glacier.hpp"
 #include <array>
 
@@ -33,7 +34,7 @@ private:
   bool setupLocales();
   void readCatalog();
   void selectLanguages(int changed);
-  void showStrings();
+  void showStrings(bool requireKey = false);
   void selectString(int row);
   void navigate(int direction);
   bool activateLanguage(int side);
@@ -68,7 +69,7 @@ private:
   glacier::ComboBox* m_maps{};
   std::array<glacier::ComboBox*, 2> m_languages{};
   std::array<glacier::ScriptEditor*, 2> m_translations{};
-  std::array<const Json*, 2> m_documents{};
+  LocaleController m_controller;
   std::vector<int> m_mapIds;
   std::vector<std::string> m_codes;
   glacier::ComboBox* m_tags{};

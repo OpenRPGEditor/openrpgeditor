@@ -798,7 +798,7 @@ bool DatabasePages::select(int category) {
     return selectMapping(12) || selectMapping(17);
   case 18:
     return m->open(category, m->directory.parent_path() / "oreconfig" / extensionFiles::DOCUMENTATION, Schema::Documentation);
-  case 19:
+  case LOCALES_CATEGORY:
     return selectLocale("en", 1);
   default:
     return m->fail(tr("Unknown database category."));
@@ -830,17 +830,25 @@ bool DatabasePages::selectLocale(std::string_view language, int mapId) {
     return m->fail(tr("Project extensions are disabled."));
   }
 
-  if (mapId <= 0 || mapId > 9999 || language.empty() || language.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != language.npos) {
+  if (mapId <= 0 || language.empty() || language.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string_view::npos) {
     return m->fail(tr("Invalid locale or map ID."));
   }
 
-  return m->open(19, m->directory.parent_path() / "locales" / language / std::format("Map{:04}.json", mapId), Schema::Locale);
+  return m->open(LOCALES_CATEGORY, m->directory.parent_path() / "locales" / language / std::format("Map{:04}.json", mapId), Schema::Locale);
+}
+
+std::weak_ptr<const DatabasePages::Json> DatabasePages::watchLocale(std::string_view language, int mapId) {
+  return m->preserveSelection([&] -> std::weak_ptr<const Json> {
+    if (!selectLocale(language, mapId)) {
+      return {};
+    }
+
+    return std::shared_ptr<const Json>(m->documents.at(m->file), &document());
+  });
 }
 
 const DatabasePages::Json* DatabasePages::localeDocument(std::string_view language, int mapId) {
-  return m->preserveSelection([&] {
-    return selectLocale(language, mapId) ? &document() : nullptr;
-  });
+  return watchLocale(language, mapId).lock().get();
 }
 
 const DatabasePages::Json* DatabasePages::lcfMappings() {

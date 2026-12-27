@@ -4,6 +4,8 @@
 #include <array>
 #endif
 
+#include "Editor/App/Settings/SettingsController.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "SettingsDialog.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -20,33 +22,12 @@
 #include "Editor/App/Settings/SettingsToolbars.ui.hpp"
 #endif
 
-#include <charconv>
 #include <cmath>
 #include <limits>
 #include <set>
 
 namespace editor {
 namespace {
-constexpr std::array KEYS{"grid",
-                          "tree_lines",
-                          "dotted",
-                          "rounded",
-                          "system_colors",
-                          "light",
-                          "animations",
-                          "drop_shadows",
-                          "contrast",
-                          "dock_borders",
-                          "toolbar",
-                          "icons",
-                          "movable",
-                          "vsync",
-                          "pseudo_translation",
-                          "hide_disabled_values",
-                          "grouped_objects",
-                          "project_font_fallback"};
-static_assert(KEYS.size() == Preferences::Count);
-
 bool loadForm(glacier::JsonLayout& form, std::size_t index, glacier::DiagnosticBag& diagnostics) {
 #if ORE_COMPILE_LAYOUTS
   const std::array layouts{
@@ -66,66 +47,7 @@ bool loadForm(glacier::JsonLayout& form, std::size_t index, glacier::DiagnosticB
 #endif
 }
 
-int integer(const glacier::Settings& settings, const char* key, int fallback, int low, int high) {
-  const auto value = settings.value(key);
-  int parsed = 0;
-  const auto result = std::from_chars(value.data(), value.data() + value.size(), parsed);
-  if (result.ec != std::errc{} || result.ptr != value.data() + value.size() || parsed < low || parsed > high) {
-    return fallback;
-  }
-
-  return parsed;
-}
 } // namespace
-
-Preferences Preferences::read(const glacier::Settings& settings) {
-  Preferences result;
-  for (int i = 0; i < Count; ++i) {
-    result.checked[i] = integer(settings, KEYS[i], result.checked[i], 0, 1);
-  }
-
-  result.buttonSize = integer(settings, "toolbar_button_size", result.buttonSize, 20, 64);
-  result.scale = integer(settings, "ui_scale", 100, 50, 200);
-  if (const auto family = settings.value("ui_font"); !family.empty()) {
-    result.uiFont = family;
-  }
-
-  if (const auto family = settings.value("command_font"); !family.empty()) {
-    result.commandFont = family;
-  }
-
-  result.uiFontSize = integer(settings, "ui_font_size", result.uiFontSize, 8, 32);
-  result.commandFontSize = integer(settings, "command_font_size", result.commandFontSize, 8, 32);
-  result.alignment = integer(settings, "dialog_alignment", 0, 0, 3);
-  return result;
-}
-
-void Preferences::write(glacier::Settings& settings) const {
-  for (int i = 0; i < Count; ++i) {
-    settings.setValue(KEYS[i], checked[i]);
-  }
-
-  settings.setValue("toolbar_button_size", buttonSize);
-  settings.setValue("ui_font", uiFont);
-  settings.setValue("ui_font_size", uiFontSize);
-  settings.setValue("command_font", commandFont);
-  settings.setValue("command_font_size", commandFontSize);
-  settings.setValue("ui_scale", scale);
-  settings.setValue("dialog_alignment", alignment);
-}
-
-static std::optional<glacier::DialogAlignment> buttonAlignment(int alignment) {
-  constexpr std::array choices{glacier::DialogAlignment::Left, glacier::DialogAlignment::Center, glacier::DialogAlignment::Right};
-  if (alignment >= 1 && alignment <= 3) {
-    return choices[alignment - 1];
-  }
-
-  return {};
-}
-
-void Preferences::applyAlignment() const {
-  glacier::DialogButtonBox::setUserAlignment(buttonAlignment(alignment));
-}
 
 int SettingsUi::alignmentIndex() const {
   for (size_t i = 0; i < alignment.size(); ++i) {
@@ -189,20 +111,20 @@ bool SettingsUi::setup(glacier::Dialog& dialog) {
     forms[i] = form;
   }
 
-  for (int i = 0; i < Preferences::Count; ++i) {
+  for (const auto& field : Preferences::FIELDS) {
     for (auto* form : forms) {
-      if (auto* option = dynamic_cast<glacier::CheckBox*>(form->widget(KEYS[i]))) {
-        options[i] = option;
+      if (auto* option = dynamic_cast<glacier::CheckBox*>(form->widget(field.key))) {
+        options.at(field.option) = option;
         break;
       }
     }
 
-    if (!options[i]) {
-      diagnostics.error("{}", glacier::trFormat("Settings requires a checkbox named '{}'", KEYS[i]));
+    if (options.at(field.option) == nullptr) {
+      diagnostics.error("{}", glacier::trFormat("Settings requires a checkbox named '{}'", field.key));
       return false;
     }
 
-    clickable.push_back(options[i]);
+    clickable.push_back(options.at(field.option));
   }
 
   buttonSize = dynamic_cast<glacier::SpinBox*>(forms[2]->widget("toolbar_button_size"));
@@ -275,7 +197,7 @@ void SettingsUi::layout(glacier::Dialog& dialog, glacier::Rect area) {
   tabRect.width += g.width - design.width;
   tabRect.height += g.height - design.height;
   tabs->setGeometry(tabRect);
-  box.previewAlignment({g.x + 12, g.bottom() - 49, g.width - 24, 44}, footer, buttonAlignment(alignmentIndex()));
+  box.previewAlignment({.x = g.x + 12, .y = g.bottom() - 49, .width = g.width - 24, .height = 44}, footer, Preferences::buttonAlignment(alignmentIndex()));
 
   constexpr float pageInset = 26;
   constexpr float designWidth = design.width - 2 * pageInset;
@@ -395,13 +317,13 @@ void SettingsDialog::open(const Preferences& current, int page) {
     item->setPressed(false);
   }
 
-  m_baseline = current;
+  m_controller.open(current);
   m_picker.setOpen(false);
   m_families.clear();
   setFonts(current);
   m_ui.tabs->setCurrentIndex(page);
-  for (int i = 0; i < Preferences::Count; ++i) {
-    m_ui.options[i]->setChecked(current.checked[i]);
+  for (const auto& field : Preferences::FIELDS) {
+    m_ui.options.at(field.option)->setChecked(current.checked.at(field.option));
   }
 
   m_ui.alignment[glacier::util::clamp(current.alignment, 0, 3)]->setChecked(true);
@@ -412,8 +334,8 @@ void SettingsDialog::open(const Preferences& current, int page) {
 
 Preferences SettingsDialog::draft() const {
   Preferences result;
-  for (int i = 0; i < Preferences::Count; ++i) {
-    result.checked[i] = m_ui.options[i]->isChecked();
+  for (const auto& field : Preferences::FIELDS) {
+    result.checked.at(field.option) = m_ui.options.at(field.option)->isChecked();
   }
 
   result.alignment = m_ui.alignmentIndex();
@@ -431,14 +353,13 @@ void SettingsDialog::setAppliedVSync(bool enabled) {
     return;
   }
 
-  m_baseline.checked[Preferences::VSync] = enabled;
-  m_ui.options[Preferences::VSync]->setChecked(enabled);
+  m_controller.setAppliedVSync(enabled);
+  m_ui.options.at(Preferences::VSync)->setChecked(enabled);
 }
 
 void SettingsDialog::apply() {
   const auto result = draft();
-  if (result != m_baseline) {
-    m_baseline = result;
+  if (m_controller.apply(result)) {
     applied.emit(result);
   }
 }
@@ -449,12 +370,12 @@ void SettingsDialog::layout(glacier::Rect area) {
   }
 
   m_ui.layout(*this, area);
-  m_ui.options[Preferences::Light]->setEnabled(!m_ui.options[Preferences::SystemColors]->isChecked());
-  for (int i : {Preferences::Dotted, Preferences::Rounded}) {
-    m_ui.options[i]->setEnabled(m_ui.options[Preferences::Guides]->isChecked());
+  const auto current = draft();
+  for (const auto option : {Preferences::Light, Preferences::Dotted, Preferences::Rounded}) {
+    m_ui.options.at(option)->setEnabled(SettingsController::enabled(option, current));
   }
 
-  const bool changed = draft() != m_baseline;
+  const bool changed = m_controller.modified(current);
   setModifiedTitle(*this, changed);
   m_ui.footer[2]->setEnabled(changed);
 }
@@ -477,6 +398,12 @@ void SettingsDialog::handle(glacier::render::Renderer& renderer, const glacier::
 
   if (e.type == KeyEscape) {
     reject();
+    return;
+  }
+
+  if (e.type == KeyTab && e.control) {
+    const int count = m_ui.tabs->count();
+    m_ui.tabs->setCurrentIndex((m_ui.tabs->currentIndex() + count + (e.shift ? -1 : 1)) % count);
     return;
   }
 

@@ -3,6 +3,7 @@
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/PackageDialog.hpp"
+#include "Editor/App/Settings/SettingsController.hpp"
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/EffectList.hpp"
@@ -29,6 +30,7 @@
 #include <string>
 
 #include <chrono>
+#include <cstddef>
 #include <fstream>
 #include <iostream>
 #include <png.h>
@@ -338,7 +340,7 @@ int main() {
   click(configure, sync->geometry());
   CHECK(sync->isChecked() && apply->isEnabled());
   click(configure, apply->geometry());
-  CHECK(prefs.checked[editor::Preferences::VSync]);
+  CHECK(prefs.checked.at(editor::Preferences::VSync));
   settings.setAppliedVSync(false);
   settings.layout(area);
   CHECK(!sync->isChecked() && !apply->isEnabled());
@@ -353,11 +355,11 @@ int main() {
   click(configure, pages->tabRect(3));
   CHECK(pages->currentIndex() == 3 && pages->page(3));
   auto* fallback = child<glacier::CheckBox>(*pages->page(3), "project_font_fallback");
-  CHECK(fallback && !fallback->isChecked());
+  CHECK(fallback && fallback->isChecked());
   click(configure, fallback->geometry());
-  CHECK(apply->isEnabled() && !prefs.checked[editor::Preferences::ProjectFontFallback]);
+  CHECK(apply->isEnabled() && prefs.checked.at(editor::Preferences::ProjectFontFallback));
   click(configure, apply->geometry());
-  CHECK(prefs.checked[editor::Preferences::ProjectFontFallback]);
+  CHECK(!prefs.checked.at(editor::Preferences::ProjectFontFallback));
   prefs.write(manager.settings());
   CHECK(editor::Preferences::read(manager.settings()) == prefs);
   CHECK(manager.getJson().at("vsync").is_boolean());
@@ -376,12 +378,94 @@ int main() {
   click(configure, closeButton, true);
   CHECK(settings.isOpen() && rejected == 0);
   click(configure, closeButton);
-  CHECK(!settings.isOpen() && rejected == 1 && prefs.checked[editor::Preferences::ProjectFontFallback]);
+  CHECK(!settings.isOpen() && rejected == 1 && !prefs.checked.at(editor::Preferences::ProjectFontFallback));
   settings.open(prefs);
   settings.layout(area);
-  CHECK(fallback->isChecked() && !apply->isEnabled());
+  CHECK(!fallback->isChecked() && !apply->isEnabled());
   configure({.type = KeyEscape});
   CHECK(!settings.isOpen());
+
+  const auto* cancelSettings = child<glacier::PushButton>(settings, "cancel");
+  const auto* saveSettings = child<glacier::PushButton>(settings, "ok");
+  CHECK(cancelSettings && saveSettings);
+  const auto savedPrefs = prefs;
+  settings.open(prefs);
+  settings.layout(area);
+  for (const int index : {1, 2, 3, 0}) {
+    configure({.type = KeyTab, .control = true});
+    CHECK(pages->currentIndex() == index);
+  }
+
+  configure({.type = KeyTab, .shift = true, .control = true});
+  CHECK(pages->currentIndex() == 3);
+  for (const std::string id : {"ui_font", "command_font"}) {
+    const auto* family = child<glacier::PushButton>(*pages->page(3), id);
+    const auto* reset = child<glacier::PushButton>(*pages->page(3), id + "_reset");
+    const auto* size = child<glacier::SpinBox>(*pages->page(3), id + "_size");
+    CHECK(family && reset && size);
+    const std::string original(family->text());
+    const auto points = size->value();
+    click(configure, family->geometry());
+    frame(settings);
+    configure({.type = KeyEscape});
+    CHECK(settings.isOpen() && family->text() == original);
+    click(configure, family->geometry());
+    frame(settings);
+    configure({.type = KeyHome});
+    configure({.type = KeyEnter});
+    if (family->text() == original) {
+      click(configure, family->geometry());
+      frame(settings);
+      configure({.type = KeyEnd});
+      configure({.type = KeyEnter});
+    }
+
+    CHECK(settings.isOpen() && !family->text().empty() && family->text() != original);
+    const auto center = glacier::util::rectCenter(size->geometry());
+    configure({.type = MouseMove, .x = center.x, .y = center.y});
+    configure({.type = MouseWheel, .y = 1});
+    CHECK(size->value() == points + size->singleStep());
+    click(configure, reset->geometry());
+    CHECK(family->text() == original && size->value() == points && !apply->isEnabled());
+  }
+
+  std::size_t toggles = 0;
+  for (const int index : {0, 1, 2, 3}) {
+    click(configure, pages->tabRect(index));
+    CHECK(pages->currentIndex() == index);
+    for (const auto& field : editor::Preferences::FIELDS) {
+      const auto* toggle = child<glacier::CheckBox>(*pages->page(index), field.key);
+      if (toggle == nullptr) {
+        continue;
+      }
+
+      ++toggles;
+      const bool before = toggle->isChecked();
+      click(configure, toggle->geometry());
+      CHECK(toggle->isChecked() != before && apply->isEnabled());
+      if (field.option == editor::Preferences::Guides) {
+        CHECK(!child<glacier::CheckBox>(*pages->page(index), "dotted")->isEnabled());
+        CHECK(!child<glacier::CheckBox>(*pages->page(index), "rounded")->isEnabled());
+      } else if (field.option == editor::Preferences::SystemColors) {
+        CHECK(!child<glacier::CheckBox>(*pages->page(index), "light")->isEnabled());
+      }
+
+      click(configure, toggle->geometry());
+      CHECK(toggle->isChecked() == before && !apply->isEnabled());
+    }
+  }
+
+  CHECK(toggles == editor::Preferences::FIELDS.size());
+  click(configure, fallback->geometry());
+  click(configure, cancelSettings->geometry());
+  CHECK(!settings.isOpen() && prefs == savedPrefs);
+  settings.open(prefs, 3);
+  settings.layout(area);
+  CHECK(!fallback->isChecked());
+  click(configure, fallback->geometry());
+  click(configure, saveSettings->geometry());
+  CHECK(!settings.isOpen() && prefs.checked.at(editor::Preferences::ProjectFontFallback));
+
   {
     const auto first = dir / "first";
     const auto second = dir / "second";

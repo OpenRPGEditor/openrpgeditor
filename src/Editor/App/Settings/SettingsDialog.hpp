@@ -1,46 +1,11 @@
 #pragma once
+#include "Editor/App/Settings/SettingsController.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include <array>
 
 namespace editor {
-struct Preferences {
-  enum Option {
-    Grid,
-    Guides,
-    Dotted,
-    Rounded,
-    SystemColors,
-    Light,
-    Animations,
-    Shadows,
-    Contrast,
-    Borders,
-    Toolbar,
-    Icons,
-    Movable,
-    VSync,
-    PseudoTranslation,
-    HideDisabledValues,
-    GroupedObjects,
-    ProjectFontFallback,
-    Count
-  };
-
-  std::array<bool, Count> checked{true, true, false, true, false, false, true, true, true, true, true, true, true, false, false, true, false, false};
-  int buttonSize = glacier::ToolBar::DEFAULT_BUTTON_SIZE;
-  int scale = 100;
-  int alignment = 0;
-  std::string uiFont = "Noto Sans";
-  std::string commandFont = "M+ 1m";
-  int uiFontSize = 15;
-  int commandFontSize = 14;
-  bool operator==(const Preferences&) const = default;
-  static Preferences read(const glacier::Settings& settings);
-  void write(glacier::Settings& settings) const;
-  void applyAlignment() const;
-};
-
 struct SettingsUi {
   [[nodiscard]] int alignmentIndex() const;
   bool setup(glacier::Dialog& dialog);
@@ -50,7 +15,7 @@ struct SettingsUi {
   glacier::TabWidget* tabs{};
   std::array<glacier::Widget, 4> pages;
   std::array<glacier::JsonLayout*, 4> forms{};
-  std::array<glacier::CheckBox*, Preferences::Count> options{};
+  Preferences::Options<glacier::CheckBox*> options{};
   std::array<glacier::RadioButton*, 4> alignment{};
   glacier::SpinBox* buttonSize{};
   glacier::SpinBox* scale{};
@@ -89,7 +54,7 @@ private:
   ObjectPicker::Objects m_families;
   size_t m_activeFont{};
   Preferences draft() const;
-  Preferences m_baseline;
+  SettingsController m_controller;
   bool m_ready = false;
   SettingsUi m_ui;
 };

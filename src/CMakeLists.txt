@@ -357,6 +357,11 @@ if(ORE_COMPILE_LAYOUTS)
 
 endif()
 
+add_library(ore_pixi STATIC Editor/Scripting/Plugins/PIXIDraw.cpp)
+target_include_directories(ore_pixi PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(ore_pixi PUBLIC Glacier::UI nlohmann_json::nlohmann_json)
+list(APPEND editor_targets ore_pixi)
+
 include("${PROJECT_SOURCE_DIR}/tests/CMakeLists.txt")
 
 foreach(target IN LISTS editor_targets)

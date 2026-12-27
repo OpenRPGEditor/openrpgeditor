@@ -3,6 +3,7 @@
 
 #include "Database/Troop.hpp"
 
+#include <functional>
 #include <nlohmann/json.hpp>
 #include <vector>
 
@@ -13,8 +14,15 @@ class TroopFormation {
 public:
   using Json = nlohmann::ordered_json;
 
+  struct Skills {
+    const Json* records{};
+    bool mz{};
+  };
+
+  using SkillLookup = std::function<Skills()>;
+
   // Remove a member and update the page references in the same troop draft.
-  [[nodiscard]] static bool removeMember(Json& troop, int index);
+  [[nodiscard]] static bool removeMember(Json& troop, int index, const SkillLookup& skills = {});
 
   void load(const Json& troop);
   [[nodiscard]] Json records() const;

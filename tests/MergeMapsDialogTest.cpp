@@ -141,6 +141,8 @@ int main() {
   require(dialog.isOpen() && dialog.placements().size() == 1);
   add("Lake");
   require(!ready() && dialog.placements().size() == 1 && text("status").contains("tileset"));
+  click("ok");
+  require(dialog.isOpen() && accepted == 0);
   add("East");
   require(ready() && dialog.placements() == std::vector<MapPlacement>{{.mapId = 1, .x = 0, .y = 0}, {.mapId = 4, .x = 6, .y = 0}});
   require(text("dimensions") == "12 × 4 tiles" && text("settings").contains("West"));
@@ -180,6 +182,20 @@ int main() {
   require(ready());
 
   click("x");
+  send({.type = TextInput, .text = "17"});
+  send({.type = KeyLeft});
+  send({.type = KeyDelete});
+  require(dialog.placements().back().x == 1 && !ready());
+  send({.type = KeySelectAll, .control = true});
+  send({.type = TextInput, .text = "-12"});
+  send({.type = KeyLeft});
+  send({.type = TextInput, .text = "0"});
+  require(dialog.placements().back().x == -102 && ready());
+  send({.type = KeyEscape});
+  require(dialog.isOpen() && dialog.placements().back().x == -6 && ready());
+
+  click("x");
+  send({.type = KeySelectAll, .control = true});
   send({.type = TextInput, .text = "-"});
   send({.type = TextInput, .text = "251"});
   require(!ready() && text("dimensions") == "257 × 5 tiles");
@@ -189,7 +205,9 @@ int main() {
   send({.type = TextInput, .text = "253"});
   require(!ready() && text("dimensions") == "256 × 257 tiles");
   click("y");
+  send({.type = KeySelectAll, .control = true});
   send({.type = TextInput, .text = "0"});
+  require(dialog.placements().back().y == 0 && ready());
   click("name");
   send({.type = KeyHome});
   send({.type = KeyDelete, .shift = true});

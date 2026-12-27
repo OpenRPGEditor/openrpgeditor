@@ -81,7 +81,7 @@ private:
   [[nodiscard]] int hit(glacier::Vec2 point) const;
   void paintPreview(glacier::render::Renderer& renderer, const glacier::Theme& theme) const;
   bool handleDrag(const glacier::render::InputEvent& event);
-  bool editOffset(const glacier::render::InputEvent& event);
+  void previewOffset();
 
   glacier::JsonLayout* m_form{};
   glacier::LineEdit* m_name{};
@@ -109,7 +109,6 @@ private:
   glacier::Vec2 m_pointer{.x = -1, .y = -1};
   Validator m_validator;
   std::string m_warning;
-  std::string m_digits;
   bool m_syncing{};
 #if __has_include("glacier/core/LayoutDirection.hpp")
   bool m_rtl{};

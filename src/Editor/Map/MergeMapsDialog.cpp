@@ -19,6 +19,7 @@
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/dialogs/DialogButtonBox.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 #include <string>
 #include <vector>
 #if __has_include("glacier/core/LayoutDirection.hpp")
@@ -26,11 +27,9 @@
 #endif
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <format>
 #include <string_view>
-#include <system_error>
 #include <utility>
 
 namespace editor {
@@ -114,7 +113,7 @@ MergeMapsDialog::MergeMapsDialog()
   for (auto* spin : {m_x, m_y}) {
     spin->valueChanged.connect([this](int) {
       if (!m_syncing) {
-        moveTo(m_x->value(), m_y->value());
+        previewOffset();
       }
     });
   }
@@ -151,7 +150,6 @@ bool MergeMapsDialog::open(const Project& project, MapTreeDocument& document, in
   m_pointer = {.x = -1, .y = -1};
   m_list->clearHover();
   m_list->handleScrollBarEvent({.type = render::InputEventType::FocusLost});
-  m_digits.clear();
   m_parts.clear();
   m_list->clear();
   m_document = &document;
@@ -294,7 +292,6 @@ void MergeMapsDialog::remove() {
 }
 
 void MergeMapsDialog::select(int row) {
-  m_digits.clear();
   m_remove->setEnabled(row >= 0);
   m_x->setEnabled(row >= 0);
   m_y->setEnabled(row >= 0);
@@ -305,6 +302,14 @@ void MergeMapsDialog::select(int row) {
 }
 
 void MergeMapsDialog::moveTo(int column, int rowOffset) {
+  m_syncing = true;
+  m_x->setValue(column);
+  m_y->setValue(rowOffset);
+  m_syncing = false;
+  previewOffset();
+}
+
+void MergeMapsDialog::previewOffset() {
   const int row = m_list->currentRow();
 
   if (row < 0) {
@@ -312,8 +317,8 @@ void MergeMapsDialog::moveTo(int column, int rowOffset) {
   }
 
   auto& position = m_parts.at(row).position;
-  column = util::clamp(column, m_x->minimum(), m_x->maximum());
-  rowOffset = util::clamp(rowOffset, m_y->minimum(), m_y->maximum());
+  const int column = m_x->previewValue();
+  const int rowOffset = m_y->previewValue();
 
   if (column == position.x && rowOffset == position.y) {
     return;
@@ -321,10 +326,6 @@ void MergeMapsDialog::moveTo(int column, int rowOffset) {
 
   position.x = column;
   position.y = rowOffset;
-  m_syncing = true;
-  m_x->setValue(column);
-  m_y->setValue(rowOffset);
-  m_syncing = false;
   update();
 }
 
@@ -427,7 +428,6 @@ void MergeMapsDialog::placeControls() {
     // A drag stores its starting viewport. Moving that viewport cancels the gesture.
     handleDrag({.type = render::InputEventType::KeyEscape});
     m_pointer = {.x = -1, .y = -1};
-    m_digits.clear();
     m_list->clearHover();
     m_list->handleScrollBarEvent({.type = render::InputEventType::FocusLost});
     m_form->handleEvent({.type = render::InputEventType::MouseLeave});
@@ -544,49 +544,6 @@ bool MergeMapsDialog::handleDrag(const render::InputEvent& event) {
   return event.type != FocusLost;
 }
 
-bool MergeMapsDialog::editOffset(const render::InputEvent& event) {
-  using enum render::InputEventType;
-  auto* spin = m_x->isFocused() ? m_x : m_y;
-
-  if (!spin->isFocused() || !spin->isEnabled()) {
-    return false;
-  }
-
-  if (event.type == KeyDelete) {
-    m_digits.clear();
-    spin->setValue(0);
-    return true;
-  }
-
-  auto next = m_digits;
-
-  if (event.type == TextInput) {
-    next += event.text;
-  } else if (event.type == KeyBackspace) {
-    if (next.empty()) {
-      next = std::to_string(spin->value());
-    }
-
-    next.pop_back();
-  } else {
-    return false;
-  }
-
-  int value{};
-
-  if (!next.empty() && next != "-") {
-    const auto result = std::from_chars(next.data(), next.data() + next.size(), value);
-
-    if (result.ec != std::errc{} || result.ptr != next.data() + next.size() || value < spin->minimum() || value > spin->maximum()) {
-      return true;
-    }
-  }
-
-  m_digits = std::move(next);
-  spin->setValue(value);
-  return true;
-}
-
 void MergeMapsDialog::handle(const render::InputEvent& event, Rect area) {
   using enum render::InputEventType;
 
@@ -616,10 +573,6 @@ void MergeMapsDialog::handle(const render::InputEvent& event, Rect area) {
     m_list->clearHover();
   }
 
-  if (event.type != TextInput && event.type != KeyBackspace && event.type != MouseMove) {
-    m_digits.clear();
-  }
-
   if (handleDrag(event) || handleViewScrollBars(event, {m_list})) {
     return;
   }
@@ -630,6 +583,13 @@ void MergeMapsDialog::handle(const render::InputEvent& event, Rect area) {
   }
 
   if (event.type == KeyEscape) {
+    for (auto* spin : {m_x, m_y}) {
+      if (spin->isFocused() && spin->handleEvent(event)) {
+        previewOffset();
+        return;
+      }
+    }
+
     reject();
     return;
   }
@@ -671,11 +631,28 @@ void MergeMapsDialog::handle(const render::InputEvent& event, Rect area) {
     }
   }
 
-  if (editOffset(event)) {
-    return;
+  glacier::SpinBox* entering = nullptr;
+
+  if (event.type == MouseDown && event.button == 1) {
+    for (auto* spin : {m_x, m_y}) {
+      if (!spin->isFocused() && spin->geometry().contains(m_pointer) && !spin->minusButtonRect().contains(m_pointer) && !spin->plusButtonRect().contains(m_pointer)) {
+        entering = spin;
+      }
+    }
   }
 
-  if (!m_form->handleEvent(event) && event.type == KeyEnter) {
+  const bool editing = m_x->isFocused() || m_y->isFocused();
+  const bool handled = m_form->handleEvent(event);
+
+  if (entering != nullptr && entering->isFocused()) {
+    entering->handleEvent({.type = KeySelectAll, .control = true});
+  }
+
+  if (editing && handled) {
+    previewOffset();
+  }
+
+  if (event.type == KeyEnter && (!handled || editing)) {
     confirm();
   }
 }

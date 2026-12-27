@@ -359,9 +359,11 @@ if(ORE_COMPILE_LAYOUTS)
 endif()
 
 add_library(ore_pixi STATIC Editor/Scripting/Plugins/PIXIDraw.cpp)
+target_sources(ore_pixi PRIVATE Editor/Scripting/Plugins/PIXIShim.cpp Editor/Scripting/Plugins/ShaderImage.cpp)
 target_include_directories(ore_pixi PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(ore_pixi PUBLIC Glacier::UI nlohmann_json::nlohmann_json)
 target_link_libraries(ore_project PRIVATE ore_script_preview ore_pixi)
+target_link_libraries(OpenRPGEditor PRIVATE ore_pixi)
 list(APPEND editor_targets ore_pixi)
 
 include("${PROJECT_SOURCE_DIR}/tests/CMakeLists.txt")

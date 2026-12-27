@@ -6,6 +6,7 @@
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 
 #include <filesystem>
 #include <functional>
@@ -95,8 +96,8 @@ private:
   glacier::JsonLayout* m_form{};
   glacier::LineEdit* m_name{};
   glacier::LineEdit* m_nickname{};
-  glacier::ScriptEditor* m_profile{};
-  glacier::ScriptEditor* m_note{};
+  glacier::TextEdit* m_profile{};
+  glacier::TextEdit* m_note{};
   glacier::SpinBox* m_initial{};
   glacier::SpinBox* m_maximum{};
   glacier::ComboBox* m_class{};

@@ -18,6 +18,7 @@
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/CommonEventRecord.ui.hpp"
 #include "Editor/Database/EnemyAction.ui.hpp"
@@ -317,8 +318,8 @@ struct RecordEditor::Impl {
         edit->textChanged.connect([update](std::string_view str) {
           update(std::string(str));
         });
-      } else if (auto* script = dynamic_cast<glacier::ScriptEditor*>(&widget)) {
-        script->textChanged.connect([update](std::string_view str) {
+      } else if (auto* textBox = dynamic_cast<glacier::TextEdit*>(&widget)) {
+        textBox->textChanged.connect([update](std::string_view str) {
           update(std::string(str));
         });
       } else if (auto* spin = dynamic_cast<glacier::SpinBox*>(&widget)) {
@@ -663,8 +664,9 @@ struct RecordEditor::Impl {
         edit->setText(data.is_string() ? data.get<std::string>() : "");
       }
 
-      if (auto* script = dynamic_cast<glacier::ScriptEditor*>(widget)) {
-        script->setText(record::text(object(), key));
+      if (auto* textBox = dynamic_cast<glacier::TextEdit*>(widget)) {
+        textBox->clearHistory();
+        textBox->setText(record::text(object(), key));
       }
 
       if (auto* spin = dynamic_cast<glacier::SpinBox*>(widget)) {

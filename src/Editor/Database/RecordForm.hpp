@@ -4,6 +4,7 @@
 #include "Editor/Database/RecordSelection.hpp" // IWYU pragma: export
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include <filesystem>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -65,7 +66,7 @@ struct Form {
         return true;
       }
 
-      if (auto* script = dynamic_cast<glacier::ScriptEditor*>(item); script && script->isFocused() && script->handleEvent(e)) {
+      if (auto* textBox = dynamic_cast<glacier::TextEdit*>(item); textBox != nullptr && textBox->isFocused() && textBox->handleEvent(e)) {
         return true;
       }
     }

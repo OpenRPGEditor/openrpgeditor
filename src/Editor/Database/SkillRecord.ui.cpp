@@ -192,7 +192,7 @@ const ::glacier::LayoutDefinition SKILL_RECORD{
     node28.id = "effects";
     node28.stretch = 1;
     auto& node29 = node9.children.at(0);
-    node29.type = "ScriptEditor";
+    node29.type = "TextEdit";
     node29.id = "note";
     node29.stretch = 1;
     auto& node30 = node10.children.at(0);
@@ -213,7 +213,7 @@ const ::glacier::LayoutDefinition SKILL_RECORD{
     node32.buddy = "description";
     node32.width = 84.0F;
     auto& node33 = node11.children.at(1);
-    node33.type = "ScriptEditor";
+    node33.type = "TextEdit";
     node33.id = "description";
     node33.stretch = 1;
     auto& node34 = node12.children.at(0);

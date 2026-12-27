@@ -85,7 +85,7 @@ const ::glacier::LayoutDefinition ACTOR_GENERAL{
     node11.buddy = "profile";
     node11.height = 20.0F;
     auto& node12 = node4.children.at(3);
-    node12.type = "ScriptEditor";
+    node12.type = "TextEdit";
     node12.id = "profile";
     node12.stretch = 1;
     auto& node13 = node5.children.at(0);
@@ -104,7 +104,7 @@ const ::glacier::LayoutDefinition ACTOR_GENERAL{
     node15.id = "traits";
     node15.stretch = 1;
     auto& node16 = node8.children.at(0);
-    node16.type = "ScriptEditor";
+    node16.type = "TextEdit";
     node16.id = "note";
     node16.stretch = 1;
     auto& node17 = node9.children.at(0);

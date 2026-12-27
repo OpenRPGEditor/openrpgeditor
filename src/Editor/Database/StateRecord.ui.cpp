@@ -156,7 +156,7 @@ const ::glacier::LayoutDefinition STATE_RECORD{
     node23.id = "traits";
     node23.stretch = 1;
     auto& node24 = node7.children.at(0);
-    node24.type = "ScriptEditor";
+    node24.type = "TextEdit";
     node24.id = "note";
     node24.stretch = 1;
     auto& node25 = node8.children.at(0);

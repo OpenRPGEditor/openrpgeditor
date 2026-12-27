@@ -17,10 +17,12 @@
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include <nlohmann/json.hpp>
 #include <string>
 
@@ -358,7 +360,41 @@ int main() {
       return list->isEditing();
     };
 
+    const auto typeText = [&](auto& panel, std::string_view id) {
+      const auto* input = child<glacier::TextEdit>(panel, id);
+      if (input == nullptr || !input->wordWrap()) {
+        return false;
+      }
+
+      glacier::FocusChain focus(panel);
+      const auto sendText = [&](const glacier::render::InputEvent& event) {
+        focus.handleEvent(renderer, event);
+      };
+
+      click(sendText, input->geometry());
+      sendText({.type = TextInput, .text = "First"});
+      sendText({.type = KeyEnter});
+      sendText({.type = TextInput, .text = "Second"});
+      sendText({.type = KeySelectAll});
+      sendText({.type = KeyDelete});
+      sendText({.type = KeyUndo});
+      return input->text() == "First\nSecond" && input->canRedo();
+    };
+
     CHECK(load(first, false));
+    frame(actor);
+    frame(item);
+    CHECK(typeText(actor, "profile"));
+    CHECK(typeText(actor, "note"));
+    CHECK(typeText(item, "description"));
+    CHECK(typeText(item, "note"));
+    CHECK(actor.document().records().front().profile == "First\nSecond" && actor.document().records().front().note == "First\nSecond");
+    CHECK(item.items().at(1).at("description") == "First\nSecond" && item.items().at(1).at("note") == "First\nSecond");
+    CHECK(actor.save() && item.save());
+    CHECK(load(first, true));
+    CHECK(!child<glacier::TextEdit>(actor, "profile")->canRedo() && !child<glacier::TextEdit>(item, "description")->canRedo());
+    writeRecords(first);
+    CHECK(load(first, true));
     CHECK(openList(actor, "traits") && openList(item, "itemEffects"));
     std::ofstream(first / "Actors.json") << "invalid";
     std::ofstream(first / "Items.json") << "invalid";

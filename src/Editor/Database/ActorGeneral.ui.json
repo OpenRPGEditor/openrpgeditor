@@ -135,7 +135,7 @@
               "buddy": "profile"
             },
             {
-              "type": "ScriptEditor",
+              "type": "TextEdit",
               "id": "profile",
               "stretch": 1
             }
@@ -277,7 +277,7 @@
           "stretch": 35,
           "children": [
             {
-              "type": "ScriptEditor",
+              "type": "TextEdit",
               "id": "note",
               "stretch": 1
             }

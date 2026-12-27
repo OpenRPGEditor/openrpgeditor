@@ -1,3 +1,5 @@
+#include "Editor/Database/AnimationTimeline.hpp"
+#include "Editor/Database/AnimationTimelineController.hpp"
 #include "Editor/Database/DatabaseFieldController.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
@@ -18,6 +20,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <string>
 #include <string_view>
 #include <system_error>
 
@@ -127,6 +130,11 @@ bool exerciseFields(editor::DatabasePages& pages) {
   }
 
   const auto& list = pages.document().at(1).at("learnings");
+  const Path duplicate("/1/learnings/1");
+  if (fields.selected() != duplicate || !fields.select(&duplicate).member || fields.change(Remove) != Applied || fields.selected() != member || !pages.undo()) {
+    return false;
+  }
+
   if (list.size() != 2 || list.front() != list.back() || list.back().at("level") != 9 || !fields.select(&member).member || fields.change(Remove) != Applied) {
     return false;
   }
@@ -181,7 +189,7 @@ bool exerciseExtensions(editor::DatabasePages& pages) {
   }
 
   const auto& entries = pages.document().at(variables);
-  if (entries.size() != 1 || entries.front().at(0) != 0 || entries.front().at(1) != "New constant" || !pages.undo() || !entries.empty()) {
+  if (fields.selected() != Path("/variables/0/1") || entries.size() != 1 || entries.front().at(0) != 0 || entries.front().at(1) != "New constant" || !pages.undo() || !entries.empty()) {
     return false;
   }
 
@@ -191,8 +199,8 @@ bool exerciseExtensions(editor::DatabasePages& pages) {
 
   static_cast<void>(fields.select(nullptr));
   const auto& templates = pages.document().at("templates");
-  return fields.create("New template") == Applied && templates.size() == 1 && templates.front().at("id") == 1 && templates.front().at("name") == "New template" &&
-         templates.front().at("parameters").is_array() && pages.undo() && templates.empty();
+  return fields.create("New template") == Applied && fields.selected() == Path("/templates/0/name") && templates.size() == 1 && templates.front().at("id") == 1 &&
+         templates.front().at("name") == "New template" && templates.front().at("parameters").is_array() && pages.undo() && templates.empty();
 }
 } // namespace
 
@@ -208,6 +216,9 @@ int main() {
   }
 
   std::ofstream(project.root / "oreconfig/Documentation.json") << R"({"docs":[],"custom":true,"#Documentation":{"marker":"saved"}})";
+  std::ofstream(project.root / "Game.rmmzproject") << "RPGMZ 1.0.0";
+  std::ofstream(project.root / "data/Animations.json")
+      << R"([null,{"id":1,"name":"Spark","flashTimings":[{"frame":7,"duration":3,"color":[1,2,3,4]}],"soundTimings":[]},{"id":2,"name":"Cells","frames":[[]],"timings":[{"frame":0}]}])";
   std::ofstream(project.root / "data/Classes.json") << R"([null,{"id":1,"level":1,"enabled":true,"learnings":[{"level":4}]},{"id":2,"level":1}])";
   if (!fs::create_directories(project.root / "locales/en", error)) {
     return 7;
@@ -298,5 +309,67 @@ int main() {
     return 13;
   }
 
-  return exerciseExtensions(pages) ? 0 : 14;
+  if (!exerciseExtensions(pages)) {
+    return 14;
+  }
+
+  panel.open(editor::DatabasePages::TEMPLATES_CATEGORY);
+  if (!advanced->isChecked()) {
+    click(advanced->geometry());
+  }
+
+  draw();
+  auto* fields = dynamic_cast<glacier::TreeView*>(panel.findChild("fields"));
+  if (fields == nullptr || fields->rowCount() < 2) {
+    return 16;
+  }
+
+  fields->setExpanded(0, false);
+  click(records->rowRect(records->rowCount()));
+  if (!value->isEnabled() || value->text() != "New template" || fields->rowLabel(fields->selectedRow()) != "Name") {
+    return 17;
+  }
+
+  value->setFocused(true);
+  value->selectAll();
+  if (!value->handleEvent({.type = glacier::render::InputEventType::TextInput, .text = "First"}) || !value->canUndo()) {
+    return 18;
+  }
+
+  click(apply->geometry());
+  const auto& templates = pages.document().at("templates");
+  if (templates.size() != 1 || templates.front().at("name") != "First" || value->canUndo()) {
+    return 19;
+  }
+
+  click(records->rowRect(records->rowCount()));
+  value->setText("Second");
+  click(apply->geometry());
+  if (templates.size() != 2 || templates.front().at("name") != "First" || templates.back().at("name") != "Second") {
+    return 20;
+  }
+
+  panel.open(editor::AnimationTimelineController::CATEGORY);
+  if (!advanced->isChecked()) {
+    click(advanced->geometry());
+  }
+
+  draw();
+  auto* timeline = dynamic_cast<editor::AnimationTimeline*>(panel.findChild("animationTimeline"));
+  if (timeline == nullptr || !timeline->isVisible() || records->rowCount() != 2) {
+    return 21;
+  }
+
+  const auto reveal = [&](const std::string& track, std::string_view frame) {
+    fields->setExpanded(fields->rowCount() - 2, false);
+    timeline->keySelected.emit(track, 0);
+    return fields->rowLabel(fields->selectedRow()) == "Frame" && value->text() == frame;
+  };
+
+  if (!reveal("flashTimings", "7")) {
+    return 22;
+  }
+
+  click(records->rowRect(1));
+  return reveal("timings", "0") ? 0 : 23;
 }

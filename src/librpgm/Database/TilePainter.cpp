@@ -11,10 +11,24 @@ TilePainter::TilePainter(Map& map, std::function<void(int x, int y)> changed)
 , m_changed(std::move(changed))
 , m_autotiles(map, m_changed) {}
 
-void TilePainter::write(const int x, const int y, const int layer, const int tileId) {
-  m_map.setTileAt(tileId, x, y, layer);
+void TilePainter::write(int tileX, int tileY, int layer, int tileId) {
+  const int previous = m_map.tileAt(tileX, tileY, layer);
+  if (previous == tileId) {
+    return;
+  }
+
+  m_map.setTileAt(tileId, tileX, tileY, layer);
+  if (m_map.tileAt(tileX, tileY, layer) != tileId) {
+    return;
+  }
+
   if (m_changed) {
-    m_changed(x, y);
+    m_changed(tileX, tileY);
+  }
+
+  // An ordinary tile can replace an autotile, exposing its neighbors.
+  if (layer < SHADOW_LAYER && (TileHelper::isAutoTile(previous) || TileHelper::isAutoTile(tileId))) {
+    m_autotiles.updateAround(tileX, tileY, layer);
   }
 }
 
@@ -30,18 +44,17 @@ void TilePainter::draw(const int x, const int y, const Stamp& stamp) {
       }
 
       write(cellX, cellY, layer, cell[layer]);
-      if (TileHelper::isAutoTile(cell[layer])) {
-        m_autotiles.updateAround(cellX, cellY, layer);
-      }
     }
   }
 }
 
-void TilePainter::erase(const int x, const int y) {
-  for (int layer = 0; layer < 5; ++layer) {
-    write(x, y, layer, 0);
-    m_autotiles.updateAround(x, y, layer);
+void TilePainter::erase(int tileX, int tileY) {
+  for (int layer = 0; layer < SHADOW_LAYER; ++layer) {
+    write(tileX, tileY, layer, 0);
   }
+
+  const auto bits = static_cast<unsigned>(m_map.tileAt(tileX, tileY, SHADOW_LAYER));
+  write(tileX, tileY, SHADOW_LAYER, static_cast<int>(bits & ~0x0fU));
 }
 
 void TilePainter::drawRegion(const int x, const int y, const int region) {
@@ -70,9 +83,6 @@ void TilePainter::fill(const std::vector<Cell>& cells, const Stamp& stamp, const
       }
 
       write(x, y, layer, cell[layer]);
-      if (TileHelper::isAutoTile(cell[layer])) {
-        m_autotiles.updateAround(x, y, layer);
-      }
     }
   }
 }
@@ -91,12 +101,12 @@ void TilePainter::fillRegion(const std::vector<Cell>& cells, const int region) {
 
 namespace {
 // Quarters are numbered as RPG Maker draws them: top-left, top-right, bottom-left, bottom-right
-int shadowBit(const int quarterX, const int quarterY) {
-  return 1 << (((quarterY & 1) << 1) | (quarterX & 1));
+unsigned shadowBit(const int quarterX, const int quarterY) {
+  return 1U << (((static_cast<unsigned>(quarterY) & 1U) << 1U) | (static_cast<unsigned>(quarterX) & 1U));
 }
 
 int tileOf(const int quarter) {
-  return quarter >= 0 ? quarter / 2 : (quarter - 1) / 2;
+  return quarter >= 0 ? quarter / 2 : -1;
 }
 } // namespace
 
@@ -107,7 +117,7 @@ bool TilePainter::hasShadow(const int quarterX, const int quarterY) const {
     return false;
   }
 
-  return (m_map.tileAt(x, y, SHADOW_LAYER) & shadowBit(quarterX, quarterY)) != 0;
+  return (static_cast<unsigned>(m_map.tileAt(x, y, SHADOW_LAYER)) & shadowBit(quarterX, quarterY)) != 0;
 }
 
 void TilePainter::setShadow(const int quarterX, const int quarterY, const bool shadow) {
@@ -117,10 +127,10 @@ void TilePainter::setShadow(const int quarterX, const int quarterY, const bool s
     return;
   }
 
-  const int bits = m_map.tileAt(x, y, SHADOW_LAYER) & 0x0F;
-  const int value = shadow ? bits | shadowBit(quarterX, quarterY) : bits & ~shadowBit(quarterX, quarterY);
+  const auto bits = static_cast<unsigned>(m_map.tileAt(x, y, SHADOW_LAYER));
+  const unsigned value = shadow ? bits | shadowBit(quarterX, quarterY) : bits & ~shadowBit(quarterX, quarterY);
   if (value != bits) {
-    write(x, y, SHADOW_LAYER, value);
+    write(x, y, SHADOW_LAYER, static_cast<int>(value));
   }
 }
 

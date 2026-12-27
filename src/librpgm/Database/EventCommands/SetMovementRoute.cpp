@@ -1,11 +1,23 @@
 #include "Database/EventCommands/SetMovementRoute.hpp"
 #include "Database/CommandParser.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCommands/EventDummy.hpp"
+#include "Database/TrackedVector.hpp"
+#include <memory>
+#include <nlohmann/json_fwd.hpp>
 
 MovementRouteStepCommand::MovementRouteStepCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
-  CommandParser p;
-  step = p.parse(parameters)[0];
+  // Only the first operand is a movement step. Plugin operands are not commands.
+  using Json = nlohmann::ordered_json;
+  if (!parameters.is_array() || parameters.empty() || !parameters.front().contains("code")) {
+    step = std::make_shared<EventDummy>();
+    return;
+  }
+
+  CommandParser parser;
+  const auto commands = parser.parse(parameters.size() == 1 ? parameters : Json::array({parameters.front()}));
+  step = commands.front();
 }
 
 void MovementRouteStepCommand::serializeParameters(nlohmann::ordered_json& out) const {

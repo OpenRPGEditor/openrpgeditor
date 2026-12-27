@@ -4,7 +4,22 @@
 
 #include "Database/EventCommands.hpp"
 
+#include "Database/EventCommands/Comment.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/EventCommands/Plugin.hpp"
+#include "Database/EventCommands/Script.hpp"
+#include "Database/EventCommands/ScrollingText.hpp"
+#include "Database/EventCommands/SetMovementRoute.hpp"
+#include "Database/EventCommands/ShopProcessing.hpp"
+#include "Database/EventCommands/ShowText.hpp"
+#include <algorithm>
+#include <cstddef>
 #include <iostream>
+#include <memory>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <utility>
+#include <vector>
 
 using json = nlohmann::ordered_json;
 
@@ -19,39 +34,56 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
     const auto parameters = currentCommand().value("parameters", nlohmann::ordered_json());
     const auto indent = currentCommand().value("indent", std::optional<int>{});
 
-    // Extended commands can carry plugin fields and extra operands. Keep just the
-    // unmodeled data so editing IDs never turns those operands into references.
+    // Keep plugin fields and trailing operands on their own physical row.
+    const auto preserveRow = [&](IEventCommand& command, std::size_t count) {
+      const auto& row = currentCommand();
+      const auto args = row.find("parameters");
+      if (args == row.end() || !args->is_array() || (row.size() <= (row.contains("indent") ? 3U : 2U) && args->size() <= count)) {
+        return;
+      }
+
+      auto extra = std::make_shared<json>(row);
+      auto& tail = extra->at("parameters");
+      tail.erase(tail.begin(), tail.begin() + static_cast<json::difference_type>(std::min(count, tail.size())));
+      command.m_extensions = std::move(extra);
+    };
+
     const auto preserveExtensions = [&](std::size_t count = 0) {
-      if (!count) {
+      if (count == 0) {
         // Branches and control variables have variable-length parameter lists.
         auto known = json::array();
         ret.back()->serializeParameters(known);
         count = known.size();
       }
-      const auto& row = currentCommand();
-      if (row.size() <= (row.contains("indent") ? 3u : 2u) && parameters.size() <= count) {
-        return;
+
+      preserveRow(*ret.back(), count);
+    };
+
+    const auto parseGroup = [&]<typename Parent, typename Child>(std::vector<std::shared_ptr<Child>> Parent::* member, std::size_t headSize, std::size_t lineSize = 1) {
+      auto parent = std::make_shared<Parent>(indent, parameters);
+      preserveRow(*parent, headSize);
+      auto& lines = parent.get()->*member;
+      const auto continuation = rpgm::CommandPairs::continuation(code);
+      while (continuation && nextEventCommand() == *continuation) {
+        ++index;
+        const auto& row = currentCommand();
+        const auto operands = row.find("parameters");
+        const json empty;
+        auto line = std::make_shared<Child>(row.value("indent", std::optional<int>{}), operands == row.end() ? empty : *operands);
+        preserveRow(*line, lineSize);
+        lines.push_back(std::move(line));
       }
-      auto extra = std::make_shared<json>(row);
-      auto& tail = (*extra)["parameters"];
-      tail.erase(tail.begin(), tail.begin() + std::min(count, tail.size()));
-      ret.back()->m_extensions = std::move(extra);
+
+      ret.push_back(std::move(parent));
     };
 
     switch (code) {
     case EventCode::Event_Dummy:
       ret.emplace_back(new EventDummy(indent));
       break;
-    case EventCode::Show_Text: {
-      auto text = dynamic_cast<ShowTextCommand*>(ret.emplace_back(new ShowTextCommand(indent, parameters)).get());
-      while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
-        ++index;
-        auto nextIndent = currentCommand().value("indent", std::optional<int>{});
-        auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
-        text->addText(new NextTextCommand(nextIndent, nextParameters));
-      }
+    case EventCode::Show_Text:
+      parseGroup(&ShowTextCommand::text, parameters.size() > 4 && parameters.at(4).is_string() ? 5 : 4);
       break;
-    }
     case EventCode::Show_Choices:
       ret.emplace_back(new ShowChoiceCommand(indent, parameters));
       break;
@@ -71,26 +103,12 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
     case EventCode::Select_Item:
       ret.emplace_back(new SelectItemCommand(indent, parameters));
       break;
-    case EventCode::Show_Scrolling_Text: {
-      auto text = dynamic_cast<ShowScrollTextCommand*>(ret.emplace_back(new ShowScrollTextCommand(indent, parameters)).get());
-      while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
-        ++index;
-        auto nextIndent = currentCommand().value("indent", std::optional<int>{});
-        auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
-        text->addText(new NextScrollingTextCommand(nextIndent, nextParameters));
-      }
+    case EventCode::Show_Scrolling_Text:
+      parseGroup(&ShowScrollTextCommand::text, 2);
       break;
-    }
-    case EventCode::Comment: {
-      auto text = dynamic_cast<CommentCommand*>(ret.emplace_back(new CommentCommand(indent, parameters)).get());
-      while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
-        ++index;
-        auto nextIndent = currentCommand().value("indent", std::optional<int>{});
-        auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
-        text->addText(new NextCommentCommand(nextIndent, nextParameters));
-      }
+    case EventCode::Comment:
+      parseGroup(&CommentCommand::nextComments, 1);
       break;
-    }
     case EventCode::Conditional_Branch:
       ret.emplace_back(new ConditionalBranchCommand(indent, parameters));
       preserveExtensions();
@@ -189,17 +207,9 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
     case EventCode::Scroll_Map:
       ret.emplace_back(new ScrollMapCommand(indent, parameters));
       break;
-    case EventCode::Set_Movement_Route: {
-      auto route = dynamic_cast<SetMovementRouteCommand*>(ret.emplace_back(new SetMovementRouteCommand(indent, parameters)).get());
-      preserveExtensions(2);
-      while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
-        ++index;
-        auto nextIndent = currentCommand().value("indent", std::optional<int>{});
-        auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
-        route->addStep(new MovementRouteStepCommand(nextIndent, nextParameters));
-      }
+    case EventCode::Set_Movement_Route:
+      parseGroup(&SetMovementRouteCommand::editNodes, 2);
       break;
-    }
     case EventCode::Get_on_fwsl_off_Vehicle:
       ret.emplace_back(new GetOnOffVehicleCommand(indent));
       break;
@@ -321,16 +331,9 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
     case EventCode::End_del_Battle_Processing:
       ret.emplace_back(new EndBattleProcessingCommand(indent));
       break;
-    case EventCode::Shop_Processing: {
-      auto* shop = dynamic_cast<ShopProcessingCommand*>(ret.emplace_back(new ShopProcessingCommand(indent, parameters)).get());
-      while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
-        ++index;
-        auto nextIndent = currentCommand().value("indent", std::optional<int>{});
-        auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
-        shop->addGood(std::make_shared<ShopProcessingGoodCommand>(nextIndent, nextParameters));
-      }
+    case EventCode::Shop_Processing:
+      parseGroup(&ShopProcessingCommand::goods, 5, 4);
       break;
-    }
     case EventCode::Name_Input_Processing:
       ret.emplace_back(new NameInputCommand(indent, parameters));
       break;
@@ -424,29 +427,15 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
     case EventCode::Change_Actor_Images:
       ret.emplace_back(new ChangeActorImageCommand(indent, parameters));
       break;
-    case EventCode::Script: {
-      auto end = dynamic_cast<ScriptCommand*>(ret.emplace_back(new ScriptCommand(indent, parameters)).get());
-      while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
-        ++index;
-        auto nextIndent = currentCommand().value("indent", std::optional<int>{});
-        auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
-        end->addText(new NextScriptCommand(nextIndent, nextParameters));
-      }
+    case EventCode::Script:
+      parseGroup(&ScriptCommand::moreScript, 1);
       break;
-    }
     case EventCode::Plugin_Command_del_MV:
       ret.emplace_back(new PluginCommandMV(indent, parameters));
       break;
-    case EventCode::Plugin_Command_del_MZ: {
-      auto command = dynamic_cast<PluginCommandMZ*>(ret.emplace_back(new PluginCommandMZ(indent, parameters)).get());
-      while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
-        ++index;
-        auto nextIndent = currentCommand().value("indent", std::optional<int>{});
-        auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
-        command->addLine(new NextPluginCommandMZ(nextIndent, nextParameters));
-      }
+    case EventCode::Plugin_Command_del_MZ:
+      parseGroup(&PluginCommandMZ::lines, 4);
       break;
-    }
     case EventCode::End:
       ret.emplace_back(new EndCommand(indent));
       break;

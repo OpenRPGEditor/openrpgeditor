@@ -1,6 +1,7 @@
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #include "glacier/core/LayoutDirection.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/DialogButtonBox.hpp"
@@ -9,6 +10,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <filesystem>
 #include <fstream>
 
 int main() {
@@ -28,8 +30,8 @@ int main() {
     std::ofstream(root / "src/main.as") << "void buildUi(){}";
   };
 
-  make("forecast", R"({"name":"Forecast","identifier":"ore.forecast","version":"1.3","custom":12,"dependencies":["ore.effects ^1.0"]})");
-  make("effects", R"({"name":"Effects","identifier":"ore.effects","version":"1.1.0","type":"library"})");
+  make("forecast", R"({"name":"Forecast","identifier":"ore.forecast","version":"1.3","custom":12,"dependencies":["ore.effects ^1.0","ore.palette ^1.0"]})");
+  make("palette", R"({"name":"Palette","identifier":"ore.palette","version":"1.1.0","type":"library"})");
   make("broken", R"({"identifier":false})");
   editor::PluginManager manager(temp / "config");
   manager.setGeometry({.width = 1080, .height = 720});
@@ -40,8 +42,9 @@ int main() {
   auto* description = dynamic_cast<glacier::TextEdit*>(manager.findChild("description"));
   auto* version = dynamic_cast<glacier::LineEdit*>(manager.findChild("version"));
   auto* enabled = dynamic_cast<glacier::CheckBox*>(manager.findChild("enabled"));
+  const auto* shaders = dynamic_cast<const glacier::CheckBox*>(manager.findChild("shaders"));
   auto* load = dynamic_cast<glacier::PushButton*>(manager.findChild("load"));
-  if (list == nullptr || details == nullptr || sections == nullptr || name == nullptr || description == nullptr || version == nullptr || enabled == nullptr || load == nullptr) {
+  if (list == nullptr || details == nullptr || sections == nullptr || name == nullptr || description == nullptr || version == nullptr || enabled == nullptr || shaders == nullptr || load == nullptr) {
     return 2;
   }
 
@@ -93,7 +96,7 @@ int main() {
   });
 
   manager.discover(plugins, plugins);
-  if (list->rowCount() != 4 || loads) {
+  if (list->rowCount() != 6 || loads != 0) {
     return 3;
   }
 
@@ -121,12 +124,27 @@ int main() {
     return -1;
   };
 
-  if (select("ORE Core") < 0 || enabled->isEnabled() || name->isEnabled()) {
+  if (select("ORE Core") < 0 || enabled->isEnabled() || name->isEnabled() || description->isEnabled()) {
     return 4;
   }
 
-  const auto library = select("Effects");
-  if (library < 0 || select("Forecast") <= library || !enabled->isEnabled() || !load->isEnabled()) {
+  if (select("Dungeon Generator") < 0 || enabled->isEnabled() || name->isEnabled() || load->isEnabled()) {
+    return 41;
+  }
+
+  const auto effects = select("ORE Effects");
+  if (effects < 0 || list->cellText(effects, 2) != "Ready" || !enabled->isChecked() || enabled->isEnabled() || name->isEnabled() || load->isEnabled() || shaders->isEnabled()) {
+    return 49;
+  }
+
+  click(sections->tabRect(2));
+  if (details->rowCount() != 2 || details->cellText(1, 0) != "src/main.as") {
+    return 50;
+  }
+
+  click(sections->tabRect(0));
+  const auto library = select("Palette");
+  if (library < 0 || select("Forecast") <= library || list->selectedRow() <= effects || !enabled->isEnabled() || !load->isEnabled() || shaders->isEnabled()) {
     return 5;
   }
 
@@ -160,7 +178,7 @@ int main() {
   }
 
   click(sections->tabRect(1));
-  if (details->rowCount() != 2 || details->cellText(1, 0) != "ore.effects") {
+  if (details->rowCount() != 3 || details->cellText(1, 0) != "ore.effects" || details->cellText(1, 3) != "Yes" || details->cellText(2, 0) != "ore.palette") {
     return 6;
   }
 
@@ -182,7 +200,7 @@ int main() {
     return 9;
   }
 
-  if (select("Effects") < 0) {
+  if (select("Palette") < 0) {
     return 10;
   }
 
@@ -209,7 +227,7 @@ int main() {
   }
 
   manager.discover(plugins, {});
-  if (select("Effects") < 0 || enabled->isChecked()) {
+  if (select("Palette") < 0 || enabled->isChecked()) {
     return 15;
   }
 
@@ -249,11 +267,22 @@ int main() {
     return 26;
   }
 
+  int restarts = 0;
+  int revocations = 0;
+  bool allowed = false;
   fs::path loadedPath;
-  manager.setLoader([&](const fs::path& path, glacier::DiagnosticBag&) {
-    loadedPath = path;
-    return true;
-  });
+  manager.setLoader(
+      [&](const fs::path& path, glacier::DiagnosticBag&) {
+        ++restarts;
+        loadedPath = path;
+        allowed = manager.shadersAllowed(path);
+        return true;
+      },
+      [&](const fs::path& path) {
+        if (path == loadedPath) {
+          ++revocations;
+        }
+      });
 
   manager.discover({}, installed);
   if (select("Linked") < 0) {
@@ -265,6 +294,61 @@ int main() {
     return 28;
   }
 
+  if (!shaders->isEnabled() || shaders->isChecked() || manager.shadersAllowed(loadedPath)) {
+    return 43;
+  }
+
+  click(shaders->geometry());
+  if (!manager.modified() || manager.shadersAllowed(loadedPath)) {
+    return 44;
+  }
+
+  manager.handleEvent({.type = glacier::render::InputEventType::KeyEscape});
+  if (manager.modified() || shaders->isChecked() || allowed || restarts != 1 || revocations != 0) {
+    return 45;
+  }
+
+  click(shaders->geometry());
+  if (!manager.save() || !allowed || restarts != 2 || revocations != 1 || !manager.shadersAllowed(loadedPath) || manager.shadersAllowed(plugins / "linked/meta.json")) {
+    return 46;
+  }
+
+  manager.discover({}, installed);
+  if (select("Linked") < 0 || !shaders->isChecked()) {
+    return 47;
+  }
+
+  // A linked checkout cannot transfer its grant to another installation.
+  fs::rename(installed / "example", installed / "previous", ec);
+  if (ec) {
+    return 58;
+  }
+
+  fs::create_directory_symlink(plugins / "forecast", installed / "example", ec);
+  if (ec || manager.shadersAllowed(loadedPath)) {
+    return 59;
+  }
+
+  fs::rename(installed / "example", installed / "untrusted", ec);
+  if (ec) {
+    return 60;
+  }
+
+  fs::rename(installed / "previous", installed / "example", ec);
+  if (ec || !manager.shadersAllowed(loadedPath)) {
+    return 61;
+  }
+
+  fs::remove(installed / "untrusted", ec);
+  if (ec) {
+    return 62;
+  }
+
+  click(shaders->geometry());
+  if (!manager.save() || allowed || restarts != 3 || revocations != 2 || manager.shadersAllowed(loadedPath)) {
+    return 48;
+  }
+
   // The installation is a symlink to a development checkout. A scan of the project
   // must not replace the path used by the sandbox or activate project-only code.
   const auto install = [&](std::string_view folder, std::string_view meta) {
@@ -273,7 +357,9 @@ int main() {
     std::ofstream(installed / folder / "src/main.as") << "void buildUi(){}";
   };
 
-  install("child", R"({"name":"Child","identifier":"ore.child","dependencies":["ore.linked"]})");
+  install("impostor", R"({"name":"Impostor","identifier":"ore.dungeon"})");
+  install("fake-effects", R"({"name":"Fake Effects","identifier":"ore.effects","type":"library"})");
+  install("child", R"({"name":"Child","identifier":"ore.child","dependencies":["ore.linked","ore.effects ^1.0"]})");
   install("failure", R"({"name":"Failure","identifier":"ore.failure"})");
   install("blocked", R"({"name":"Blocked","identifier":"ore.blocked","dependencies":["ore.failure"]})");
   install("project-dependent", R"({"name":"Needs project","identifier":"ore.needs-project","dependencies":["ore.forecast"]})");
@@ -335,6 +421,10 @@ int main() {
   }
 
   startup.discover(plugins, installed);
+  if (status("Impostor") != "Invalid meta.json" || status("Dungeon Generator") != "Ready" || status("Fake Effects") != "Invalid meta.json" || status("ORE Effects") != "Ready") {
+    return 42;
+  }
+
   if (status("Linked") != "Loaded" || status("Child") != "Loaded" || status("Off") != "Disabled" || status("Blocked") != "Blocked" || status("Needs project") != "Missing dependency" ||
       status("Failure") != "Load error") {
     return 33;
@@ -393,7 +483,7 @@ int main() {
   }
 
   manager.discover(plugins, plugins);
-  if (list->rowCount() != 94) {
+  if (list->rowCount() != 96) {
     return 22;
   }
 

@@ -143,6 +143,53 @@ int main(int argc, char** argv) {
     list.setEntries(false, entries);
   }
 
+  // A plugin can supply values outside the authoring range. Only changed
+  // fields should be validated or written back.
+  for (const bool trait : {false, true}) {
+    traits = trait;
+    const auto source = trait ? Json{{"code", 11}, {"dataId", 1}, {"value", 15.0}} : Json{{"code", 11}, {"dataId", 0}, {"value1", 1.5}, {"value2", 17}};
+    list.setEntries(traits, Json::array({source}));
+    paint();
+    require(click(48, 46, 2));
+    paint();
+    require(key(KeyEnter) && !list.isEditing() && commits == 0);
+  }
+
+  traits = false;
+  const Json imported{{"code", 11}, {"value1", 1.5}, {"value2", 17}, {"extension", "kept"}};
+  list.setEntries(false, Json::array({imported}));
+  paint();
+  require(click(48, 46, 2));
+  paint();
+  require(click(753, 298));
+  require(key(KeyEnter) && !list.isEditing() && commits == 1);
+  auto expected = imported;
+  expected.at("value2") = 18;
+  require(entries == Json::array({expected}));
+
+  const auto replaceText = [&](float top, const char* value) {
+    require(click(450, top));
+    require(list.handle(renderer, {.type = KeySelectAll, .control = true}, {}));
+    require(list.handle(renderer, {.type = TextInput, .text = value}, {}));
+  };
+
+  require(click(48, 46, 2));
+  paint();
+  replaceText(240, "151");
+  require(key(KeyEnter) && list.isEditing() && commits == 1);
+  replaceText(240, "12.5");
+  replaceText(298, "1.5");
+  require(key(KeyEnter) && list.isEditing() && commits == 1);
+  require(entries == Json::array({expected}));
+  replaceText(298, "-9");
+  require(key(KeyEnter) && !list.isEditing() && commits == 2);
+  expected.at("value1") = 0.125;
+  expected.at("value2") = -9;
+  require(entries == Json::array({expected}));
+  commits = 0;
+  entries.clear();
+  list.setEntries(false, entries);
+
   paint();
   require(click(48, 46));
   require(!list.isEditing());

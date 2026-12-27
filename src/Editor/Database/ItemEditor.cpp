@@ -552,21 +552,16 @@ bool ItemEditor::load(const fs::path& file, const nlohmann::ordered_json* events
     return false;
   }
 
-  m->closePicker();
-  // A failed reload keeps this project's draft. A different project must
-  // never inherit that draft, even if its own item database is unreadable.
-  const auto& previous = m->controller.file();
-  if (!previous.empty() && previous.lexically_normal() != file.lexically_normal()) {
-    m->controller = {};
-    m->refresh(-1);
-    m->effects->setEntries(false, Json::array());
-    m->effects->setProject({});
-  }
-
   if (!m->controller.load(file, reload, m->error)) {
+    if (m->controller.file().empty()) {
+      m->refresh(-1);
+      m->effects->setProject({});
+    }
+
     return false;
   }
 
+  m->effectRow = -1;
   m->effects->setProject(file.parent_path(), events);
   m->refresh(1);
   return true;
@@ -651,6 +646,7 @@ void ItemEditor::discard() {
   }
 
   m->controller.discard();
+  m->effectRow = -1;
   m->error.clear();
   m->refresh(m->controller.preferred());
 }

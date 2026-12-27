@@ -64,6 +64,8 @@ add_library(ore_project STATIC
     Editor/Map/Commands/EventLocale.cpp
     Editor/Map/EventLocaleDialog.cpp
     Editor/Map/Tilemap/MapTiles.cpp
+    Editor/App/Managers/DownloadManager.cpp
+    Editor/App/Managers/DownloadTransport.cpp
     Editor/App/Managers/ClipboardManager.cpp
     Editor/Map/Commands/CommandPicker.cpp
     Editor/Map/Commands/PluginCommandController.cpp
@@ -84,6 +86,20 @@ add_library(ore_project STATIC
     Editor/Graphics/HueRotation.cpp)
 target_include_directories(ore_project PUBLIC librpgm ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ore_project PUBLIC ore_filenames librpgm Glacier::UI spdlog::spdlog PRIVATE ore_script_types SDL3::SDL3 PNG::PNG SDL3_mixer::SDL3_mixer)
+option(ORE_NWJS_DOWNLOADS "Allow verified NW.js downloads in the runtime manager" ON)
+if(ORE_NWJS_DOWNLOADS)
+  find_package(CURL 7.85 QUIET)
+  find_package(LibArchive QUIET)
+  find_package(OpenSSL QUIET COMPONENTS Crypto)
+  if(TARGET CURL::libcurl AND TARGET LibArchive::LibArchive AND TARGET OpenSSL::Crypto)
+    set(ore_download_libraries CURL::libcurl LibArchive::LibArchive OpenSSL::Crypto)
+    set_source_files_properties(Editor/App/Managers/DownloadTransport.cpp PROPERTIES COMPILE_DEFINITIONS ORE_NWJS_DOWNLOADS=1)
+    target_link_libraries(ore_project PRIVATE ${ore_download_libraries})
+  else()
+    message(STATUS "OpenRPGEditor: curl, libarchive or OpenSSL Crypto unavailable. NW.js Manager will use local runtimes only.")
+  endif()
+endif()
+
 add_executable(OpenRPGEditor
     Editor/App/Main.cpp
     Editor/Graphics/EffectPreview.cpp

@@ -7,10 +7,12 @@
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
 
+#include "glacier/render/RenderTypes.hpp"
 #include <filesystem>
 #include <functional>
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,6 +27,7 @@ class Bindings;
 // Each panel owns its script module and layout. Registered host objects must outlive the panel.
 class PluginUi final : public glacier::Widget {
 public:
+  using ShaderBackend = std::optional<glacier::render::BackendType>;
   using RegisterBindings = std::function<void(Bindings&)>;
 
   struct Action {
@@ -69,7 +72,8 @@ public:
   // Compile and reload the resulting bytecode without running initializers or callbacks.
   bool compileScript(std::string_view source, const std::string& section, std::string& bytecode, const RegisterBindings& registerBindings = {});
   // Failed reloads leave the previous panel and its callbacks usable.
-  bool loadScript(std::string_view source, const RegisterBindings& registerBindings = {}, const std::filesystem::path& pluginDirectory = {}, const std::filesystem::path& sourceFile = {});
+  bool loadScript(std::string_view source, const RegisterBindings& registerBindings = {}, const std::filesystem::path& pluginDirectory = {}, const std::filesystem::path& sourceFile = {},
+                  std::optional<std::string_view> layout = {}, ShaderBackend shaders = {});
 
   struct DatabaseTab {
     std::string id;

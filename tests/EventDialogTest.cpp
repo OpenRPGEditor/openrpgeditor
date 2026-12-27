@@ -1,4 +1,5 @@
 #include "Editor/Map/EventDialog.hpp"
+#include "Editor/App/EventWindow.hpp"
 #include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
@@ -17,19 +18,21 @@
 #include "glacier/core/LayoutDirection.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
+#include "glacier/dock/WindowManager.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/ScrollArea.hpp"
+#include "glacier/widgets/containers/Splitter.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/containers/Viewport.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
-#include "glacier/widgets/input/ScrollBar.hpp"
 #include <algorithm>
 #include <cmath>
 #include <nlohmann/json.hpp>
@@ -523,8 +526,8 @@ bool checkEventFrame(editor::EventDialog& dialog) {
   const auto* area = shell->widget("eventArea");
   const auto* status = dynamic_cast<const glacier::Label*>(shell->widget("eventStatus"));
   const auto* row = shell->widget("eventFooter");
-  if (area == nullptr || status == nullptr || row == nullptr || area->findChild("eventView") == nullptr || area->findChild("eventHorizontal") == nullptr ||
-      area->findChild("eventVertical") == nullptr) {
+  if (area == nullptr || status == nullptr || row == nullptr || area->findChild("eventView") == nullptr || area->findChild("eventHorizontal") != nullptr ||
+      area->findChild("eventVertical") != nullptr) {
     return false;
   }
 
@@ -537,7 +540,7 @@ bool checkEventFrame(editor::EventDialog& dialog) {
   }
 
   std::vector<glacier::Rect> placed;
-  for (const auto* id : {"resetPage", "acceptEvent", "applyEvent", "cancelEvent"}) {
+  for (const auto* id : {"resetPage", "detachEvent", "acceptEvent", "applyEvent", "cancelEvent"}) {
     const auto* button = dynamic_cast<const glacier::PushButton*>(shell->widget(id));
     if (button == nullptr || button->text().empty()) {
       return false;
@@ -560,16 +563,120 @@ bool checkEventFrame(editor::EventDialog& dialog) {
   return true;
 }
 
+bool checkEventSessions(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  glacier::dock::WindowManager windows(renderer.device());
+  editor::MapState map;
+  editor::EventEditors editors;
+  auto* first = editors.create(windows, 1, map, false);
+  if (first == nullptr) {
+    return false;
+  }
+
+  auto original = editor::defaultEvent(1, 2, 3);
+  original.at("name") = "Harbor";
+  first->dialog.open(original, 20, 20);
+  first->dialog.setDetached(true);
+  auto* second = editors.create(windows, 2, map, false);
+  if (second == nullptr) {
+    return false;
+  }
+
+  auto other = editor::defaultEvent(2, 4, 5);
+  other.at("name") = "Beacon";
+  second->dialog.open(other, 20, 20);
+  second->dialog.setDetached(true);
+  editors.update(renderer, theme, false);
+  if (windows.windowCount() != 2 || editors.embedded() != nullptr || editors.create(windows, 1, map, false) != nullptr) {
+    return false;
+  }
+
+  if (editors.find(1) != first || editors.find(2) != second || editors.find(3) != nullptr || !editors.find(2)->dialog.selectReference(0, -1)) {
+    return false;
+  }
+
+  editors.update(renderer, theme, true);
+  editors.update(renderer, theme, false);
+  if (windows.windowCount() != 2 || first->dialog.event() != original || second->dialog.event() != other) {
+    return false;
+  }
+
+  second->dialog.reject();
+  editors.update(renderer, theme, false);
+  if (windows.windowCount() != 1 || editors.find(2) != nullptr || editors.find(1) != first || first->dialog.event() != original) {
+    return false;
+  }
+
+  first->dialog.setDetached(false);
+  editors.update(renderer, theme, false);
+  if (windows.windowCount() != 0 || editors.embedded() != first || first->dialog.event() != original) {
+    return false;
+  }
+
+  first->dialog.accept();
+  editors.update(renderer, theme, false);
+  return !editors.isOpen();
+}
+
+bool checkEventResize() {
+  using enum glacier::render::InputEventType;
+  editor::EventDialog dialog;
+  const auto original = editor::defaultEvent(3, 4, 5);
+  dialog.open(original, 20, 20);
+  constexpr glacier::Rect frame{.width = 1440, .height = 960};
+  dialog.handle({.type = MouseMove}, frame);
+  const auto drag = [&](float width, float height) {
+    const auto bounds = dialog.geometry();
+    const float targetX = bounds.x + width - 2;
+    const float targetY = bounds.y + height - 2;
+    dialog.handle({.type = MouseDown, .x = bounds.right() - 2, .y = bounds.bottom() - 2, .button = 1}, frame);
+    dialog.handle({.type = MouseMove, .x = targetX, .y = targetY, .leftButtonHeld = true}, frame);
+    const auto moved = dialog.geometry();
+    dialog.handle({.type = MouseUp, .x = targetX, .y = targetY, .button = 1}, frame);
+    return moved == dialog.geometry() && moved.pos() == bounds.pos() && checkEventFrame(dialog);
+  };
+
+  constexpr glacier::Size compact{.width = 850, .height = 600};
+  if (!drag(compact.width, compact.height) || dialog.geometry().size() != compact) {
+    return false;
+  }
+
+  dialog.handle({.type = MouseMove}, {.width = 720, .height = 560});
+  dialog.handle({.type = MouseMove}, frame);
+  if (dialog.geometry().size() != compact || !checkEventFrame(dialog)) {
+    return false;
+  }
+
+  auto* detach = dynamic_cast<glacier::PushButton*>(dialog.findChild("detachEvent"));
+  const auto* shell = firstChild<glacier::JsonLayout>(dialog);
+  if (detach == nullptr || shell == nullptr || dialog.detached()) {
+    return false;
+  }
+
+  detach->click();
+  dialog.handle({.type = MouseMove}, frame);
+  if (!dialog.detached() || shell->geometry() != frame || dialog.event() != original) {
+    return false;
+  }
+
+  detach->click();
+  dialog.handle({.type = MouseMove}, frame);
+  if (dialog.detached() || dialog.geometry().size() != compact || !checkEventFrame(dialog)) {
+    return false;
+  }
+
+  return drag(300, 200) && dialog.geometry().size() == dialog.minimumSize() && dialog.event() == original;
+}
+
 bool checkEventViewport(editor::EventDialog& dialog) {
   using enum glacier::render::InputEventType;
-  constexpr glacier::Rect frame{.x = 33, .y = 47, .width = 640, .height = 520};
+  glacier::Rect frame{.x = 33, .y = 47, .width = 850, .height = 600};
   auto* view = dynamic_cast<glacier::Viewport*>(dialog.findChild("eventView"));
-  const auto* horizontal = dynamic_cast<const glacier::ScrollBar*>(dialog.findChild("eventHorizontal"));
-  const auto* vertical = dynamic_cast<const glacier::ScrollBar*>(dialog.findChild("eventVertical"));
+  const auto* settings = dynamic_cast<const glacier::ScrollArea*>(dialog.findChild("settingsScroll"));
+  const auto* split = dynamic_cast<const glacier::Splitter*>(dialog.findChild("eventSplit"));
   const auto* reset = dynamic_cast<const glacier::PushButton*>(dialog.findChild("resetPage"));
   const auto* name = dynamic_cast<const glacier::LineEdit*>(dialog.findChild("name"));
   const auto* note = dynamic_cast<const glacier::LineEdit*>(dialog.findChild("note"));
-  if (view == nullptr || horizontal == nullptr || vertical == nullptr || reset == nullptr || name == nullptr || note == nullptr) {
+  if (view == nullptr || settings == nullptr || split == nullptr || reset == nullptr || name == nullptr || note == nullptr) {
     return false;
   }
 
@@ -583,46 +690,66 @@ bool checkEventViewport(editor::EventDialog& dialog) {
   };
 
   dialog.handle({.type = MouseMove, .x = 1, .y = 1}, {.width = 1440, .height = 900});
-  if (!checkEventFrame(dialog)) {
+  if (!checkEventFrame(dialog) || settings->maxScrollY() > 0) {
     return false;
   }
 
-  dialog.setLayoutDirection(glacier::LayoutDirection::RightToLeft);
+  for (const auto direction : {glacier::LayoutDirection::LeftToRight, glacier::LayoutDirection::RightToLeft}) {
+    dialog.setLayoutDirection(direction);
+    send({.type = MouseMove, .x = 1, .y = 1});
+    const bool rtl = direction == glacier::LayoutDirection::RightToLeft;
+    const auto visible = view->geometry();
+    const auto original = settings->geometry();
+    const auto heading = name->geometry();
+    const auto commands = form->widget("commands")->geometry();
+    const auto footer = reset->geometry();
+    if (!checkEventFrame(dialog) || settings->maxScrollY() <= 0 || form->geometry() != visible || rtl != (heading.x > note->geometry().x) || rtl != (original.x > commands.x) ||
+        rtl != (footer.x > visible.x + (visible.width / 2))) {
+      return false;
+    }
+
+    for (const auto* id : {"name", "note", "pages", "commands", "cmdInsert", "cmdEdit", "cmdCopy", "cmdPaste", "cmdUp", "cmdDown", "cmdDelete"}) {
+      const auto field = form->widget(id)->geometry();
+      if (field.width <= 0 || field.height <= 0 || !visible.contains(field.pos()) || !visible.contains({.x = field.right(), .y = field.bottom()})) {
+        return false;
+      }
+    }
+
+    send({.type = MouseMove, .x = heading.x + 4, .y = heading.y + 4});
+    send({.type = MouseWheel, .y = -1});
+    if (settings->scrollOffsetY() != 0) {
+      return false;
+    }
+
+    send({.type = MouseMove, .x = original.x + 20, .y = original.y + 5});
+    send({.type = MouseWheel, .y = -30});
+    if (settings->scrollOffsetY() != settings->maxScrollY() || !original.contains(glacier::util::rectCenter(form->widget("trigger")->geometry())) || name->geometry() != heading ||
+        form->widget("commands")->geometry() != commands || reset->geometry() != footer) {
+      return false;
+    }
+
+    const auto thumb = glacier::util::rectCenter(settings->scrollbarThumbRect());
+    send({.type = MouseDown, .x = thumb.x, .y = thumb.y, .button = 1});
+    send({.type = MouseMove, .x = thumb.x, .y = original.y, .leftButtonHeld = true});
+    send({.type = MouseUp, .x = thumb.x, .y = original.y, .button = 1});
+    if (settings->isPressed() || settings->scrollOffsetY() > .01F) {
+      return false;
+    }
+
+    const auto handle = glacier::util::rectCenter(split->handleRect());
+    const float moved = handle.x + (rtl ? 32.F : -32.F);
+    send({.type = MouseDown, .x = handle.x, .y = handle.y, .button = 1});
+    send({.type = MouseMove, .x = moved, .y = handle.y, .leftButtonHeld = true});
+    send({.type = MouseUp, .x = moved, .y = handle.y, .button = 1});
+    if (split->isDragging() || settings->geometry().width >= original.width || form->widget("commands")->geometry().width <= commands.width || name->geometry() != heading ||
+        reset->geometry() != footer) {
+      return false;
+    }
+  }
+
+  frame = {.x = 33, .y = 47, .width = 640, .height = 520};
   send({.type = MouseMove, .x = 1, .y = 1});
-  if (!checkEventFrame(dialog)) {
-    return false;
-  }
-
-  const auto visible = view->geometry();
-  const auto original = form->geometry();
-  const auto resetBounds = reset->geometry();
-  if (!vertical->isVisible() || !horizontal->isVisible() || vertical->geometry().right() != visible.x || original.right() != visible.right() || name->geometry().x <= note->geometry().x ||
-      reset->geometry().right() < visible.x + (visible.width / 2)) {
-    return false;
-  }
-
-  send({.type = MouseMove, .x = visible.right() - 2, .y = visible.y + 2});
-  send({.type = MouseWheel, .y = -1, .shift = true});
-  if (form->geometry().x != original.x + 32 || form->geometry().y != original.y) {
-    return false;
-  }
-
-  send({.type = MouseWheel, .x = -1});
-  send({.type = MouseLeave});
-  send({.type = MouseWheel, .y = -1});
-  if (form->geometry() != original) {
-    return false;
-  }
-
-  const auto thumb = horizontal->thumbRect();
-  send({.type = MouseDown, .x = thumb.right() - 2, .y = thumb.y + 3, .button = 1});
-  if (!horizontal->isPressed() || horizontal->value() > .01F) {
-    return false;
-  }
-
-  send({.type = MouseMove, .x = visible.x, .y = thumb.y + 3, .leftButtonHeld = true});
-  send({.type = MouseUp, .x = visible.x, .y = thumb.y + 3, .button = 1});
-  if (horizontal->isPressed() || form->geometry().x != visible.x || reset->geometry() != resetBounds) {
+  if (!checkEventFrame(dialog) || form->geometry() != view->geometry() || !view->geometry().contains(glacier::util::rectCenter(form->widget("cmdDelete")->geometry()))) {
     return false;
   }
 
@@ -645,7 +772,7 @@ bool checkEventViewport(editor::EventDialog& dialog) {
 
   dialog.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
   send({.type = MouseMove, .x = 1, .y = 1});
-  return checkEventFrame(dialog) && vertical->geometry().x == view->geometry().right() && form->geometry().right() == view->geometry().right() && name->geometry().x < note->geometry().x;
+  return checkEventFrame(dialog) && form->geometry() == view->geometry() && settings->geometry().x < split->handleRect().x && name->geometry().x < note->geometry().x;
 }
 } // namespace
 
@@ -684,6 +811,13 @@ bool pageControllerTest() {
 } // namespace
 
 int main() {
+  const bool testWindows = SDL_getenv("ORE_TEST_EVENT_WINDOWS") != nullptr;
+#ifdef __linux__
+  if (testWindows && SDL_getenv("DISPLAY") == nullptr && SDL_getenv("WAYLAND_DISPLAY") == nullptr) {
+    return 77;
+  }
+#endif
+
   if (!pageControllerTest()) {
     return 519;
   }
@@ -693,6 +827,10 @@ int main() {
   const bool compact = SDL_getenv("ORE_TEST_COMPACT") != nullptr;
   glacier::render::Renderer renderer({.vsync = false, .initialWidth = 1440, .initialHeight = compact ? 720U : 1000U});
   auto theme = glacier::Theme::glacier();
+  if (testWindows) {
+    return checkEventSessions(renderer, theme) ? 0 : 1;
+  }
+
   if (!testEventCommandForm() || !testCommandReferences()) {
     return 249;
   }
@@ -721,6 +859,10 @@ int main() {
   }
 
   theme = glacier::Theme::glacier();
+  if (!checkEventResize()) {
+    return 521;
+  }
+
   editor::EventDialog dialog;
   auto original = editor::defaultEvent(3, 4, 5);
   auto& first = original["pages"][0];
@@ -1652,7 +1794,6 @@ int main() {
     return 59;
   }
 
-  bool scrolled = false;
   for (const bool shop : {false, true}) {
     const int header = shop ? 302 : 101;
     const int continuation = shop ? 605 : 401;
@@ -1694,15 +1835,7 @@ int main() {
       }
 
       if (!panel->geometry().contains(glacier::util::rectCenter(up->geometry()))) {
-        const auto pointer = glacier::util::rectCenter(name->geometry());
-        dialog.handle({.type = MouseMove, .x = pointer.x, .y = pointer.y}, viewport);
-        dialog.handle({.type = MouseWheel, .y = -6}, viewport);
-        frame();
-        if (!panel->geometry().contains(glacier::util::rectCenter(up->geometry()))) {
-          return 509;
-        }
-
-        scrolled = true;
+        return 509;
       }
 
       click(up->geometry());
@@ -1720,10 +1853,6 @@ int main() {
         return 63;
       }
     }
-  }
-
-  if (compact && !scrolled) {
-    return 510;
   }
 
   ore::script::PluginUi plugin;

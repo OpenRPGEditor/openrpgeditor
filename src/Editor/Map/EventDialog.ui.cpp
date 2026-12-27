@@ -32,6 +32,12 @@ const ::glacier::LayoutDefinition EVENT_DIALOG{
             .translatable = true,
           },
           {
+            .type = "PushButton",
+            .id = "detachEvent",
+            .text = "Pop Out",
+            .translatable = true,
+          },
+          {
             .type = "Spring",
           },
           {

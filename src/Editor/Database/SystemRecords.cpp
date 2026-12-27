@@ -1,4 +1,5 @@
 #include "glacier/widgets/buttons/RadioButton.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <format>
 #if !ORE_COMPILE_LAYOUTS
 #include "glacier/core/Resource.hpp"
@@ -153,7 +154,14 @@ struct SystemRecords::Impl {
   std::unique_ptr<ObjectPicker> objectPicker;
   std::vector<std::size_t> motionSlots;
   std::vector<SystemController::MotionRow> motions;
-  bool editingMotion{};
+  enum class Choice : std::uint8_t {
+    Start,
+    Motion,
+    Member,
+  };
+
+  Choice pickerMode{};
+  std::vector<Path> unavailableMembers;
   StartMaps maps;
   bool grouped{};
   glacier::Image windowSheet;
@@ -170,9 +178,9 @@ struct SystemRecords::Impl {
   glacier::Vec2 pointer{};
   glacier::ScopedConnection translation;
 
-  Impl(SystemRecords& view, DatabasePages& data)
+  Impl(SystemRecords& view, DatabasePages& data, SystemController::ActorNames actors)
   : owner(view)
-  , controller(data)
+  , controller(data, std::move(actors))
   , form(view.emplaceChild<glacier::JsonLayout>()) {
     form->factory().registerNative<CheckerboardButton>();
     form->factory().registerNative<EllipsisButton>();
@@ -247,12 +255,18 @@ struct SystemRecords::Impl {
           apply();
         });
 
+        for (const auto* id : {"partyMembers", "magicSkills"}) {
+          get<glacier::TableView>(id)->dummyRowActivated.connect([this] {
+            chooseMember(true);
+          });
+        }
+
         get<glacier::PushButton>("add")->clicked.connect([this] {
-          resizeList(true);
+          chooseMember(true);
         });
 
         get<glacier::PushButton>("remove")->clicked.connect([this] {
-          resizeList(false);
+          removeMember();
         });
 
         for (std::size_t slot = 0; slot < SystemController::VEHICLES.size(); ++slot) {
@@ -563,15 +577,16 @@ struct SystemRecords::Impl {
     }
   }
 
-  [[nodiscard]] ObjectPicker& objects(bool motion) {
-    editingMotion = motion;
+  [[nodiscard]] ObjectPicker& objects(Choice purpose) {
+    pickerMode = purpose;
     if (!objectPicker) {
       objectPicker = std::make_unique<ObjectPicker>();
       objectPicker->accepted.connect([this] {
-        const bool applied = !editingMotion || controller.acceptMotion(objectPicker->selectedId());
+        const int id = objectPicker->selectedId();
+        const bool applied = pickerMode == Choice::Member ? controller.acceptMember(id, selected) : pickerMode != Choice::Motion || controller.acceptMotion(id);
         refresh();
         if (!applied && category == SystemController::SYSTEM) {
-          get<glacier::Label>("selection")->setText(glacier::tr("Motion unchanged"));
+          get<glacier::Label>("selection")->setText(pickerMode == Choice::Member ? glacier::tr("Selection unchanged") : glacier::tr("Motion unchanged"));
         }
       });
     }
@@ -664,7 +679,7 @@ struct SystemRecords::Impl {
 
     auto names = controller.motionChoices(field);
     names.try_emplace(*id, glacier::trFormat("ID {}", *id));
-    objects(true).open(field == MotionField::Image ? glacier::tr("Weapon Image") : glacier::tr("Attack Motion"), std::move(names), *id, false);
+    objects(Choice::Motion).open(field == MotionField::Image ? glacier::tr("Weapon Image") : glacier::tr("Attack Motion"), std::move(names), *id, false);
   }
 
   void chooseStart(std::size_t slot) {
@@ -681,7 +696,7 @@ struct SystemRecords::Impl {
     names.insert_or_assign(0, glacier::tr("None"));
     names.try_emplace(position->mapId, glacier::trFormat("Missing ID {}", position->mapId));
     const std::array titles{glacier::tr("Player Starting Position"), glacier::tr("Boat Starting Position"), glacier::tr("Ship Starting Position"), glacier::tr("Airship Starting Position")};
-    objects(false).openPosition(titles.at(slot), std::move(names), {.mapId = position->mapId, .x = position->x, .y = position->y}, grouped, [this](ObjectPicker::Position target) {
+    objects(Choice::Start).openPosition(titles.at(slot), std::move(names), {.mapId = position->mapId, .x = position->x, .y = position->y}, grouped, [this](ObjectPicker::Position target) {
       return controller.acceptStart({.mapId = target.mapId, .x = target.x, .y = target.y}, maps);
     });
   }
@@ -732,6 +747,48 @@ struct SystemRecords::Impl {
     vehiclePicker->openCharacter({{"characterName", image->name}, {"characterIndex", image->index}, {"direction", 2}, {"pattern", 1}});
   }
 
+  [[nodiscard]] static bool memberTable(const glacier::TableView& table) {
+    return table.objectName() == "partyMembers" || table.objectName() == "magicSkills";
+  }
+
+  void showMembers(bool party) {
+    using Mode = glacier::TableView::DummyRowMode;
+    const auto* key = party ? "partyMembers" : "magicSkills";
+    auto* table = get<glacier::TableView>(key);
+    table->setHeaders({party ? glacier::tr("Actor") : glacier::tr("Skill Type")});
+    table->setDummyRow(Mode::Disabled);
+    const auto path = Path{} / key;
+    const auto* list = find(path);
+    if (list == nullptr || !list->is_array()) {
+      return;
+    }
+
+    const auto members = controller.members(party, *list);
+    const auto& names = members.names;
+    for (std::size_t index = 0; index < list->size(); ++index) {
+      const auto& value = list->at(index);
+      const auto id = SystemController::memberId(value);
+      const auto found = names.find(id);
+      auto label = found == names.end() ? glacier::trFormat("Missing ID {}", display(value)) : found->second;
+      if (label.empty()) {
+        label = glacier::trFormat("ID {}", id);
+      }
+
+      if (matches(label, display(value))) {
+        if (!members.canChoose(id)) {
+          unavailableMembers.push_back(path / index);
+        }
+
+        rows[table].push_back(path / index);
+        table->addRow({std::move(label)});
+      }
+    }
+
+    if (members.canAdd()) {
+      table->setDummyRow(Mode::DoubleClick, party ? glacier::tr("+ Add actor") : glacier::tr("+ Add skill type"));
+    }
+  }
+
   void populate() {
     for (auto& [table, paths] : rows) {
       table->clearRows();
@@ -751,6 +808,9 @@ struct SystemRecords::Impl {
       get<glacier::TableView>(id)->setHeaders({glacier::tr("Type"), glacier::tr("Filename")});
     }
 
+    unavailableMembers.clear();
+    showMembers(true);
+    showMembers(false);
     showSizes();
     showMotions();
     showVehicles();
@@ -792,7 +852,11 @@ struct SystemRecords::Impl {
         continue;
       }
 
-      if (key == "partyMembers" || key == "magicSkills" || key == "sounds" || key == "editor") {
+      if (key == "partyMembers" || key == "magicSkills") {
+        continue;
+      }
+
+      if (key == "sounds" || key == "editor") {
         target = key;
       } else if (key == "titleBgm" || key == "battleBgm" || key == "victoryMe" || key == "defeatMe" || key == "gameoverMe") {
         target = "music";
@@ -870,14 +934,17 @@ struct SystemRecords::Impl {
       }
 
       form->setGeometry(owner.geometry());
-      get<glacier::Label>("selection")->setText(std::string(table.cellText(row, 0)));
+      const bool member = SystemController::isMember(selected);
+      get<glacier::Label>("selection")->setText(member ? glacier::trFormat("ID {}", display(*value)) : std::string(table.cellText(row, 0)));
       auto* edit = get<glacier::LineEdit>("value");
-      edit->setText(display(*value));
-      edit->setEnabled(!value->is_boolean());
+      edit->setReadOnly(member);
+      edit->setText(member ? std::string(table.cellText(row, 0)) : display(*value));
+      edit->setEnabled(member || !value->is_boolean());
       auto* apply = get<glacier::PushButton>("apply");
-      apply->setEnabled(true);
-      apply->setText(value->is_boolean() ? glacier::tr("Toggle") : glacier::tr("Apply"));
-      get<glacier::PushButton>("remove")->setEnabled(table.objectName() == "partyMembers" || table.objectName() == "magicSkills");
+      apply->setEnabled(!member || !std::ranges::contains(unavailableMembers, selected));
+      const auto action = value->is_boolean() ? glacier::tr("Toggle") : glacier::tr("Apply");
+      apply->setText(member ? glacier::tr("Choose…") : action);
+      get<glacier::PushButton>("remove")->setEnabled(member);
     }
 
     updating = loading;
@@ -898,9 +965,9 @@ struct SystemRecords::Impl {
         form->widget(SYSTEM_SECTIONS[i])->setVisible(i == page);
       }
 
-      const auto* list = find(Path(page == 0 ? "/partyMembers" : "/magicSkills"));
-      get<glacier::PushButton>("add")->setText(page == 0 ? glacier::tr("Add Actor") : glacier::tr("Add Skill"));
-      get<glacier::PushButton>("add")->setEnabled(list && list->is_array());
+      const auto* members = get<glacier::TableView>(page == 0 ? "partyMembers" : "magicSkills");
+      get<glacier::PushButton>("add")->setText(page == 0 ? glacier::tr("Add Actor") : glacier::tr("Add Skill Type"));
+      get<glacier::PushButton>("add")->setEnabled(members->isDummyRow(members->rowCount()));
     }
 
     form->setGeometry(owner.geometry());
@@ -995,6 +1062,11 @@ struct SystemRecords::Impl {
       return;
     }
 
+    if (SystemController::isMember(selected)) {
+      chooseMember(false);
+      return;
+    }
+
     Json audio;
     if (form->widget("audio")->isVisible()) {
       audio = Json::object();
@@ -1014,8 +1086,25 @@ struct SystemRecords::Impl {
     }
   }
 
-  void resizeList(bool add) {
-    if (controller.resizeList(tabs->currentIndex() == 0, add, selected)) {
+  void chooseMember(bool add) {
+    if (owner.activeDialog() != nullptr || (!add && !SystemController::isMember(selected))) {
+      return;
+    }
+
+    const bool party = tabs->currentIndex() == 0;
+    auto names = controller.requestMember(party, add ? Path{} : selected);
+    if (names.empty()) {
+      return;
+    }
+
+    const auto* value = add ? nullptr : find(selected);
+    const int id = value != nullptr ? SystemController::memberId(*value) : 0;
+    const int initial = names.contains(id) ? id : names.begin()->first;
+    objects(Choice::Member).open(party ? glacier::tr("Actor") : glacier::tr("Skill Type"), std::move(names), initial, grouped);
+  }
+
+  void removeMember() {
+    if (controller.removeMember(selected)) {
       refresh();
     }
   }
@@ -1027,8 +1116,8 @@ struct SystemRecords::Impl {
   }
 };
 
-SystemRecords::SystemRecords(DatabasePages& pages)
-: m(std::make_unique<Impl>(*this, pages)) {}
+SystemRecords::SystemRecords(DatabasePages& pages, SystemController::ActorNames actors)
+: m(std::make_unique<Impl>(*this, pages, std::move(actors))) {}
 
 SystemRecords::~SystemRecords() = default;
 
@@ -1041,7 +1130,7 @@ void SystemRecords::setStartMaps(StartMaps maps, bool grouped) {
 }
 
 ObjectPicker* SystemRecords::activeStart() const {
-  return !m->editingMotion && m->objectPicker && m->objectPicker->isOpen() ? m->objectPicker.get() : nullptr;
+  return m->pickerMode == Impl::Choice::Start && m->objectPicker && m->objectPicker->isOpen() ? m->objectPicker.get() : nullptr;
 }
 
 glacier::Dialog* SystemRecords::activeDialog() const {
@@ -1145,6 +1234,10 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
       }
 
       const bool handled = table->handleClick(m->pointer, event.clicks);
+      if (handled && event.clicks == 2 && Impl::memberTable(*table) && table->selectedRow() >= 0 && table->rowRect(table->selectedRow()).contains(m->pointer)) {
+        m->chooseMember(false);
+      }
+
       if (handled && event.clicks == 2 && table->objectName() == "attackMotions") {
         const float imageStart = table->geometry().x + table->columnWidth(0) + table->columnWidth(1);
         m->chooseMotion(m->pointer.x >= imageStart ? MotionField::Image : MotionField::Type);
@@ -1164,6 +1257,18 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
       }
 
       return true;
+    }
+
+    if (Impl::memberTable(*table) && table->selectedRow() >= 0) {
+      if (event.type == KeyEnter) {
+        m->chooseMember(false);
+        return true;
+      }
+
+      if (event.type == KeyDelete) {
+        m->removeMember();
+        return true;
+      }
     }
 
     if (event.type == KeyEnter && table->objectName() == "attackMotions") {

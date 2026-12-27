@@ -15,8 +15,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <limits>
 #include <magic_enum/magic_enum.hpp>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -53,8 +55,11 @@ public:
     std::string second;
   };
 
-  explicit SystemController(DatabasePages& pages)
-  : m_pages(&pages) {}
+  using ActorNames = std::function<DatabasePages::Names()>;
+
+  explicit SystemController(DatabasePages& pages, ActorNames actors = {})
+  : m_pages(&pages)
+  , m_actors(std::move(actors)) {}
 
   [[nodiscard]] int category() const {
     return m_pages->category();
@@ -102,7 +107,7 @@ public:
     }
 
     const auto* old = find(selected);
-    if (old == nullptr) {
+    if (old == nullptr || isMember(selected)) {
       return Result::Rejected;
     }
 
@@ -134,41 +139,155 @@ public:
     return set(target.to_string(), std::move(value)) ? Result::Applied : Result::Rejected;
   }
 
-  [[nodiscard]] bool resizeList(bool party, bool add, Path& selected) {
+  [[nodiscard]] static bool isMember(const Path& path) {
+    return !path.empty() && (path.parent_pointer() == Path("/partyMembers") || path.parent_pointer() == Path("/magicSkills"));
+  }
+
+  [[nodiscard]] static int memberId(const Json& value) {
+    if (!value.is_number_integer() || value < 1 || value > std::numeric_limits<int>::max()) {
+      return 0;
+    }
+
+    return value.get<int>();
+  }
+
+  [[nodiscard]] DatabasePages::Names memberNames(bool party) const {
+    if (party) {
+      auto names = m_actors ? m_actors() : m_pages->constantNames("actors");
+      names.erase(names.begin(), names.upper_bound(0));
+      return names;
+    }
+
+    DatabasePages::Names names;
+    const auto* types = find(Path("/skillTypes"));
+    if (types != nullptr && types->is_array()) {
+      for (std::size_t index = 1; index < types->size() && std::in_range<int>(index); ++index) {
+        const auto& name = types->at(index);
+        if (name.is_string()) {
+          names.emplace(static_cast<int>(index), name.get<std::string>());
+        }
+      }
+    }
+
+    return names;
+  }
+
+  struct Members {
+    DatabasePages::Names names;
+    std::map<int, std::size_t> assigned;
+
+    [[nodiscard]] bool canAdd() const {
+      return assigned.size() < names.size();
+    }
+
+    [[nodiscard]] bool canChoose(int id) const {
+      const auto count = assigned.find(id);
+      return canAdd() || (count != assigned.end() && count->second == 1);
+    }
+  };
+
+  [[nodiscard]] Members members(bool party, const Json& list) const {
+    Members result{.names = memberNames(party), .assigned = {}};
+    for (const auto& item : list) {
+      const int id = memberId(item);
+      if (result.names.contains(id)) {
+        ++result.assigned[id];
+      }
+    }
+
+    return result;
+  }
+
+  [[nodiscard]] DatabasePages::Names requestMember(bool party, const Path& selected) {
+    cancelPicker();
     const Path path(party ? "/partyMembers" : "/magicSkills");
-    const auto* values = find(path);
-    if (!current() || m_category != SYSTEM || values == nullptr || !values->is_array()) {
+    const auto* list = find(path);
+    if (!current() || m_category != SYSTEM || list == nullptr || !list->is_array()) {
+      return {};
+    }
+
+    const auto slot = selected.empty() ? std::optional{list->size()} : memberSlot(selected, path, *list);
+    if (!slot) {
+      return {};
+    }
+
+    auto choices = memberNames(party);
+    for (std::size_t index = 0; index < list->size(); ++index) {
+      if (index != *slot) {
+        choices.erase(memberId(list->at(index)));
+      }
+    }
+
+    if (!choices.empty()) {
+      m_member = MemberEdit{.path = path, .slot = *slot};
+    }
+
+    return choices;
+  }
+
+  [[nodiscard]] bool acceptMember(int id, Path& selected) {
+    const auto edit = std::exchange(m_member, std::nullopt);
+    if (!edit || !current() || m_category != SYSTEM || id <= 0) {
       return false;
     }
 
-    auto next = *values;
-    if (add) {
-      next.push_back(1);
-    } else {
-      if (selected.empty() || selected.parent_pointer() != path) {
-        return false;
-      }
-
-      std::size_t index{};
-      const auto& key = selected.back();
-      const auto* end = key.data() + key.size();
-      const auto parsed = std::from_chars(key.data(), end, index);
-      if (parsed.ec != std::errc{} || parsed.ptr != end || index >= next.size()) {
-        return false;
-      }
-
-      next.erase(index);
+    const auto& path = edit->path;
+    const auto* list = find(path);
+    if (list == nullptr || !list->is_array() || !memberNames(path == Path("/partyMembers")).contains(id)) {
+      return false;
     }
 
+    if (edit->slot < list->size() && memberId(list->at(edit->slot)) == id) {
+      return true;
+    }
+
+    if (std::ranges::any_of(*list, [id](const Json& item) {
+          return memberId(item) == id;
+        })) {
+      return false;
+    }
+
+    auto next = *list;
+    if (edit->slot < list->size()) {
+      next.at(edit->slot) = id;
+    } else if (edit->slot == list->size()) {
+      next.push_back(id);
+    } else {
+      return false;
+    }
+
+    if (!set(path.to_string(), std::move(next))) {
+      return false;
+    }
+
+    selected = path / edit->slot;
+    return true;
+  }
+
+  [[nodiscard]] bool removeMember(Path& selected) {
+    if (!current() || m_category != SYSTEM || !isMember(selected)) {
+      return false;
+    }
+
+    const auto path = selected.parent_pointer();
+    const auto* list = find(path);
+    if (list == nullptr || !list->is_array()) {
+      return false;
+    }
+
+    const auto slot = memberSlot(selected, path, *list);
+    if (!slot) {
+      return false;
+    }
+
+    auto next = *list;
+    next.erase(*slot);
     const auto count = next.size();
     if (!set(path.to_string(), std::move(next))) {
       return false;
     }
 
-    if (add) {
-      selected = path / (count - 1);
-    }
-
+    selected = count == 0 ? Path{} : path / glacier::util::min(*slot, count - 1);
     return true;
   }
 
@@ -530,6 +649,27 @@ public:
   }
 
 private:
+  [[nodiscard]] static std::optional<std::size_t> memberSlot(const Path& selected, const Path& path, const Json& list) {
+    if (selected.empty() || selected.parent_pointer() != path) {
+      return std::nullopt;
+    }
+
+    std::size_t index{};
+    const auto& key = selected.back();
+    const auto* end = key.data() + key.size();
+    const auto parsed = std::from_chars(key.data(), end, index);
+    if (parsed.ec != std::errc{} || parsed.ptr != end || index >= list.size() || std::to_string(index) != key) {
+      return std::nullopt;
+    }
+
+    return index;
+  }
+
+  struct MemberEdit {
+    Path path;
+    std::size_t slot;
+  };
+
   struct MotionEdit {
     std::size_t index;
     MotionField field;
@@ -567,6 +707,7 @@ private:
     m_editingTone = false;
     m_start.reset();
     m_motion.reset();
+    m_member.reset();
   }
 
   [[nodiscard]] static Path startPath(std::size_t slot) {
@@ -605,6 +746,8 @@ private:
   }
 
   DatabasePages* m_pages;
+  ActorNames m_actors;
+  std::optional<MemberEdit> m_member;
   DatabasePages::RecordWatch m_watch;
   int m_category{-1};
   bool m_mz{};

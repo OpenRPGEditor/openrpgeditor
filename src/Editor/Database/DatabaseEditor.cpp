@@ -1056,19 +1056,20 @@ void DatabaseEditor::bindDatabase(const std::filesystem::path& file, const nlohm
   }
 
   const bool haveItems = m_items->load(rpgm::files::dataFile(file.parent_path(), rpgm::files::ITEMS), events);
-  if (showingPage()) {
-    m_databasePage->open(currentCategory());
-  }
-
   m_categories[ITEMS_CATEGORY]->setEnabled(haveItems);
   if (!haveItems && showingItems()) {
     showCategory(TILESETS_CATEGORY);
   }
 
+  // System and Troops resolve actor names as soon as the page opens.
   const bool available = m_actors->load(rpgm::files::dataFile(file.parent_path(), rpgm::files::ACTORS));
   m_categories[ACTORS_CATEGORY]->setEnabled(available);
-  if (!available) {
+  if (!available && showingActors()) {
     showActors(false);
+  }
+
+  if (showingPage()) {
+    m_databasePage->open(currentCategory());
   }
 
   m_error.clear();

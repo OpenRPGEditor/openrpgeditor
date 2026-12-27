@@ -4,7 +4,10 @@
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include <array>
+#include <functional>
+#include <map>
 #include <memory>
+#include <string>
 
 namespace editor {
 class DatabasePages;
@@ -14,7 +17,7 @@ struct StartMaps;
 
 class SystemRecords final : public glacier::Widget {
 public:
-  explicit SystemRecords(DatabasePages& pages);
+  explicit SystemRecords(DatabasePages& pages, std::function<std::map<int, std::string>()> actors = {});
   ~SystemRecords() override;
   void refresh();
   void setStartMaps(StartMaps maps, bool grouped);

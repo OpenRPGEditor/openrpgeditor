@@ -90,7 +90,10 @@ void exercise(bool mz) {
   std::ofstream(file) << document;
   editor::DatabasePages pages;
   pages.setDirectory(root / "data");
-  editor::SystemRecords editor(pages);
+  editor::DatabasePages::Names actors{{1, "Harold"}, {2, "Therese"}, {5, "Marsha"}, {8, "Lucius"}};
+  editor::SystemRecords editor(pages, [&actors] {
+    return actors;
+  });
   const glacier::Rect area{15, 24, 960, 625};
   editor.setGeometry(area);
   const auto open = [&](int page) {
@@ -104,11 +107,11 @@ void exercise(bool mz) {
     return widget;
   };
 
-  const auto click = [&](glacier::Rect rect) {
+  const auto click = [&](glacier::Rect rect, int clicks = 1) {
     const auto p = glacier::util::rectCenter(rect);
     require(area.contains(p));
     for (auto type : {MouseMove, MouseDown, MouseUp}) {
-      editor.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, area);
+      editor.handle({.type = type, .x = p.x, .y = p.y, .button = 1, .clicks = clicks}, area);
     }
   };
 
@@ -282,10 +285,43 @@ void exercise(bool mz) {
     require(pages.document()["optAutosave"] == false);
   }
 
-  click(find.operator()<glacier::PushButton>("add")->geometry());
-  require(pages.document().at("partyMembers") == Json::array({1, 2, 1}));
+  auto* party = find.operator()<glacier::TableView>("partyMembers");
+  const auto* add = find.operator()<glacier::PushButton>("add");
+  require(party->columnCount() == 1 && party->cellText(0, 0) == "Harold" && party->cellText(1, 0) == "Therese");
+  require(find.operator()<glacier::LineEdit>("value")->isReadOnly());
+  click(add->geometry());
+  require(editor.activeDialog() != nullptr && editor.activeStart() == nullptr && editor.handleDialog({.type = KeyEscape}));
+  require(pages.document().at("partyMembers") == document.at("partyMembers"));
+  click(party->rowRect(2), 2);
+  require(editor.activeDialog() != nullptr && editor.handleDialog({.type = KeyDown}) && editor.handleDialog({.type = KeyEnter}));
+  require(pages.document().at("partyMembers") == Json::array({1, 2, 8}));
+  require(party->selectedRow() == 2 && party->cellText(2, 0) == "Lucius");
+  click(add->geometry());
+  actors.erase(5);
+  require(editor.handleDialog({.type = KeyEnter}) && pages.document().at("partyMembers") == Json::array({1, 2, 8}));
+  require(!add->isEnabled() && !party->isDummyRow(3));
+  actors.emplace(5, "Marsha");
+  editor.refresh();
   click(find.operator()<glacier::PushButton>("remove")->geometry());
   require(pages.document().at("partyMembers") == document.at("partyMembers"));
+
+  editor.filter("Therese", true);
+  require(party->rowCount() == 1);
+  click(party->rowRect(0), 2);
+  require(editor.handleDialog({.type = KeyDown}) && editor.handleDialog({.type = KeyEnter}));
+  require(pages.document().at("partyMembers") == Json::array({1, 5}));
+  editor.filter("", false);
+  selectRow(*party, 1);
+  require(editor.handle({.type = KeyEnter}, area) && editor.handleDialog({.type = KeyEscape}));
+  require(editor.handle({.type = KeyDelete}, area) && pages.document().at("partyMembers") == Json::array({1}));
+  require(pages.undo() && pages.undo() && pages.document().at("partyMembers") == document.at("partyMembers"));
+  editor.refresh();
+  selectRow(*party, 0);
+  click(find.operator()<glacier::PushButton>("apply")->geometry());
+  require(pages.set("/partyMembers/0", 42) && editor.handleDialog({.type = KeyEnter}));
+  require(party->cellText(0, 0) == "Missing ID 42" && pages.document().at("partyMembers") == Json::array({42, 2}));
+  require(pages.undo());
+  editor.refresh();
 
   bool picked = false;
   editor.imagePairRequested.connect([&](std::string left, std::string right, std::string first, std::string second) {
@@ -330,9 +366,25 @@ void exercise(bool mz) {
   click(find.operator()<glacier::TabWidget>("sections")->tabRect(1));
   require(find.operator()<glacier::Widget>("categories")->isVisible() == mz);
   click(find.operator()<glacier::PushButton>("add")->geometry());
+  require(editor.handleDialog({.type = KeyEnter}));
+  auto* skills = find.operator()<glacier::TableView>("magicSkills");
+  require(skills->cellText(0, 0) == "Missing ID 2" && skills->cellText(1, 0) == "Magic");
+  require(!add->isEnabled() && !skills->isDummyRow(2));
   require(pages.document().at("magicSkills") == Json::array({2, 1}));
+  selectRow(*skills, 0);
+  require(!find.operator()<glacier::PushButton>("apply")->isEnabled());
+  require(editor.handle({.type = KeyEnter}, area) && editor.activeDialog() == nullptr);
+  selectRow(*skills, 1);
+  require(find.operator()<glacier::PushButton>("apply")->isEnabled());
   click(find.operator()<glacier::PushButton>("remove")->geometry());
   require(pages.document().at("magicSkills") == document.at("magicSkills"));
+  require(pages.set("/magicSkills", Json::array({1, 1})));
+  editor.refresh();
+  selectRow(*skills, 1);
+  require(!find.operator()<glacier::PushButton>("apply")->isEnabled());
+  require(editor.handle({.type = KeyDelete}, area) && pages.document().at("magicSkills") == Json::array({1}));
+  require(pages.undo() && pages.undo() && pages.document().at("magicSkills") == document.at("magicSkills"));
+  editor.refresh();
   auto* motions = find.operator()<glacier::TableView>("attackMotions");
   require(motions->rowCount() == 6 && motions->columnCount() == 3);
   require(motions->cellText(0, 0) == "Bare Hands" && motions->cellText(1, 1) == "Swing");

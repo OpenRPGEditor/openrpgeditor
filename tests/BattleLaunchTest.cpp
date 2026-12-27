@@ -102,6 +102,11 @@ void checkCombinedSave(editor::DatabaseEditor& panel, editor::DatabasePageEditor
   require(projected == &scratch && scratch.at(1).at("name") == "Alina" && scratch.at(1).at("traits") == hero.traits());
   require(panel.stagedRecords(rpgm::files::ITEMS, scratch) == &items->items());
 
+  constexpr int systemPage = 12;
+  panel.showCategory(systemPage);
+  const auto* party = dynamic_cast<glacier::TableView*>(page.findChild("partyMembers"));
+  require(party != nullptr && party->cellText(0, 0) == "Alina");
+
   constexpr int classes = 1;
   panel.showCategory(classes);
   require(page.pages().set("/1/name", "Guardian"));
@@ -769,7 +774,7 @@ int main() {
     std::ofstream(data / std::format("{}.json", name)) << "[null]";
   }
 
-  std::ofstream(data / "System.json") << R"({"testTroopId":7,"testBattlers":[{"actorId":1,"level":8,"equips":[]}],"advanced":{"screenScale":2},"custom":"preserved"})";
+  std::ofstream(data / "System.json") << R"({"partyMembers":[1],"testTroopId":7,"testBattlers":[{"actorId":1,"level":8,"equips":[]}],"advanced":{"screenScale":2},"custom":"preserved"})";
   std::ofstream(data / "Troops.json")
       << R"([null,{"id":1,"name":"Bats","members":[{"enemyId":1,"x":408,"y":312,"hidden":false}],"pages":[{"span":1,"conditions":{},"list":[{"code":0,"indent":0,"parameters":[]}]}]}])";
   std::ofstream(data / rpgm::files::TILESETS) << R"([null,{"id":1,"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[]},null])";
@@ -1115,7 +1120,7 @@ int main() {
   fs::copy(data, draft, fs::copy_options::recursive, ec);
   require(!ec);
   std::ofstream(draft / rpgm::files::SYSTEM)
-      << R"({"testTroopId":7,"equipTypes":["","Weapon","Shield"],"testBattlers":[{"actorId":1,"level":8,"equips":[]}],"advanced":{"screenScale":2},"custom":"preserved"})";
+      << R"({"partyMembers":[1],"testTroopId":7,"equipTypes":["","Weapon","Shield"],"testBattlers":[{"actorId":1,"level":8,"equips":[]}],"advanced":{"screenScale":2},"custom":"preserved"})";
   std::ofstream(draft / rpgm::files::ACTORS) << R"([null,{"id":1,"name":"Hero","classId":1,"initialLevel":1,"equips":[1,1]}])";
   std::ofstream(draft / rpgm::files::CLASSES) << R"([null,{"id":1,"name":"Knight","traits":[]}])";
   std::ofstream(draft / rpgm::files::WEAPONS) << R"([null,{"id":1,"name":"Sword","wtypeId":1}])";
@@ -1125,6 +1130,21 @@ int main() {
   editor.bindDatabase(draft / rpgm::files::TILESETS, nullptr);
   checkActorCatalogues(editor, *page, renderer);
   checkCombinedSave(editor, *page, draft);
+  constexpr int systemPage = 12;
+  editor.showCategory(systemPage);
+  editor.bindDatabase(db, nullptr);
+  const auto checkParty = [&](std::string_view name) {
+    const auto* party = dynamic_cast<glacier::TableView*>(page->findChild("partyMembers"));
+    require(editor.currentCategory() == systemPage && party != nullptr && party->rowCount() == 1);
+    require(party->cellText(0, 0) == name);
+  };
+
+  // The original fixture deliberately has no usable Actors document.
+  require(!editor.categoryAvailable(0));
+  checkParty("Missing ID 1");
+  editor.bindDatabase(draft / rpgm::files::TILESETS, nullptr);
+  require(editor.categoryAvailable(0));
+  checkParty("Alina");
   fs::remove_all(root, ec);
   require(!ec);
 }

@@ -486,6 +486,17 @@ struct TroopEditor::Impl {
   bool dragMember(const glacier::render::InputEvent& event) {
     using enum glacier::render::InputEventType;
     auto rect = arena();
+    const bool lost = (event.type == MouseMove || event.type == MouseLeave) && event.leftButtonHeld == false;
+    const bool restart = event.type == MouseDown && event.button == 1;
+    if (dragging && (lost || restart || event.type == KeyEscape || event.type == FocusLost)) {
+      dragging = false;
+      formation.load(selected.value());
+      syncMember();
+      if (!restart) {
+        return true;
+      }
+    }
+
     if (!dragging && event.type == MouseDown && rect.contains(pointer)) {
       for (int index = formation.size() - 1; index >= 0; --index) {
         if (formation.valid(index) && spriteRect(index).contains(pointer)) {
@@ -525,13 +536,6 @@ struct TroopEditor::Impl {
     if (event.type == MouseUp && event.button == 1) {
       dragging = false;
       storeMembers();
-      return true;
-    }
-
-    if (event.type == KeyEscape || event.type == FocusLost) {
-      dragging = false;
-      formation.load(selected.value());
-      syncMember();
       return true;
     }
 

@@ -1,8 +1,11 @@
 #include "Editor/Database/TroopEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Map/Commands/CommandView.hpp"
 #include "glacier/core/Keyboard.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
 #include <cstdio>
@@ -61,12 +64,16 @@ int main() {
     return static_cast<T*>(nullptr);
   };
 
-  const auto click = [&](std::string_view id) {
-    auto p = glacier::util::rectCenter(find.operator()<glacier::Widget>(id)->geometry());
-    require(bounds.contains(p));
+  const auto clickAt = [&](glacier::Rect area) {
+    const auto point = glacier::util::rectCenter(area);
+    require(bounds.contains(point));
     for (auto type : {MouseMove, MouseDown, MouseUp}) {
-      view.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, bounds);
+      view.handle({.type = type, .x = point.x, .y = point.y, .button = 1}, bounds);
     }
+  };
+
+  const auto click = [&](std::string_view id) {
+    clickAt(find.operator()<glacier::Widget>(id)->geometry());
   };
 
   const auto spin = [&](std::string_view id) {
@@ -165,6 +172,19 @@ int main() {
     test = id;
   });
 
+  const auto branch = Json::parse(
+      R"([{"code":111,"indent":0,"parameters":[0,1,0]},{"code":0,"indent":1,"parameters":[]},{"code":412,"indent":0,"parameters":[]},{"code":0,"indent":0,"parameters":[]}])", nullptr, false);
+  require(pages.set("/1/pages/0/list", branch));
+  view.refresh();
+  const auto* block = find.operator()<editor::CommandView>("pages/0/list");
+  const int expanded = block->rowCount();
+  clickAt(block->buttonRect(0));
+  require(block->rowCount() < expanded);
+  clickAt(block->buttonRect(0));
+  require(block->rowCount() == expanded && record.at("pages").front().at("list") == branch);
+  require(pages.undo() && pages.document() == doc);
+  view.refresh();
+
   click("battleTest");
   require(test == 1);
   bool picker = false;
@@ -176,13 +196,14 @@ int main() {
   require(picker);
   const auto area = find.operator()<glacier::Widget>("members")->geometry();
   const auto center = glacier::util::rectCenter(area);
-  for (const auto cancel : {KeyEscape, FocusLost}) {
+  for (const auto cancel : {KeyEscape, FocusLost, MouseMove, MouseLeave, MouseDown}) {
     view.handle({.type = MouseDown, .x = center.x, .y = center.y - 5, .button = 1}, bounds);
     view.handle({.type = MouseMove, .x = center.x + 50, .y = center.y + 10, .button = 1}, bounds);
     require(spin("x")->value() > 408 && !pages.isModified());
     view.handle({.type = MouseUp, .x = center.x + 50, .y = center.y + 10, .button = 3}, bounds);
     require(!pages.isModified());
-    view.handle({.type = cancel}, bounds);
+    view.handle({.type = cancel, .x = center.x + 90, .y = center.y + 20, .button = 1, .leftButtonHeld = false}, bounds);
+    view.handle({.type = MouseUp, .x = center.x + 90, .y = center.y + 20, .button = 1}, bounds);
     require(spin("x")->value() == 408 && spin("y")->value() == 312 && pages.document() == doc && !pages.isModified());
   }
 
@@ -233,15 +254,39 @@ int main() {
   const auto& c = record["pages"][0]["conditions"];
   require(c["turnA"] == 4 && c["switchId"] == 2 && c["extra"] == 37 && c["actorValid"] == true);
   require(c.at("actorId") == 1 && c.at("actorHp") == 50);
+  const auto* tabs = find.operator()<glacier::TabWidget>("pages");
+  for (int index = 1; index <= 12; ++index) {
+    clickAt(tabs->addButtonRect());
+    require(tabs->currentIndex() == index && tabs->count() == index + 1);
+  }
+
+  const auto overflow = tabs->tabRect(0);
+  require(overflow.x < tabs->geometry().x);
+  clickAt(tabs->scrollButtonRect(false));
+  require(tabs->tabRect(0).x > overflow.x && tabs->currentIndex() == 12);
+  clickAt(tabs->scrollButtonRect(true));
+  require(tabs->tabRect(0) == overflow && tabs->currentIndex() == 12);
+  for (int index = 12; index > 0; --index) {
+    require(pages.undo());
+  }
+
+  view.refresh();
+  require(tabs->count() == 1 && tabs->currentIndex() == 0);
   click("copyPage");
   click("newPage");
-  auto* tabs = find.operator()<glacier::TabWidget>("pages");
   require(tabs->count() == 2 && tabs->currentIndex() == 1);
   find.operator()<glacier::ComboBox>("pages/0/span")->setCurrentIndex(2);
   require(record["pages"][1]["span"] == 2 && record["pages"][0]["span"] == 1);
   click("pastePage");
   require(record["pages"][0] == record["pages"][2]);
-  tabs->moveTab(1, 0);
+  const auto from = glacier::util::rectCenter(tabs->tabRect(1));
+  const auto to = glacier::util::rectCenter(tabs->tabRect(0));
+  view.handle({.type = MouseDown, .x = from.x, .y = from.y, .button = 1, .leftButtonHeld = true}, bounds);
+  view.handle({.type = MouseMove, .x = to.x, .y = to.y, .leftButtonHeld = true}, bounds);
+  view.handle({.type = MouseUp, .x = to.x, .y = to.y, .button = 1}, bounds);
+  require(tabs->currentIndex() == 0);
+  clickAt(tabs->tabRect(2));
+  require(tabs->currentIndex() == 2);
   require(record["pages"][0]["span"] == 2 && record["pages"][1]["span"] == 1);
   click("clearPage");
   require(record["pages"][2]["list"].size() == 1 && record["pages"][2]["pageData"] == "original");

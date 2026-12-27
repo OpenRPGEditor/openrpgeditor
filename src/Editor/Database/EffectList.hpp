@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/DatabaseGeneration.hpp"
 #include "glacier/widgets/containers/WidgetType.hpp"
 #include <vector>
 
@@ -49,6 +50,7 @@ public:
 private:
   bool updateSystemTypes(const nlohmann::ordered_json& system);
 
+  rpgm::DatabaseGeneration m_generation;
   std::filesystem::path m_project;
   std::map<std::string, std::vector<std::string>, std::less<>> m_names;
   bool m_mz{};

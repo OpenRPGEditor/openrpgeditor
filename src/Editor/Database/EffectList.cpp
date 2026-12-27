@@ -12,7 +12,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <format>
+#include <iterator>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -252,10 +254,11 @@ void populateDamageElements(glacier::ComboBox& combo, const EffectChoices& choic
 }
 
 void EffectChoices::setProject(const std::filesystem::path& path, const nlohmann::ordered_json* events) {
-  if (events == nullptr && m_project == path) {
+  if (events == nullptr && m_project == path && m_generation.current()) {
     return;
   }
 
+  m_generation = {};
   m_project = path;
   m_names.clear();
   m_mz = false;
@@ -397,6 +400,13 @@ struct EffectList::Impl {
     ready = true;
     projectChanged = project->changed.connectScoped([this] {
       refresh(table->selectedRow());
+      if (dialog.isOpen() && selected != nullptr && !selected->source.empty()) {
+        // Keep the in-progress selection and numeric fields when the catalogue changes.
+        const int row = target->currentIndex();
+        if (row >= 0 && row < std::ssize(ids)) {
+          updateTargets(*selected, ids.at(row));
+        }
+      }
     });
 
     translation = glacier::translations().changed.connectScoped([this] {
@@ -596,29 +606,25 @@ struct EffectList::Impl {
     }
   }
 
-  void configure(const Type* type) {
-    selected = type;
-    const bool existing = index >= 0 && typeOf(entries[index]) == type;
-    const Json empty;
-    const auto& entry = existing ? entries[index] : empty;
-    const auto source = type->source;
-    const int dataId = id(field(entry, "dataId"));
+  void updateTargets(const Type& type, std::optional<int> current) {
+    const auto source = type.source;
     ids.clear();
     std::vector<std::string> options;
-    auto append = [&](int value) {
+    const auto append = [&](int value) {
       ids.push_back(value);
-      options.push_back(name(*type, value));
+      options.push_back(name(type, value));
     };
 
     if (!source.empty()) {
-      const int first = (source == "states" && (isTrait || type->code != 21)) || source == "elements" || source.ends_with("Types") || source == "skills" || source == "commonEvents" ? 1 : 0;
+      const bool oneBased = (source == "states" && (isTrait || type.code != 21)) || source == "elements" || source.ends_with("Types") || source == "skills" || source == "commonEvents";
+      const int first = oneBased ? 1 : 0;
       const auto& values = choiceNames(source);
-      for (int i = first; i < int(values.size()); ++i) {
-        append(i);
+      for (int slot = first; slot < std::ssize(values); ++slot) {
+        append(slot);
       }
 
-      if (existing && std::ranges::find(ids, dataId) == ids.end()) {
-        append(dataId);
+      if (current && std::ranges::find(ids, *current) == ids.end()) {
+        append(*current);
       }
 
       if (ids.empty()) {
@@ -626,11 +632,25 @@ struct EffectList::Impl {
       }
     }
 
-    target->setItems(std::move(options));
-    if (auto it = std::ranges::find(ids, dataId); existing && it != ids.end()) {
-      target->setCurrentIndex(int(it - ids.begin()));
+    if (options != target->items()) {
+      target->setItems(std::move(options));
     }
 
+    const auto found = current ? std::ranges::find(ids, *current) : ids.end();
+    target->setCurrentIndex(found == ids.end() ? 0 : static_cast<int>(found - ids.begin()));
+  }
+
+  void configure(const Type* type) {
+    if (type == nullptr) {
+      return;
+    }
+
+    selected = type;
+    const bool existing = index >= 0 && typeOf(entries.at(index)) == type;
+    const Json empty;
+    const auto& entry = existing ? entries.at(index) : empty;
+    const auto source = type->source;
+    updateTargets(*type, existing ? std::optional{id(field(entry, "dataId"))} : std::nullopt);
     target->setVisible(!source.empty());
     edit.widget("targetLabel")->setVisible(!source.empty());
     edit.setValue("targetLabel", glacier::tr(type->title));

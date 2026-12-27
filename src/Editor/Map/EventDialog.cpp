@@ -735,6 +735,10 @@ void EventDialog::commandAction(CommandAction action) {
     }
 
     refreshCommands(selected);
+    if (result.lastMoved > selected) {
+      m_commandController.selectMoved(*m_commands, m_visibleCommands, result);
+    }
+
     record();
   }
 }

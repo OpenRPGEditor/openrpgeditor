@@ -3,6 +3,7 @@
 #endif
 
 #include "Database/DatabaseFiles.hpp"
+#include "Database/EventCode.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -31,6 +32,7 @@
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <cstddef>
+#include <string>
 #include <utility>
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/DatabasePage.ui.hpp"
@@ -741,6 +743,17 @@ void DatabasePageEditor::editCommand(std::string path, int row) {
   }
 
   const auto command = insert ? Json::object() : model.merged(row);
+  std::string dialogue;
+  const auto& code = list.at(row).at("code");
+  if (code == std::to_underlying(EventCode::Show_Text) || code == std::to_underlying(EventCode::Show_Scrolling_Text)) {
+    auto text = model.messageText(row);
+    if (!text) {
+      return;
+    }
+
+    dialogue = std::move(*text);
+  }
+
   const bool hasElse = !insert && model.elseRow(row) >= 0;
   m_command = std::make_unique<EventCommandDialog>();
   m_command->setMZ(m_mz);
@@ -754,7 +767,13 @@ void DatabasePageEditor::editCommand(std::string path, int row) {
     auto next = original;
     EventCommandEditor editor(next);
     const auto& command = m_command->command();
-    const int index = insert ? editor.insert(row, command) : editor.replace(row, command);
+    int index = -1;
+    if (m_command->isMessage() || m_command->isScrolling()) {
+      index = editor.setMessage(row, command, m_command->dialogue(), insert, m_command->batchEntry());
+    } else {
+      index = insert ? editor.insert(row, command) : editor.replace(row, command);
+    }
+
     if (index < 0) {
       return;
     }
@@ -772,7 +791,7 @@ void DatabasePageEditor::editCommand(std::string path, int row) {
     }
   });
 
-  m_command->open(command, hasElse);
+  m_command->open(command, hasElse, std::move(dialogue));
 }
 
 void DatabasePageEditor::setGroupedObjects(bool grouped) {

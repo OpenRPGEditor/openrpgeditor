@@ -2,11 +2,14 @@
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
+#include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
 #include <cstddef>
@@ -516,6 +519,54 @@ int main(int argc, char* const* argv) {
   require(host.editingEffects());
   host.open(5);
   require(!host.editingEffects() && !host.pages().isModified());
+
+  const auto checkDialogue = [&](const char* field, const Json& original) {
+    constexpr int commonEvents = 11;
+    host.open(commonEvents);
+    require(host.pages().set("/1/list", original));
+    host.refresh();
+    const auto edit = [&] {
+      require(host.selectReference(1, 0));
+      auto* table = dynamic_cast<glacier::TableView*>(host.findChild("list"));
+      require(table != nullptr);
+      table->setFocused(true);
+      table->setSelectedRow(0);
+      host.handle({.type = KeyEnter}, {});
+      auto* dialog = host.commandEditor();
+      require(dialog != nullptr && dialog->isOpen() && dialog->dialogue() == "First\nSecond");
+      auto* input = dynamic_cast<glacier::ScriptEditor*>(dialog->findChild(field));
+      require(input != nullptr && input->text() == "First\nSecond");
+      input->setText("New\nBody");
+      return dialog;
+    };
+
+    const auto current = [&] -> const Json& {
+      return host.pages().document().at(1).at("list");
+    };
+
+    edit()->reject();
+    require(current() == original);
+    const auto* dialog = edit();
+    auto* ok = dynamic_cast<glacier::PushButton*>(dialog->findChild("ok"));
+    require(ok != nullptr && ok->isEnabled());
+    ok->click();
+    auto expected = original;
+    expected.at(1).at("parameters").front() = "New";
+    expected.at(2).at("parameters").front() = "Body";
+    require(!dialog->isOpen() && current() == expected);
+    require(host.pages().undo() && current() == original);
+    require(host.pages().undo(true) && current() == expected);
+    require(host.pages().undo() && host.pages().undo() && !host.pages().isModified());
+  };
+
+  checkDialogue("dialogue", Json::parse(R"([{"code":101,"indent":0,"parameters":["",0,0,2]},
+      {"code":401,"indent":0,"parameters":["First"],"extra":1},{"code":401,"indent":0,"parameters":["Second"]},
+      {"code":0,"indent":0,"parameters":[]}])",
+                                        nullptr, false));
+  checkDialogue("scrollText", Json::parse(R"([{"code":105,"indent":0,"parameters":[2,false]},
+      {"code":405,"indent":0,"parameters":["First"],"extra":1},{"code":405,"indent":0,"parameters":["Second"]},
+      {"code":0,"indent":0,"parameters":[]}])",
+                                          nullptr, false));
 
   const auto checkReferences = [&](int category, const char* field, const Json& entries) {
     host.open(category);

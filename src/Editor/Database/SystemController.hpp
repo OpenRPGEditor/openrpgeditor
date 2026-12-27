@@ -91,16 +91,32 @@ public:
     return true;
   }
 
-  [[nodiscard]] bool resizeType(const std::string& key, int maximum) {
+  enum class ResizeResult : std::uint8_t {
+    Rejected,
+    Confirm,
+    Applied,
+  };
+
+  [[nodiscard]] ResizeResult resizeType(const std::string& key, int maximum, bool confirmed) {
     const auto* values = find(Path{} / key);
     if (!current() || m_category != TYPES || values == nullptr || !values->is_array() || maximum < (key == "equipTypes" ? 1 : 0)) {
-      return false;
+      return ResizeResult::Rejected;
+    }
+
+    // Slot zero belongs to the engine. The displayed maximum is the last ID.
+    const auto size = static_cast<std::size_t>(maximum) + 1;
+    const auto& entries = values->get_ref<const Json::array_t&>();
+    const auto hasData = [](const Json& entry) {
+      return !entry.is_null() && (!entry.is_string() || !entry.get_ref<const std::string&>().empty());
+    };
+
+    if (!confirmed && size < entries.size() && std::ranges::any_of(std::span{entries}.subspan(size), hasData)) {
+      return ResizeResult::Confirm;
     }
 
     auto next = *values;
-    // Slot zero belongs to the engine. The displayed maximum is the last ID.
-    next.get_ref<Json::array_t&>().resize(static_cast<std::size_t>(maximum) + 1, "");
-    return set("/" + key, std::move(next));
+    next.get_ref<Json::array_t&>().resize(size, "");
+    return set("/" + key, std::move(next)) ? ResizeResult::Applied : ResizeResult::Rejected;
   }
 
   struct MessageTerm {

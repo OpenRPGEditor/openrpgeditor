@@ -75,7 +75,7 @@ struct TroopEditor::Impl {
   std::map<int, std::string> actors;
   std::array<std::vector<int>, 3> optionsIds;
   std::vector<glacier::Image> sprites;
-  std::string backName, frontName;
+  record::TroopController::Battleback loaded;
   glacier::Image back, front;
   int screenWidth{TroopLayout::SCREEN_WIDTH}, screenHeight{TroopLayout::SCREEN_HEIGHT};
   int member{};
@@ -137,7 +137,8 @@ struct TroopEditor::Impl {
     });
 
     main.button("changeBackground")->clicked.connect([this] {
-      owner.imagePairRequested.emit("battlebacks1", "battlebacks2", backName, frontName);
+      const auto& images = controller.preview();
+      owner.imagePairRequested.emit("battlebacks1", "battlebacks2", images.back, images.front);
     });
 
     main.button("battleTest")->clicked.connect([this] {
@@ -289,9 +290,9 @@ struct TroopEditor::Impl {
     sideView = settings.sideView;
     screenWidth = settings.width;
     screenHeight = settings.height;
-    if (project != folder) {
+    if (project != folder || loaded != controller.preview()) {
       project = folder;
-      background(settings.back, settings.front);
+      loadBackground();
     }
 
     list->clearRows();
@@ -306,12 +307,11 @@ struct TroopEditor::Impl {
     }
   }
 
-  void background(const std::string& first, const std::string& second) {
+  void loadBackground() {
     auto* resources = ResourceManager::instance();
-    backName = first;
-    frontName = second;
-    back = first.empty() ? glacier::Image{} : resources->loadBattlebacks1Image(first);
-    front = second.empty() ? glacier::Image{} : resources->loadBattlebacks2Image(second);
+    loaded = controller.preview();
+    back = loaded.back.empty() ? glacier::Image{} : resources->loadBattlebacks1Image(loaded.back);
+    front = loaded.front.empty() ? glacier::Image{} : resources->loadBattlebacks2Image(loaded.front);
   }
 
   void loadSprites() {
@@ -739,7 +739,10 @@ void TroopEditor::refresh() {
 }
 
 void TroopEditor::setImagePair(const std::string& first, const std::string& second) {
-  m->background(first, second);
+  m->controller.setPreview({.back = first, .front = second});
+  if (m->loaded != m->controller.preview()) {
+    m->loadBackground();
+  }
 }
 
 void TroopEditor::setGeometry(const glacier::Rect& bounds) {

@@ -25,13 +25,19 @@ public:
     int hue{};
   };
 
+  struct Battleback {
+    std::string back;
+    std::string front;
+
+    bool operator==(const Battleback&) const = default;
+  };
+
   struct BattleSettings {
     DatabasePages::Names switches;
     bool sideView{};
     int width{TroopLayout::SCREEN_WIDTH};
     int height{TroopLayout::SCREEN_HEIGHT};
-    std::string back;
-    std::string front;
+    Battleback background;
   };
 
   [[nodiscard]] const std::vector<Enemy>& enemies() const {
@@ -41,6 +47,12 @@ public:
   [[nodiscard]] const BattleSettings& settings() const {
     return m_settings;
   }
+
+  [[nodiscard]] const Battleback& preview() const {
+    return m_preview ? *m_preview : m_settings.background;
+  }
+
+  void setPreview(Battleback images);
 
   [[nodiscard]] const Enemy* enemyAt(int row) const;
   [[nodiscard]] const Enemy* enemy(int slot) const;
@@ -53,6 +65,7 @@ public:
   void load() {
     const auto& troop = m_selected->value();
     if (m_file != m_selected->pages.file()) {
+      m_preview.reset();
       m_copy = nullptr;
       m_page = 0;
     }
@@ -230,6 +243,7 @@ private:
   Selection* m_selected;
   std::vector<Enemy> m_enemies;
   BattleSettings m_settings;
+  std::optional<Battleback> m_preview;
   bool m_mz{};
   std::weak_ptr<const void> m_document;
   std::string m_path;

@@ -919,6 +919,108 @@ void checkNavigation(editor::DatabaseEditor& panel, glacier::render::Renderer& r
   }
 }
 
+void checkBattlebacks(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& fixture) {
+  using enum glacier::render::InputEventType;
+  std::error_code error;
+  const auto system = fixture / rpgm::files::SYSTEM;
+  const auto original = read(system);
+  const auto troops = read(fixture / rpgm::files::TROOPS);
+  for (const auto* folder : {"battlebacks1", "battlebacks2"}) {
+    const auto path = fixture.parent_path() / "img" / folder;
+    require(fs::create_directories(path, error));
+    require(fs::copy_file(fixture.parent_path() / "img/tilesets/Town.v2.png", path / (std::string_view(folder) == "battlebacks1" ? "Floor.png" : "Sky.png"), error));
+  }
+
+  editor::DatabasePageEditor* page{};
+  for (const auto& child : panel.children()) {
+    if (auto* candidate = dynamic_cast<editor::DatabasePageEditor*>(child.get())) {
+      page = candidate;
+      break;
+    }
+  }
+
+  require(page != nullptr);
+  std::string back;
+  std::string front;
+  const auto connection = page->imagePairRequested.connectScoped([&](const std::string& floor, const std::string& overlay, std::string first, std::string second) {
+    require(floor == "battlebacks1" && overlay == "battlebacks2");
+    back = std::move(first);
+    front = std::move(second);
+  });
+
+  const auto open = [&](std::string_view id) {
+    const auto* button = dynamic_cast<glacier::PushButton*>(panel.findChild(id));
+    require(button != nullptr && button->isVisible() && button->isEnabled());
+    const auto point = glacier::util::rectCenter(button->geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      panel.handle(renderer, {.type = type, .x = point.x, .y = point.y, .button = 1});
+    }
+
+    require(panel.editingOverlay());
+  };
+
+  const auto key = [&](glacier::render::InputEventType type) {
+    panel.handle(renderer, {.type = type});
+  };
+
+  require(panel.showCategory(7));
+  open("changeBackground");
+  key(KeyEscape);
+  require(!panel.editingOverlay() && !panel.isModified());
+
+  require(panel.showCategory(12));
+  open("battleImages");
+  key(KeyDown);
+  key(KeyTab);
+  key(KeyDown);
+  key(KeyEnter);
+  require(!panel.editingOverlay());
+  auto expected = original;
+  expected.at("battleback1Name") = "Floor";
+  expected.at("battleback2Name") = "Sky";
+  require(page->pages().document() == expected && panel.isModified());
+
+  require(panel.showCategory(7));
+  open("changeBackground");
+  require(back == "Floor" && front == "Sky");
+  key(KeyUp);
+  key(KeyEscape);
+  open("changeBackground");
+  require(back == "Floor" && front == "Sky");
+  key(KeyEnter);
+
+  require(panel.showCategory(12));
+  panel.undo();
+  require(!panel.isModified() && page->pages().document() == original);
+
+  require(panel.showCategory(7));
+  open("changeBackground");
+  require(back.empty() && front.empty());
+  key(KeyDown);
+  key(KeyEnter);
+  require(!panel.isModified() && page->pages().document() == troops);
+
+  require(panel.showCategory(12));
+  panel.undo(true);
+  require(page->pages().document() == expected);
+
+  require(panel.showCategory(7));
+  open("changeBackground");
+  require(back == "Floor" && front.empty());
+  key(KeyTab);
+  key(KeyDown);
+  key(KeyEnter);
+
+  require(panel.showCategory(12));
+  panel.undo();
+
+  require(panel.showCategory(7));
+  open("changeBackground");
+  require(back.empty() && front.empty());
+  key(KeyEscape);
+  require(!panel.isModified() && read(system) == original && read(fixture / rpgm::files::TROOPS) == troops);
+}
+
 void checkClippedOption(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer) {
   using enum glacier::render::InputEventType;
   panel.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
@@ -1259,7 +1361,7 @@ int main() {
     std::ofstream(fixture / rpgm::files::ITEMS) << R"([null,{"id":1,"name":"Herb","price":10,"effects":[],"plugin":{"tag":"rare"}}])";
     std::ofstream(fixture / rpgm::files::ACTORS) << R"([null,{"id":1,"name":"Hero","classId":1,"initialLevel":1,"maxLevel":99,"faceName":"Actor1","faceIndex":0}])";
     std::ofstream(fixture / rpgm::files::CLASSES) << R"([null,{"id":1,"name":"Knight"}])";
-    std::ofstream(fixture / rpgm::files::SYSTEM) << R"({"gameTitle":"Sample","optFollowers":false})";
+    std::ofstream(fixture / rpgm::files::SYSTEM) << R"({"gameTitle":"Sample","optFollowers":false,"battleback1Name":"","battleback2Name":""})";
     rpgm::DatabaseDocuments sheets(fixture);
     editor::DatabaseEditor panel;
     require(panel.isEnabled() && panel.tilesets().loadTilesets(file, {}, sheets.open(file)));
@@ -1269,6 +1371,8 @@ int main() {
     checkTilesetForm(panel, renderer, file);
     checkItemDraft(panel, renderer, file);
     checkNavigation(panel, renderer, file);
+    panel.setGeometry({.x = 0, .y = 0, .width = 1280, .height = 720});
+    checkBattlebacks(panel, renderer, fixture);
     checkClippedOption(panel, renderer);
     ResourceManager::instance()->setBasepath(root.string());
   }

@@ -69,11 +69,16 @@ bool checkAttackMotions() {
 bool checkSystemTypes() {
   using Json = nlohmann::ordered_json;
   const auto system = Json::parse(R"({"partyMembers":[1,2],"elements":[null,"Fire","",null],"armorTypes":false,"equipTypes":["","Weapon"],"skillTypes":["",42]})", nullptr, false);
-  for (const auto* key : {"partyMembers", "armorTypes", "weaponTypes"}) {
+  for (const auto* key : {"partyMembers", "armorTypes", "other"}) {
     const rpgm::SystemTypeList invalid(system, key);
     if (invalid.available() || invalid.resized(0) || invalid.name(1) != nullptr) {
       return false;
     }
+  }
+
+  const rpgm::SystemTypeList weapons(system, "weaponTypes");
+  if (!weapons.available() || weapons.maximum() != 0 || weapons.resized(2) != Json::array({"", "", ""}) || system.contains("weaponTypes")) {
+    return false;
   }
 
   const rpgm::SystemTypeList elements(system, "elements");

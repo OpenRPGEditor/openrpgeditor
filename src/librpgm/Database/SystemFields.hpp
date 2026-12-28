@@ -22,12 +22,14 @@ public:
 
   SystemTypeList(const Json& system, std::string_view key)
   : m_minimum(key == "equipTypes" ? 1 : 0) {
-    if (std::ranges::contains(KEYS, key)) {
-      const auto list = system.find(key);
-      if (list != system.end()) {
-        m_entries = list->get_ptr<const Json::array_t*>();
-      }
+    if (!system.is_object() || !std::ranges::contains(KEYS, key)) {
+      return;
     }
+
+    // Blank projects omit these arrays. Only an explicit resize should create one.
+    static const Json::array_t empty;
+    const auto list = system.find(key);
+    m_entries = list == system.end() ? &empty : list->get_ptr<const Json::array_t*>();
   }
 
   SystemTypeList(Json&&, std::string_view) = delete;

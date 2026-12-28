@@ -1004,6 +1004,25 @@ void exercise(bool mz) {
   pages.setDirectory(blank / "data");
   open(editor::SystemController::SYSTEM);
   const auto empty = pages.document();
+  open(editor::SystemController::TYPES);
+  require(pages.document() == empty && !pages.isModified());
+  for (const std::string key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"}) {
+    auto* limit = find.operator()<glacier::SpinBox>(key + "Max");
+    const auto* resize = find.operator()<glacier::PushButton>(key + "Resize");
+    auto* list = find.operator()<glacier::TableView>(key);
+    require(!empty.contains(key) && limit->isEnabled() && resize->isEnabled() && list->rowCount() == 0);
+    limit->setValue(2);
+    click(resize->geometry());
+    require(list->rowCount() == 2 && pages.document().at(key) == Json::array({"", "", ""}));
+    selectRow(*list, 1);
+    type(key + "Name", "Test");
+    require(pages.document().at(key) == Json::array({"", "", "Test"}));
+    require(pages.undo() && pages.undo() && pages.document() == empty && !pages.isModified());
+    editor.refresh();
+  }
+
+  require(!pages.set("/elements", nullptr) && pages.document() == empty && !pages.isModified());
+  open(editor::SystemController::SYSTEM);
   const auto* currency = find.operator()<glacier::LineEdit>("currencyUnit");
   require(currency->isEnabled() && currency->text().empty() && !empty.contains("currencyUnit"));
   type("currencyUnit", "Gold");
@@ -1101,9 +1120,15 @@ void exercise(bool mz) {
   type("currencyUnit", "Gold");
   controller.refresh();
   require(controller.requestVehicle(0).has_value() && controller.acceptVehicle("Vehicle", 2));
+  open(editor::SystemController::TYPES);
+  find.operator()<glacier::SpinBox>("elementsMax")->setValue(1);
+  click(find.operator()<glacier::PushButton>("elementsResize")->geometry());
+  type("elementsName", "Fire");
   require(pages.save());
   const auto result = Json::parse(std::ifstream(blank / "data/System.json"), nullptr, false);
   require(result.at("currencyUnit") == "Gold");
+  require(result.at("elements") == Json::array({"", "Fire"}));
+  require(!result.contains("weaponTypes") && !result.contains("armorTypes") && !result.contains("skillTypes") && !result.contains("equipTypes"));
   require(result.at("boat").at("characterIndex") == 2 && result.at("boat").at("startMapId") == 0);
   require(!result.contains("ship") && !result.contains("airship"));
 }

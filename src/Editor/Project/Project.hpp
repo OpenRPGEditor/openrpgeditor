@@ -23,6 +23,7 @@
 #include <deque>
 #include <format>
 #include <fstream>
+#include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -718,7 +719,7 @@ private:
           if (route.repeat && (commands.size() == 1 || (commands.size() == 2 && commands.back().contains("code") && commands.back().at("code") == 0))) {
             const auto& first = commands.front();
             const auto params = first.find("parameters");
-            if (first.contains("code") && first.at("code") == std::to_underlying(EventCode::Script_del_Movement) && params != first.end() && params->is_array() && params->size() == 1 &&
+            if (first.contains("code") && first.at("code") == magic_enum::enum_integer(EventCode::Script_del_Movement) && params != first.end() && params->is_array() && params->size() == 1 &&
                 params->front().is_string()) {
               route.attachment = EventAttachment::parse(params->front().get_ref<const std::string&>());
             }

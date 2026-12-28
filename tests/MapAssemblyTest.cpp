@@ -264,7 +264,7 @@ void destinationChecks() {
 
 void largeDestination() {
   auto first = strip({0});
-  const Json transfer{{"code", std::to_underlying(EventCode::Transfer_Player)}, {"indent", 0}, {"parameters", Json::array({0, 2, 0, 0, 2, 0})}};
+  const Json transfer{{"code", magic_enum::enum_integer(EventCode::Transfer_Player)}, {"indent", 0}, {"parameters", Json::array({0, 2, 0, 0, 2, 0})}};
   auto gate = event(1, 0, 0);
   gate.at("pages").push_back({{"list", Json::array({transfer})}});
   first.at("events") = Json::array({nullptr, gate});

@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <functional>
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <set>
 #include <string>
@@ -277,7 +278,7 @@ struct Conversion {
       if (indent > loops || code == EventCode::End_del_ShowChoices || code == EventCode::Else || code == EventCode::End || (code == EventCode::Break_Loop && loops == 0) || !translate(code, args)) {
         warnings.emplace(tr("Unresolved commands or branches were converted to comments."));
         const auto note = "LCF " + row.dump(-1, ' ', false, Json::error_handler_t::replace);
-        row = {{"code", std::to_underlying(EventCode::Comment)}, {"indent", loops}, {"parameters", Json::array({note})}};
+        row = {{"code", magic_enum::enum_integer(EventCode::Comment)}, {"indent", loops}, {"parameters", Json::array({note})}};
       } else if (code == EventCode::Loop) {
         ++loops;
       } else if (code == EventCode::Repeat_Above) {
@@ -293,8 +294,8 @@ struct Conversion {
       return false;
     }
 
-    if (list.empty() || list.back().at("code") != std::to_underlying(EventCode::Event_Dummy) || list.back().at("indent") != 0) {
-      list.push_back({{"code", std::to_underlying(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}});
+    if (list.empty() || list.back().at("code") != magic_enum::enum_integer(EventCode::Event_Dummy) || list.back().at("indent") != 0) {
+      list.push_back({{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}});
     }
 
     return true;
@@ -354,10 +355,10 @@ struct Conversion {
     }
 
     std::erase_if(route.get_ref<Json::array_t&>(), [](const Json& item) {
-      return field(item, "code") == std::to_underlying(EventCode::Script_del_Movement);
+      return field(item, "code") == magic_enum::enum_integer(EventCode::Script_del_Movement);
     });
-    if (route.empty() || route.back().at("code") != std::to_underlying(EventCode::Event_Dummy)) {
-      route.push_back({{"code", std::to_underlying(EventCode::Event_Dummy)}, {"parameters", Json::array()}});
+    if (route.empty() || route.back().at("code") != magic_enum::enum_integer(EventCode::Event_Dummy)) {
+      route.push_back({{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}, {"parameters", Json::array()}});
     }
 
     return true;
@@ -433,7 +434,7 @@ Change appendPage(Conversion& conversion, const Json& source, const Json& target
     }
 
     auto& list = destination.at(index).at("list");
-    if (!list.empty() && field(list.back(), "code") == std::to_underlying(EventCode::Event_Dummy) && field(list.back(), "indent") == 0) {
+    if (!list.empty() && field(list.back(), "code") == magic_enum::enum_integer(EventCode::Event_Dummy) && field(list.back(), "indent") == 0) {
       list.erase(list.end() - 1);
     }
 

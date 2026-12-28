@@ -31,6 +31,7 @@
 #include <cstddef>
 #include <format>
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -205,7 +206,7 @@ struct RecordEditor::Impl {
   }
 
   void connectMain() {
-    effects = main.get<EffectList>(selected.category == std::to_underlying(Skill) ? "effects" : "traits");
+    effects = main.get<EffectList>(selected.category == magic_enum::enum_integer(Skill) ? "effects" : "traits");
     if (effects) {
       effects->changed.connect([this](record::Json entries) {
         if (!syncing && active == &main && !effectController.apply(selected, std::move(entries))) {
@@ -242,7 +243,7 @@ struct RecordEditor::Impl {
 
     if (auto* preview = main.button("previewCommonEvent")) {
       preview->clicked.connect([this] {
-        if (selected.category == std::to_underlying(CommonEvent) && active == &main) {
+        if (selected.category == magic_enum::enum_integer(CommonEvent) && active == &main) {
           owner.previewRequested.emit(record::field(object(), "list"));
         }
       });
@@ -252,7 +253,7 @@ struct RecordEditor::Impl {
       commands = std::make_unique<record::RecordCommands>(selected, main, *list, owner.commandRequested);
     }
 
-    if (selected.category == std::to_underlying(Enemy)) {
+    if (selected.category == magic_enum::enum_integer(Enemy)) {
       connectEnemies();
     }
 
@@ -407,7 +408,7 @@ struct RecordEditor::Impl {
     int low = 0, high = 100;
     if (key.starts_with("params/")) {
       bool hp = key.ends_with('0'), mp = key.ends_with('1');
-      if (selected.category == std::to_underlying(Enemy)) {
+      if (selected.category == magic_enum::enum_integer(Enemy)) {
         low = mp ? 0 : 1;
         high = hp ? 999999 : mp ? 9999 : 999;
       } else {
@@ -589,13 +590,13 @@ struct RecordEditor::Impl {
     show(&main);
     controller.refreshGraphics();
     choices->setProject(selected.pages.file().parent_path());
-    if (page == std::to_underlying(Weapon) || page == std::to_underlying(Armor)) {
+    if (page == magic_enum::enum_integer(Weapon) || page == magic_enum::enum_integer(Armor)) {
       for (auto key : {"weaponTypeRow", "animationRow"}) {
-        main.layout->widget(key)->setVisible(page == std::to_underlying(Weapon));
+        main.layout->widget(key)->setVisible(page == magic_enum::enum_integer(Weapon));
       }
 
       for (auto key : {"armorTypeRow", "equipTypeRow"}) {
-        main.layout->widget(key)->setVisible(page == std::to_underlying(Armor));
+        main.layout->widget(key)->setVisible(page == magic_enum::enum_integer(Armor));
       }
     }
 
@@ -630,7 +631,7 @@ struct RecordEditor::Impl {
     }
 
     if (effects) {
-      const bool traits = page != std::to_underlying(Skill);
+      const bool traits = page != magic_enum::enum_integer(Skill);
       const bool reset = effectController.bind(selected, traits ? "traits" : "effects");
       effects->setEntries(traits, effectController.entries(), reset);
     }
@@ -639,7 +640,7 @@ struct RecordEditor::Impl {
       commands->bind("list");
     }
 
-    if (page == std::to_underlying(Enemy)) {
+    if (page == magic_enum::enum_integer(Enemy)) {
       showEnemy();
     }
 
@@ -665,7 +666,7 @@ struct RecordEditor::Impl {
     case ActionCondition::Switch:
       return reference("switches", item.first);
     default:
-      return std::format("#{}", std::to_underlying(item.condition));
+      return std::format("#{}", magic_enum::enum_integer(item.condition));
     }
   }
 

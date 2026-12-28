@@ -34,7 +34,6 @@
 #include <optional>
 #include <span>
 #include <string>
-#include <utility>
 
 namespace editor {
 namespace {
@@ -167,7 +166,7 @@ bool FirstBootWizard::setup() {
     });
   }
 
-  m_allowMissing = dynamic_cast<glacier::CheckBox*>(m_forms.at(std::to_underlying(SetupPage::Makers)).widget("allowMissingEngines"));
+  m_allowMissing = dynamic_cast<glacier::CheckBox*>(m_forms.at(magic_enum::enum_integer(SetupPage::Makers)).widget("allowMissingEngines"));
   if (m_allowMissing == nullptr) {
     return false;
   }
@@ -179,22 +178,22 @@ bool FirstBootWizard::setup() {
     }
   });
 
-  auto* scale = dynamic_cast<glacier::Slider*>(m_forms.at(std::to_underlying(SetupPage::Interface)).widget("scale"));
-  auto* reset = dynamic_cast<glacier::PushButton*>(m_forms.at(std::to_underlying(SetupPage::Interface)).widget("reset"));
+  auto* scale = dynamic_cast<glacier::Slider*>(m_forms.at(magic_enum::enum_integer(SetupPage::Interface)).widget("scale"));
+  auto* reset = dynamic_cast<glacier::PushButton*>(m_forms.at(magic_enum::enum_integer(SetupPage::Interface)).widget("reset"));
 
   if (!scale || !reset) {
     return false;
   }
 
   scale->valueChanged.connect([this](float value) {
-    m_forms.at(std::to_underlying(SetupPage::Interface)).setValue("percent", std::to_string(std::lround(value)) + "%");
+    m_forms.at(magic_enum::enum_integer(SetupPage::Interface)).setValue("percent", std::to_string(std::lround(value)) + "%");
   });
   reset->clicked.connect([scale] {
     scale->setValue(100);
   });
 
   for (size_t index = 0; index < ENGINES.size(); ++index) {
-    auto* combo = dynamic_cast<glacier::ComboBox*>(m_forms.at(std::to_underlying(SetupPage::Makers)).widget(std::string("version") + ENGINES.at(index).code));
+    auto* combo = dynamic_cast<glacier::ComboBox*>(m_forms.at(magic_enum::enum_integer(SetupPage::Makers)).widget(std::string("version") + ENGINES.at(index).code));
 
     if (!combo) {
       return false;
@@ -254,8 +253,8 @@ bool FirstBootWizard::open(int page, bool allowMissing) {
   m_transient = allowMissing && !allowMissingEngines(settings);
 
   const int scale = integer(settings, "ui_scale", 50, 200, 100);
-  m_forms.at(std::to_underlying(SetupPage::Interface)).setValue("scale", std::to_string(scale));
-  m_forms.at(std::to_underlying(SetupPage::Interface)).setValue("percent", std::to_string(scale) + "%");
+  m_forms.at(magic_enum::enum_integer(SetupPage::Interface)).setValue("scale", std::to_string(scale));
+  m_forms.at(magic_enum::enum_integer(SetupPage::Interface)).setValue("percent", std::to_string(scale) + "%");
 
   std::optional<SteamResolver> steam;
 
@@ -272,17 +271,17 @@ bool FirstBootWizard::open(int page, bool allowMissing) {
       path = toText(steam->installPath(engine.appId, std::string("RPG Maker ") + engine.code));
     }
 
-    m_forms.at(std::to_underlying(SetupPage::Makers)).setValue(engine.code, path);
+    m_forms.at(magic_enum::enum_integer(SetupPage::Makers)).setValue(engine.code, path);
     auto* combo = m_versions.at(index);
     combo->setCurrentIndex(integer(settings, key + "Version", -1, int(combo->items().size()) - 2, -1) + 1);
   }
 
   const auto home = homeDirectory();
   const auto documents = home / "Documents";
-  m_forms.at(std::to_underlying(SetupPage::Projects)).setValue("projects", settings.value("projectBaseDirectory", toText(directory(documents) ? documents : home)));
-  m_forms.at(std::to_underlying(SetupPage::Extensions)).setValue("projectExtensions", settings.value("projectExtensions") == "1" ? "true" : "false");
+  m_forms.at(magic_enum::enum_integer(SetupPage::Projects)).setValue("projects", settings.value("projectBaseDirectory", toText(directory(documents) ? documents : home)));
+  m_forms.at(magic_enum::enum_integer(SetupPage::Extensions)).setValue("projectExtensions", settings.value("projectExtensions") == "1" ? "true" : "false");
 
-  for (const auto index : {std::to_underlying(SetupPage::Makers), std::to_underlying(SetupPage::Projects), std::to_underlying(SetupPage::Extensions)}) {
+  for (const auto index : {magic_enum::enum_integer(SetupPage::Makers), magic_enum::enum_integer(SetupPage::Projects), magic_enum::enum_integer(SetupPage::Extensions)}) {
     m_forms.at(index).setValue("error", "");
   }
 
@@ -292,7 +291,7 @@ bool FirstBootWizard::open(int page, bool allowMissing) {
 }
 
 bool FirstBootWizard::validateMakers() {
-  auto& form = m_forms.at(std::to_underlying(SetupPage::Makers));
+  auto& form = m_forms.at(magic_enum::enum_integer(SetupPage::Makers));
   bool supplied = false;
 
   for (const auto& engine : ENGINES) {
@@ -316,7 +315,7 @@ bool FirstBootWizard::validateMakers() {
 }
 
 bool FirstBootWizard::validateProjects() {
-  auto& form = m_forms.at(std::to_underlying(SetupPage::Projects));
+  auto& form = m_forms.at(magic_enum::enum_integer(SetupPage::Projects));
   const bool valid = directory(fromText(form.value("projects")));
   form.setValue("error", valid ? "" : glacier::tr("Choose an existing project folder."));
   return valid;
@@ -324,26 +323,26 @@ bool FirstBootWizard::validateProjects() {
 
 bool FirstBootWizard::finish() {
   if (!validateMakers()) {
-    setCurrentIndex(std::to_underlying(SetupPage::Makers));
+    setCurrentIndex(magic_enum::enum_integer(SetupPage::Makers));
     return false;
   }
 
   if (!validateProjects()) {
-    setCurrentIndex(std::to_underlying(SetupPage::Projects));
+    setCurrentIndex(magic_enum::enum_integer(SetupPage::Projects));
     return false;
   }
 
-  const auto* scale = dynamic_cast<glacier::Slider*>(m_forms.at(std::to_underlying(SetupPage::Interface)).widget("scale"));
+  const auto* scale = dynamic_cast<glacier::Slider*>(m_forms.at(magic_enum::enum_integer(SetupPage::Interface)).widget("scale"));
   if (scale == nullptr) {
     return false;
   }
 
-  auto& form = m_forms.at(std::to_underlying(SetupPage::Extensions));
+  auto& form = m_forms.at(magic_enum::enum_integer(SetupPage::Extensions));
   auto& settings = m_manager.settings();
   const auto previous = settings;
   // A developer setup with no installation does not count as completing
   // the ordinary wizard when developer mode is off.
-  const bool installed = !m_forms.at(std::to_underlying(SetupPage::Makers)).value("MV").empty() || !m_forms.at(std::to_underlying(SetupPage::Makers)).value("MZ").empty();
+  const bool installed = !m_forms.at(magic_enum::enum_integer(SetupPage::Makers)).value("MV").empty() || !m_forms.at(magic_enum::enum_integer(SetupPage::Makers)).value("MZ").empty();
   settings.setValue("ranFirstBootWizard", installed ? "1" : "0");
   if (glacier::Application::developerMode()) {
     settings.setValue("developer/setupWithoutEngines", installed ? "0" : "1");
@@ -352,13 +351,13 @@ bool FirstBootWizard::finish() {
     }
   }
 
-  settings.setValue("projectBaseDirectory", m_forms.at(std::to_underlying(SetupPage::Projects)).value("projects"));
+  settings.setValue("projectBaseDirectory", m_forms.at(magic_enum::enum_integer(SetupPage::Projects)).value("projects"));
   settings.setValue("projectExtensions", form.value("projectExtensions") == "true" ? "1" : "0");
   settings.setValue("ui_scale", std::to_string(std::lround(scale->value())));
 
   for (size_t index = 0; index < ENGINES.size(); ++index) {
     const auto key = std::string("rpgMaker") + ENGINES.at(index).code;
-    settings.setValue(key + "Location", m_forms.at(std::to_underlying(SetupPage::Makers)).value(ENGINES.at(index).code));
+    settings.setValue(key + "Location", m_forms.at(magic_enum::enum_integer(SetupPage::Makers)).value(ENGINES.at(index).code));
     settings.setValue(key + "Version", std::to_string(m_versions.at(index)->currentIndex() - 1));
   }
 
@@ -398,7 +397,7 @@ void FirstBootWizard::handle(glacier::render::Renderer& renderer, const glacier:
     m_cursor = {event.x, event.y};
   }
 
-  if (currentIndex() == std::to_underlying(SetupPage::Makers)) {
+  if (currentIndex() == magic_enum::enum_integer(SetupPage::Makers)) {
     for (auto* combo : m_versions) {
       if (combo->isPopupVisible() && combo->handlePopupEvent(event)) {
         return;

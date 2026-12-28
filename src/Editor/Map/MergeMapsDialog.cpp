@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <magic_enum/magic_enum.hpp>
 #include <string_view>
 #include <utility>
 
@@ -57,8 +58,8 @@ using glacier::Vec2;
 namespace {
 constexpr float MIN_HIT_SIZE = 18.F;
 constexpr float MIN_GRID_WIDTH = 10.F;
-constexpr auto ACCEPT = std::to_underlying(glacier::DialogRole::Accept);
-constexpr auto REJECT = std::to_underlying(glacier::DialogRole::Reject);
+constexpr auto ACCEPT = magic_enum::enum_integer(glacier::DialogRole::Accept);
+constexpr auto REJECT = magic_enum::enum_integer(glacier::DialogRole::Reject);
 } // namespace
 
 MergeMapsDialog::MergeMapsDialog()

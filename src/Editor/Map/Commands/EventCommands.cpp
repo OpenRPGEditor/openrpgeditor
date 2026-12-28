@@ -4,6 +4,7 @@
 #include "Database/EventCode.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include <algorithm>
+#include <magic_enum/magic_enum.hpp>
 #include <optional>
 #include <utility>
 
@@ -31,7 +32,7 @@ std::optional<EventCommandEditor::Target> EventCommandEditor::prepare(int row, b
     return std::nullopt;
   }
 
-  if (type == std::to_underlying(EventCode::Show_Text) || type == std::to_underlying(EventCode::Show_Scrolling_Text)) {
+  if (type == magic_enum::enum_integer(EventCode::Show_Text) || type == magic_enum::enum_integer(EventCode::Show_Scrolling_Text)) {
     auto text = messageText(row);
     if (!text) {
       return std::nullopt;

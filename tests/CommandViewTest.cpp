@@ -11,6 +11,7 @@
 #include "glacier/core/Types.hpp"
 #include <cstddef>
 #include <fstream>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
@@ -25,7 +26,7 @@ using Json = nlohmann::ordered_json;
 constexpr int LINES = 4;
 
 Json command(EventCode code, Json parameters) {
-  return {{"code", std::to_underlying(code)}, {"indent", 0}, {"parameters", std::move(parameters)}};
+  return {{"code", magic_enum::enum_integer(code)}, {"indent", 0}, {"parameters", std::move(parameters)}};
 }
 
 Json parameters(EventCode code) {
@@ -154,8 +155,8 @@ bool checkCommonEvents(const char* path) {
     return false;
   }
 
-  constexpr auto route = std::to_underlying(EventCode::Set_Movement_Route);
-  constexpr auto step = std::to_underlying(EventCode::Movement_Route_Step);
+  constexpr auto route = magic_enum::enum_integer(EventCode::Set_Movement_Route);
+  constexpr auto step = magic_enum::enum_integer(EventCode::Movement_Route_Step);
   std::size_t routes = 0;
   std::size_t records = 0;
   std::size_t empty = 0;
@@ -239,7 +240,7 @@ int main(int argc, char** argv) {
     }
   }
 
-  const Json stop = {{"code", std::to_underlying(EventCode::Event_Dummy)}, {"parameters", Json::array()}};
+  const Json stop = {{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}, {"parameters", Json::array()}};
   const Json route = {{"list", Json::array({stop})}, {"repeat", false}, {"skippable", false}, {"wait", true}};
   if (!checkRoute(Json::array({command(EventCode::Set_Movement_Route, {-1, route})}))) {
     return 6;

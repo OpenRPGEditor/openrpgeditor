@@ -14,6 +14,7 @@
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <utility>
@@ -36,7 +37,7 @@ void click(auto& dialog, const glacier::Widget& widget, Rect viewport) {
 using Json = nlohmann::ordered_json;
 
 Json command(EventCode code, Json args = Json::array(), int indent = 0) {
-  return {{"code", std::to_underlying(code)}, {"indent", indent}, {"parameters", std::move(args)}};
+  return {{"code", magic_enum::enum_integer(code)}, {"indent", indent}, {"parameters", std::move(args)}};
 }
 
 bool checkLocaleKeys() {

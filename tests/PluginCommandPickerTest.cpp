@@ -18,11 +18,11 @@
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace {
@@ -239,14 +239,14 @@ bool exercise(glacier::render::Renderer& renderer, PluginUi& plugin, bool mz) {
 
   const auto saved = dialog.command();
   const auto expected = mz ? Json::array({"Weather", "Wind", "Set wind", {{"direction", "north"}}}) : Json::array({"Wind north"});
-  if (saved.at("parameters") != expected || saved.at("code") != std::to_underlying(mz ? EventCode::Plugin_Command_del_MZ : EventCode::Plugin_Command_del_MV)) {
+  if (saved.at("parameters") != expected || saved.at("code") != magic_enum::enum_integer(mz ? EventCode::Plugin_Command_del_MZ : EventCode::Plugin_Command_del_MV)) {
     return false;
   }
 
   auto list = Json::array({{{"code", 0}, {"indent", 0}, {"parameters", Json::array()}}});
   editor::EventCommandEditor model(list);
   if (model.insert(0, saved) != 0 ||
-      (mz && (list.size() != 3 || list.at(1).at("code") != std::to_underlying(EventCode::Next_PluginMZ_Command) || list.at(1).at("parameters").at(0) != "direction = north"))) {
+      (mz && (list.size() != 3 || list.at(1).at("code") != magic_enum::enum_integer(EventCode::Next_PluginMZ_Command) || list.at(1).at("parameters").at(0) != "direction = north"))) {
     return false;
   }
 

@@ -4,11 +4,11 @@
 #include "Database/EventCode.hpp"
 #include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace {
@@ -66,7 +66,7 @@ bool commandLifetime() {
   const auto bind = [&host](ore::script::Bindings& api) {
     api.scope("host").method("record", host, &Host::record);
   };
-  const Json initial{{"code", std::to_underlying(EventCode::Plugin_Command_del_MV)}, {"parameters", Json::array({"Wind east"})}};
+  const Json initial{{"code", magic_enum::enum_integer(EventCode::Plugin_Command_del_MV)}, {"parameters", Json::array({"Wind east"})}};
   auto command = initial;
   PluginUi form;
   form.setGeometry({.width = 400, .height = 300});

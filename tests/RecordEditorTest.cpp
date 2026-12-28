@@ -30,6 +30,7 @@
 #include <cstdlib>
 #include <format>
 #include <fstream>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <optional>
 #include <source_location>
@@ -470,7 +471,7 @@ int main(int argc, char* const* argv) {
     click("accept");
     auto expected = enemy;
     auto& action = expected.at("actions").front();
-    action.at("conditionType") = std::to_underlying(condition);
+    action.at("conditionType") = magic_enum::enum_integer(condition);
     action.at("conditionParam1") = first;
     action.at("conditionParam2") = second;
     require(record() == expected);
@@ -729,7 +730,7 @@ int main(int argc, char* const* argv) {
   editRating(3, 0.75, 0.25);
   const auto checkThreshold = [&](double first, double second, const char* field, double low, double high) {
     auto original = record().at("actions").front();
-    original.at("conditionType") = std::to_underlying(ActionCondition::HP);
+    original.at("conditionType") = magic_enum::enum_integer(ActionCondition::HP);
     original.at("conditionParam1") = first;
     original.at("conditionParam2") = second;
     require(pages.set("/1/actions/0", original));
@@ -1261,8 +1262,8 @@ int main(int argc, char* const* argv) {
     confirm->click();
     const auto type = scrolling ? EventCode::Show_Scrolling_Text : EventCode::Show_Text;
     const auto line = scrolling ? EventCode::Next_Scrolling_Text : EventCode::Next_Text;
-    require(current().size() == original.size() && current().front().at("code") == std::to_underlying(type));
-    require(current().at(1).at("code") == std::to_underlying(line) && current().at(2).at("code") == std::to_underlying(line));
+    require(current().size() == original.size() && current().front().at("code") == magic_enum::enum_integer(type));
+    require(current().at(1).at("code") == magic_enum::enum_integer(line) && current().at(2).at("code") == magic_enum::enum_integer(line));
     require(current().at(1).at("extra") == 1 && current().at(1).at("parameters").front() == "New" && current().at(2).at("parameters").front() == "Body");
     const auto converted = current().dump();
     require(host.pages().undo() && current() == original);
@@ -1283,19 +1284,19 @@ int main(int argc, char* const* argv) {
     auto& drafts = host.pages();
     const auto& list = drafts.document().at(1).at("list");
     const auto original = list;
-    require(list.size() == 1 && list.front().at("code") == std::to_underlying(EventCode::Event_Dummy));
+    require(list.size() == 1 && list.front().at("code") == magic_enum::enum_integer(EventCode::Event_Dummy));
     editor::DatabaseCommandController insert(drafts, "/1/list", 0);
     require(insert.openRecord("/1") && insert.command().empty());
-    const Json condition = {{"code", std::to_underlying(EventCode::Conditional_Branch)}, {"indent", 0}, {"parameters", Json::array({0, 1, 0})}};
+    const Json condition = {{"code", magic_enum::enum_integer(EventCode::Conditional_Branch)}, {"indent", 0}, {"parameters", Json::array({0, 1, 0})}};
     require(insert.apply(condition, {.withElse = true}));
-    require(list.size() == 6 && list.at(2).at("code") == std::to_underlying(EventCode::Else) && list.at(4).at("code") == std::to_underlying(EventCode::End));
+    require(list.size() == 6 && list.at(2).at("code") == magic_enum::enum_integer(EventCode::Else) && list.at(4).at("code") == magic_enum::enum_integer(EventCode::End));
     require(list.at(1).at("indent") == 1 && list.at(3).at("indent") == 1 && list.back() == original.back());
     editor::DatabaseCommandController marker(drafts, "/1/list", 2);
     require(!marker.openRecord("/1"));
     editor::DatabaseCommandController change(drafts, "/1/list", 0);
     require(change.openRecord("/1") && change.hasElse());
     require(change.apply(condition, {}));
-    require(list.size() == 4 && list.at(2).at("code") == std::to_underlying(EventCode::End));
+    require(list.size() == 4 && list.at(2).at("code") == magic_enum::enum_integer(EventCode::End));
     require(drafts.undo() && drafts.undo() && list == original && !drafts.isModified());
   }
 

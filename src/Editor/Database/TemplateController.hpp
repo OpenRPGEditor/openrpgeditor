@@ -1,5 +1,4 @@
-#ifndef ORE_TEMPLATE_CONTROLLER_HPP
-#define ORE_TEMPLATE_CONTROLLER_HPP
+#pragma once
 
 #include "Database/EventCode.hpp"
 #include "Database/Template.hpp"
@@ -8,6 +7,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <format>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <optional>
 #include <string>
@@ -26,7 +26,7 @@ public:
   : m_selected(&selected) {}
 
   [[nodiscard]] static Json newTemplate(std::size_t count, std::string_view name) {
-    return {{"id", count + 1}, {"name", name}, {"note", ""}, {"type", std::to_underlying(Type::Command)}, {"commands", ""}, {"parameters", Json::array()}};
+    return {{"id", count + 1}, {"name", name}, {"note", ""}, {"type", magic_enum::enum_integer(Type::Command)}, {"commands", ""}, {"parameters", Json::array()}};
   }
 
   [[nodiscard]] const Json& records() const {
@@ -76,7 +76,7 @@ public:
     }
 
     auto item = m_selected->value();
-    item.update(Json{{"type", std::to_underlying(type)}});
+    item.update(Json{{"type", magic_enum::enum_integer(type)}});
     if (rpgm::TemplateColor::supports(type)) {
       auto values = rpgm::TemplateColor::parameters(type, record::field(item, "parameters"));
       item.update(Json{{"parameters", std::move(values)}});
@@ -154,7 +154,7 @@ public:
     // Keep an empty page editable without inserting placeholders into other pages.
     m_list = *list;
     if (m_list.empty()) {
-      m_list.push_back({{"code", std::to_underlying(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}});
+      m_list.push_back({{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}});
     }
 
     return true;
@@ -229,5 +229,3 @@ private:
   Json m_list;
 };
 } // namespace editor
-
-#endif

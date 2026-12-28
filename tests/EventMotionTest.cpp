@@ -5,18 +5,18 @@
 #include "Database/Globals.hpp"
 #include <array>
 #include <initializer_list>
-#include <utility>
+#include <magic_enum/magic_enum.hpp>
 
 namespace {
 constexpr editor::RouteCommand step(EventCode code) {
-  return {.code = std::to_underlying(code)};
+  return {.code = magic_enum::enum_integer(code)};
 }
 
 bool checkTurns(MovementFrequency frequency, int interval, bool locked) {
   editor::EventMotion motion;
-  motion.type = std::to_underlying(MoveType::Custom);
-  motion.frequency = std::to_underlying(frequency);
-  motion.direction = std::to_underlying(Direction::Right);
+  motion.type = magic_enum::enum_integer(MoveType::Custom);
+  motion.frequency = magic_enum::enum_integer(frequency);
+  motion.direction = magic_enum::enum_integer(Direction::Right);
   motion.repeat = true;
   motion.route = {step(EventCode::Turn_Up), step(EventCode::Turn_Right), step(EventCode::Turn_Down), step(EventCode::Turn_Right), step(EventCode::Event_Dummy)};
   motion.start(rpgm::EventState{.id = 45, .x = 62, .y = 62});
@@ -36,7 +36,7 @@ bool checkTurns(MovementFrequency frequency, int interval, bool locked) {
           expected = facing;
         }
 
-        if (motion.direction != std::to_underlying(expected) || motion.moving()) {
+        if (motion.direction != magic_enum::enum_integer(expected) || motion.moving()) {
           return false;
         }
       }

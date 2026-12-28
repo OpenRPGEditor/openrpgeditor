@@ -45,6 +45,7 @@
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include <algorithm>
 #include <cmath>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <SDL3/SDL_stdinc.h>
@@ -260,13 +261,13 @@ bool checkRouteActions(const editor::MapState& map, glacier::render::Renderer& r
 bool checkRouteControls(const editor::MapState& map) {
   using enum glacier::render::InputEventType;
   using Json = nlohmann::ordered_json;
-  constexpr int moveRight = std::to_underlying(EventCode::Move_Right);
-  constexpr int moveLeft = std::to_underlying(EventCode::Move_Left);
+  constexpr int moveRight = magic_enum::enum_integer(EventCode::Move_Right);
+  constexpr int moveLeft = magic_enum::enum_integer(EventCode::Move_Left);
   editor::MovementRoutePreview preview;
   preview.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
   preview.setMap(&map, 1);
   preview.setCharacter(10, 10, editor::defaultEventPage());
-  preview.setRoute(Json{{"list", Json::array({Json{{"code", moveRight}, {"parameters", Json::array()}}, Json{{"code", std::to_underlying(EventCode::Event_Dummy)}}})}}, 0, 0, 0);
+  preview.setRoute(Json{{"list", Json::array({Json{{"code", moveRight}, {"parameters", Json::array()}}, Json{{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}}})}}, 0, 0, 0);
   constexpr glacier::Rect area{.x = 37, .y = 21, .width = 300, .height = 230};
   preview.setGeometry(area);
   const auto tool = [&](std::string_view name) {
@@ -556,7 +557,7 @@ bool checkCommandPages(editor::EventCommandDialog& dialog, glacier::render::Rend
 
   for (const auto direction : {glacier::LayoutDirection::LeftToRight, glacier::LayoutDirection::RightToLeft}) {
     picker.setLayoutDirection(direction);
-    picker.open(false, std::to_underlying(Change_HP));
+    picker.open(false, magic_enum::enum_integer(Change_HP));
     render();
     const int count = tabs->count();
     for (int index = 1; index <= count; ++index) {
@@ -588,7 +589,7 @@ bool checkCommandPages(editor::EventCommandDialog& dialog, glacier::render::Rend
   int tab = 0;
   for (const auto& page : pages) {
     for (const bool useMz : {false, true}) {
-      picker.open(useMz, std::to_underlying(page.front()));
+      picker.open(useMz, magic_enum::enum_integer(page.front()));
       render();
       if (picker.geometry().x < dock.x || picker.geometry().y < dock.y || picker.geometry().right() > dock.right() || picker.geometry().bottom() > dock.bottom()) {
         return false;
@@ -610,7 +611,7 @@ bool checkCommandPages(editor::EventCommandDialog& dialog, glacier::render::Rend
           continue;
         }
 
-        const int code = std::to_underlying(command);
+        const int code = magic_enum::enum_integer(command);
         dialog.setMZ(useMz);
         dialog.open(nlohmann::ordered_json::object());
         picker.open(useMz, code);
@@ -670,7 +671,7 @@ bool checkCommandPages(editor::EventCommandDialog& dialog, glacier::render::Rend
   for (const auto direction : {glacier::LayoutDirection::LeftToRight, glacier::LayoutDirection::RightToLeft}) {
     const bool rtl = direction == glacier::LayoutDirection::RightToLeft;
     picker.setLayoutDirection(direction);
-    picker.open(false, std::to_underlying(Change_HP));
+    picker.open(false, magic_enum::enum_integer(Change_HP));
     render();
     if (!hp->isFocused() || (rtl ? hp->geometry().x <= gold->geometry().right() : hp->geometry().right() >= gold->geometry().x)) {
       return false;
@@ -683,11 +684,11 @@ bool checkCommandPages(editor::EventCommandDialog& dialog, glacier::render::Rend
 
     key(rtl ? KeyRight : KeyLeft);
     key(KeyEnter);
-    if (picker.isOpen() || picker.selection() != std::to_underlying(Change_HP)) {
+    if (picker.isOpen() || picker.selection() != magic_enum::enum_integer(Change_HP)) {
       return false;
     }
 
-    picker.open(false, std::to_underlying(Plugin_Command_del_MV));
+    picker.open(false, magic_enum::enum_integer(Plugin_Command_del_MV));
     render();
     if (!mv->isVisible() || mz->isVisible() || !mv->isFocused()) {
       return false;
@@ -695,7 +696,7 @@ bool checkCommandPages(editor::EventCommandDialog& dialog, glacier::render::Rend
 
     const auto slot = mv->geometry();
     key(KeyEscape);
-    picker.open(true, std::to_underlying(Plugin_Command_del_MZ));
+    picker.open(true, magic_enum::enum_integer(Plugin_Command_del_MZ));
     render();
     if (mv->isVisible() || !mz->isVisible() || !mz->isFocused() || mz->geometry() != slot) {
       return false;
@@ -714,7 +715,7 @@ bool checkCommandPages(editor::EventCommandDialog& dialog, glacier::render::Rend
 
     picker.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, viewport);
     picker.handle({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}, viewport);
-    if (picker.isOpen() || picker.selection() != std::to_underlying(Plugin_Command_del_MZ)) {
+    if (picker.isOpen() || picker.selection() != magic_enum::enum_integer(Plugin_Command_del_MZ)) {
       return false;
     }
   }
@@ -1721,7 +1722,7 @@ bool checkPageActions(glacier::render::Renderer& renderer, const glacier::Theme&
   send(KeyEnter);
   auto inserted = waits;
   auto& commands = inserted.at("pages").front().at("list");
-  const Json menu{{"indent", 0}, {"code", std::to_underlying(EventCode::Open_Menu_Screen)}, {"parameters", Json::array()}};
+  const Json menu{{"indent", 0}, {"code", magic_enum::enum_integer(EventCode::Open_Menu_Screen)}, {"parameters", Json::array()}};
   commands.insert(commands.begin(), menu);
   if (dialog.event() != inserted) {
     return false;
@@ -1845,8 +1846,8 @@ int main() {
   auto waits = named;
   const auto wait = [](int frames) {
     auto list = nlohmann::ordered_json::array();
-    list.push_back({{"code", std::to_underlying(EventCode::Wait)}, {"indent", 0}, {"parameters", {frames}}});
-    list.push_back({{"code", std::to_underlying(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", nlohmann::ordered_json::array()}});
+    list.push_back({{"code", magic_enum::enum_integer(EventCode::Wait)}, {"indent", 0}, {"parameters", {frames}}});
+    list.push_back({{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", nlohmann::ordered_json::array()}});
     return list;
   };
 

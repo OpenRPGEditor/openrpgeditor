@@ -73,8 +73,8 @@ struct Tab {
   bool (FormBindings::*load)();
 };
 
-constexpr int MV_PLUGIN = std::to_underlying(EventCode::Plugin_Command_del_MV);
-constexpr int MZ_PLUGIN = std::to_underlying(EventCode::Plugin_Command_del_MZ);
+constexpr int MV_PLUGIN = magic_enum::enum_integer(EventCode::Plugin_Command_del_MV);
+constexpr int MZ_PLUGIN = magic_enum::enum_integer(EventCode::Plugin_Command_del_MZ);
 
 constexpr std::array TABS{
     Tab{.title = trNoop("Actor"), .form = "CommandPickerActor", .load = &FormBindings::load<generated::COMMAND_PICKER_ACTOR>},
@@ -101,7 +101,7 @@ int commandCode(std::string_view id) {
     code = (code * 10) + (digit - '0');
   }
 
-  return code >= std::to_underlying(EventCode::Show_Text) && code <= MZ_PLUGIN ? code : 0;
+  return code >= magic_enum::enum_integer(EventCode::Show_Text) && code <= MZ_PLUGIN ? code : 0;
 }
 } // namespace
 

@@ -1,12 +1,11 @@
-#ifndef ORE_ACTOR_EQUIPMENT_HPP
-#define ORE_ACTOR_EQUIPMENT_HPP
+#pragma once
 
 #include "Database/ActorDocument.hpp"
 #include "Database/Globals.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include <cstddef>
+#include <magic_enum/magic_enum.hpp>
 #include <unordered_set>
-#include <utility>
 
 namespace editor {
 // Resolve actor and class traits once, even when a picker lists thousands of items.
@@ -50,13 +49,13 @@ private:
       }
 
       const int code = record::integer(trait, "code");
-      if (code == std::to_underlying(TraitCode::Equip_Weapon)) {
+      if (code == magic_enum::enum_integer(TraitCode::Equip_Weapon)) {
         m_weapons.insert(id);
-      } else if (code == std::to_underlying(TraitCode::Equip_Armor)) {
+      } else if (code == magic_enum::enum_integer(TraitCode::Equip_Armor)) {
         m_armors.insert(id);
-      } else if (code == std::to_underlying(TraitCode::Seal_Equip)) {
+      } else if (code == magic_enum::enum_integer(TraitCode::Seal_Equip)) {
         m_sealed.insert(id);
-      } else if (code == std::to_underlying(TraitCode::Slot_Type) && id == 1) {
+      } else if (code == magic_enum::enum_integer(TraitCode::Slot_Type) && id == 1) {
         m_dual = true;
       }
     }
@@ -68,5 +67,3 @@ private:
   bool m_dual{};
 };
 } // namespace editor
-
-#endif

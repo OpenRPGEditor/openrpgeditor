@@ -3,6 +3,7 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DocumentSource.hpp"
 #include "Database/MapData.hpp"
+#include "Database/MapInfos.hpp"
 #include "Editor/Map/RegionDefinitions.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/Project.hpp"
@@ -180,6 +181,7 @@ bool reserved(const fs::path& path, std::error_code& error) {
 
 struct MapTreeDocument::Impl {
   Project* project{};
+  std::weak_ptr<Database> database;
   std::shared_ptr<rpgm::DatabaseDocuments> documents;
   Input indexSource, systemSource;
   Json normalized;
@@ -198,6 +200,18 @@ struct MapTreeDocument::Impl {
   bool configValid{};
   bool dirty{};
   std::string error;
+
+  ~Impl() {
+    if (const auto db = database.lock()) {
+      db->mapInfosLoaded().disconnect(this);
+    }
+  }
+
+  void syncCurrentMap() const {
+    if (const auto db = database.lock(); db && db->mapInfos) {
+      db->mapInfos->setCurrentMap(db->mapInfos->map(now.current));
+    }
+  }
 
   bool fail(std::string text) {
     error = std::move(text);
@@ -522,6 +536,13 @@ bool MapTreeDocument::open(Project& project) {
   }
 
   m->savedStates = m->now.states;
+
+  // The file queue can publish the map index after the workspace selects its first map.
+  if (project.database && !project.database->mapInfos) {
+    m->database = project.database;
+    project.database->mapInfosLoaded().connect<&Impl::syncCurrentMap>(m.get());
+  }
+
   return true;
 }
 

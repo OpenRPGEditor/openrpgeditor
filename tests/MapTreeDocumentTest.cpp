@@ -1,7 +1,14 @@
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Database/Database.hpp"
+#include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/EventCommandDraft.hpp"
+#include "Database/EventCommands/SetVehicleLocation.hpp"
+#include "Database/EventCommands/TransferPlayer.hpp"
 #include "Database/JsonTransaction.hpp"
+#include "Database/MapInfos.hpp"
+#include "Database/Serializable/FileQueue.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Project/Project.hpp"
@@ -12,7 +19,9 @@
 #include <format>
 #include <fstream>
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
+#include <optional>
 #include <source_location>
 #include <string>
 #include <vector>
@@ -36,7 +45,7 @@ struct Fixture {
   editor::Project project;
   editor::MapTreeDocument tree;
 
-  Fixture() {
+  explicit Fixture(bool mz = false) {
     std::error_code ec;
     root = editor::fs::temp_directory_path(ec) / std::format("ore-tree-{}", std::chrono::steady_clock::now().time_since_epoch().count());
     data = root / "data";
@@ -45,7 +54,7 @@ struct Fixture {
     system = data / "System.json";
     file = data / "Map001.json";
     require(!ec && editor::fs::create_directories(data, ec) && editor::fs::create_directory(config.parent_path(), ec));
-    std::ofstream(root / "Game.rpgproject") << "RPGMV 1.6.2";
+    std::ofstream(root / (mz ? "Game.rmmzproject" : "Game.rpgproject")) << (mz ? "RPGMZ 1.0.0" : "RPGMV 1.6.2");
     std::ofstream(system) << R"({"gameTitle":"Tree","editMapId":1,"plugin":{"id":8}})";
     std::ofstream(index)
         << R"([null,{"id":1,"order":1,"parentId":0,"name":"A","expanded":true,"scrollX":14.5,"plugin":[1,2]},null,{"id":3,"order":2,"parentId":1,"name":"B"},{"id":4,"order":3,"parentId":3,"name":"C"},{"id":5,"order":4,"parentId":0,"name":"D"}])";
@@ -186,6 +195,70 @@ void typedDatabase() {
   require(editor::readFile(f.config).at("objectLimits").at("maps") == 5);
   db->config.mapStateList.clear();
   require(!tree.undo() && !tree.save());
+}
+
+void commandDestinations(bool mz) {
+  Fixture fixture(mz);
+  auto& project = fixture.project;
+  auto& tree = fixture.tree;
+  for (const auto file : rpgm::files::CORE) {
+    const auto path = rpgm::files::dataFile(fixture.data, file);
+    std::error_code error;
+    if (!editor::fs::exists(path, error)) {
+      require(!error);
+      std::ofstream(path) << "[null]";
+    }
+  }
+
+  require(project.isMZ() == mz);
+  project.database = rpgm::openDatabase(project.documents, project.projectFile, mz, nullptr);
+  require(tree.open(project) && tree.setCurrent(5));
+  require(!project.database->mapInfos && !project.database->mapInfosLoaded().is_empty());
+  tree.reset();
+  require(project.database->mapInfosLoaded().is_empty());
+
+  require(tree.open(project) && tree.setCurrent(3));
+  FileQueue::instance().wait();
+  require(FileQueue::instance().snapshot().failed == 0);
+  const auto& maps = project.database->mapInfos;
+  require(maps && maps->map(3) != nullptr && maps->map(5) != nullptr && maps->currentMap() == maps->map(3));
+
+  constexpr auto transfer = magic_enum::enum_integer(EventCode::Transfer_Player);
+  constexpr auto vehicle = magic_enum::enum_integer(EventCode::Set_Vehicle_Location);
+  for (const auto code : {transfer, vehicle}) {
+    require(rpgm::EventCommandDraft::hasSettings(code) && !rpgm::EventCommandDraft::immediate(code));
+  }
+
+  for (const bool reopen : {false, true}) {
+    if (reopen) {
+      require(tree.setCurrent(5));
+      tree.reset();
+      require(project.database->mapInfosLoaded().is_empty());
+      require(tree.open(project) && tree.setCurrent(3));
+      require(maps && maps->currentMap() == maps->map(3));
+    }
+
+    rpgm::EventCommandDraft draft;
+    draft.open(editor::Json::object());
+    require(draft.select(transfer, mz));
+    require(TransferPlayerCommand(std::nullopt, draft.parameters()).mapId == 3);
+    const auto saved = draft.record();
+
+    require(tree.setCurrent(5));
+    require(draft.select(vehicle, mz));
+    require(SetVehicleLocationCommand(std::nullopt, draft.parameters()).mapId == 5);
+    const auto parkedVehicle = draft.record();
+    require(draft.select(transfer, mz) && draft.record() == saved);
+
+    draft.open(saved);
+    require(draft.select(vehicle, mz) && draft.select(transfer, mz));
+    require(!draft.modified() && draft.record() == saved);
+    require(tree.setCurrent(3));
+
+    draft.open(parkedVehicle);
+    require(draft.select(transfer, mz) && draft.select(vehicle, mz));
+    require(!draft.modified() && draft.record() == parkedVehicle);
+  }
 }
 
 void viewState() {
@@ -492,6 +565,8 @@ int main() {
   sparse();
   malformed();
   typedDatabase();
+  commandDestinations(false);
+  commandDestinations(true);
   overlapping();
   dragging();
   lifecycle();

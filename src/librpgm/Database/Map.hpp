@@ -36,6 +36,8 @@ public:
   public:
     Encounter() = default;
 
+    void load(const nlohmann::ordered_json& entry, int fallbackWeight);
+
     int troopId() const;
     void setTroopId(int id);
 
@@ -44,7 +46,7 @@ public:
 
     const std::vector<int>& regionSet();
     void setRegionSet(const std::vector<int>& regionSet);
-    void setRegion(int idx, int region);
+    void setRegion(int index, int region);
 
     rpgmutils::signal<void(Encounter*, const std::vector<int>&)>& regionSetModified();
     rpgmutils::signal<void(Encounter*, int, int)>& regionModified();

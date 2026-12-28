@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Database/JsonInteger.hpp"
 #include "Database/Map.hpp"
 #include <array>
 #include <cstddef>
@@ -21,23 +20,7 @@ public:
 
   void load(const Json& entry) {
     m_source = entry;
-    const auto troop = entry.find("troopId");
-    const auto weight = entry.find("weight");
-    const auto* ids = regions();
-    auto values = Json::array();
-    if (ids != nullptr) {
-      for (const auto& id : *ids) {
-        values.push_back(fitsInt(id) ? id.get<int>() : 0);
-      }
-    }
-
-    from_json(
-        Json{
-            {"troopId", troop != entry.end() && fitsInt(*troop) ? troop->get<int>() : 0},
-            {"weight", weight != entry.end() && fitsInt(*weight) ? weight->get<int>() : DEFAULT_WEIGHT},
-            {"regionSet", std::move(values)},
-        },
-        m_original);
+    m_original.load(entry, DEFAULT_WEIGHT);
   }
 
   [[nodiscard]] const Map::Encounter& original() const {

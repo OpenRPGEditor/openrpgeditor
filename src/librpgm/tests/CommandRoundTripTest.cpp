@@ -5,6 +5,10 @@
 #include "Database/CommandValidation.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommandDraft.hpp"
+#include "Database/EventCommands/ChangeArmors.hpp"
+#include "Database/EventCommands/ChangeGold.hpp"
+#include "Database/EventCommands/ChangeItems.hpp"
+#include "Database/EventCommands/ChangeWeapons.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/EventCommands/MovePicture.hpp"
@@ -39,6 +43,36 @@ struct PageListener {
     name = value;
   }
 };
+
+template <typename Command>
+bool checkInventoryEdit() {
+  using Json = nlohmann::ordered_json;
+  Command expected;
+  const auto record = [&] {
+    auto args = Json::array();
+    expected.serializeParameters(args);
+    args.push_back(Json{{"rate", 2}});
+    args.push_back("bonus");
+    return Json::array({{{"code", magic_enum::enum_integer(expected.code())}, {"indent", 1}, {"parameters", args}}});
+  };
+
+  const auto input = record();
+  const auto commands = CommandParser{}.parse(input);
+  if (commands.size() != 1) {
+    return false;
+  }
+
+  const auto command = std::dynamic_pointer_cast<Command>(commands.front());
+  if (!command) {
+    return false;
+  }
+
+  expected.operand = 17;
+  command->operand = expected.operand;
+  auto saved = Json::array();
+  CommandParser::serialize(saved, commands);
+  return saved == record();
+}
 
 bool checkCommandMetadata() {
   using Json = nlohmann::ordered_json;
@@ -190,6 +224,11 @@ bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, Event
 } // namespace
 
 int main() {
+  if (!checkInventoryEdit<ChangeGoldCommand>() || !checkInventoryEdit<ChangeItemsCommand>() || !checkInventoryEdit<ChangeWeaponsCommand>() || !checkInventoryEdit<ChangeArmorsCommand>()) {
+    std::println(stderr, "Inventory edit changed plugin operands");
+    return EXIT_FAILURE;
+  }
+
   if (!checkCommandMetadata()) {
     return EXIT_FAILURE;
   }

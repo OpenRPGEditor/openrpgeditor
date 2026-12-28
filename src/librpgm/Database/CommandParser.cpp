@@ -167,15 +167,19 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Change_Gold:
       ret.emplace_back(new ChangeGoldCommand(indent, parameters));
+      parameterCount = measureParameters();
       break;
     case EventCode::Change_Items:
       ret.emplace_back(new ChangeItemsCommand(indent, parameters));
+      parameterCount = measureParameters();
       break;
     case EventCode::Change_Weapons:
       ret.emplace_back(new ChangeWeaponsCommand(indent, parameters));
+      parameterCount = measureParameters();
       break;
     case EventCode::Change_Armors:
       ret.emplace_back(new ChangeArmorsCommand(indent, parameters));
+      parameterCount = measureParameters();
       break;
     case EventCode::Change_Party_Member:
       ret.emplace_back(new ChangePartyMemberCommand(indent, parameters));

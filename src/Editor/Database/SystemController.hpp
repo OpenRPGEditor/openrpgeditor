@@ -217,11 +217,21 @@ public:
   }
 
   [[nodiscard]] std::optional<bool> flag(std::string_view path) const {
-    return category() == SYSTEM ? rpgm::systemFlag(document(), path) : std::nullopt;
+    if (category() != SYSTEM) {
+      return std::nullopt;
+    }
+
+    const auto option = rpgm::systemOption(document(), path, m_mz);
+    return option ? std::optional{option->enabled} : std::nullopt;
   }
 
   [[nodiscard]] bool setFlag(std::string_view path, bool on) {
-    return flag(path).has_value() && set(path, on);
+    if (!current() || m_category != SYSTEM) {
+      return false;
+    }
+
+    auto option = rpgm::systemOption(document(), path, m_mz);
+    return option && (option->enabled == on || set(option->path, std::move(option->toggled)));
   }
 
   [[nodiscard]] bool setMessage(const Path& path, std::string_view text) {

@@ -1,7 +1,9 @@
 #include "Database/EventCommands/ShowChoice.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
 
 ShowChoiceCommand::ShowChoiceCommand(const std::optional<int>& _indent, const nlohmann::ordered_json& parameters)
-: IEventCommand(_indent) {
+: IEventCommand(_indent)
+, m_hasExtraParameters(parameters.size() > PARAMETER_COUNT) {
   parameters.at(0).get_to(choices);
   parameters.at(1).get_to(cancelType);
   if (parameters.size() > 2) {
@@ -30,15 +32,18 @@ ShowChoiceCommand::ShowChoiceCommand(const std::optional<int>& _indent, const nl
 void ShowChoiceCommand::serializeParameters(nlohmann::ordered_json& out) const {
   out.push_back(choices);
   out.push_back(cancelType);
-  if (defaultType != 0 || positionType != ChoiceWindowPosition::Right || background != TextBackground::Window) {
+  // Plugin operands follow the background, even when every display option is the default.
+  const bool writeBackground = m_hasExtraParameters || background != TextBackground::Window;
+  const bool writePosition = writeBackground || positionType != ChoiceWindowPosition::Right;
+  if (writePosition || defaultType != 0) {
     out.push_back(defaultType);
   }
 
-  if (positionType != ChoiceWindowPosition::Right || background != TextBackground::Window) {
+  if (writePosition) {
     out.push_back(positionType);
   }
 
-  if (background != TextBackground::Window) {
+  if (writeBackground) {
     out.push_back(background);
   }
 }

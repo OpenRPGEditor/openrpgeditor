@@ -295,6 +295,12 @@ int main(int argc, char** argv) {
     return 204;
   }
 
+  const auto originalSystem = pages.document();
+  if (pages.set("/gameTitle", false) || pages.set("/elements/1", 7) || pages.set("/terms", Json::array()) || pages.document() != originalSystem || pages.isModified() || pages.canUndo() ||
+      !pages.canRedo()) {
+    return 210;
+  }
+
   if (!pages.select(12) || !pages.set("/private/x~1y~0z", 8) || !pages.select(13) || !pages.set("/elements/1", "Water") || !pages.select(14) || !pages.set("/terms/messages/new", "New")) {
     return 6;
   }

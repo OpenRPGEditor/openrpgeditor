@@ -94,13 +94,7 @@ bool valid(const Json& value, Schema schema) {
 
   switch (schema) {
   case Schema::System:
-    for (auto* key : {"elements", "weaponTypes", "armorTypes", "skillTypes", "equipTypes", "variables", "switches"}) {
-      if (value.contains(key) && !stringList(value[key])) {
-        return false;
-      }
-    }
-
-    return (!value.contains("terms") || value["terms"].is_object()) && (!value.contains("gameTitle") || value["gameTitle"].is_string());
+    return rpgm::validSystem(value);
   case Schema::Constants:
     for (const auto& group : constants::GROUPS) {
       const auto* key = group.key;

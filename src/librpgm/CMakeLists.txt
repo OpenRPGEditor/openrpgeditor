@@ -253,6 +253,18 @@ add_library(RPGM::Model ALIAS librpgm)
 target_include_directories(librpgm PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(librpgm PUBLIC nlohmann_json::nlohmann_json magic_enum::magic_enum Threads::Threads)
 target_compile_definitions(librpgm PUBLIC JSON_NOEXCEPTION)
+
+set(RPGM_SIGNAL_HEADER "" CACHE FILEPATH "Header providing rpgmutils::signal<Signature> in place of the built-in signal")
+if(RPGM_SIGNAL_HEADER)
+    get_filename_component(signal_header "${RPGM_SIGNAL_HEADER}" ABSOLUTE)
+    if(NOT EXISTS "${signal_header}" OR IS_DIRECTORY "${signal_header}")
+        message(FATAL_ERROR "Cannot read RPGM_SIGNAL_HEADER at ${signal_header}")
+    endif()
+
+    # Signals are members of public model types. Consumers must use the same provider.
+    target_compile_definitions(librpgm PUBLIC RPGM_SIGNAL_HEADER="${signal_header}")
+endif()
+
 target_precompile_headers(librpgm PRIVATE <nlohmann/json.hpp> <magic_enum/magic_enum.hpp> <format> <regex> <filesystem>)
 set_target_properties(librpgm PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
 if(MSVC)

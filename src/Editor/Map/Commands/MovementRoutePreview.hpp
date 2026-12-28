@@ -3,6 +3,9 @@
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/RenderDevice.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/render/RenderTypes.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/containers/ScrollViewport.hpp"
@@ -20,6 +23,8 @@
 #include <array>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 
 namespace editor {
 class MovementRoutePreview final : public glacier::Widget {
@@ -322,9 +327,7 @@ public:
       paintActor(renderer, .6f);
     }
 
-    for (size_t i = 0; i < m_path.steps.size(); ++i) {
-      paintStep(renderer, int(i));
-    }
+    paintSteps(renderer, playback);
 
     if (m_down == 1 && m_drag && !m_setting) {
       const auto ink = Color::fromHex(0xffd246);
@@ -833,14 +836,40 @@ private:
     renderer.drawImageQuad({vertex(tip), vertex(base + flank), vertex(base - flank), vertex(tip)}, {});
   }
 
-  void paintStep(Renderer& renderer, int i) const {
-    const auto& step = m_path.steps[i];
-    const bool playback = m_playing || m_frameIndex > 0 || m_tick > 0;
-    const bool selected = playback ? i == activeStep() : i >= m_selected && i <= std::max(m_end, m_selected);
+  void paintSteps(Renderer& renderer, bool playback) const {
+    using Backend = glacier::render::BackendType;
+    const auto backend = renderer.device().backendType();
+    const bool rgba8 = backend == Backend::OpenGL || backend == Backend::Vulkan || backend == Backend::Direct3D11 || backend == Backend::Direct3D12;
+    const int active = activeStep();
+    const int last = std::max(m_end, m_selected);
+    std::size_t waitLayers = 0;
+    bool wasSelected = false;
+
+    for (std::size_t index = 0; index < m_path.steps.size(); ++index) {
+      const int row = static_cast<int>(index);
+      const auto& step = m_path.steps.at(index);
+      const bool selected = playback ? row == active : row >= m_selected && row <= last;
+      if (step.kind != Kind::Wait || selected != wasSelected || row == m_frameIndex) {
+        waitLayers = 0;
+      }
+
+      wasSelected = selected;
+      // Consecutive waits draw the same clock in place. Repeated source-over blending
+      // moves each 8-bit channel monotonically to a fixed value in at most 255 changes.
+      if (rgba8 && step.kind == Kind::Wait && ++waitLayers > std::numeric_limits<std::uint8_t>::max()) {
+        continue;
+      }
+
+      paintStep(renderer, row, playback, selected);
+    }
+  }
+
+  void paintStep(Renderer& renderer, int row, bool playback, bool selected) const {
+    const auto& step = m_path.steps.at(static_cast<std::size_t>(row));
     constexpr auto complete = Color::fromHex(0x5adcaa);
     constexpr auto current = Color::fromHex(0xffd246);
     constexpr auto pending = Color::fromHex(0x6ec8ff);
-    auto color = i < m_frameIndex ? complete : pending;
+    auto color = row < m_frameIndex ? complete : pending;
     if (selected) {
       color = playback ? glacier::util::colorLerp(current, complete, float(m_tick) / std::max(1, step.duration)) : current;
     }

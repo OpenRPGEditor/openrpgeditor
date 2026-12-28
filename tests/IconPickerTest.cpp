@@ -29,6 +29,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <print>
 #include <source_location>
@@ -407,7 +408,7 @@ void exerciseItems(render::Renderer& renderer, const fs::path& data, bool mz) {
 void exerciseRecordButtons(render::Renderer& renderer, editor::DatabasePages& pages, editor::RecordEditor& view, editor::RecordPickers& pickers) {
   using enum editor::record::Category;
   for (const auto category : {Skill, Weapon, Armor, State}) {
-    check(pages.select(std::to_underlying(category)));
+    check(pages.select(magic_enum::enum_integer(category)));
     view.setRecord("/1");
     const auto before = pages.document();
     auto expected = before;

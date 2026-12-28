@@ -15,11 +15,11 @@
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/dialogs/DialogButtonBox.hpp"
 #include "glacier/widgets/display/Label.hpp"
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <string_view>
-#include <utility>
 
 namespace {
 namespace render = glacier::render;
@@ -53,7 +53,7 @@ bool applyWeather() {
 Json command(bool mz, const std::string& direction) {
   const auto code = mz ? EventCode::Plugin_Command_del_MZ : EventCode::Plugin_Command_del_MV;
   const auto parameters = mz ? Json::array({"Weather", "Wind", "Wind direction", {{"direction", direction}, {"other", "keep"}}}) : Json::array({"Wind " + direction, "keep"});
-  return {{"code", std::to_underlying(code)}, {"indent", 2}, {"parameters", parameters}};
+  return {{"code", magic_enum::enum_integer(code)}, {"indent", 2}, {"parameters", parameters}};
 }
 
 int exercise(render::Renderer& renderer, PluginUi& plugin, bool mz) {

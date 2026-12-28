@@ -31,6 +31,7 @@
 #include "Utils/AtomicFile.hpp"
 #include <chrono>
 #include <filesystem>
+#include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <memory>
 #include <optional>
@@ -455,7 +456,7 @@ int main() {
     };
 
     const auto command = [](EventCode code, Json parameters) -> Json {
-      return {{"code", std::to_underlying(code)}, {"indent", 0}, {"parameters", std::move(parameters)}};
+      return {{"code", magic_enum::enum_integer(code)}, {"indent", 0}, {"parameters", std::move(parameters)}};
     };
 
     const auto transfer = command(EventCode::Transfer_Player, {0, 3, 0, 0, 0, 0});
@@ -475,7 +476,7 @@ int main() {
     const Json common = {
         {"id", 2},
         {"name", "Ring bell"},
-        {"trigger", std::to_underlying(CommonEventTriggerType::Parallel)},
+        {"trigger", magic_enum::enum_integer(CommonEventTriggerType::Parallel)},
         {"switchId", 7},
         {"list", Json::array({command(EventCode::Comment, {"Bell"}), command(EventCode::Next_Comment, {"first"}), command(EventCode::Next_Comment, {"continued"}), transfer})},
     };
@@ -619,9 +620,9 @@ int main() {
     edits.emplace(std::string(rpgm::files::COMMON_EVENTS), Json(originalCommon->value()));
     edits.at(rpgm::files::COMMON_EVENTS).at(2).at("name") = "Edited bell";
     edits.at(rpgm::files::COMMON_EVENTS).at(2).at("list") = Json::array({command(EventCode::Comment, {"pending comment"})});
-    const Json effects =
-        Json::array({nullptr, {{"code", std::to_underlying(EffectCode::Remove_State)}, {"dataId", 7}, {"value1", "plugin"}}, {{"code", std::to_underlying(EffectCode::Common_Event)}, {"dataId", 2}}});
-    const Json traits = Json::array({{{"code", std::to_underlying(TraitCode::State_Resist)}, {"dataId", 7}}});
+    const Json effects = Json::array(
+        {nullptr, {{"code", magic_enum::enum_integer(EffectCode::Remove_State)}, {"dataId", 7}, {"value1", "plugin"}}, {{"code", magic_enum::enum_integer(EffectCode::Common_Event)}, {"dataId", 2}}});
+    const Json traits = Json::array({{{"code", magic_enum::enum_integer(TraitCode::State_Resist)}, {"dataId", 7}}});
     edits.emplace(std::string(rpgm::files::ITEMS), Json::array({nullptr, {{"id", 1}, {"name", "Edited cure"}, {"effects", effects}}}));
     edits.emplace(std::string(rpgm::files::ACTORS), Json::array({nullptr, nullptr, {{"id", 2}, {"name", "Edited hero"}, {"traits", traits}}}));
     publish(rpgm::files::ITEMS, Json::array({nullptr, {{"id", 1}, {"name", "Cure"}, {"effects", Json::array()}}}));

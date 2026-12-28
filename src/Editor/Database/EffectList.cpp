@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <format>
 #include <iterator>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -50,31 +51,51 @@ using effect::Type;
 using effect::Unit;
 
 constexpr std::array EFFECTS{
-    Type{.category = 0, .code = std::to_underlying(EffectCode::Recover_HP), .title = trNoop("Recover HP"), .source = {}, .unit = Unit::Percent, .min = -100, .max = 100, .initial = 0, .fixed = 999999},
-    Type{.category = 0, .code = std::to_underlying(EffectCode::Recover_MP), .title = trNoop("Recover MP"), .source = {}, .unit = Unit::Percent, .min = -100, .max = 100, .initial = 0, .fixed = 9999},
-    Type{.category = 0, .code = std::to_underlying(EffectCode::Gain_TP), .title = trNoop("Gain TP"), .source = {}, .unit = Unit::Points},
-    Type{.category = 1, .code = std::to_underlying(EffectCode::Add_State), .title = trNoop("Add State"), .source = "states", .unit = Unit::Percent, .min = 0, .max = 100, .initial = 100},
-    Type{.category = 1, .code = std::to_underlying(EffectCode::Remove_State), .title = trNoop("Remove State"), .source = "states", .unit = Unit::Percent, .min = 0, .max = 100, .initial = 100},
-    Type{.category = 2, .code = std::to_underlying(EffectCode::Add_Buff), .title = trNoop("Add Buff"), .source = "params", .unit = Unit::Turns, .min = 1, .max = 1000, .initial = 5},
-    Type{.category = 2, .code = std::to_underlying(EffectCode::Add_Debuff), .title = trNoop("Add Debuff"), .source = "params", .unit = Unit::Turns, .min = 1, .max = 1000, .initial = 5},
-    Type{.category = 2, .code = std::to_underlying(EffectCode::Remove_Buff), .title = trNoop("Remove Buff"), .source = "params"},
-    Type{.category = 2, .code = std::to_underlying(EffectCode::Remove_Debuff), .title = trNoop("Remove Debuff"), .source = "params"},
-    Type{.category = 3, .code = std::to_underlying(EffectCode::Special_Effect), .title = trNoop("Special Effect"), .source = "special"},
-    Type{.category = 3, .code = std::to_underlying(EffectCode::Grow), .title = trNoop("Grow"), .source = "params", .unit = Unit::Points, .min = 1, .max = 9999, .initial = 1},
-    Type{.category = 3, .code = std::to_underlying(EffectCode::Learn_Skill), .title = trNoop("Learn Skill"), .source = "skills"},
-    Type{.category = 3, .code = std::to_underlying(EffectCode::Common_Event), .title = trNoop("Common Event"), .source = "commonEvents"},
+    Type{
+        .category = 0,
+        .code = magic_enum::enum_integer(EffectCode::Recover_HP),
+        .title = trNoop("Recover HP"),
+        .source = {},
+        .unit = Unit::Percent,
+        .min = -100,
+        .max = 100,
+        .initial = 0,
+        .fixed = 999999,
+    },
+    Type{
+        .category = 0,
+        .code = magic_enum::enum_integer(EffectCode::Recover_MP),
+        .title = trNoop("Recover MP"),
+        .source = {},
+        .unit = Unit::Percent,
+        .min = -100,
+        .max = 100,
+        .initial = 0,
+        .fixed = 9999,
+    },
+    Type{.category = 0, .code = magic_enum::enum_integer(EffectCode::Gain_TP), .title = trNoop("Gain TP"), .source = {}, .unit = Unit::Points},
+    Type{.category = 1, .code = magic_enum::enum_integer(EffectCode::Add_State), .title = trNoop("Add State"), .source = "states", .unit = Unit::Percent, .min = 0, .max = 100, .initial = 100},
+    Type{.category = 1, .code = magic_enum::enum_integer(EffectCode::Remove_State), .title = trNoop("Remove State"), .source = "states", .unit = Unit::Percent, .min = 0, .max = 100, .initial = 100},
+    Type{.category = 2, .code = magic_enum::enum_integer(EffectCode::Add_Buff), .title = trNoop("Add Buff"), .source = "params", .unit = Unit::Turns, .min = 1, .max = 1000, .initial = 5},
+    Type{.category = 2, .code = magic_enum::enum_integer(EffectCode::Add_Debuff), .title = trNoop("Add Debuff"), .source = "params", .unit = Unit::Turns, .min = 1, .max = 1000, .initial = 5},
+    Type{.category = 2, .code = magic_enum::enum_integer(EffectCode::Remove_Buff), .title = trNoop("Remove Buff"), .source = "params"},
+    Type{.category = 2, .code = magic_enum::enum_integer(EffectCode::Remove_Debuff), .title = trNoop("Remove Debuff"), .source = "params"},
+    Type{.category = 3, .code = magic_enum::enum_integer(EffectCode::Special_Effect), .title = trNoop("Special Effect"), .source = "special"},
+    Type{.category = 3, .code = magic_enum::enum_integer(EffectCode::Grow), .title = trNoop("Grow"), .source = "params", .unit = Unit::Points, .min = 1, .max = 9999, .initial = 1},
+    Type{.category = 3, .code = magic_enum::enum_integer(EffectCode::Learn_Skill), .title = trNoop("Learn Skill"), .source = "skills"},
+    Type{.category = 3, .code = magic_enum::enum_integer(EffectCode::Common_Event), .title = trNoop("Common Event"), .source = "commonEvents"},
 };
 
 constexpr std::array TRAITS{
-    Type{.category = 0, .code = std::to_underlying(TraitCode::Element_Rate), .title = trNoop("Element Rate"), .source = "elements", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
-    Type{.category = 0, .code = std::to_underlying(TraitCode::Debuff_Rate), .title = trNoop("Debuff Rate"), .source = "params", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
-    Type{.category = 0, .code = std::to_underlying(TraitCode::State_Rate), .title = trNoop("State Rate"), .source = "states", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
-    Type{.category = 0, .code = std::to_underlying(TraitCode::State_Resist), .title = trNoop("State Resist"), .source = "states"},
-    Type{.category = 1, .code = std::to_underlying(TraitCode::Parameter), .title = trNoop("Parameter"), .source = "params", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
-    Type{.category = 1, .code = std::to_underlying(TraitCode::Ex_daa_Parameter), .title = trNoop("Ex-Parameter"), .source = "extra", .unit = Unit::Percent, .min = -1000, .max = 1000},
+    Type{.category = 0, .code = magic_enum::enum_integer(TraitCode::Element_Rate), .title = trNoop("Element Rate"), .source = "elements", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
+    Type{.category = 0, .code = magic_enum::enum_integer(TraitCode::Debuff_Rate), .title = trNoop("Debuff Rate"), .source = "params", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
+    Type{.category = 0, .code = magic_enum::enum_integer(TraitCode::State_Rate), .title = trNoop("State Rate"), .source = "states", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
+    Type{.category = 0, .code = magic_enum::enum_integer(TraitCode::State_Resist), .title = trNoop("State Resist"), .source = "states"},
+    Type{.category = 1, .code = magic_enum::enum_integer(TraitCode::Parameter), .title = trNoop("Parameter"), .source = "params", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
+    Type{.category = 1, .code = magic_enum::enum_integer(TraitCode::Ex_daa_Parameter), .title = trNoop("Ex-Parameter"), .source = "extra", .unit = Unit::Percent, .min = -1000, .max = 1000},
     Type{
         .category = 1,
-        .code = std::to_underlying(TraitCode::Sp_daa_Parameter),
+        .code = magic_enum::enum_integer(TraitCode::Sp_daa_Parameter),
         .title = trNoop("Sp-Parameter"),
         .source = "specialParams",
         .unit = Unit::Percent,
@@ -82,24 +103,24 @@ constexpr std::array TRAITS{
         .max = 1000,
         .initial = 100,
     },
-    Type{.category = 2, .code = std::to_underlying(TraitCode::Attack_Element), .title = trNoop("Attack Element"), .source = "elements"},
-    Type{.category = 2, .code = std::to_underlying(TraitCode::Attack_State), .title = trNoop("Attack State"), .source = "states", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
-    Type{.category = 2, .code = std::to_underlying(TraitCode::Attack_Speed), .title = trNoop("Attack Speed"), .source = {}, .unit = Unit::Points, .min = -1000, .max = 1000},
-    Type{.category = 2, .code = std::to_underlying(TraitCode::Attack_Times__plu_), .title = trNoop("Attack Times +"), .source = {}, .unit = Unit::Points, .min = -9, .max = 9, .initial = 1},
-    Type{.category = 2, .code = std::to_underlying(TraitCode::Attack_Skill), .title = trNoop("Attack Skill"), .source = "skills"},
-    Type{.category = 3, .code = std::to_underlying(TraitCode::Add_Skill_Type), .title = trNoop("Add Skill Type"), .source = "skillTypes"},
-    Type{.category = 3, .code = std::to_underlying(TraitCode::Seal_Skill_Type), .title = trNoop("Seal Skill Type"), .source = "skillTypes"},
-    Type{.category = 3, .code = std::to_underlying(TraitCode::Add_Skill), .title = trNoop("Add Skill"), .source = "skills"},
-    Type{.category = 3, .code = std::to_underlying(TraitCode::Seal_Skill), .title = trNoop("Seal Skill"), .source = "skills"},
-    Type{.category = 4, .code = std::to_underlying(TraitCode::Equip_Weapon), .title = trNoop("Equip Weapon"), .source = "weaponTypes"},
-    Type{.category = 4, .code = std::to_underlying(TraitCode::Equip_Armor), .title = trNoop("Equip Armor"), .source = "armorTypes"},
-    Type{.category = 4, .code = std::to_underlying(TraitCode::Lock_Equip), .title = trNoop("Lock Equip"), .source = "equipTypes"},
-    Type{.category = 4, .code = std::to_underlying(TraitCode::Seal_Equip), .title = trNoop("Seal Equip"), .source = "equipTypes"},
-    Type{.category = 4, .code = std::to_underlying(TraitCode::Slot_Type), .title = trNoop("Slot Type"), .source = "slot"},
-    Type{.category = 5, .code = std::to_underlying(TraitCode::Action_Times__plu_), .title = trNoop("Action Times +"), .source = {}, .unit = Unit::Percent, .min = 0, .max = 100},
-    Type{.category = 5, .code = std::to_underlying(TraitCode::Special_Flag), .title = trNoop("Special Flag"), .source = "flag"},
-    Type{.category = 5, .code = std::to_underlying(TraitCode::Collapse_Effect), .title = trNoop("Collapse Effect"), .source = "collapse"},
-    Type{.category = 5, .code = std::to_underlying(TraitCode::Party_Ability), .title = trNoop("Party Ability"), .source = "ability"},
+    Type{.category = 2, .code = magic_enum::enum_integer(TraitCode::Attack_Element), .title = trNoop("Attack Element"), .source = "elements"},
+    Type{.category = 2, .code = magic_enum::enum_integer(TraitCode::Attack_State), .title = trNoop("Attack State"), .source = "states", .unit = Unit::Percent, .min = 0, .max = 1000, .initial = 100},
+    Type{.category = 2, .code = magic_enum::enum_integer(TraitCode::Attack_Speed), .title = trNoop("Attack Speed"), .source = {}, .unit = Unit::Points, .min = -1000, .max = 1000},
+    Type{.category = 2, .code = magic_enum::enum_integer(TraitCode::Attack_Times__plu_), .title = trNoop("Attack Times +"), .source = {}, .unit = Unit::Points, .min = -9, .max = 9, .initial = 1},
+    Type{.category = 2, .code = magic_enum::enum_integer(TraitCode::Attack_Skill), .title = trNoop("Attack Skill"), .source = "skills"},
+    Type{.category = 3, .code = magic_enum::enum_integer(TraitCode::Add_Skill_Type), .title = trNoop("Add Skill Type"), .source = "skillTypes"},
+    Type{.category = 3, .code = magic_enum::enum_integer(TraitCode::Seal_Skill_Type), .title = trNoop("Seal Skill Type"), .source = "skillTypes"},
+    Type{.category = 3, .code = magic_enum::enum_integer(TraitCode::Add_Skill), .title = trNoop("Add Skill"), .source = "skills"},
+    Type{.category = 3, .code = magic_enum::enum_integer(TraitCode::Seal_Skill), .title = trNoop("Seal Skill"), .source = "skills"},
+    Type{.category = 4, .code = magic_enum::enum_integer(TraitCode::Equip_Weapon), .title = trNoop("Equip Weapon"), .source = "weaponTypes"},
+    Type{.category = 4, .code = magic_enum::enum_integer(TraitCode::Equip_Armor), .title = trNoop("Equip Armor"), .source = "armorTypes"},
+    Type{.category = 4, .code = magic_enum::enum_integer(TraitCode::Lock_Equip), .title = trNoop("Lock Equip"), .source = "equipTypes"},
+    Type{.category = 4, .code = magic_enum::enum_integer(TraitCode::Seal_Equip), .title = trNoop("Seal Equip"), .source = "equipTypes"},
+    Type{.category = 4, .code = magic_enum::enum_integer(TraitCode::Slot_Type), .title = trNoop("Slot Type"), .source = "slot"},
+    Type{.category = 5, .code = magic_enum::enum_integer(TraitCode::Action_Times__plu_), .title = trNoop("Action Times +"), .source = {}, .unit = Unit::Percent, .min = 0, .max = 100},
+    Type{.category = 5, .code = magic_enum::enum_integer(TraitCode::Special_Flag), .title = trNoop("Special Flag"), .source = "flag"},
+    Type{.category = 5, .code = magic_enum::enum_integer(TraitCode::Collapse_Effect), .title = trNoop("Collapse Effect"), .source = "collapse"},
+    Type{.category = 5, .code = magic_enum::enum_integer(TraitCode::Party_Ability), .title = trNoop("Party Ability"), .source = "ability"},
 };
 
 const Json& field(const Json& value, std::string_view name) {
@@ -465,7 +486,7 @@ struct EffectList::Impl {
       return {};
     }
 
-    if (!isTrait && type.code == std::to_underlying(EffectCode::Add_State) && dataId == 0) {
+    if (!isTrait && type.code == magic_enum::enum_integer(EffectCode::Add_State) && dataId == 0) {
       return glacier::tr("Normal Attack");
     }
 
@@ -591,7 +612,7 @@ struct EffectList::Impl {
         continue;
       }
 
-      if (isTrait && type.code == std::to_underlying(TraitCode::Attack_Skill) && !project->isMZ() && choice != &type) {
+      if (isTrait && type.code == magic_enum::enum_integer(TraitCode::Attack_Skill) && !project->isMZ() && choice != &type) {
         continue;
       }
 
@@ -620,8 +641,8 @@ struct EffectList::Impl {
     };
 
     if (!source.empty()) {
-      const bool oneBased = (source == "states" && (isTrait || type.code != std::to_underlying(EffectCode::Add_State))) || source == "elements" || source.ends_with("Types") || source == "skills" ||
-                            source == "commonEvents";
+      const bool oneBased = (source == "states" && (isTrait || type.code != magic_enum::enum_integer(EffectCode::Add_State))) || source == "elements" || source.ends_with("Types") ||
+                            source == "skills" || source == "commonEvents";
       const int first = oneBased ? 1 : 0;
       const auto& values = choiceNames(source);
       for (int slot = first; slot < std::ssize(values); ++slot) {

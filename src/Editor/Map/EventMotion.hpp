@@ -1,5 +1,4 @@
-#ifndef ORE_EVENT_MOTION_HPP
-#define ORE_EVENT_MOTION_HPP
+#pragma once
 
 #include "Database/EventCode.hpp"
 #include "Database/EventState.hpp"
@@ -10,9 +9,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <magic_enum/magic_enum.hpp>
 #include <string_view>
 #include <system_error>
-#include <utility>
 #include <vector>
 
 namespace editor {
@@ -144,8 +143,8 @@ struct EventMotion {
       return;
     }
     constexpr int ticksPerLevel = 30;
-    const auto threshold = ticksPerLevel * (std::to_underlying(MovementFrequency::Highest) - frequency);
-    if (m_idle <= ticksPerLevel * std::to_underlying(MovementFrequency::Highest)) {
+    const auto threshold = ticksPerLevel * (magic_enum::enum_integer(MovementFrequency::Highest) - frequency);
+    if (m_idle <= ticksPerLevel * magic_enum::enum_integer(MovementFrequency::Highest)) {
       ++m_idle;
     }
 
@@ -213,11 +212,11 @@ struct EventMotion {
       }
     } else if (code == 15) {
       m_wait = std::clamp(value, 1, 36000) - 1;
-    } else if (code >= std::to_underlying(EventCode::Turn_Down) && code <= std::to_underlying(EventCode::Turn_Up)) {
+    } else if (code >= magic_enum::enum_integer(EventCode::Turn_Down) && code <= magic_enum::enum_integer(EventCode::Turn_Up)) {
       constexpr std::array facings{Direction::Down, Direction::Left, Direction::Right, Direction::Up};
-      turn(std::to_underlying(facings.at(static_cast<std::size_t>(code - std::to_underlying(EventCode::Turn_Down)))));
-    } else if (code == std::to_underlying(EventCode::Turn_180_deg)) {
-      turn(std::to_underlying(Direction::Down) + std::to_underlying(Direction::Up) - direction);
+      turn(magic_enum::enum_integer(facings.at(static_cast<std::size_t>(code - magic_enum::enum_integer(EventCode::Turn_Down)))));
+    } else if (code == magic_enum::enum_integer(EventCode::Turn_180_deg)) {
+      turn(magic_enum::enum_integer(Direction::Down) + magic_enum::enum_integer(Direction::Up) - direction);
     } else if (code == 29) {
       speed = std::clamp(value, 1, 6);
     } else if (code == 30) {
@@ -258,5 +257,3 @@ private:
   }
 };
 } // namespace editor
-
-#endif

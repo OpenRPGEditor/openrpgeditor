@@ -13,6 +13,7 @@
 #include <atomic>
 #include <cstdint>
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <optional>
 #include <stop_token>
@@ -82,7 +83,7 @@ bool commands(int& highest, const Json& list) {
   }
 
   for (const auto& command : list) {
-    if (field(command, "code") != std::to_underlying(EventCode::Change_Tileset)) {
+    if (field(command, "code") != magic_enum::enum_integer(EventCode::Change_Tileset)) {
       continue;
     }
 

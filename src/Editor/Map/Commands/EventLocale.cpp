@@ -3,9 +3,9 @@
 #include "Database/EventCode.hpp"
 #include "Editor/Map/Commands/LocaleKeysPriv.hpp"
 #include "glacier/core/Translation.hpp"
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <system_error>
-#include <utility>
 
 #include <algorithm>
 #include <charconv>
@@ -46,7 +46,7 @@ bool EventCommandEditor::collectLocaleTargets(LocaleTargets& targets) const {
   }
 
   for (int row = 0; row < size(); ++row) {
-    if (code(row) == std::to_underlying(EventCode::Show_Text)) {
+    if (code(row) == magic_enum::enum_integer(EventCode::Show_Text)) {
       const auto span = block(row);
       if (span.first != row) {
         return false;
@@ -73,7 +73,7 @@ bool EventCommandEditor::collectLocaleTargets(LocaleTargets& targets) const {
       continue;
     }
 
-    if (code(row) == std::to_underlying(EventCode::Show_Choices) && !collectChoices(row, targets)) {
+    if (code(row) == magic_enum::enum_integer(EventCode::Show_Choices) && !collectChoices(row, targets)) {
       return false;
     }
   }
@@ -103,7 +103,7 @@ bool EventCommandEditor::collectChoices(int row, LocaleTargets& targets) const {
 
   std::vector<std::string*> labels(choices.size());
   for (int branch = row + 1; branch < span.last; ++branch) {
-    if (indent(branch) != indent(row) || code(branch) != std::to_underlying(EventCode::When_Selected)) {
+    if (indent(branch) != indent(row) || code(branch) != magic_enum::enum_integer(EventCode::When_Selected)) {
       continue;
     }
 

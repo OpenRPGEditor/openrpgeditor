@@ -32,6 +32,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <print>
 #include <source_location>
@@ -79,7 +80,7 @@ Json mapData(int id) {
 
   if (id == 1) {
     const auto transfer = [](int destination) {
-      return Json{{"code", std::to_underlying(EventCode::Transfer_Player)}, {"indent", 0}, {"parameters", {0, destination, 2, 1, 0, 0}}, {"plugin", "retain"}};
+      return Json{{"code", magic_enum::enum_integer(EventCode::Transfer_Player)}, {"indent", 0}, {"parameters", {0, destination, 2, 1, 0, 0}}, {"plugin", "retain"}};
     };
     Json commands = Json::array({transfer(1), transfer(4)});
     Json page{{"list", std::move(commands)}};
@@ -128,7 +129,7 @@ struct Fixture {
     }
 
     if (withExchange) {
-      const Json exchange{{"code", std::to_underlying(EventCode::Set_Event_Location)}, {"indent", 0}, {"parameters", {3, 2, 1, 0, 0}}};
+      const Json exchange{{"code", magic_enum::enum_integer(EventCode::Set_Event_Location)}, {"indent", 0}, {"parameters", {3, 2, 1, 0, 0}}};
       auto gate = mapData(1).at("events").at(1);
       gate.at("id") = 3;
       gate.at("pages").front().at("list") = Json::array({exchange});
@@ -214,7 +215,7 @@ void tilesetReferences(render::Renderer& renderer) {
   auto& canvas = fixture.canvas;
   auto& tree = fixture.tree;
   const auto& data = fixture.data;
-  const Json command{{"code", std::to_underlying(EventCode::Change_Tileset)}, {"indent", 0}, {"parameters", {8}}};
+  const Json command{{"code", magic_enum::enum_integer(EventCode::Change_Tileset)}, {"indent", 0}, {"parameters", {8}}};
   const Json page{{"list", Json::array({command})}};
   Json common = Json::array({nullptr});
   Json troops = Json::array({nullptr});

@@ -1,5 +1,4 @@
-#ifndef ORE_RECORD_CONTROLLER_HPP
-#define ORE_RECORD_CONTROLLER_HPP
+#pragma once
 
 #include "Database/Database.hpp"
 #include "Database/DatabaseDocuments.hpp"
@@ -15,6 +14,7 @@
 #include <filesystem>
 #include <format>
 #include <functional>
+#include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <memory>
 #include <string>
@@ -57,12 +57,12 @@ public:
   Edit commit(std::string_view key, Json data) {
     const auto& object = m_selected->value();
     const int category = m_selected->category;
-    if (!object.is_object() || (category == std::to_underlying(Category::Armor) && (key == "wtypeId" || key == "animationId")) ||
-        (category == std::to_underlying(Category::Weapon) && (key == "atypeId" || key == "etypeId"))) {
+    if (!object.is_object() || (category == magic_enum::enum_integer(Category::Armor) && (key == "wtypeId" || key == "animationId")) ||
+        (category == magic_enum::enum_integer(Category::Weapon) && (key == "atypeId" || key == "etypeId"))) {
       return Edit::Ignored;
     }
 
-    if (category == std::to_underlying(Category::State) && (key == "minTurns" || key == "maxTurns")) {
+    if (category == magic_enum::enum_integer(Category::State) && (key == "minTurns" || key == "maxTurns")) {
       const rpgm::StateRemoval removal(object);
       if (removal.timed()) {
         const int turns = number(data);
@@ -308,5 +308,3 @@ private:
   mutable std::map<std::string, DatabasePages::Names, std::less<>> m_names;
 };
 } // namespace editor::record
-
-#endif

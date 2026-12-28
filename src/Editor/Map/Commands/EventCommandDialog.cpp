@@ -1088,9 +1088,9 @@ void EventCommandDialog::choose(int code) {
   }
 
   if (!m_draft.picking() && !m_draft.hasDraft(code)) {
-    if (isMessage() && code == std::to_underlying(EventCode::Show_Scrolling_Text)) {
+    if (isMessage() && code == magic_enum::enum_integer(EventCode::Show_Scrolling_Text)) {
       m_scrollText->setText(std::string(dialogue()));
-    } else if (isScrolling() && code == std::to_underlying(EventCode::Show_Text)) {
+    } else if (isScrolling() && code == magic_enum::enum_integer(EventCode::Show_Text)) {
       m_message->reset(std::string(dialogue()));
       m_batch->setChecked(m_message->multiplePages());
     }

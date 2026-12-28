@@ -5,6 +5,7 @@
 #include "Database/EventCommands/ShowChoice.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/CommandPresets.hpp"
+#include <magic_enum/magic_enum.hpp>
 #include <utility>
 using editor::EventCommandEditor;
 using Json = EventCommandEditor::Json;
@@ -23,10 +24,10 @@ bool checkEditTargets() {
     return false;
   }
 
-  rows.push_back(command(std::to_underlying(Show_Text), {"", 0, 0, 2}));
-  rows.push_back(command(std::to_underlying(Next_Text), {"First"}));
-  rows.push_back(command(std::to_underlying(Next_Text), {"Second"}));
-  rows.push_back(command(std::to_underlying(Event_Dummy)));
+  rows.push_back(command(magic_enum::enum_integer(Show_Text), {"", 0, 0, 2}));
+  rows.push_back(command(magic_enum::enum_integer(Next_Text), {"First"}));
+  rows.push_back(command(magic_enum::enum_integer(Next_Text), {"Second"}));
+  rows.push_back(command(magic_enum::enum_integer(Event_Dummy)));
   const auto message = model.prepare(0);
   const auto insert = model.prepare(0, true);
   if (!message || message->inserting() || message->dialogue != "First\nSecond" || !insert || !insert->inserting() || !insert->dialogue.empty()) {
@@ -45,10 +46,10 @@ bool checkEditTargets() {
 bool checkChoiceTargets() {
   using enum EventCode;
   const auto choices = [](Json labels) {
-    return command(std::to_underlying(Show_Choices), {std::move(labels), -2, 0, 2, 0});
+    return command(magic_enum::enum_integer(Show_Choices), {std::move(labels), -2, 0, 2, 0});
   };
 
-  Json page = Json::array({command(std::to_underlying(Event_Dummy))});
+  Json page = Json::array({command(magic_enum::enum_integer(Event_Dummy))});
   EventCommandEditor model(page);
   if (model.insert(0, choices({"Yes", "No"})) != 0) {
     return false;
@@ -59,7 +60,7 @@ bool checkChoiceTargets() {
   std::swap(page.at(1), page.at(3));
   page.at(1).at("parameters").push_back("extension");
   page.at(1).emplace("marker", 7);
-  if (model.insert(2, command(std::to_underlying(Wait), {30})) != 2) {
+  if (model.insert(2, command(magic_enum::enum_integer(Wait), {30})) != 2) {
     return false;
   }
 
@@ -71,7 +72,7 @@ bool checkChoiceTargets() {
   const auto renamed = choices({"Accept", "Decline"});
   if (model.apply(0, renamed, {}) != 0 || page.at(1).at("parameters") != Json::array({0, "Accept"}) || page.at(2).at("code") != 0 ||
       page.at(3).at("parameters") != Json::array({1, "Decline", "extension"}) || page.at(3).at("marker") != 7 || page.at(4) != imported.at(2) ||
-      page.at(6).at("code") != std::to_underlying(When_Cancel)) {
+      page.at(6).at("code") != magic_enum::enum_integer(When_Cancel)) {
     return false;
   }
 
@@ -89,7 +90,7 @@ bool checkChoiceTargets() {
 bool checkChanges() {
   using enum EventCode;
   const auto make = [](EventCode code, Json args = Json::array()) {
-    return command(std::to_underlying(code), std::move(args));
+    return command(magic_enum::enum_integer(code), std::move(args));
   };
 
   const auto wait = make(Wait, {30});
@@ -102,7 +103,7 @@ bool checkChanges() {
     return false;
   }
 
-  if (model.messageText(1) != "One\nTwo" || page.at(3).at("indent") != 1 || page.at(4).at("code") != 0 || page.at(5).at("code") != std::to_underlying(Repeat_Above)) {
+  if (model.messageText(1) != "One\nTwo" || page.at(3).at("indent") != 1 || page.at(4).at("code") != 0 || page.at(5).at("code") != magic_enum::enum_integer(Repeat_Above)) {
     return false;
   }
 
@@ -111,7 +112,7 @@ bool checkChanges() {
     return false;
   }
 
-  if (model.apply(1, condition, {.withElse = true}) != 1 || model.elseRow(1) != 3 || page.at(2).at("indent") != 2 || page.at(5).at("code") != std::to_underlying(End)) {
+  if (model.apply(1, condition, {.withElse = true}) != 1 || model.elseRow(1) != 3 || page.at(2).at("indent") != 2 || page.at(5).at("code") != magic_enum::enum_integer(End)) {
     return false;
   }
 
@@ -125,7 +126,8 @@ bool checkChanges() {
     return false;
   }
 
-  return model.erase(4) && model.apply(1, wait, {}) == 1 && page.size() == 5 && page.at(1).at("indent") == 1 && page.at(2).at("code") == 0 && page.at(3).at("code") == std::to_underlying(Repeat_Above);
+  return model.erase(4) && model.apply(1, wait, {}) == 1 && page.size() == 5 && page.at(1).at("indent") == 1 && page.at(2).at("code") == 0 &&
+         page.at(3).at("code") == magic_enum::enum_integer(Repeat_Above);
 }
 
 bool checkMovementRoute() {

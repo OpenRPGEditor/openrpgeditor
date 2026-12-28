@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <format>
+#include <magic_enum/magic_enum.hpp>
 #include <span>
 #include <string>
 #include <string_view>
@@ -142,8 +143,8 @@ struct Callbacks {
   bool available{};
 };
 
-constexpr int MV_COMMAND = std::to_underlying(EventCode::Plugin_Command_del_MV);
-constexpr int MZ_COMMAND = std::to_underlying(EventCode::Plugin_Command_del_MZ);
+constexpr int MV_COMMAND = magic_enum::enum_integer(EventCode::Plugin_Command_del_MV);
+constexpr int MZ_COMMAND = magic_enum::enum_integer(EventCode::Plugin_Command_del_MZ);
 constexpr size_t REGISTRATION_LIMIT = 1024;
 constexpr std::string_view WHITESPACE = " \t\r\n\v\f";
 

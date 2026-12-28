@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <span>
@@ -240,7 +241,7 @@ struct PageLinks {
     }
 
     const auto params = next->find("parameters");
-    if (params == next->end() || !integerPrefix(*params, 5) || params->at(0) != std::to_underlying(ConditionType::Variable)) {
+    if (params == next->end() || !integerPrefix(*params, 5) || params->at(0) != magic_enum::enum_integer(ConditionType::Variable)) {
       return false;
     }
 
@@ -312,21 +313,21 @@ struct PageLinks {
       return;
     }
 
-    if (params.at(3) == std::to_underlying(VariableControlOperand::Script)) {
+    if (params.at(3) == magic_enum::enum_integer(VariableControlOperand::Script)) {
       custom = true;
       return;
     }
 
-    if (params.at(3) != std::to_underlying(VariableControlOperand::Game_Data) || !integerPrefix(params, 7)) {
+    if (params.at(3) != magic_enum::enum_integer(VariableControlOperand::Game_Data) || !integerPrefix(params, 7)) {
       return;
     }
 
     ControlVariables command(std::nullopt, params);
     if (command.gameData.type == GameDataType::Character) {
       character(command, command.gameData.value, params.at(5));
-      dynamic |= (command.gameData.rawSource == std::to_underlying(CharacterDataSource::Map_X) && local.x != 0) ||
-                 (command.gameData.rawSource == std::to_underlying(CharacterDataSource::Map_Y) && local.y != 0);
-    } else if (command.gameData.type == GameDataType::Other && command.gameData.value == std::to_underlying(OtherDataSource::Map_ID)) {
+      dynamic |= (command.gameData.rawSource == magic_enum::enum_integer(CharacterDataSource::Map_X) && local.x != 0) ||
+                 (command.gameData.rawSource == magic_enum::enum_integer(CharacterDataSource::Map_Y) && local.y != 0);
+    } else if (command.gameData.type == GameDataType::Other && command.gameData.value == magic_enum::enum_integer(OtherDataSource::Map_ID)) {
       indirect |= command.operation != VariableControlOperation::_set__del_Set || command.start != command.end || !compare(row, next, command.start, {{local.mapId, destination}});
     }
   }
@@ -368,15 +369,15 @@ struct PageLinks {
 
       break;
     case EventCode::Get_Location_Info:
-      if (validCommandParameters(std::to_underlying(kind), params)) {
+      if (validCommandParameters(magic_enum::enum_integer(kind), params)) {
         location(row, params, next);
       }
 
       break;
     case EventCode::Conditional_Branch:
-      if (integerPrefix(params, 1) && params.at(0) == std::to_underlying(ConditionType::Script)) {
+      if (integerPrefix(params, 1) && params.at(0) == magic_enum::enum_integer(ConditionType::Script)) {
         custom = true;
-      } else if (integerPrefix(params, 3) && params.at(0) == std::to_underlying(ConditionType::Character)) {
+      } else if (integerPrefix(params, 3) && params.at(0) == magic_enum::enum_integer(ConditionType::Character)) {
         ConditionalBranchCommand command(std::nullopt, params);
         character(command, command.character.id, params.at(1));
       }

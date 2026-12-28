@@ -1,8 +1,16 @@
 #include "Database/Locales.hpp"
-#include "Database/Database.hpp"
+#include "Database/ProjectExtensions.hpp"
+#include "Utils/AtomicFile.hpp"
 
-#include <format>
+#include <algorithm>
+#include <filesystem>
 #include <fstream>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 void to_json(nlohmann::ordered_json& j, const std::pair<std::string, std::string>& templ) {
   j = {
@@ -20,30 +28,30 @@ void from_json(const nlohmann::ordered_json& j, std::unordered_map<std::string, 
   }
 }
 
+bool rpgm::validLocale(const nlohmann::ordered_json& document) {
+  return document.is_object() && std::ranges::all_of(document, [](const nlohmann::ordered_json& value) {
+           return value.is_string();
+         });
+}
+
 std::vector<std::pair<std::string, std::string>> Locales::load(const std::filesystem::path& path) {
-  if (std::ifstream file(path); file.is_open()) {
-    nlohmann::ordered_json data = nlohmann::ordered_json::parse(file, nullptr, false);
-    if (!data.is_object()) {
-      return {};
-    }
-
-    std::vector<std::pair<std::string, std::string>> ret;
-    // data.get_to(ret);
-    // return ret;
-
-    // Iterate through the JSON object and insert key-value pairs into the vector
-    for (auto& el : data.items()) {
-      if (!el.value().is_string()) {
-        return {};
-      }
-
-      ret.emplace_back(el.key(), el.value().get<std::string>());
-    }
-
-    return ret;
+  std::ifstream file(path);
+  if (!file) {
+    return {};
   }
 
-  return {};
+  auto data = nlohmann::ordered_json::parse(file, nullptr, false);
+  if (!rpgm::validLocale(data)) {
+    return {};
+  }
+
+  std::vector<std::pair<std::string, std::string>> entries;
+  entries.reserve(data.size());
+  for (const auto& [key, value] : data.items()) {
+    entries.emplace_back(key, std::move(value.get_ref<std::string&>()));
+  }
+
+  return entries;
 }
 
 void Locales::loadMap(const std::filesystem::path& path) {
@@ -52,23 +60,12 @@ void Locales::loadMap(const std::filesystem::path& path) {
 }
 
 bool Locales::serialize(const std::filesystem::path& path) const {
-  std::ofstream file(path);
-  if (file.is_open()) {
-    nlohmann::ordered_json data;
-
-    for (const auto& pair : locales) {
-      data[pair.first] = pair.second;
-    }
-
-    file << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
-    if (!file.flush()) {
-      return false;
-    }
-
-    return true;
+  auto data = nlohmann::ordered_json::object();
+  for (const auto& [key, text] : locales) {
+    data[key] = text;
   }
 
-  return false;
+  return rpgm::writeFileAtomic(path, data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace));
 }
 
 void Locales::saveCurrentLocale() {

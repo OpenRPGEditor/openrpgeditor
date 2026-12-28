@@ -395,6 +395,7 @@ bool readBytes(const fs::path& path, std::optional<std::string>& bytes) {
 } // namespace
 
 struct DatabasePages::State {
+  DraftNames drafts;
   fs::path directory;
   fs::path file;
   int category{-1};
@@ -518,8 +519,9 @@ DatabasePages::DatabasePages()
 
 DatabasePages::~DatabasePages() = default;
 
-void DatabasePages::setDirectory(const fs::path& data) {
+void DatabasePages::setDirectory(const fs::path& data, DraftNames drafts) {
   m = std::make_unique<State>();
+  m->drafts = std::move(drafts);
   m->directory = data.lexically_normal();
   if (!m->directory.has_filename()) {
     m->directory = m->directory.parent_path();
@@ -919,6 +921,12 @@ std::map<int, std::string> DatabasePages::constantNames(std::string_view key) co
     return names;
   }
 
+  if (m->drafts) {
+    if (auto draft = m->drafts(path)) {
+      return std::move(*draft);
+    }
+  }
+
   const auto doc = m->documents.find(path);
   const auto input = doc == m->documents.end() ? rpgm::databaseInput(path) : nullptr;
   if (doc == m->documents.end() && !input) {
@@ -937,17 +945,11 @@ std::map<int, std::string> DatabasePages::constantNames(std::string_view key) co
         names.emplace(i, list[i].get<std::string>());
       }
     }
-  } else if (value.is_array()) {
-    for (const auto& item : value) {
-      if (!item.contains("id") || !item["id"].is_number_integer() || item["id"] < 1 || item["id"] > INT_MAX) {
-        continue;
-      }
 
-      names.emplace(item["id"].get<int>(), item.contains("name") && item["name"].is_string() ? item["name"].get<std::string>() : "");
-    }
+    return names;
   }
 
-  return names;
+  return rpgm::catalogueNames(value);
 }
 
 bool DatabasePages::stageConstants(rpgm::DatabaseSave& batch) {

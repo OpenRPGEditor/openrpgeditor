@@ -1,6 +1,7 @@
 #include "DatabaseEditor.hpp"
 #include "Database/ActorDocument.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseRecord.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Database/ActorEditor.hpp"
@@ -56,6 +57,17 @@ constexpr std::array CATEGORY_IDS{
     "categoryTroops", "categoryStates",        "categoryAnimations", "categoryTilesets", "categoryCommonEvents",  "categorySystem", "categoryTypes",
     "categoryTerms",  "categoryGameConstants", "categoryTemplates",  "categoryMappings", "categoryDocumentation", "categoryLocale",
 };
+
+DatabasePages::Names recordLabels(const auto& records) {
+  DatabasePages::Names names;
+  for (const auto& record : records) {
+    if (record.index > 0 && std::in_range<int>(record.index)) {
+      names.emplace(static_cast<int>(record.index), record.name);
+    }
+  }
+
+  return names;
+}
 } // namespace
 
 DatabaseEditor::DatabaseEditor()
@@ -211,14 +223,7 @@ void DatabaseEditor::createPages() {
   m_items = emplaceChild<ItemEditor>();
   m_actors = emplaceChild<ActorEditor>(m_items->effectChoices());
   const auto actorNames = [this] {
-    DatabasePages::Names names;
-    for (const auto& actor : m_actors->document().records()) {
-      if (actor.index > 0 && std::in_range<int>(actor.index)) {
-        names.emplace(static_cast<int>(actor.index), actor.name);
-      }
-    }
-
-    return names;
+    return recordLabels(m_actors->document().records());
   };
 
   m_databasePage = emplaceChild<DatabasePageEditor>(m_items->effectChoices(), actorNames);
@@ -1137,7 +1142,22 @@ void DatabaseEditor::bindDatabase(const std::filesystem::path& file, const nlohm
   }
 
   m_file = file;
-  m_databasePage->pages().setDirectory(file.parent_path());
+  m_databasePage->pages().setDirectory(file.parent_path(), [this](const std::filesystem::path& path) -> std::optional<DatabasePages::Names> {
+    const auto name = path.filename();
+    if (name == rpgm::files::ACTORS && m_actors->document().isModified()) {
+      return recordLabels(m_actors->document().records());
+    }
+
+    if (name == rpgm::files::ITEMS && m_items->isModified()) {
+      return rpgm::catalogueNames(m_items->items());
+    }
+
+    if (name == rpgm::files::TILESETS && m_tiles->loadedFrom(path) && m_tiles->isModified()) {
+      return recordLabels(m_tiles->document().records());
+    }
+
+    return std::nullopt;
+  });
   const bool extensions = m_databasePage->pages().extensionsEnabled();
   for (int i = DatabasePages::STANDARD_CATEGORIES; i < int(m_categories.size()); ++i) {
     m_categories[i]->setVisible(extensions);

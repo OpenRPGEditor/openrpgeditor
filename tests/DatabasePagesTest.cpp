@@ -14,6 +14,7 @@
 #include "Database/Templates.hpp"
 #include <array>
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <ios>
@@ -300,6 +301,12 @@ bool checkMaximum(const fs::path& data) {
 
 bool checkSystemNames(const fs::path& root) {
   using Pages = editor::DatabasePages;
+  const Json imported =
+      Json::array({nullptr, {{"name", "First"}}, nullptr, {{"id", 7}, {"name", "Seven"}}, {{"id", 7}, {"name", "Duplicate"}}, {{"id", -1}}, {{"id", std::numeric_limits<std::uint64_t>::max()}}});
+  if (rpgm::catalogueNames(imported) != Pages::Names{{1, "First"}, {7, "Seven"}}) {
+    return false;
+  }
+
   const Pages::Names existing{{1, "old"}};
   for (const auto* key : {"switches", "variables"}) {
     const Json malformed{{key, Json::array({nullptr, "old"})}};

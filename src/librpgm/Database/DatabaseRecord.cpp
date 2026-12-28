@@ -9,6 +9,7 @@
 #include "Database/Enemy.hpp"
 #include "Database/EventCommands/EventDummy.hpp"
 #include "Database/Globals.hpp"
+#include "Database/JsonInteger.hpp"
 #include "Database/Skill.hpp"
 #include "Database/State.hpp"
 #include "Database/Troop.hpp"
@@ -17,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -58,6 +60,33 @@ bool validRecords(const DatabaseDocuments::Json& rows) {
   }
 
   return true;
+}
+
+std::map<int, std::string> catalogueNames(const DatabaseDocuments::Json& rows) {
+  std::map<int, std::string> names;
+  if (!rows.is_array()) {
+    return names;
+  }
+
+  for (std::size_t slot = 0; slot < rows.size(); ++slot) {
+    const auto& row = rows.at(slot);
+    if (!row.is_object()) {
+      continue;
+    }
+
+    const auto field = row.find("id");
+    if (field == row.end() ? !std::in_range<int>(slot) : !fitsInt(*field)) {
+      continue;
+    }
+
+    const int id = field == row.end() ? static_cast<int>(slot) : field->get<int>();
+    if (id > 0) {
+      const auto name = row.find("name");
+      names.try_emplace(id, name != row.end() && name->is_string() ? name->get<std::string>() : std::string{});
+    }
+  }
+
+  return names;
 }
 
 bool validSystem(const DatabaseDocuments::Json& system) {

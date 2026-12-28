@@ -150,6 +150,40 @@ int timelineDirection() {
   return 0;
 }
 
+int insertFrameState() {
+  using Json = nlohmann::ordered_json;
+
+  for (const bool refresh : {true, false}) {
+    editor::AnimationTimeline timeline;
+    timeline.setGeometry({.x = 0, .y = 0, .width = 900, .height = 510});
+    Json record = Json::parse(R"({"id":4,"frames":[[[0,0,0,100,0,0,255,0]]],"timings":[],"animation1Name":"Fire"})");
+
+    timeline.setRecord(record, "/4");
+    timeline.setRecordWriter([&](const Json&, Json next) {
+      record = std::move(next);
+
+      if (refresh) {
+        timeline.setRecord(record, "/4");
+      }
+
+      return true;
+    });
+
+    timeline.setExpanded(0, true);
+    timeline.setTrackVisible(0, false);
+    CHECK(timeline.expanded(0) && !timeline.trackVisible(0));
+    CHECK(timeline.insertFrame());
+    CHECK(record.at("frames").size() == 2);
+    CHECK(timeline.frame() == 1);
+    CHECK(timeline.expanded(0) && !timeline.trackVisible(0));
+
+    timeline.setRecord(record, "/5");
+    CHECK(!timeline.expanded(0) && timeline.trackVisible(0));
+  }
+
+  return 0;
+}
+
 int repeatPlayback() {
   editor::AnimationTimeline timeline;
   using Json = nlohmann::ordered_json;
@@ -551,6 +585,7 @@ int editorIntegration() {
 
 int main(int argc, char* const* argv) {
   CHECK(timelineDirection() == 0);
+  CHECK(insertFrameState() == 0);
   CHECK(repeatPlayback() == 0);
   CHECK(propertyEditing() == 0);
   CHECK(editorIntegration() == 0);

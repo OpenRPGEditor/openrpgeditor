@@ -365,7 +365,8 @@ bool AnimationTimeline::insertFrame(int row) {
   }
 
   if (m_record != next->record) {
-    setRecord(next->record);
+    // A writer may save without reloading. Keep the database slot that owns the track settings.
+    setRecord(next->record, m_id.is_string() ? m_id.get<std::string>() : std::string{});
   }
 
   setFrame(next->frame);

@@ -14,15 +14,18 @@
 #include "Editor/Map/Commands/ShowTextForm.hpp"
 #include "Editor/Map/Commands/VariableOperandForm.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
 #include "Editor/Scripting/Preview/ScriptPreview.hpp"
 #include "Editor/Scripting/Preview/ScriptPreviewDialog.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include "Editor/Widgets/WindowSkinPriv.hpp"
 #include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Math.hpp"
+#include <array>
 #include <cstddef>
 #include <tuple>
 #include <utility>
@@ -243,6 +246,8 @@ bool EventCommandDialog::loadForm() {
   form.bind(m_heading, "assetLabel");
   form.bind(m_chooseImage, "chooseImage");
   form.bind(m_chooseAudio, "chooseAudio");
+  form.bind(m_directFields, "directFields");
+  form.bind(m_windowPreview, "windowPreview");
   form.bind(m_fieldRows, "fieldRows");
   form.bind(m_table, "fields");
   form.bind(m_options, "options");
@@ -675,6 +680,7 @@ bool EventCommandDialog::addFieldRow() {
   }
 
   form.bind(row.label, "label");
+  form.bind(row.slider, "toneSlider");
   form.bind(row.spin, "integer");
   form.bind(row.combo, "choice");
   form.bind(row.check, "flag");
@@ -687,9 +693,20 @@ bool EventCommandDialog::addFieldRow() {
   row.text->setSizePolicy(glacier::SizePolicy::ignored());
   m_fieldRows->layout()->addWidget(row.form);
   const auto i = m_rows.size();
+  row.slider->setRange(-255, 255);
+  row.slider->setIntegralValues(true);
+  row.slider->setFormat("%.0f");
+  row.slider->valueChanged.connect([spin = row.spin](float value) {
+    spin->setValue(static_cast<int>(value));
+  });
+
   row.spin->valueChanged.connect([this, i](int value) {
     if (m_loading || !m_direct || i >= m_controller.fields().size()) {
       return;
+    }
+
+    if (m_rows.at(i).slider->isVisible()) {
+      m_rows.at(i).slider->setValue(static_cast<float>(value));
     }
 
     m_controller.fieldValue(m_controller.fields().at(i)) = value;
@@ -784,6 +801,12 @@ void EventCommandDialog::useForm(bool enabled) {
     const auto label = field.key ? field.label : glacier::tr(field.label);
     row.label->setText(label);
     row.label->setVisible(!value.is_boolean());
+    const bool tone = m_draft.type() == EventCode::Change_Window_Color && i < 3;
+    row.slider->setVisible(tone);
+    if (tone) {
+      row.slider->setValue(static_cast<float>(value.get<int>()));
+    }
+
     if (value.is_boolean()) {
       row.check->setText(label);
       row.check->setChecked(value == true);
@@ -1061,6 +1084,8 @@ void EventCommandDialog::choosePluginCommand() {
 }
 
 void EventCommandDialog::open(const Json& command, bool hasElse, std::string dialogue) {
+  m_windowImage = {};
+  m_windowSheet = {};
   if (!m_ready) {
     return;
   }
@@ -1488,6 +1513,10 @@ void EventCommandDialog::validate() {
 }
 
 void EventCommandDialog::cancelPress() {
+  if (auto* slider = std::exchange(m_dragSlider, nullptr)) {
+    slider->setPressed(false);
+  }
+
   if (auto* button = std::exchange(m_pressed, nullptr)) {
     button->setPressed(false);
   }
@@ -1500,6 +1529,17 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
 
   using enum glacier::render::InputEventType;
   const glacier::Vec2 point{.x = event.x, .y = event.y};
+  if (m_dragSlider != nullptr) {
+    if (event.type == MouseMove && event.leftButtonHeld != false) {
+      m_dragSlider->setValueFromPoint(point);
+      return;
+    }
+
+    if (event.type == MouseUp || event.type == FocusLost || event.type == MouseDown || event.type == KeyEscape || event.type == MouseMove) {
+      cancelPress();
+    }
+  }
+
   if (m_pressed != nullptr) {
     const bool moving = event.type == MouseMove || event.type == MouseLeave;
     if (event.type == MouseDown || event.type == FocusLost || event.type == KeyEscape || event.type == KeyTab || event.type == KeySpace || event.type == KeyEnter ||
@@ -1622,6 +1662,13 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
     if (auto* button = dynamic_cast<glacier::AbstractButton*>(focus.current()); button != nullptr && button->geometry().contains(point)) {
       m_pressed = button;
       button->setPressed(true);
+      return;
+    }
+
+    if (auto* slider = dynamic_cast<glacier::Slider*>(focus.current()); slider != nullptr && slider->geometry().contains(point)) {
+      m_dragSlider = slider;
+      slider->setPressed(true);
+      slider->setValueFromPoint(point);
       return;
     }
 
@@ -1829,6 +1876,13 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
 
   m_bodyRow->setVisible(m_body->isVisible());
   m_assetRow->setVisible(m_heading->isVisible());
+  const bool tone = m_direct && m_draft.type() == EventCode::Change_Window_Color && m_controller.fields().size() >= 3;
+  m_directFields->setVisible(m_direct);
+  m_windowPreview->setVisible(tone);
+  if (tone) {
+    width = glacier::util::max(width, labelWidth + 430.F);
+  }
+
   m_fieldRows->setVisible(m_direct);
   if (labelWidth > 0) {
     width = glacier::util::max(width, labelWidth + 164);
@@ -1848,6 +1902,7 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
     }
 
     m_fieldRows->setFixedHeight(rowsHeight);
+    m_directFields->setFixedHeight(rowsHeight);
   }
 
   m_assetRow->setFixedHeight(control);
@@ -1906,6 +1961,20 @@ void EventCommandDialog::render(glacier::render::Renderer& renderer, const glaci
   setModifiedTitle(*this, m_draft.modified() || (isScrolling() && dialogue() != m_originalScroll) || (isMessage() && (m_message->edited() || (batchEntry() && m_message->multiplePages()))) ||
                               (m_draft.type() == EventCode::Conditional_Branch && wantsElseBranch() != m_hadElse));
   glacier::Dialog::render(renderer, theme);
+  if (m_windowPreview->isVisible()) {
+    const std::array tone{m_rows.at(0).spin->value(), m_rows.at(1).spin->value(), m_rows.at(2).spin->value()};
+    if (m_windowImage.isNull() || tone != m_windowTone) {
+      if (m_windowImage.isNull()) {
+        m_windowSheet = ResourceManager::instance()->loadSystemImage("Window");
+      }
+
+      m_windowImage = windowPreview(m_windowSheet, tone, m_mz);
+      m_windowTone = tone;
+    }
+
+    renderer.drawImage(m_windowPreview->geometry(), m_windowImage);
+  }
+
   if (isScrolling() && m_stage->isVisible()) {
     renderScroll(renderer, theme);
   }

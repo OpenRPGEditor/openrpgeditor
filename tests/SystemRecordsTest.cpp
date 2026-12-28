@@ -8,6 +8,7 @@
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include "glacier/core/Image.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/render/RenderTypes.hpp"
@@ -19,6 +20,7 @@
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
+#include <cstddef>
 #include <format>
 #include <png.h>
 #include <vector>
@@ -101,6 +103,24 @@ void exercise(bool mz) {
     png_image_free(&sheet);
   }
 
+  const auto system = root / "img/system";
+  require(fs::create_directories(system, ec));
+  png_image skin{};
+  skin.version = PNG_IMAGE_VERSION;
+  skin.width = 192;
+  skin.height = 192;
+  skin.format = PNG_FORMAT_RGBA;
+  std::vector<unsigned char> pixels(PNG_IMAGE_SIZE(skin));
+  for (std::size_t row = 0; row < 96; ++row) {
+    for (std::size_t col = 0; col < 192; ++col) {
+      const auto offset = ((row * 192) + col) * 4;
+      pixels.at(offset) = col < 96 ? 100 : 210;
+      pixels.at(offset + 3) = 255;
+    }
+  }
+
+  require(png_image_write_to_file(&skin, (system / "Window.png").string().c_str(), 0, pixels.data(), 0, nullptr) != 0);
+  png_image_free(&skin);
   ResourceManager::instance()->setBasepath(root.string());
   const auto file = root / "data/System.json";
   std::ofstream(file) << document;
@@ -261,12 +281,12 @@ void exercise(bool mz) {
   const auto* ship = find.operator()<editor::CheckerboardButton>("shipImage");
   const auto* airship = find.operator()<editor::CheckerboardButton>("airshipImage");
   require(!boat->image().isNull() && boat->image().filter() == glacier::render::TextureFilter::Nearest);
-  const auto* tone = find.operator()<glacier::TableView>("vehicles");
-  require(boat->geometry().height > 0 && boat->geometry().bottom() <= tone->geometry().y);
+  require(editor.findChild("vehicles") == nullptr);
+  const auto* members = find.operator()<glacier::TableView>("partyMembers");
   require(boat->source().x == 1.F / 12 && ship->source().y == .5F && airship->source().width == 1.F / 3);
 
   const auto* color = find.operator()<editor::CheckerboardButton>("windowColor");
-  require(color->isEnabled() && !color->image().isNull() && color->geometry().bottom() <= tone->geometry().y);
+  require(color->isEnabled() && !color->image().isNull());
   for (const auto width : {800.F, 1120.F, 1800.F, 800.F, area.width}) {
     editor.setGeometry({.x = area.x, .y = area.y, .width = width, .height = area.height});
     const auto side = find.operator()<glacier::CheckBox>("optSideView")->geometry();
@@ -285,18 +305,29 @@ void exercise(bool mz) {
       require(table->columnWidth(1) >= glacier::measureDefaultText("Filename").width + 10.F);
     }
 
-    for (const auto* preview : {boat, ship, airship, color}) {
+    const auto frame = color->geometry();
+    require(frame.width == 104.F && frame.height == frame.width);
+    require(airship->geometry().right() <= frame.x && frame.bottom() <= members->geometry().y);
+
+    for (const auto* preview : {boat, ship, airship}) {
       const auto* label = find.operator()<glacier::Label>(std::format("{}Label", preview->objectName()));
       require(label->buddyId() == preview->objectId());
       require(label->geometry().width >= label->sizeHint().width);
       require(label->geometry().bottom() <= preview->geometry().y);
       const auto bounds = preview->geometry();
-      require(bounds.width == 40.F && bounds.height == bounds.width);
+      require(bounds.width > 40.F && bounds.height == bounds.width && bounds.width == boat->geometry().width);
       require(bounds.x >= label->geometry().x && bounds.right() <= label->geometry().right());
     }
   }
 
   const auto original = color->image();
+  require(original.width() == 96 && original.height() == 96);
+  const auto red = [](const glacier::Image& image, std::size_t col, std::size_t row) {
+    return image.rgba8().subspan(((row * image.width()) + col) * 4).front();
+  };
+
+  require(red(original, 0, 0) == 210 && red(original, 48, 23) == 210 && red(original, 95, 95) == 210);
+  require(red(original, 48, 24) == 97 && red(original, 48, 48) == 97);
   editor.refresh();
   require(color->image() == original);
   int requests = 0;
@@ -311,6 +342,7 @@ void exercise(bool mz) {
   auto recolored = document;
   recolored.at("windowTone") = {255, -255, 12, 47, 91};
   require(pages.document() == recolored && color->image() != original);
+  require(red(color->image(), 48, 48) == 255 && red(color->image(), 48, 0) == 210);
   require(pages.undo() && pages.document() == document && !pages.isModified());
   editor.refresh();
 

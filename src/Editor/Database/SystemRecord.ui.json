@@ -58,110 +58,104 @@
               ]
             },
             {
-              "type": "GroupBox",
-              "text": "Vehicle Images and Color",
-              "translatable": true,
-              "padding": 5,
-              "spacing": 3,
-              "stretch": 1,
+              "type": "HBox",
+              "height": 140,
+              "padding": 0,
+              "spacing": 5,
               "children": [
                 {
-                  "type": "HBox",
-                  "padding": 0,
-                  "spacing": 5,
+                  "type": "GroupBox",
+                  "text": "Vehicle Images",
+                  "translatable": true,
+                  "padding": 5,
+                  "spacing": 3,
+                  "stretch": 1,
                   "children": [
                     {
-                      "stretch": 3,
+                      "type": "HBox",
                       "padding": 0,
-                      "spacing": 2,
+                      "spacing": 5,
                       "children": [
                         {
-                          "id": "boatImageLabel",
-                          "text": "Boat",
-                          "translatable": true,
-                          "height": 19,
-                          "buddy": "boatImage"
+                          "stretch": 3,
+                          "padding": 0,
+                          "spacing": 2,
+                          "children": [
+                            {
+                              "id": "boatImageLabel",
+                              "text": "Boat",
+                              "translatable": true,
+                              "height": 19,
+                              "buddy": "boatImage"
+                            },
+                            {
+                              "type": "CheckerboardButton",
+                              "id": "boatImage",
+                              "baseClass": "PushButton",
+                              "stretch": 1
+                            }
+                          ]
                         },
                         {
-                          "type": "CheckerboardButton",
-                          "id": "boatImage",
-                          "baseClass": "PushButton",
-                          "width": 40,
-                          "height": 40
-                        }
-                      ]
-                    },
-                    {
-                      "stretch": 3,
-                      "padding": 0,
-                      "spacing": 2,
-                      "children": [
-                        {
-                          "id": "shipImageLabel",
-                          "text": "Ship",
-                          "translatable": true,
-                          "height": 19,
-                          "buddy": "shipImage"
+                          "stretch": 3,
+                          "padding": 0,
+                          "spacing": 2,
+                          "children": [
+                            {
+                              "id": "shipImageLabel",
+                              "text": "Ship",
+                              "translatable": true,
+                              "height": 19,
+                              "buddy": "shipImage"
+                            },
+                            {
+                              "type": "CheckerboardButton",
+                              "id": "shipImage",
+                              "baseClass": "PushButton",
+                              "stretch": 1
+                            }
+                          ]
                         },
                         {
-                          "type": "CheckerboardButton",
-                          "id": "shipImage",
-                          "baseClass": "PushButton",
-                          "width": 40,
-                          "height": 40
+                          "stretch": 3,
+                          "padding": 0,
+                          "spacing": 2,
+                          "children": [
+                            {
+                              "id": "airshipImageLabel",
+                              "text": "Airship",
+                              "translatable": true,
+                              "height": 19,
+                              "buddy": "airshipImage"
+                            },
+                            {
+                              "type": "CheckerboardButton",
+                              "id": "airshipImage",
+                              "baseClass": "PushButton",
+                              "stretch": 1
+                            }
+                          ]
                         }
-                      ]
-                    },
-                    {
-                      "stretch": 3,
-                      "padding": 0,
-                      "spacing": 2,
-                      "children": [
-                        {
-                          "id": "airshipImageLabel",
-                          "text": "Airship",
-                          "translatable": true,
-                          "height": 19,
-                          "buddy": "airshipImage"
-                        },
-                        {
-                          "type": "CheckerboardButton",
-                          "id": "airshipImage",
-                          "baseClass": "PushButton",
-                          "width": 40,
-                          "height": 40
-                        }
-                      ]
-                    },
-                    {
-                      "stretch": 5,
-                      "padding": 0,
-                      "spacing": 2,
-                      "children": [
-                        {
-                          "id": "windowColorLabel",
-                          "text": "Window Color",
-                          "translatable": true,
-                          "height": 19,
-                          "buddy": "windowColor"
-                        },
-                        {
-                          "type": "CheckerboardButton",
-                          "id": "windowColor",
-                          "baseClass": "PushButton",
-                          "width": 40,
-                          "height": 40
-                        }
-                      ]
+                      ],
+                      "stretch": 1
                     }
-                  ],
-                  "height": 69
+                  ]
                 },
                 {
-                  "type": "TableView",
-                  "id": "vehicles",
-                  "tabStop": true,
-                  "stretch": 1
+                  "type": "GroupBox",
+                  "text": "Window Color",
+                  "translatable": true,
+                  "padding": 5,
+                  "width": 124,
+                  "children": [
+                    {
+                      "type": "CheckerboardButton",
+                      "id": "windowColor",
+                      "baseClass": "PushButton",
+                      "width": 104,
+                      "height": 104
+                    }
+                  ]
                 }
               ]
             },

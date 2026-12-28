@@ -5,9 +5,12 @@
 #include "Database/CommandContinuations.hpp"
 #include "Database/CommandRows.hpp"
 #include "Database/CommandValidation.hpp"
+#include "Database/EventCommands/ScrollingText.hpp"
+#include "Database/EventCommands/ShowText.hpp"
 
 #include <cstddef>
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <optional>
 #include <string>
@@ -18,7 +21,7 @@ namespace rpgm {
 
 CommandSequence::Range CommandSequence::block(int row) const {
   const int level = indent(row);
-  if (level < 0 || code(row) <= 0) {
+  if (level < 0 || code(row) <= magic_enum::enum_integer(EventCode::Event_Dummy)) {
     return {};
   }
 
@@ -31,7 +34,7 @@ CommandSequence::Range CommandSequence::block(int row) const {
     if (code(first) != owner) {
       return {};
     }
-  } else if (const int opener = parent(code(row)); opener > 0) {
+  } else if (const int opener = parent(code(row)); opener > magic_enum::enum_integer(EventCode::Event_Dummy)) {
     while (first > 0 && indent(first - 1) >= level) {
       --first;
       if (indent(first) != level) {
@@ -46,14 +49,16 @@ CommandSequence::Range CommandSequence::block(int row) const {
         return {};
       }
     }
+
     if (code(first) != opener || indent(first) != level) {
       return {};
     }
   }
+
   const int head = code(first);
   const int end = endCode(head);
   int last = first;
-  if (end != 0 && (head != std::to_underlying(EventCode::Battle_Processing) || code(first + 1) == std::to_underlying(EventCode::If_Win))) {
+  if (end != magic_enum::enum_integer(EventCode::Event_Dummy) && (head != magic_enum::enum_integer(EventCode::Battle_Processing) || code(first + 1) == magic_enum::enum_integer(EventCode::If_Win))) {
     while (++last < size()) {
       if (indent(last) > level) {
         continue;
@@ -67,8 +72,10 @@ CommandSequence::Range CommandSequence::block(int row) const {
         return {first, last};
       }
     }
+
     return {};
   }
+
   while (last + 1 < size() && CommandRows::parentCode(code(last + 1)) == head) {
     ++last;
   }
@@ -77,11 +84,11 @@ CommandSequence::Range CommandSequence::block(int row) const {
 }
 
 bool CommandSequence::generated(int row) const {
-  return endCode(parent(code(row))) != 0;
+  return endCode(parent(code(row))) != magic_enum::enum_integer(EventCode::Event_Dummy);
 }
 
 bool CommandSequence::insertionPoint(int row) const {
-  return code(row) == 0;
+  return code(row) == magic_enum::enum_integer(EventCode::Event_Dummy);
 }
 
 CommandSequence::Range CommandSequence::allCommands() const {
@@ -94,13 +101,13 @@ CommandSequence::Range CommandSequence::allCommands() const {
 }
 
 int CommandSequence::elseRow(int row) const {
-  if (code(row) != std::to_underlying(EventCode::Conditional_Branch)) {
+  if (code(row) != magic_enum::enum_integer(EventCode::Conditional_Branch)) {
     return -1;
   }
 
   const auto span = block(row);
   for (int i = row + 1; i < span.last; ++i) {
-    if (code(i) == std::to_underlying(EventCode::Else) && indent(i) == indent(row)) {
+    if (code(i) == magic_enum::enum_integer(EventCode::Else) && indent(i) == indent(row)) {
       return i;
     }
   }
@@ -110,17 +117,18 @@ int CommandSequence::elseRow(int row) const {
 
 bool CommandSequence::setElseBranch(int row, bool enabled) {
   const auto span = block(row);
-  if (span.first != row || code(row) != std::to_underlying(EventCode::Conditional_Branch) || span.last <= row || indent(row) == std::numeric_limits<int>::max()) {
+  if (span.first != row || code(row) != magic_enum::enum_integer(EventCode::Conditional_Branch) || span.last <= row || indent(row) == std::numeric_limits<int>::max()) {
     return false;
   }
 
   const int marker = elseRow(row);
   if (enabled && marker < 0) {
     const int level = indent(row);
-    m_list.insert(m_list.begin() + span.last, {make(std::to_underlying(EventCode::Else), level), make(0, level + 1)});
+    m_list.insert(m_list.begin() + span.last, {make(magic_enum::enum_integer(EventCode::Else), level), make(magic_enum::enum_integer(EventCode::Event_Dummy), level + 1)});
   } else if (!enabled && marker >= 0) {
     m_list.erase(m_list.begin() + marker, m_list.begin() + span.last);
   }
+
   return true;
 }
 
@@ -140,7 +148,8 @@ CommandSequence::Range CommandSequence::arm(int row) const {
       --start;
     } while (start > whole.first && indent(start) > indent(row));
   }
-  if (start == whole.first && (code(start) == std::to_underlying(EventCode::Show_Choices) || code(start) == std::to_underlying(EventCode::Battle_Processing))) {
+
+  if (start == whole.first && (code(start) == magic_enum::enum_integer(EventCode::Show_Choices) || code(start) == magic_enum::enum_integer(EventCode::Battle_Processing))) {
     return whole;
   }
 
@@ -168,7 +177,8 @@ CommandSequence::Range CommandSequence::editable(Range range) const {
       --range.last;
     }
   }
-  if (code(range.last) == 0) {
+
+  if (insertionPoint(range.last)) {
     --range.last;
   }
 
@@ -184,6 +194,7 @@ CommandSequence::Range CommandSequence::editable(Range range) const {
 
     i = span.last + 1;
   }
+
   return range;
 }
 
@@ -247,7 +258,7 @@ int CommandSequence::insert(int before, const Json& commands) {
     return -1;
   }
 
-  if (!commands.is_array() && (codeOf(commands) == std::to_underlying(EventCode::Next_Text) || codeOf(commands) == std::to_underlying(EventCode::Next_Scrolling_Text))) {
+  if (!commands.is_array() && (codeOf(commands) == magic_enum::enum_integer(EventCode::Next_Text) || codeOf(commands) == magic_enum::enum_integer(EventCode::Next_Scrolling_Text))) {
     const int head = parent(codeOf(commands));
     if (before > 0 && (code(before - 1) == head || code(before - 1) == codeOf(commands)) && indent(before - 1) == indent(before)) {
       if (!reindent(rows, before)) {
@@ -256,9 +267,17 @@ int CommandSequence::insert(int before, const Json& commands) {
 
       return splice(before, rows);
     }
-    auto header = make(head, levelOf(commands), head == std::to_underlying(EventCode::Show_Text) ? Json::array({"", 0, 0, 2}) : Json::array({2, false}));
-    rows.insert(rows.begin(), header);
+
+    auto parameters = Json::array();
+    if (head == magic_enum::enum_integer(EventCode::Show_Text)) {
+      ShowTextCommand{}.serializeParameters(parameters);
+    } else {
+      ShowScrollTextCommand{}.serializeParameters(parameters);
+    }
+
+    rows.insert(rows.begin(), make(head, levelOf(commands), std::move(parameters)));
   }
+
   if (!reindent(rows, target)) {
     return -1;
   }
@@ -272,13 +291,14 @@ int CommandSequence::insert(int before, const Json& commands) {
 
     i = range.last + 1;
   }
+
   return splice(target, rows);
 }
 
 CommandSequence::Json CommandSequence::expand(const Json& command) {
   const int type = codeOf(command);
   const int depth = levelOf(command);
-  if (type <= 0 || depth < 0 || depth == std::numeric_limits<int>::max()) {
+  if (type <= magic_enum::enum_integer(EventCode::Event_Dummy) || depth < 0 || depth == std::numeric_limits<int>::max()) {
     return Json::array();
   }
 
@@ -296,19 +316,21 @@ CommandSequence::Json CommandSequence::expand(const Json& command) {
     return continuations::expand(rows.front());
   }
 
+  constexpr auto dummy = magic_enum::enum_integer(EventCode::Event_Dummy);
   auto add = [&](int code, Json parameters = Json::array()) {
-    rows.push_back(make(code, depth + (code == 0), std::move(parameters)));
+    rows.push_back(make(code, depth + (code == dummy), std::move(parameters)));
   };
+
   const auto operation = static_cast<EventCode>(type);
   const auto continuation = CommandPairs::continuation(operation).value_or(operation);
   switch (operation) {
   case EventCode::Show_Text:
   case EventCode::Show_Scrolling_Text:
-    add(std::to_underlying(continuation), {""});
+    add(magic_enum::enum_integer(continuation), {""});
     break;
   case EventCode::Conditional_Branch:
   case EventCode::Loop:
-    add(0);
+    add(dummy);
     add(endCode(type));
     break;
   case EventCode::Show_Choices: {
@@ -322,34 +344,42 @@ CommandSequence::Json CommandSequence::expand(const Json& command) {
         return Json::array();
       }
 
-      add(std::to_underlying(EventCode::When_Selected), {i++, label});
-      add(0);
+      add(magic_enum::enum_integer(EventCode::When_Selected), {i++, label});
+      add(dummy);
     }
-    if (args.size() > 1 && args[1] == -2) {
-      add(std::to_underlying(EventCode::When_Cancel));
-      add(0);
+
+    constexpr int cancelBranch = -2;
+    if (args.size() > 1 && args.at(1) == cancelBranch) {
+      add(magic_enum::enum_integer(EventCode::When_Cancel));
+      add(dummy);
     }
+
     add(endCode(type));
     break;
   }
+
   case EventCode::Battle_Processing: {
     const bool escape = args.size() > 2 && args[2] == true;
     const bool lose = args.size() > 3 && args[3] == true;
     if (escape || lose) {
-      add(std::to_underlying(EventCode::If_Win));
-      add(0);
+      add(magic_enum::enum_integer(EventCode::If_Win));
+      add(dummy);
       if (escape) {
-        add(std::to_underlying(EventCode::If_Escape));
-        add(0);
+        add(magic_enum::enum_integer(EventCode::If_Escape));
+        add(dummy);
       }
+
       if (lose) {
-        add(std::to_underlying(EventCode::If_Lose));
-        add(0);
+        add(magic_enum::enum_integer(EventCode::If_Lose));
+        add(dummy);
       }
+
       add(endCode(type));
     }
+
     break;
   }
+
   case EventCode::Next_Text:
   case EventCode::Next_Scrolling_Text:
   case EventCode::Comment:
@@ -370,7 +400,7 @@ CommandSequence::Json CommandSequence::expand(const Json& command) {
       if (!start) {
         rows[0]["parameters"][0] = line;
       } else {
-        add(std::to_underlying(continuation), {line});
+        add(magic_enum::enum_integer(continuation), {line});
       }
 
       if (next == std::string::npos) {
@@ -379,8 +409,10 @@ CommandSequence::Json CommandSequence::expand(const Json& command) {
 
       start = next + 1;
     }
+
     break;
   }
+
   default:
     break;
   }
@@ -417,12 +449,13 @@ CommandSequence::Json CommandSequence::merged(int row) const {
 
     value += args->front().get_ref<const std::string&>();
   }
+
   result["parameters"][0] = std::move(value);
   return result;
 }
 
 std::optional<std::string> CommandSequence::messageText(int row) const {
-  if (code(row) != std::to_underlying(EventCode::Show_Text) && code(row) != std::to_underlying(EventCode::Show_Scrolling_Text)) {
+  if (code(row) != magic_enum::enum_integer(EventCode::Show_Text) && code(row) != magic_enum::enum_integer(EventCode::Show_Scrolling_Text)) {
     return std::nullopt;
   }
 
@@ -444,12 +477,13 @@ std::optional<std::string> CommandSequence::messageText(int row) const {
 
     text += args->front().get_ref<const std::string&>();
   }
+
   return text;
 }
 
 int CommandSequence::setMessage(int row, const Json& header, std::string_view text, bool inserting, bool batch) {
   const int type = codeOf(header);
-  if ((type != std::to_underlying(EventCode::Show_Text) && type != std::to_underlying(EventCode::Show_Scrolling_Text)) || continuations::parameters(header) == nullptr) {
+  if ((type != magic_enum::enum_integer(EventCode::Show_Text) && type != magic_enum::enum_integer(EventCode::Show_Scrolling_Text)) || continuations::parameters(header) == nullptr) {
     return -1;
   }
 
@@ -460,20 +494,22 @@ int CommandSequence::setMessage(int row, const Json& header, std::string_view te
       return -1;
     }
 
-    if (code(row) == type && (!batch || type == std::to_underlying(EventCode::Show_Scrolling_Text)) && *original == text) {
+    if (code(row) == type && (!batch || type == magic_enum::enum_integer(EventCode::Show_Scrolling_Text)) && *original == text) {
       return replace(row, header);
     }
 
     previous = block(row);
   }
+
   const int depth = inserting ? 0 : indent(row);
   const auto continuation = CommandPairs::continuation(static_cast<EventCode>(type));
   if (!continuation) {
     return -1;
   }
 
-  auto lines = expand(make(std::to_underlying(*continuation), depth, {std::string(text)}));
-  if (lines.empty() || (type == std::to_underlying(EventCode::Show_Text) && !batch && lines.size() > 4)) {
+  constexpr std::size_t linesPerMessage = 4;
+  auto lines = expand(make(magic_enum::enum_integer(*continuation), depth, {std::string(text)}));
+  if (lines.empty() || (type == magic_enum::enum_integer(EventCode::Show_Text) && !batch && lines.size() > linesPerMessage)) {
     return -1;
   }
 
@@ -482,14 +518,14 @@ int CommandSequence::setMessage(int row, const Json& header, std::string_view te
   first["indent"] = depth;
   Json rows = Json::array({first});
   for (std::size_t i = 0; i < lines.size(); ++i) {
-    if (type == std::to_underlying(EventCode::Show_Text) && i && i % 4 == 0) {
-      rows.push_back(make(std::to_underlying(EventCode::Show_Text), depth, first["parameters"]));
+    if (type == magic_enum::enum_integer(EventCode::Show_Text) && i != 0 && i % linesPerMessage == 0) {
+      rows.push_back(make(magic_enum::enum_integer(EventCode::Show_Text), depth, first.at("parameters")));
     }
 
     if (!inserting && i < size_t(previous.last - row)) {
       auto existing = m_list[row + 1 + i];
       if (code(row) != type) {
-        existing.at("code") = std::to_underlying(*continuation);
+        existing.at("code") = magic_enum::enum_integer(*continuation);
       }
 
       existing.at("parameters").front() = std::move(lines.at(i).at("parameters").front());
@@ -498,6 +534,7 @@ int CommandSequence::setMessage(int row, const Json& header, std::string_view te
       rows.push_back(std::move(lines[i]));
     }
   }
+
   if (inserting) {
     return insert(row, rows);
   }
@@ -509,7 +546,7 @@ int CommandSequence::setMessage(int row, const Json& header, std::string_view te
 int CommandSequence::apply(int row, const Json& command, Edit edit) {
   using enum EventCode;
   const int type = codeOf(command);
-  const bool conditional = type == std::to_underlying(Conditional_Branch);
+  const bool conditional = type == magic_enum::enum_integer(Conditional_Branch);
   if (edit.inserting && !conditional) {
     if (edit.message && command.is_object()) {
       return setMessage(row, command, *edit.message, true, edit.batch);
@@ -525,7 +562,7 @@ int CommandSequence::apply(int row, const Json& command, Edit edit) {
     }
 
     const int original = code(row);
-    if (edit.message && (original == std::to_underlying(Show_Text) || original == std::to_underlying(Show_Scrolling_Text))) {
+    if (edit.message && (original == magic_enum::enum_integer(Show_Text) || original == magic_enum::enum_integer(Show_Scrolling_Text))) {
       return setMessage(row, command, *edit.message, false, edit.batch);
     }
 
@@ -546,7 +583,7 @@ int CommandSequence::apply(int row, const Json& command, Edit edit) {
       return replace(row, command);
     }
 
-    if (previous.first != row || type <= 0 || parent(type) >= 0) {
+    if (previous.first != row || type <= magic_enum::enum_integer(EventCode::Event_Dummy) || parent(type) >= 0) {
       return -1;
     }
 
@@ -594,12 +631,12 @@ int CommandSequence::replace(int row, const Json& command) {
   edited.update(command);
   edited["indent"] = indent(range.first);
   const int type = codeOf(edited);
-  if (type == std::to_underlying(EventCode::Show_Choices) || type == std::to_underlying(EventCode::Battle_Processing)) {
+  if (type == magic_enum::enum_integer(EventCode::Show_Choices) || type == magic_enum::enum_integer(EventCode::Battle_Processing)) {
     return replaceBranches(range.first, edited);
   }
 
-  if (type == std::to_underlying(EventCode::Comment) || type == std::to_underlying(EventCode::Script) || type == std::to_underlying(EventCode::Next_Text) ||
-      type == std::to_underlying(EventCode::Next_Scrolling_Text)) {
+  if (type == magic_enum::enum_integer(EventCode::Comment) || type == magic_enum::enum_integer(EventCode::Script) || type == magic_enum::enum_integer(EventCode::Next_Text) ||
+      type == magic_enum::enum_integer(EventCode::Next_Scrolling_Text)) {
     auto rows = expand(edited);
     if (rows.empty()) {
       return -1;
@@ -614,9 +651,11 @@ int CommandSequence::replace(int row, const Json& command) {
       line["parameters"][0] = rows[i]["parameters"][0];
       rows[i] = std::move(line);
     }
+
     m_list.erase(m_list.begin() + range.first, m_list.begin() + range.last + 1);
     return splice(range.first, rows);
   }
+
   m_list[range.first] = std::move(edited);
   return range.first;
 }
@@ -637,7 +676,7 @@ int CommandSequence::replaceBranches(int row, const Json& command) {
 
     const int type = code(start);
     int slot = 0;
-    if (type == std::to_underlying(EventCode::When_Selected)) {
+    if (type == magic_enum::enum_integer(EventCode::When_Selected)) {
       const auto* args = continuations::parameters(m_list.at(start));
       if (args == nullptr || !validCommandParameters(type, *args) || args->front() < 0) {
         return -1;
@@ -655,7 +694,7 @@ int CommandSequence::replaceBranches(int row, const Json& command) {
 
   for (std::size_t i = 1; i + 1 < skeleton.size(); i += 2) {
     const int type = codeOf(skeleton.at(i));
-    const bool choice = type == std::to_underlying(EventCode::When_Selected);
+    const bool choice = type == magic_enum::enum_integer(EventCode::When_Selected);
     const int slot = choice ? skeleton.at(i).at("parameters").front().get<int>() : 0;
     const auto branch = bodies.find({type, slot});
     if (branch == bodies.end()) {
@@ -677,7 +716,7 @@ int CommandSequence::replaceBranches(int row, const Json& command) {
 
   for (const auto& entry : bodies) {
     const auto [start, last] = entry.second;
-    if (last != start + 1 || code(last) != 0) {
+    if (last != start + 1 || !insertionPoint(last)) {
       return -1;
     }
   }
@@ -725,11 +764,11 @@ CommandSequence::Json CommandSequence::make(int code, int indent, Json parameter
 
 int CommandSequence::endCode(int code) {
   if (code < 0) {
-    return std::to_underlying(EventCode::Event_Dummy);
+    return magic_enum::enum_integer(EventCode::Event_Dummy);
   }
 
   const auto end = CommandPairs::end(static_cast<EventCode>(code));
-  return end ? std::to_underlying(*end) : std::to_underlying(EventCode::Event_Dummy);
+  return end ? magic_enum::enum_integer(*end) : magic_enum::enum_integer(EventCode::Event_Dummy);
 }
 
 int CommandSequence::parent(int code) {
@@ -738,7 +777,7 @@ int CommandSequence::parent(int code) {
   }
 
   const auto pair = CommandPairs::lookup(static_cast<EventCode>(code));
-  return pair ? std::to_underlying(pair->parent) : -1;
+  return pair ? magic_enum::enum_integer(pair->parent) : -1;
 }
 
 CommandSequence::Range CommandSequence::lines(int row) const {
@@ -748,11 +787,11 @@ CommandSequence::Range CommandSequence::lines(int row) const {
   }
 
   const int head = code(range.first);
-  if (head == std::to_underlying(EventCode::Comment) || head == std::to_underlying(EventCode::Script)) {
+  if (head == magic_enum::enum_integer(EventCode::Comment) || head == magic_enum::enum_integer(EventCode::Script)) {
     return range;
   }
 
-  if ((head == std::to_underlying(EventCode::Show_Text) || head == std::to_underlying(EventCode::Show_Scrolling_Text)) && row > range.first) {
+  if ((head == magic_enum::enum_integer(EventCode::Show_Text) || head == magic_enum::enum_integer(EventCode::Show_Scrolling_Text)) && row > range.first) {
     return {range.first + 1, range.last};
   }
 
@@ -765,10 +804,10 @@ int CommandSequence::destination(int before) const {
   }
 
   if (before == size()) {
-    return before > 0 && code(before - 1) == 0 && indent(before - 1) == 0 ? before - 1 : before;
+    return before > 0 && insertionPoint(before - 1) && indent(before - 1) == 0 ? before - 1 : before;
   }
 
-  return parent(code(before)) > 0 ? block(before).first : before;
+  return parent(code(before)) > magic_enum::enum_integer(EventCode::Event_Dummy) ? block(before).first : before;
 }
 
 bool CommandSequence::reindent(Json& rows, int target) const {
@@ -792,12 +831,13 @@ bool CommandSequence::reindent(Json& rows, int target) const {
       row["indent"] = level - base + depth;
     }
   }
+
   return true;
 }
 
 void CommandSequence::terminate() {
-  if (code(size() - 1) != 0 || indent(size() - 1) != 0) {
-    m_list.push_back(make(0, 0));
+  if (!insertionPoint(size() - 1) || indent(size() - 1) != 0) {
+    m_list.push_back(make(magic_enum::enum_integer(EventCode::Event_Dummy), 0));
   }
 }
 

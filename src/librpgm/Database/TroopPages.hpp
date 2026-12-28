@@ -1,10 +1,10 @@
-#ifndef RPGM_TROOP_PAGES_HPP
-#define RPGM_TROOP_PAGES_HPP
+#pragma once
 
 #include "Database/EventCode.hpp"
 #include "Database/Troop.hpp"
 #include <cstddef>
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
@@ -22,7 +22,7 @@ public:
 
   [[nodiscard]] static Json blank() {
     Json page = Troop::Page{};
-    page.at("list").push_back({{"code", std::to_underlying(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}});
+    page.at("list").push_back({{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}});
     return page;
   }
 
@@ -117,5 +117,3 @@ private:
   const Json* m_troop;
 };
 } // namespace rpgm
-
-#endif

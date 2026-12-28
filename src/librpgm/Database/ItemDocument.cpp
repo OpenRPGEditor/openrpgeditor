@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <iterator>
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -19,7 +20,7 @@ ItemDocument::Json blankItem() {
   Item item;
   item.setValid(true);
   item.setConsumable(true);
-  item.setItypeId(std::to_underlying(ItemType::Regular_Item));
+  item.setItypeId(magic_enum::enum_integer(ItemType::Regular_Item));
   item.setScope(Scope::_1_Ally);
   item.setRepeats(1);
   item.setSuccessRate(100);

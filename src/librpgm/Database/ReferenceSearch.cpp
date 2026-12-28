@@ -9,9 +9,9 @@
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
 #include "Database/SearchResult.hpp"
+#include <magic_enum/magic_enum.hpp>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace {
@@ -172,7 +172,7 @@ bool ReferenceSearch::matchesTarget(IEventCommand& row, const IEventCommand* pre
 
   // Game Data stores the Other selector as an integer operand.
   const int selector = control->gameData.value; // NOLINT(cppcoreguidelines-pro-type-union-access) Active member set by ControlVariables.
-  return selector == std::to_underlying(OtherDataSource::Map_ID) && comparedConstant(*branch, control->start) == id;
+  return selector == magic_enum::enum_integer(OtherDataSource::Map_ID) && comparedConstant(*branch, control->start) == id;
 }
 
 void ReferenceSearch::findAllReferences(int targetId, SearchType type) {

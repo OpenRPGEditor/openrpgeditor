@@ -5,6 +5,7 @@
 #include "Database/Troop.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <magic_enum/magic_enum.hpp>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -42,12 +43,12 @@ bool targetsTroop(const Json& params, const TroopFormation::SkillLookup& lookup)
   }
 
   const int scope = integer(skills.records->at(params.at(2).get<std::size_t>()), "scope");
-  if (params.front() == std::to_underlying(SubjectComparisonSource::Actor)) {
-    return scope == std::to_underlying(Scope::_1_Enemy);
+  if (params.front() == magic_enum::enum_integer(SubjectComparisonSource::Actor)) {
+    return scope == magic_enum::enum_integer(Scope::_1_Enemy);
   }
 
-  return params.front() == std::to_underlying(SubjectComparisonSource::Enemy) &&
-         (scope == std::to_underlying(Scope::_1_Ally) || scope == std::to_underlying(Scope::_1_Ally_po_Dead_pc) || (skills.mz && scope == ONE_ALLY_ANY_STATE));
+  return params.front() == magic_enum::enum_integer(SubjectComparisonSource::Enemy) &&
+         (scope == magic_enum::enum_integer(Scope::_1_Ally) || scope == magic_enum::enum_integer(Scope::_1_Ally_po_Dead_pc) || (skills.mz && scope == ONE_ALLY_ANY_STATE));
 }
 
 void visitMembers(Json& command, const TroopFormation::SkillLookup& skills, const auto& visit) {
@@ -73,19 +74,19 @@ void visitMembers(Json& command, const TroopFormation::SkillLookup& skills, cons
 
     break;
   case EventCode::Conditional_Branch:
-    if (params->size() > 1 && params->front() == std::to_underlying(ConditionType::Enemy)) {
+    if (params->size() > 1 && params->front() == magic_enum::enum_integer(ConditionType::Enemy)) {
       visit(params->at(1));
     }
 
     break;
   case EventCode::Control_Variables:
-    if (params->size() > 5 && params->at(3) == std::to_underlying(VariableControlOperand::Game_Data) && params->at(4) == std::to_underlying(GameDataType::Enemy)) {
+    if (params->size() > 5 && params->at(3) == magic_enum::enum_integer(VariableControlOperand::Game_Data) && params->at(4) == magic_enum::enum_integer(GameDataType::Enemy)) {
       visit(params->at(5));
     }
 
     break;
   case EventCode::Force_Action:
-    if (params->size() > 1 && params->front() == std::to_underlying(SubjectComparisonSource::Enemy)) {
+    if (params->size() > 1 && params->front() == magic_enum::enum_integer(SubjectComparisonSource::Enemy)) {
       visit(params->at(1));
     }
 

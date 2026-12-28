@@ -1,11 +1,9 @@
-#ifndef RPGM_COMMAND_VALIDATION_HPP
-#define RPGM_COMMAND_VALIDATION_HPP
+#pragma once
 
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
 #include <cstdint>
 #include <magic_enum/magic_enum.hpp>
-#include <utility>
 
 #include <algorithm>
 #include <initializer_list>
@@ -109,14 +107,14 @@
     }
 
     const int movementCode = operation->get<int>();
-    if (movementCode < 0 || movementCode > std::to_underlying(EventCode::Script_del_Movement)) {
+    if (movementCode < 0 || movementCode > magic_enum::enum_integer(EventCode::Script_del_Movement)) {
       return false;
     }
 
     const auto args = step.find("parameters");
     return validCommandParameters(movementCode, args == step.end() ? Json::array() : *args);
   };
-  if (code >= std::to_underlying(EventCode::Move_Down) && code <= std::to_underlying(EventCode::Script_del_Movement)) {
+  if (code >= magic_enum::enum_integer(EventCode::Move_Down) && code <= magic_enum::enum_integer(EventCode::Script_del_Movement)) {
     switch (static_cast<EventCode>(code)) {
     case EventCode::Jump:
       return has({Integer, Integer});
@@ -218,8 +216,8 @@
         return false;
       }
     case ConditionType::Enemy:
-      return has({Integer, Integer, Integer}) &&
-             (parameters[2] == std::to_underlying(EnemyConditionType::Appeared) || (parameters[2] == std::to_underlying(EnemyConditionType::State) && has({Integer, Integer, Integer, Integer})));
+      return has({Integer, Integer, Integer}) && (parameters.at(2) == magic_enum::enum_integer(EnemyConditionType::Appeared) ||
+                                                  (parameters.at(2) == magic_enum::enum_integer(EnemyConditionType::State) && has({Integer, Integer, Integer, Integer})));
     case ConditionType::Item:
     case ConditionType::Vehicle:
       return has({Integer, Integer});
@@ -378,7 +376,7 @@
   case EventCode::Change_Enemy_HP:
     return has({Integer, Integer, Integer, Integer, Boolean});
   case EventCode::Get_Location_Info:
-    return has({Integer, Integer, Integer, Integer}) && (parameters.at(2) == std::to_underlying(LocationSource::Character) || (parameters.size() >= 5 && integer(parameters.at(4))));
+    return has({Integer, Integer, Integer, Integer}) && (parameters.at(2) == magic_enum::enum_integer(LocationSource::Character) || (parameters.size() >= 5 && integer(parameters.at(4))));
   case EventCode::Set_Vehicle_Location:
   case EventCode::Set_Event_Location:
   case EventCode::Change_MP:
@@ -395,5 +393,3 @@
     return false;
   }
 }
-
-#endif

@@ -7,10 +7,14 @@
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/RPGEquations.hpp"
 #include "Editor/Widgets/ParameterGraphButton.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "glacier/util/Math.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/dialogs/DialogButtonBox.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <cstdint>
@@ -43,6 +47,8 @@ using Curve = rpgm::curves::Levels;
 
 struct ClassEditor::Impl {
   record::Selection selected;
+  glacier::Dialog dialog{""};
+  glacier::DialogButtonBox footer;
   record::Form main, parameter, experience, learning;
   record::Form* active{};
   EffectList* traits{};
@@ -63,10 +69,17 @@ struct ClassEditor::Impl {
   Impl(ClassEditor& owner, DatabasePages& pages, std::shared_ptr<EffectChoices> data)
   : selected{pages, 1, {}}
   , main(owner)
-  , parameter(owner)
-  , experience(owner)
+  , parameter(dialog)
+  , experience(dialog)
   , learning(owner)
   , choices(data ? std::move(data) : std::make_shared<EffectChoices>()) {
+    dialog.setOpen(false);
+    dialog.setResizable(true);
+    dialog.setMinimumSize({.width = 550, .height = 410});
+    dialog.rejected.connect([this] {
+      refresh();
+    });
+
     main.layout->factory().registerNative<ParameterGraphButton>();
     main.layout->factory().registerType("EffectList", [this](glacier::Widget& parent, const glacier::WidgetFactory::Properties&) {
       traits = parent.emplaceChild<EffectList>(choices);
@@ -219,8 +232,15 @@ struct ClassEditor::Impl {
     });
   }
 
+  void layoutDialog(glacier::Rect viewport) {
+    dialog.layoutIn(viewport, {.width = 720, .height = 560});
+    active->layout->setGeometry(dialog.contentsRect());
+    footer.layout(active->layout->widget("footer")->geometry(), {active->button("accept"), active->button("cancel"), nullptr});
+  }
+
   void show(record::Form& next) {
-    if (active) {
+    const bool curve = &next == &parameter || &next == &experience;
+    if (active != nullptr && !curve) {
       active->layout->setVisible(false);
     }
 
@@ -234,6 +254,12 @@ struct ClassEditor::Impl {
 
     active = &next;
     active->layout->setVisible(true);
+    if (curve) {
+      dialog.setTitle(&next == &parameter ? glacier::tr("Parameter Curve") : glacier::tr("EXP Curve"));
+      dialog.setOpen(true);
+      layoutDialog(main.layout->geometry());
+    }
+
     drag = -1;
   }
 
@@ -275,10 +301,16 @@ struct ClassEditor::Impl {
       return;
     }
 
+    if (dialog.isOpen()) {
+      dialog.accept();
+    }
+
     refresh(active == &learning ? controller.learningIndex() : main.table("learnings")->selectedRow());
   }
 
   void refresh(int position = -1) {
+    dialog.setOpen(false);
+    main.layout->setVisible(false);
     if (active) {
       active->layout->setVisible(false);
     }
@@ -529,9 +561,8 @@ void ClassEditor::refresh() {
 
 void ClassEditor::setGeometry(const glacier::Rect& bounds) {
   glacier::Widget::setGeometry(bounds);
-  for (auto* f : {&m->main, &m->parameter, &m->experience, &m->learning}) {
-    f->layout->setGeometry(bounds);
-  }
+  m->main.layout->setGeometry(bounds);
+  m->learning.layout->setGeometry(bounds);
 }
 
 bool ClassEditor::handle(const glacier::render::InputEvent& event, glacier::Rect viewport) {
@@ -543,6 +574,14 @@ bool ClassEditor::handle(const glacier::render::InputEvent& event, glacier::Rect
 
   if (event.type == MouseDown || event.type == MouseUp || event.type == MouseMove) {
     m->pointer = {.x = event.x, .y = event.y};
+  }
+
+  if (m->dialog.isOpen() && m->drag < 0 && m->dialog.handleMove(event, viewport)) {
+    if (m->dialog.isOpen()) {
+      m->layoutDialog(viewport);
+    }
+
+    return true;
   }
 
   if (m->drag >= 0) {
@@ -615,12 +654,27 @@ void ClassEditor::render(glacier::render::Renderer& renderer, const glacier::The
     return;
   }
 
-  m->active->layout->render(renderer, theme);
-  if (m->active == &m->experience || m->active == &m->parameter) {
-    bool param = m->active == &m->parameter;
-    ParameterGraphButton::drawCurve(renderer, m->active->layout->widget("graph")->geometry(), theme, m->values, param ? maximum(m->parameterIndex) : glacier::util::max(1, std::ranges::max(m->values)),
-                                    param ? glacier::Color::fromHex(COLORS.at(m->parameterIndex)) : theme.palette.accent,
-                                    param ? m->parameter.spin("level")->value() - 1 : m->experience.table("levels")->selectedRow());
+  const auto& form = m->dialog.isOpen() ? m->main : *m->active;
+  form.layout->render(renderer, theme);
+}
+
+const glacier::Dialog* ClassEditor::activeDialog() const {
+  return m->dialog.isOpen() ? &m->dialog : nullptr;
+}
+
+void ClassEditor::renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  if (!m->dialog.isOpen()) {
+    return;
   }
+
+  const auto& metrics = renderer.window().displayMetrics();
+  const glacier::Rect viewport{.width = metrics.logicalViewportWidth(), .height = metrics.logicalViewportHeight()};
+  m->layoutDialog(viewport);
+  renderer.drawRectFilled(viewport, glacier::Color::fromHex(0, .3F));
+  m->dialog.render(renderer, theme);
+  const bool param = m->active == &m->parameter;
+  ParameterGraphButton::drawCurve(renderer, m->active->layout->widget("graph")->geometry(), theme, m->values, param ? maximum(m->parameterIndex) : glacier::util::max(1, std::ranges::max(m->values)),
+                                  param ? glacier::Color::fromHex(COLORS.at(m->parameterIndex)) : theme.palette.accent,
+                                  param ? m->parameter.spin("level")->value() - 1 : m->experience.table("levels")->selectedRow());
 }
 } // namespace editor

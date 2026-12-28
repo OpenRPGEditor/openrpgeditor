@@ -6,9 +6,7 @@ namespace glacier::generated {
 const ::glacier::LayoutDefinition PARAMETER_CURVE{
   .root = [] {
     ::glacier::LayoutNode root{};
-    root.type = "GroupBox";
-    root.text = "Parameter Curve";
-    root.translatable = true;
+    root.type = "VBox";
     root.spacing = 7.0F;
     root.padding = 9.0F;
     root.children.resize(7);
@@ -46,6 +44,7 @@ const ::glacier::LayoutDefinition PARAMETER_CURVE{
     node6.children.resize(5);
     auto& node7 = root.children.at(6);
     node7.type = "HBox";
+    node7.id = "footer";
     node7.height = 32.0F;
     node7.spacing = 5.0F;
     node7.padding = 0.0F;

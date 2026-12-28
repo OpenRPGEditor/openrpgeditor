@@ -1,12 +1,15 @@
 #include "Editor/Database/ClassEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
+#include "glacier/widgets/windows/Window.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -59,7 +62,8 @@ int main() {
   view.setGeometry(bounds);
   view.setRecord("/1");
   const auto find = [&]<class T>(std::string_view id) {
-    for (auto& item : view.children()) {
+    const auto* dialog = view.activeDialog();
+    for (const auto& item : dialog != nullptr ? dialog->children() : view.children()) {
       auto* layout = dynamic_cast<glacier::JsonLayout*>(item.get());
       if (layout && layout->isVisible()) {
         if (auto* w = dynamic_cast<T*>(layout->widget(id))) {
@@ -106,10 +110,23 @@ int main() {
     require(spin(field)->value() == number);
   };
 
+  click("params/0");
+  const auto* dialog = view.activeDialog();
+  require(dialog != nullptr && dialog->isMovable() && dialog->isResizable());
+  enterNumber("value", 310);
+  const auto frame = dialog->geometry();
+  const float offset = glacier::Window::TITLE_BAR_HEIGHT / 2;
+  for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+    view.handle({.type = type, .x = frame.right() - offset, .y = frame.y + offset, .button = 1}, bounds);
+  }
+
+  require(view.activeDialog() == nullptr && pages.document() == doc);
   click("expParams");
+  require(view.activeDialog() != nullptr);
   enterNumber("extra", 26);
   typeNumber("basis", 45);
   require(view.handle({.type = KeyEscape}, bounds));
+  require(view.activeDialog() != nullptr);
   require(spin("extra")->value() == 26 && spin("basis")->value() == 71);
   const auto* next = find.operator()<glacier::CheckBox>("next");
   const bool initial = next->isChecked();

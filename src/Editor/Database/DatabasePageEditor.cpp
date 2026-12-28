@@ -821,6 +821,10 @@ void DatabasePageEditor::setGroupedObjects(bool grouped) {
 }
 
 bool DatabasePageEditor::editingEffects() const {
+  if (m_classes != nullptr && m_panel == m_classes && m_classes->activeDialog() != nullptr) {
+    return true;
+  }
+
   if (m_system != nullptr && m_panel == m_system && m_system->activeDialog() != nullptr) {
     return true;
   }
@@ -856,6 +860,11 @@ void DatabasePageEditor::pollPopups() {
 }
 
 void DatabasePageEditor::renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  if (m_classes != nullptr && m_panel == m_classes && m_classes->activeDialog() != nullptr) {
+    m_classes->renderOverlay(renderer, theme);
+    return;
+  }
+
   if (auto* menu = activeCommandMenu(); menu != nullptr) {
     menu->renderOpenPopup(renderer, theme);
     return;
@@ -886,6 +895,12 @@ void DatabasePageEditor::renderOverlay(glacier::render::Renderer& renderer, cons
 }
 
 bool DatabasePageEditor::handleEffects(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor) {
+  if (m_classes != nullptr && m_panel == m_classes && m_classes->activeDialog() != nullptr) {
+    const auto& metrics = renderer.window().displayMetrics();
+    m_classes->handle(event, {.width = metrics.logicalViewportWidth(), .height = metrics.logicalViewportHeight()});
+    return true;
+  }
+
   if (auto* menu = activeCommandMenu(); menu != nullptr) {
     return CommandMenu::dispatch(*menu, event);
   }

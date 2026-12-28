@@ -1,5 +1,13 @@
 #include "Database/EventCommands/ShowBattleAnimation.hpp"
+#include "Database/ColorFormatter.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
+#include "Utils/Translation.hpp"
+#include <format>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
 
 ShowBattleAnimationCommand::ShowBattleAnimationCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
@@ -15,8 +23,16 @@ void ShowBattleAnimationCommand::serializeParameters(nlohmann::ordered_json& out
 }
 
 std::string ShowBattleAnimationCommand::stringRep(const Database& db, const bool colored) const {
-  const auto animName = db.animationNameOrId(animation);
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Show Battle Animation") + COLON.data() +
-         (targetAllEnemies == true ? rpgm::i18n::tr("Entire Troop") + ", " : std::format("#{}{}, ", enemy + 1, m_troopId <= 0 ? "" : Database::instance()->troopMemberName(m_troopId, enemy))) +
-         animName + ColorFormatter::popColor(colored);
+  std::string target;
+  if (targetAllEnemies || enemy < 0) {
+    target = rpgm::i18n::tr("Entire Troop");
+  } else {
+    target = std::format("#{}", static_cast<long long>(enemy) + 1);
+    if (m_troopId > 0) {
+      target += " " + db.troopMemberName(m_troopId, enemy);
+    }
+  }
+
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Show Battle Animation") + COLON.data() + target + ", " + db.animationNameOrId(animation) +
+         ColorFormatter::popColor(colored);
 }

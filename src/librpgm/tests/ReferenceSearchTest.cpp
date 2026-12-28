@@ -25,6 +25,7 @@
 #include "Database/EventCommands/ShopProcessing.hpp"
 #include "Database/EventCommands/ShowAnimation.hpp"
 #include "Database/EventCommands/ShowBalloonIcon.hpp"
+#include "Database/EventCommands/ShowBattleAnimation.hpp"
 #include "Database/EventCommands/ShowChoice.hpp"
 #include "Database/EventCommands/ShowPicture.hpp"
 #include "Database/EventCommands/ShowText.hpp"
@@ -478,6 +479,16 @@ void search(ReferenceSearch& refs) {
   Database db("", "", "");
   locationPreview(db);
   balloonPreview(db);
+  ShowBattleAnimationCommand battle;
+  battle.enemy = 4;
+  check(battle.stringRep(db, false).ends_with("#5, " + db.animationNameOrId(battle.animation)), "Battle targets use one-based numbers in previews");
+  battle.targetAllEnemies = true;
+  const auto all = battle.stringRep(db, false);
+  check(all.ends_with("Entire Troop, " + db.animationNameOrId(battle.animation)), "The all-enemies flag overrides the enemy index");
+  battle.enemy = -1;
+  battle.targetAllEnemies = false;
+  check(battle.stringRep(db, false) == all, "A negative enemy index also targets the whole troop");
+
   eventNames(db);
   refs.findAllReferences(7, SearchType::State);
   check(refs.totalSize() == 0, "Empty database");

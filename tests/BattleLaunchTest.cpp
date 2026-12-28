@@ -807,6 +807,61 @@ void checkActorButtons(editor::DatabaseEditor& panel, glacier::render::Renderer&
   require(actors->maximum() == 1 && actors->document().copy(0) == original && !panel.isModified());
 }
 
+void checkSkillDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& file) {
+  using enum glacier::render::InputEventType;
+  require(panel.showCategory(2));
+  const auto* cost = dynamic_cast<const glacier::SpinBox*>(panel.findChild("mpCost"));
+  require(cost != nullptr && cost->value() == 4);
+  const auto skills = file.parent_path() / rpgm::files::SKILLS;
+  auto expected = read(skills);
+  const auto click = [&](glacier::Rect bounds) {
+    const auto point = glacier::util::rectCenter(bounds);
+    for (const auto action : {MouseMove, MouseDown, MouseUp}) {
+      panel.handle(renderer, {.type = action, .x = point.x, .y = point.y, .button = 1, .clicks = 1, .leftButtonHeld = action == MouseDown});
+    }
+  };
+
+  const auto typeCost = [&](const char* value) {
+    click(cost->geometry());
+    require(cost->isFocused());
+    panel.handle(renderer, {.type = KeySelectAll, .control = true});
+    panel.handle(renderer, {.type = TextInput, .text = value});
+  };
+
+  typeCost("004");
+  require(!panel.isModified());
+  typeCost("412");
+  require(cost->hasPendingChange() && cost->value() == 4 && panel.isModified());
+  panel.handle(renderer, {.type = KeyEscape});
+  require(!panel.isModified() && read(skills) == expected);
+
+  typeCost("412");
+  editor::EditorExit prompt;
+  prompt.inspect = [&] {
+    return editor::EditorExit::State{.project = "Skill Test", .modified = panel.isModified()};
+  };
+  prompt.save = [&] {
+    require(panel.save(file));
+    return std::string{};
+  };
+
+  require(prompt.handle({.type = Quit}, panel.geometry(), false) && prompt.active());
+  require(prompt.handle({.type = KeyEscape}, panel.geometry()));
+  require(panel.isModified() && cost->hasPendingChange() && read(skills) == expected);
+  require(prompt.handle({.type = Quit}, panel.geometry(), false) && prompt.active());
+  require(prompt.handle({.type = KeyEnter}, panel.geometry()) && prompt.confirmed());
+  expected.at(1).at("mpCost") = 412;
+  require(!panel.isModified() && read(skills) == expected);
+
+  typeCost("413");
+  const auto* records = dynamic_cast<const glacier::TableView*>(panel.findChild("records"));
+  require(records != nullptr && records->rowCount() == 2);
+  click(records->rowRect(1));
+  require(records->selectedRow() == 1 && panel.isModified() && panel.save(file));
+  expected.at(1).at("mpCost") = 413;
+  require(read(skills) == expected && !panel.isModified());
+}
+
 void checkItemDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& file) {
   using enum glacier::render::InputEventType;
   require(panel.showItems(1));
@@ -1447,6 +1502,7 @@ int main() {
     checkSheets(panel, renderer, file);
     checkTilesetForm(panel, renderer, file);
     checkActorButtons(panel, renderer, fixture);
+    checkSkillDraft(panel, renderer, file);
     checkItemDraft(panel, renderer, file);
     checkNavigation(panel, renderer, file);
     panel.setGeometry({.x = 0, .y = 0, .width = 1280, .height = 720});

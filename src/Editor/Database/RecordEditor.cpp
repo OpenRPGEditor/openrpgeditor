@@ -26,6 +26,7 @@
 #include "Editor/Database/SkillRecord.ui.hpp"
 #include "Editor/Database/StateRecord.ui.hpp"
 #endif
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <format>
@@ -129,6 +130,7 @@ struct RecordEditor::Impl {
   std::unique_ptr<record::RecordCommands> commands;
   bool syncing{};
   std::vector<glacier::Widget*> fields;
+  std::vector<glacier::SpinBox*> numbers;
   std::map<glacier::ComboBox*, std::vector<int>> values;
   glacier::ComboBox* popup{};
   bool opening{};
@@ -279,6 +281,7 @@ struct RecordEditor::Impl {
           update(std::string(str));
         });
       } else if (auto* spin = dynamic_cast<glacier::SpinBox*>(&widget)) {
+        numbers.push_back(spin);
         spin->valueChanged.connect(update);
       } else if (auto* check = dynamic_cast<glacier::CheckBox*>(&widget)) {
         check->toggled.connect(update);
@@ -564,6 +567,7 @@ struct RecordEditor::Impl {
       commands.reset();
       effects = nullptr;
       fields.clear();
+      numbers.clear();
       values.clear();
       if (!load(main, index)) {
         return;
@@ -989,6 +993,22 @@ void RecordEditor::refresh() {
 void RecordEditor::setRecord(std::string path) {
   m->selected.path = std::move(path);
   refresh();
+}
+
+bool RecordEditor::hasPendingInput() const {
+  return m->active == &m->main && std::ranges::any_of(m->numbers, &glacier::SpinBox::hasPendingChange);
+}
+
+void RecordEditor::commitInput() {
+  if (m->active != &m->main) {
+    return;
+  }
+
+  for (auto* field : m->numbers) {
+    if (field->hasPendingChange()) {
+      field->handleEvent({.type = glacier::render::InputEventType::FocusLost});
+    }
+  }
 }
 
 bool RecordEditor::selectStep(int step) {

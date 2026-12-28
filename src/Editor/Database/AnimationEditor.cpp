@@ -5,9 +5,11 @@
 #include "Editor/Database/AnimationRecord.ui.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
+#include "Editor/Picker/AudioPicker.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/MediaDirectory.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
+#include "Editor/Project/AudioCategory.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/core/Signal.hpp"
@@ -86,6 +88,7 @@ struct AnimationEditor::Impl {
   std::array<glacier::DoubleSpinBox*, AXES.size()> rotation{};
   glacier::PushButton* frameLimit{};
   glacier::PushButton* effectName{};
+  std::unique_ptr<AudioPicker> soundPicker;
   std::unique_ptr<ImagePicker> imagePicker;
   std::unique_ptr<ObjectPicker> effectPicker;
   std::unique_ptr<ObjectPicker> framePicker;
@@ -495,7 +498,33 @@ void AnimationEditor::render(render::Renderer& renderer, const glacier::Theme& t
   Widget::render(renderer, theme);
 }
 
+void AnimationEditor::chooseSound(int index, const Json& cue) {
+  if (editingOverlay() || !m_state->canEdit() || !m_state->controller.beginSound(index, cue)) {
+    return;
+  }
+
+  if (!m_state->soundPicker) {
+    m_state->soundPicker = std::make_unique<AudioPicker>();
+    m_state->soundPicker->accepted.connect([this] {
+      const auto& picker = *m_state->soundPicker;
+      if (m_state->current() && m_state->controller.acceptSound(picker.audio(), picker.initialAudio())) {
+        previewChanged.emit();
+      }
+    });
+
+    m_state->soundPicker->rejected.connect([this] {
+      m_state->controller.cancel();
+    });
+  }
+
+  m_state->soundPicker->open(AudioCategory::Se, cue);
+}
+
 glacier::Dialog* AnimationEditor::activeDialog() const {
+  if (m_state->soundPicker && m_state->soundPicker->isOpen()) {
+    return m_state->soundPicker.get();
+  }
+
   if (m_state->imagePicker && m_state->imagePicker->isOpen()) {
     return m_state->imagePicker.get();
   }
@@ -559,6 +588,8 @@ bool AnimationEditor::handle(const render::InputEvent& event, Rect viewport) {
   if (auto* dialog = activeDialog()) {
     if (!m_state->current()) {
       dialog->reject();
+    } else if (dialog == m_state->soundPicker.get()) {
+      m_state->soundPicker->handle(event, viewport);
     } else if (dialog == m_state->imagePicker.get()) {
       m_state->imagePicker->handle(event);
     } else if (dialog == m_state->effectPicker.get()) {

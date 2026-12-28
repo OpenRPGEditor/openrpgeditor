@@ -1,7 +1,9 @@
 #include "Editor/Database/AnimationTimeline.hpp"
 #include "Editor/Database/AnimationDetails.hpp"
+#include "Editor/Database/AnimationEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "Editor/Picker/AudioPicker.hpp"
 #include "glacier/core/LayoutDirection.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -306,7 +308,7 @@ int propertyEditing() {
   const auto file = data / "Animations.json";
   const auto original = Json::parse(R"([null,
     {"id":1,"name":"Spark","scale":75,"rotation":{"z":12.5,"extension":"x"},
-     "soundTimings":[{"frame":0,"se":{"name":"Ping","volume":70},"other":true},{"frame":0,"se":{"name":"Two","pan":10}}],
+     "soundTimings":[{"frame":0,"se":{"name":"Ping","volume":70,"plugin":42},"other":true},{"frame":0,"se":{"name":"Two","pan":10}}],
      "flashTimings":[{"frame":0,"duration":3,"color":[1,2,3,4,99],"custom":123}]},
     {"id":2,"name":"Legacy","frames":[[null,[-1],[101,12,null,75,90,1,200,0,123]],[],[]],
      "timings":[null,{"frame":0,"se":null,"flashScope":2,"flashDuration":1,"flashColor":[6,7,8,9,{"custom":true}]},
@@ -431,6 +433,39 @@ int propertyEditing() {
   CHECK(pages.document().dump() == expected.dump() && pages.undo());
   view.refresh();
 
+  auto* animations = dynamic_cast<editor::AnimationEditor*>(view.findChild("animationEditor"));
+  CHECK(animations != nullptr);
+  const auto openSound = [&](std::string_view group) -> editor::AudioPicker* {
+    if (!click(group, "Sound Effect")) {
+      return nullptr;
+    }
+
+    return dynamic_cast<editor::AudioPicker*>(animations->activeDialog());
+  };
+
+  auto* sound = openSound("Sound 1");
+  CHECK(sound && sound->audio().at("name") == "Ping" && view.editingEffects());
+  auto* volume = dynamic_cast<glacier::SpinBox*>(sound->findChild("volume"));
+  CHECK(volume && volume->value() == 70);
+  volume->setValue(45);
+  CHECK(pages.document() == original && animations->handle({.type = KeyEscape}, view.geometry()));
+  CHECK(!view.editingEffects() && pages.document() == original);
+  sound = openSound("Sound 1");
+  CHECK(sound && volume->value() == 70);
+  volume->setValue(45);
+  sound->accept();
+  expected = original;
+  expected.at(1).at("soundTimings").front().at("se").at("volume") = 45;
+  CHECK(!view.editingEffects() && pages.document() == expected);
+  CHECK(pages.undo() && pages.document() == original && pages.undo(true) && pages.document() == expected && pages.undo());
+  view.refresh();
+  sound = openSound("Sound 1");
+  CHECK(sound && pages.reload());
+  volume->setValue(33);
+  sound->accept();
+  CHECK(pages.document() == original && !pages.canUndo());
+  view.refresh();
+
   CHECK(click("Sound 1", "Filename") && pages.reload() && enter("Stale"));
   CHECK(!input->isVisible() && pages.document() == original && !pages.canUndo());
   CHECK(click("Sound 1", "Filename") && enter("Fresh"));
@@ -469,6 +504,16 @@ int propertyEditing() {
   CHECK(missing >= 0 && panel->cellText(missing, 1) == "—");
   CHECK(timeline->scrollToProperty(missing) && !panel->editableAt(util::rectCenter(panel->fieldBounds(missing))));
   CHECK(timeline->actions().rows().front().label == "Cell 3" && !pages.isModified());
+  sound = openSound("Sound 3");
+  CHECK(sound && sound->audio().at("name") == "Cue");
+  auto* pan = dynamic_cast<glacier::SpinBox*>(sound->findChild("pan"));
+  CHECK(pan != nullptr);
+  pan->setValue(-32);
+  sound->accept();
+  expected = original;
+  expected.at(2).at("timings").at(2).at("se").emplace("pan", -32);
+  CHECK(pages.document() == expected && pages.undo() && pages.document() == original);
+  view.refresh();
   CHECK(click("Sound 3", "Scope") && find("Flash 3", "Duration") >= 0);
   expected = original;
   expected.at(2).at("timings").at(2).at("flashScope") = 1;

@@ -9,6 +9,7 @@
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 #include <string>
 
 namespace editor {
@@ -32,6 +33,7 @@ public:
   [[nodiscard]] glacier::Dialog* activeDialog() const;
   [[nodiscard]] bool editingOverlay() const;
   void closeOverlay();
+  void chooseSound(int index, const nlohmann::ordered_json& cue);
   void pollPopups();
   void renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   bool handle(const glacier::render::InputEvent& event, glacier::Rect viewport);

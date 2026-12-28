@@ -6,10 +6,12 @@
 #include "Editor/Database/RecordBindingPriv.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -69,10 +71,49 @@ public:
 
   void cancel() {
     m_watch = {};
+    m_sound.clear();
   }
 
   [[nodiscard]] bool current() const {
     return m_watch.valid() && canEdit();
+  }
+
+  [[nodiscard]] bool beginSound(int index, const Json& cue) {
+    if (index < 0 || !field(cue, "name").is_string() || !begin()) {
+      return false;
+    }
+
+    const auto path = std::format("{}/{}/se", cells() ? "timings" : "soundTimings", index);
+    if (lookup(row(), path) != cue) {
+      cancel();
+      return false;
+    }
+
+    m_sound = path;
+    return true;
+  }
+
+  [[nodiscard]] bool acceptSound(const Json& cue, const Json& initial) {
+    const auto path = std::exchange(m_sound, {});
+    if (path.empty() || !current()) {
+      return false;
+    }
+
+    const auto name = text(cue, "name");
+    if (!field(cue, "name").is_string() || (!name.empty() && !ResourceManager::validSoundName(name))) {
+      return false;
+    }
+
+    // Picker defaults are for preview. Preserve sparse and plugin-defined fields.
+    const auto& original = lookup(row(), path);
+    auto updated = original;
+    for (const auto* key : {"name", "volume", "pitch", "pan"}) {
+      if (cue.contains(key) && field(cue, key) != field(initial, key)) {
+        updated.update(Json{{key, cue.at(key)}});
+      }
+    }
+
+    return updated != original && m_selected.set(path, std::move(updated));
   }
 
   [[nodiscard]] bool write(std::string_view key, Json value) const {
@@ -131,6 +172,7 @@ private:
 
   Selection m_selected;
   DatabasePages::RecordWatch m_watch;
+  std::string m_sound;
   std::filesystem::path m_file;
   AnimationType m_type{AnimationType::Unknown};
   RecordBinding m_binding;

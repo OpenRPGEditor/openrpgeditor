@@ -168,6 +168,10 @@ struct AnimationDetails::Builder {
       if (!rpgm::readFlashColor(value)) {
         return;
       }
+    } else if (mode == Mode::Sound) {
+      if (!field(value, "name").is_string()) {
+        return;
+      }
     } else if (mode == Mode::Filename) {
       if (!value.is_string()) {
         return;
@@ -201,6 +205,10 @@ struct AnimationDetails::Builder {
     if (field(sound, "name").is_string()) {
       item(rows, tr("Filename"), text(sound, "name"));
       target(field(sound, "name"), "/se/name", 0, 0, Mode::Filename);
+      if (view->m_soundPicker) {
+        item(rows, tr("Sound Effect"), tr("Choose…"));
+        target(sound, "/se", 0, 0, Mode::Sound);
+      }
     }
   }
 
@@ -512,6 +520,10 @@ void AnimationDetails::setFlashPicker(FlashPicker picker) {
   m_flashPicker = std::move(picker);
 }
 
+void AnimationDetails::setSoundPicker(SoundPicker picker) {
+  m_soundPicker = std::move(picker);
+}
+
 bool AnimationDetails::editing() const {
   return m_edit.has_value();
 }
@@ -598,6 +610,16 @@ bool AnimationDetails::activate(int row, int direction) {
     }
 
     return apply(*field, next > field->high ? field->low : next);
+  }
+
+  if (field->mode == Mode::Sound) {
+    if (!m_soundPicker) {
+      return false;
+    }
+
+    setSelectedRow(row);
+    m_soundPicker(field->key, field->original);
+    return true;
   }
 
   if (field->mode == Mode::Color && m_flashPicker) {

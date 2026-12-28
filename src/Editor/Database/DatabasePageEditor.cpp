@@ -435,7 +435,7 @@ void DatabasePageEditor::choosePanel() {
         m_animations = emplaceChild<AnimationEditor>(m_pages);
         m_animations->previewChanged.connect([this] {
           if (m_panel == m_animations && m_pages.category() == ANIMATIONS_CATEGORY && m_rows.valid(m_record)) {
-            showTimeline(&m_pages.document().at(m_rows.path(m_record)));
+            showTimeline(m_rows.lookup(m_pages.document(), m_record));
           }
         });
       }
@@ -705,20 +705,26 @@ bool DatabasePageEditor::selectReference(int id, int entry) {
 }
 
 void DatabasePageEditor::showRecord(int row) {
+  const auto* record = m_rows.lookup(m_pages.document(), row);
+  if (record == nullptr && m_rows.valid(row)) {
+    refresh();
+    return;
+  }
+
   m_record = row;
   if (m_panel) {
-    const bool valid = m_rows.valid(row);
+    const bool valid = record != nullptr;
     m_name = valid ? m_records->cellText(row, 0) : std::string{};
     m_heading->setText(valid ? m_name : glacier::tr("No matching records"));
     m_showPanel(valid ? m_rows.path(row).to_string() : std::string{});
     if (m_panel == m_animations) {
-      showTimeline(valid ? &m_pages.document().at(m_rows.path(row)) : nullptr);
+      showTimeline(m_rows.lookup(m_pages.document(), row));
     }
 
     return;
   }
 
-  if (!m_rows.valid(row)) {
+  if (record == nullptr) {
     m_name.clear();
     showTimeline(nullptr);
     showEffects(nullptr);
@@ -728,7 +734,7 @@ void DatabasePageEditor::showRecord(int row) {
     return;
   }
 
-  const auto& obj = m_pages.document().at(m_rows.path(row));
+  const auto& obj = *record;
   m_name = m_records->cellText(row, 0);
   showEffects(&obj);
   showTimeline(m_pages.category() == ANIMATIONS_CATEGORY ? &obj : nullptr);
@@ -1137,7 +1143,12 @@ void DatabasePageEditor::append(glacier::TreeNode& node, const Path& path, const
 }
 
 void DatabasePageEditor::showFields(const DatabaseFieldTree::Row& selected) {
-  if (!m_rows.valid(m_record)) {
+  const auto* record = m_rows.lookup(m_pages.document(), m_record);
+  if (record == nullptr) {
+    if (m_rows.valid(m_record)) {
+      refresh();
+    }
+
     return;
   }
 
@@ -1146,7 +1157,7 @@ void DatabasePageEditor::showFields(const DatabaseFieldTree::Row& selected) {
   m_tree.clearRows();
   const auto& root = m_pages.document();
   const auto& path = m_rows.path(m_record);
-  const auto& obj = root[path];
+  const auto& obj = *record;
   const auto category = m_pages.category();
   if (!root.is_array() && !path.empty() && path.to_string() != "/terms") {
     if (!obj.is_structured()) {
@@ -1247,10 +1258,10 @@ void DatabasePageEditor::finishEdit(DatabaseFieldController::Result result) {
   using enum DatabaseFieldController::Result;
   switch (result) {
   case Applied:
-    if (m_rows.valid(m_record)) {
+    if (const auto* current = m_rows.lookup(m_pages.document(), m_record)) {
       const auto& record = m_rows.path(m_record);
       const auto category = m_pages.category();
-      const bool cells = category == ANIMATIONS_CATEGORY && animationType(m_pages.document().at(record)) == AnimationType::Cells;
+      const bool cells = category == ANIMATIONS_CATEGORY && animationType(*current) == AnimationType::Cells;
       m_tree.reveal(m_fieldController.selected(), record, databaseSections(category, m_mz, cells));
     }
 
@@ -1385,10 +1396,11 @@ bool DatabasePageEditor::handle(const glacier::render::InputEvent& event, glacie
 
     const bool handled = m_input(event, bounds);
     if (handled && m_rows.valid(m_record)) {
-      const auto& path = m_rows.path(m_record);
-      const auto& row = m_pages.document().at(path);
-      if (m_pages.document().is_array() && row.is_object()) {
-        const auto label = RecordListController::label(path, row);
+      const auto* row = m_rows.lookup(m_pages.document(), m_record);
+      if (row == nullptr) {
+        refresh();
+      } else if (m_pages.document().is_array()) {
+        const auto label = RecordListController::label(m_rows.path(m_record), *row);
         if (m_name != label) {
           m_name = label;
           m_heading->setText(label);

@@ -1,6 +1,7 @@
 #ifndef ORE_EDITOR_DATABASE_RECORD_LIST_CONTROLLER_HPP
 #define ORE_EDITOR_DATABASE_RECORD_LIST_CONTROLLER_HPP
 
+#include "Database/DatabaseField.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include <algorithm>
 #include <cctype>
@@ -54,6 +55,20 @@ public:
 
   [[nodiscard]] const Path& path(int row) const {
     return m_paths.at(static_cast<std::size_t>(row));
+  }
+
+  // The document can shrink between populating the table and handling a selection.
+  [[nodiscard]] const Json* lookup(const Json& document, int row) const {
+    if (!valid(row)) {
+      return nullptr;
+    }
+
+    const auto* record = rpgm::databaseField(document, path(row).to_string());
+    if (document.is_array() && (record == nullptr || !record->is_object())) {
+      return nullptr;
+    }
+
+    return record;
   }
 
   [[nodiscard]] int count() const {

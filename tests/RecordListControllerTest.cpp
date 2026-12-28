@@ -45,6 +45,21 @@ int main() {
     return 5;
   }
 
+  if (rows.lookup(records, 0) != &records.at(key) || rows.lookup(records, -1) != nullptr || rows.lookup(records, 1) != nullptr) {
+    return 7;
+  }
+
+  records.at(key) = nullptr;
+  if (rows.lookup(records, 0) != nullptr) {
+    return 8;
+  }
+
+  records.erase(records.size() - 1);
+  records.erase(records.size() - 1);
+  if (rows.lookup(records, 0) != nullptr) {
+    return 9;
+  }
+
   rows.clear();
   rows.filter("", true);
   return rows.append(Path{}, records, "All settings") && rows.indexOf(Path{}) == 0 ? 0 : 6;

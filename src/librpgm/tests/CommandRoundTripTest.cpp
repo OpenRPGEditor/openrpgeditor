@@ -40,6 +40,62 @@ struct PageListener {
   }
 };
 
+bool checkChoiceExtensions() {
+  using Json = nlohmann::ordered_json;
+  constexpr int cancelBranch = -2;
+  const auto choices = Json::array({"Yes", "No"});
+  const auto row = [](EventCode code, Json args, int indent = 0) {
+    return Json{{"code", magic_enum::enum_integer(code)}, {"indent", indent}, {"parameters", std::move(args)}};
+  };
+
+  const auto roundTrip = [](const Json& input) {
+    auto saved = Json::array();
+    CommandParser::serialize(saved, CommandParser{}.parse(input));
+    return saved;
+  };
+
+  const auto compact = Json::array({row(EventCode::Show_Choices, {choices, cancelBranch})});
+  const int right = magic_enum::enum_integer(ChoiceWindowPosition::Right);
+  const int window = magic_enum::enum_integer(TextBackground::Window);
+  if (roundTrip(compact) != compact || roundTrip(Json::array({row(EventCode::Show_Choices, {choices, cancelBranch, 0, right, window})})) != compact) {
+    return false;
+  }
+
+  auto input = Json::array({
+      row(EventCode::Show_Choices, {choices, cancelBranch, 0, right, window, "options", true}),
+      row(EventCode::When_Selected, {0, "Yes", "first"}),
+      row(EventCode::Input_Number, {1, 3, "digits"}, 1),
+      row(EventCode::Event_Dummy, Json::array(), 1),
+      row(EventCode::When_Selected, {1, "No", "second"}),
+      row(EventCode::Event_Dummy, Json::array(), 1),
+      row(EventCode::When_Cancel, {"cancel"}),
+      row(EventCode::Event_Dummy, Json::array(), 1),
+      row(EventCode::End_del_ShowChoices, {"end"}),
+      row(EventCode::Event_Dummy, Json::array()),
+  });
+  for (auto& command : input) {
+    if (command.at("code") != magic_enum::enum_integer(EventCode::Event_Dummy)) {
+      command.emplace("plugin", Json(command.at("parameters").back()));
+    }
+  }
+
+  auto saved = roundTrip(input);
+  if (saved != input) {
+    return false;
+  }
+
+  auto header = saved.front();
+  header.at("parameters").front().front() = "Accept";
+  rpgm::CommandSequence sequence(saved);
+  if (sequence.replace(0, header) != 0) {
+    return false;
+  }
+
+  input.front() = header;
+  input.at(1).at("parameters").at(1) = "Accept";
+  return saved == input && roundTrip(saved) == input;
+}
+
 bool checkPageEdits() {
   PageListener listener;
   EventPage page;
@@ -102,6 +158,11 @@ bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, Event
 } // namespace
 
 int main() {
+  if (!checkChoiceExtensions()) {
+    std::println(stderr, "Choice and number input extensions changed during editing");
+    return EXIT_FAILURE;
+  }
+
   if (!checkPageEdits()) {
     std::println(stderr, "Event page names, cancellation or equality failed");
     return EXIT_FAILURE;

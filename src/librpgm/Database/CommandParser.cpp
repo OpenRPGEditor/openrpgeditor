@@ -87,19 +87,24 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Show_Choices:
       ret.emplace_back(new ShowChoiceCommand(indent, parameters));
+      preserveExtensions(ShowChoiceCommand::PARAMETER_COUNT);
       break;
 
     case EventCode::When_Selected:
       ret.emplace_back(new WhenSelectedCommand(indent, parameters));
+      preserveExtensions(2);
       break;
     case EventCode::When_Cancel:
       ret.emplace_back(new WhenCancelCommand(indent));
+      preserveRow(*ret.back(), 0);
       break;
     case EventCode::End_del_ShowChoices:
       ret.emplace_back(new ShowChoicesEndCommand(indent));
+      preserveRow(*ret.back(), 0);
       break;
     case EventCode::Input_Number:
       ret.emplace_back(new InputNumberCommand(indent, parameters));
+      preserveExtensions(2);
       break;
     case EventCode::Select_Item:
       ret.emplace_back(new SelectItemCommand(indent, parameters));

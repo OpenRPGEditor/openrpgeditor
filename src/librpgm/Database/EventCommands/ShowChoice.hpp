@@ -1,7 +1,10 @@
 #pragma once
 #include "Database/EventCommands/IEventCommand.hpp"
+#include <cstddef>
 
 struct ShowChoiceCommand final : IEventCommand {
+  static constexpr std::size_t PARAMETER_COUNT = 5;
+
   ShowChoiceCommand() = default;
   explicit ShowChoiceCommand(const std::optional<int>& _indent, const nlohmann::ordered_json& parameters);
   ~ShowChoiceCommand() override = default;
@@ -79,6 +82,9 @@ struct ShowChoiceCommand final : IEventCommand {
       ref.message(option);
     }
   }
+
+private:
+  bool m_hasExtraParameters{};
 };
 
 struct WhenSelectedCommand final : IEventCommand {

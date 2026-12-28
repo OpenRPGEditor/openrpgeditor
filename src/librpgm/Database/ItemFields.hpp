@@ -2,8 +2,8 @@
 
 #include "Database/Globals.hpp"
 #include "Database/ItemDocument.hpp"
+#include "Database/JsonInteger.hpp"
 #include <cstddef>
-#include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -53,7 +53,7 @@ public:
 
   [[nodiscard]] int number(std::string_view key, int fallback = 0) const {
     const auto& value = field(key);
-    return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max() ? value.get<int>() : fallback;
+    return fitsInt(value) ? value.get<int>() : fallback;
   }
 
   [[nodiscard]] std::string_view text(std::string_view key) const {

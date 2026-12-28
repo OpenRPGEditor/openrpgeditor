@@ -11,6 +11,9 @@
 #include "Database/Effect.hpp"
 #include "Database/Enemy.hpp"
 #include "Database/Item.hpp"
+#include "Database/ItemDocument.hpp"
+#include "Database/ItemFields.hpp"
+#include "Database/JsonTransaction.hpp"
 #include "Database/Messages.hpp"
 #include "Database/Skill.hpp"
 #include "Database/State.hpp"
@@ -19,10 +22,14 @@
 #include "Database/Terms.hpp"
 #include "Database/Trait.hpp"
 #include "Database/Troop.hpp"
+#include "Database/TroopPages.hpp"
 #include "Database/Vehicle.hpp"
 #include "Database/Weapon.hpp"
 #include <concepts>
+#include <limits>
+#include <memory>
 #include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <print>
 #include <string>
 
@@ -127,6 +134,24 @@ bool checkMessages() {
   return Json(messages) == mv && fresh.size() == 51 && !fresh.contains("touchUI") && !fresh.contains("autosave");
 }
 
+bool checkOversizedFields() {
+  const auto overflow = std::numeric_limits<Json::number_unsigned_t>::max();
+  const auto rows = Json::array({nullptr, {{"id", overflow}, {"iconIndex", overflow}}});
+  rpgm::ItemDocument items;
+  if (!items.load(std::make_shared<rpgm::JsonTransaction>(rows, rows.dump())) || items.id(1) != 1 || rpgm::ItemFields(items, 1).number("iconIndex", 17) != 17 || items.rows() != rows) {
+    return false;
+  }
+
+  const auto conditions = rpgm::TroopPages::conditions({{"turnA", overflow}, {"turnValid", true}});
+  if (conditions.at("turnA") != 0 || conditions.at("turnValid") != true) {
+    return false;
+  }
+
+  Animation animation;
+  const auto cell = Json::array({0, overflow, 0, 100, 0, 0, 255, 0});
+  return !animation.read({{"frames", Json::array({Json::array({cell})})}}) && !animation.read({{"rotation", {{"x", overflow}}}}) && animation.read({{"rotation", {{"x", 0.25}}}});
+}
+
 bool checkBlankRecords() {
   const auto stamp = EditStamp::current();
   for (const bool mz : {false, true}) {
@@ -186,6 +211,10 @@ int main() {
 
   if (!checkBlankRecords()) {
     return 7;
+  }
+
+  if (!checkOversizedFields()) {
+    return 8;
   }
 
   return 0;

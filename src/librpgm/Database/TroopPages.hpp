@@ -1,9 +1,9 @@
 #pragma once
 
 #include "Database/EventCode.hpp"
+#include "Database/JsonInteger.hpp"
 #include "Database/Troop.hpp"
 #include <cstddef>
-#include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
@@ -94,8 +94,7 @@ public:
         continue;
       }
 
-      if ((value.is_boolean() && item->is_boolean()) ||
-          (value.is_number_integer() && item->is_number_integer() && *item >= std::numeric_limits<int>::min() && *item <= std::numeric_limits<int>::max())) {
+      if ((value.is_boolean() && item->is_boolean()) || (value.is_number_integer() && fitsInt(*item))) {
         value = *item;
       }
     }

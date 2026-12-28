@@ -1,6 +1,7 @@
 #include "Database/ItemDocument.hpp"
 #include "Database/Globals.hpp"
 #include "Database/Item.hpp"
+#include "Database/JsonInteger.hpp"
 #include "Database/JsonTransaction.hpp"
 
 #include <algorithm>
@@ -70,7 +71,7 @@ int ItemDocument::id(int slot) const {
 
   const auto& row = rows().at(static_cast<std::size_t>(slot));
   const auto field = row.find("id");
-  if (field == row.end() || !field->is_number_integer() || *field > std::numeric_limits<int>::max() || *field < std::numeric_limits<int>::min()) {
+  if (field == row.end() || !fitsInt(*field)) {
     return slot;
   }
 

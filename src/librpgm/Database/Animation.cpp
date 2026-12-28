@@ -1,4 +1,6 @@
 #include "Database/Animation.hpp"
+#include "Database/JsonInteger.hpp"
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <utility>
@@ -792,21 +794,20 @@ void Animation::restoreValues() {
 namespace animation_io {
 using Json = nlohmann::ordered_json;
 
-bool integer(const Json& value) {
-  if (value.is_number_unsigned()) {
-    return value.get<std::uint64_t>() <= std::numeric_limits<int>::max();
+namespace {
+bool number(const Json& value) {
+  if (!value.is_number_float()) {
+    return rpgm::fitsInt(value);
   }
 
-  return value.is_number_integer() && std::in_range<int>(value.get<std::int64_t>());
+  const auto coordinate = value.get<double>();
+  return std::isfinite(coordinate) && coordinate >= std::numeric_limits<int>::min() && coordinate <= std::numeric_limits<int>::max();
 }
-
-bool number(const Json& value) {
-  return value.is_number() && std::isfinite(value.get<double>()) && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max();
-}
+} // namespace
 
 bool integers(const Json& record, std::initializer_list<const char*> keys) {
   for (const auto* key : keys) {
-    if (auto it = record.find(key); it != record.end() && !integer(*it)) {
+    if (const auto field = record.find(key); field != record.end() && !rpgm::fitsInt(*field)) {
       return false;
     }
   }
@@ -815,7 +816,7 @@ bool integers(const Json& record, std::initializer_list<const char*> keys) {
 }
 
 bool color(const Json& value) {
-  return value.is_array() && value.size() == 4 && std::ranges::all_of(value, integer);
+  return value.is_array() && value.size() == 4 && std::ranges::all_of(value, rpgm::fitsInt);
 }
 
 bool cell(const Json& part) {
@@ -824,7 +825,7 @@ bool cell(const Json& part) {
   }
 
   for (size_t i = 0; i < 8; ++i) {
-    if (!(i == 1 || i == 2 ? number(part[i]) : integer(part[i]))) {
+    if (!(i == 1 || i == 2 ? number(part.at(i)) : rpgm::fitsInt(part.at(i)))) {
       return false;
     }
   }
@@ -1121,7 +1122,7 @@ bool Animation::read(const nlohmann::ordered_json& record) {
     next.m_timings = record.value("timings", std::vector<Timing>{});
     next.m_shows.resize(next.m_frames.size());
   } else {
-    animation_io::readEffect(record, next.m_effect.emplace());
+    animation_io::readEffect(record, next.m_effect.emplace(Effect{}));
   }
 
   *this = std::move(next);

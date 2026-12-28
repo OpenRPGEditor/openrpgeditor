@@ -694,7 +694,7 @@ void DatabaseEditor::openMaximum() {
 
   ObjectPicker::Objects records;
   int count{};
-  int selected = 1;
+  int selected{};
   if (currentCategory() == TILESETS_CATEGORY) {
     if (!m_tiles->document().canResize()) {
       return;
@@ -705,15 +705,15 @@ void DatabaseEditor::openMaximum() {
     records = recordLabels(m_tiles->document().records());
   } else if (showingActors()) {
     count = m_actors->maximum();
+    selected = m_actors->selectedSlot();
     records = recordLabels(m_actors->document().records());
   } else {
     count = showingItems() ? m_items->maximum() : m_databasePage->pages().maximum();
     const auto& data = showingItems() ? m_items->items() : m_databasePage->pages().document();
     records = rpgm::slotNames(data);
 
-    if (showingItems()) {
-      selected = m_items->selectedId();
-    }
+    // The limit applies to array slots, independent of filtering and imported IDs.
+    selected = showingItems() ? m_items->selectedSlot() : m_databasePage->selectedSlot();
   }
 
   const auto category = static_cast<std::size_t>(currentCategory());

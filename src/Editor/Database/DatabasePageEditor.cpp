@@ -3,6 +3,7 @@
 #endif
 
 #include "Database/CommandSequence.hpp"
+#include "Database/DatabaseField.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/EventCode.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
@@ -577,6 +578,20 @@ void DatabasePageEditor::choosePanel() {
   }
 
   setGeometry(geometry());
+}
+
+int DatabasePageEditor::selectedSlot() const {
+  if (!m_open || !m_rows.valid(m_record) || !m_pages.document().is_array()) {
+    return -1;
+  }
+
+  const auto& path = m_rows.path(m_record);
+  if (path.empty()) {
+    return -1;
+  }
+
+  const auto slot = rpgm::fieldIndex(path.back(), m_pages.document().size());
+  return slot && std::in_range<int>(*slot) ? static_cast<int>(*slot) : -1;
 }
 
 bool DatabasePageEditor::setMaximum(int count) {

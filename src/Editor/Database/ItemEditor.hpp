@@ -35,6 +35,7 @@ public:
   [[nodiscard]] bool hasEffectReference(int id, int effect) const;
   bool selectItem(int id, int effect = -1);
   [[nodiscard]] int selectedId() const;
+  [[nodiscard]] int selectedSlot() const;
   [[nodiscard]] std::string_view name() const;
   [[nodiscard]] const std::string& error() const;
   void undo(bool redo = false);

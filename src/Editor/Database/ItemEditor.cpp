@@ -757,6 +757,10 @@ void ItemEditor::discard() {
   m->refresh(m->controller.preferred());
 }
 
+int ItemEditor::selectedSlot() const {
+  return m->controller.slot();
+}
+
 int ItemEditor::selectedId() const {
   return m->controller.document().id(m->controller.slot());
 }

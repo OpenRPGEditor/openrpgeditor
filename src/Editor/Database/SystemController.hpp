@@ -6,6 +6,7 @@
 #include "Database/DatabaseField.hpp"
 #include "Database/EventCommands/ChangeWindowColor.hpp"
 #include "Database/Globals.hpp"
+#include "Database/SystemFields.hpp"
 #include "Database/SystemImages.hpp"
 #include "Database/SystemPositions.hpp"
 #include "Database/WindowTone.hpp"
@@ -180,6 +181,27 @@ public:
       MessageTerm{.key = "buffRemove", .title = trNoop("Buff Remove")},
       MessageTerm{.key = "actionFailure", .title = trNoop("Action Failure")},
   };
+
+  [[nodiscard]] std::optional<std::string> fieldText(std::string_view path) const {
+    if (category() != (path.starts_with("/terms/") ? TERMS : SYSTEM)) {
+      return std::nullopt;
+    }
+
+    return rpgm::systemText(document(), path);
+  }
+
+  [[nodiscard]] bool setFieldText(std::string_view path, std::string_view text) {
+    const auto previous = fieldText(path);
+    return current() && previous && (*previous == text || set(path, std::string(text)));
+  }
+
+  [[nodiscard]] std::optional<bool> flag(std::string_view path) const {
+    return category() == SYSTEM ? rpgm::systemFlag(document(), path) : std::nullopt;
+  }
+
+  [[nodiscard]] bool setFlag(std::string_view path, bool on) {
+    return flag(path).has_value() && set(path, on);
+  }
 
   [[nodiscard]] bool setMessage(const Path& path, std::string_view text) {
     if (!current() || m_category != TERMS || !path.to_string().starts_with("/terms/messages/")) {

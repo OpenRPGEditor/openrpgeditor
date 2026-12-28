@@ -404,9 +404,9 @@ struct SystemRecords::Impl {
         });
       } else if (auto* check = dynamic_cast<glacier::CheckBox*>(widget)) {
         fields.push_back(widget);
-        check->toggled.connect([this, id](bool on) {
-          if (!updating) {
-            write("/" + id, on);
+        check->toggled.connect([this, path = "/" + id](bool on) {
+          if (!updating && !controller.setFlag(path, on)) {
+            refresh();
           }
         });
       } else if (auto* edit = dynamic_cast<glacier::LineEdit*>(widget)) {
@@ -415,9 +415,9 @@ struct SystemRecords::Impl {
         }
 
         fields.push_back(widget);
-        edit->textChanged.connect([this, id](std::string_view text) {
-          if (!updating) {
-            write("/" + id, std::string(text));
+        edit->textChanged.connect([this, path = "/" + id](std::string_view text) {
+          if (!updating && !controller.setFieldText(path, text)) {
+            refresh();
           }
         });
       } else if (widget->layout()) {
@@ -1335,13 +1335,15 @@ struct SystemRecords::Impl {
       }
 
       for (auto* widget : fields) {
-        const auto* value = find(Path("/" + std::string(widget->objectName())));
+        const auto path = "/" + std::string(widget->objectName());
         if (auto* edit = dynamic_cast<glacier::LineEdit*>(widget)) {
-          edit->setEnabled(value && value->is_string());
-          edit->setText(value && value->is_string() ? value->get<std::string>() : "");
+          auto text = controller.fieldText(path);
+          edit->setEnabled(text.has_value());
+          edit->setText(std::move(text).value_or(""));
         } else if (auto* check = dynamic_cast<glacier::CheckBox*>(widget)) {
-          check->setVisible(value && value->is_boolean());
-          check->setChecked(value && value->is_boolean() && value->get<bool>());
+          const auto flag = controller.flag(path);
+          check->setVisible(flag.has_value());
+          check->setChecked(flag.value_or(false));
         }
       }
 

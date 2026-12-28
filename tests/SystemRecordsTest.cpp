@@ -987,6 +987,27 @@ void exercise(bool mz) {
   pages.setDirectory(blank / "data");
   open(editor::SystemController::SYSTEM);
   const auto empty = pages.document();
+  const auto* currency = find.operator()<glacier::LineEdit>("currencyUnit");
+  require(currency->isEnabled() && currency->text().empty() && !empty.contains("currencyUnit"));
+  type("currencyUnit", "Gold");
+  require(currency->text() == "Gold" && pages.document().at("currencyUnit") == "Gold" && pages.isModified());
+  require(pages.undo() && pages.document() == empty && !pages.isModified());
+  editor.refresh();
+  require(currency->text().empty() && currency->isEnabled());
+  require(pages.set("/currencyUnit", 17));
+  editor.refresh();
+  controller.refresh();
+  require(!currency->isEnabled() && !controller.setFieldText("/currencyUnit", "Invalid"));
+  require(pages.document().at("currencyUnit") == 17 && pages.undo());
+  auto unnamed = empty;
+  unnamed.erase("gameTitle");
+  require(pages.set("", unnamed));
+  editor.refresh();
+  type("gameTitle", "Test");
+  require(pages.document().at("gameTitle") == "Test" && pages.undo() && pages.document() == unnamed);
+  require(pages.undo() && pages.document() == empty && !pages.isModified());
+  editor.refresh();
+
   const auto* blankColor = find.operator()<editor::CheckerboardButton>("windowColor");
   expectedTone = {};
   require(!empty.contains("windowTone") && blankColor->isEnabled() && !blankColor->image().isNull());
@@ -1060,10 +1081,12 @@ void exercise(bool mz) {
     editor.refresh();
   }
 
+  type("currencyUnit", "Gold");
   controller.refresh();
   require(controller.requestVehicle(0).has_value() && controller.acceptVehicle("Vehicle", 2));
   require(pages.save());
   const auto result = Json::parse(std::ifstream(blank / "data/System.json"), nullptr, false);
+  require(result.at("currencyUnit") == "Gold");
   require(result.at("boat").at("characterIndex") == 2 && result.at("boat").at("startMapId") == 0);
   require(!result.contains("ship") && !result.contains("airship"));
 }

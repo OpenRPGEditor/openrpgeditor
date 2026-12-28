@@ -10,6 +10,7 @@
 #include "Editor/Database/RecordCommands.hpp"
 #include "Editor/Database/RecordController.hpp"
 #include "Editor/Database/RecordForm.hpp"
+#include "Editor/Database/RecordSelection.hpp"
 #include "Editor/Database/ScopeChoices.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
@@ -94,16 +95,6 @@ int formIndex(int page) {
   }
 }
 
-const record::Json& lookup(const record::Json& object, std::string_view key) {
-  if (!key.contains('/')) {
-    return record::field(object, key);
-  }
-
-  static const record::Json empty;
-  const auto path = record::Json::json_pointer("/" + std::string(key));
-  return object.contains(path) ? object[path] : empty;
-}
-
 void setImportedValue(glacier::SpinBox& spin, int value, int low, int high) {
   spin.setRange(glacier::util::min(low, value), glacier::util::max(high, value));
   spin.setValue(value);
@@ -185,7 +176,7 @@ struct RecordEditor::Impl {
   }
 
   int value(std::string_view key) const {
-    return record::number(lookup(object(), key));
+    return record::number(record::lookup(object(), key));
   }
 
   void choose(Picker picker, const std::string& type, int id) {
@@ -603,7 +594,7 @@ struct RecordEditor::Impl {
     main.layout->setGeometry(owner.geometry());
     for (auto* widget : fields) {
       auto key = widget->objectName();
-      const auto& data = lookup(object(), key);
+      const auto& data = record::lookup(object(), key);
       if (auto* edit = dynamic_cast<glacier::LineEdit*>(widget)) {
         edit->setText(data.is_string() ? data.get<std::string>() : "");
       }

@@ -1,6 +1,7 @@
 #ifndef ORE_RECORD_SELECTION_HPP
 #define ORE_RECORD_SELECTION_HPP
 
+#include "Database/DatabaseField.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include <cstddef>
 #include <format>
@@ -16,6 +17,16 @@ inline const Json& field(const Json& obj, std::string_view key) {
   static const Json empty;
   const auto it = obj.find(key);
   return it == obj.end() ? empty : *it;
+}
+
+inline const Json& lookup(const Json& object, std::string_view key) {
+  if (!key.contains('/')) {
+    return field(object, key);
+  }
+
+  static const Json empty;
+  const auto* value = rpgm::databaseField(object, std::format("/{}", key));
+  return value == nullptr ? empty : *value;
 }
 
 inline const Json& at(const Json& array, std::size_t index) {
@@ -52,9 +63,8 @@ struct Selection {
       return empty;
     }
 
-    const Json::json_pointer key(path);
-    const auto& doc = pages.document();
-    return doc.contains(key) ? doc.at(key) : empty;
+    const auto* selected = rpgm::databaseField(pages.document(), path);
+    return selected == nullptr ? empty : *selected;
   }
 
   [[nodiscard]] bool set(std::string_view key, Json data) const {

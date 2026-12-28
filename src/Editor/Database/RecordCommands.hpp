@@ -2,6 +2,7 @@
 #define ORE_RECORD_COMMANDS_HPP
 
 #include "Editor/Database/RecordForm.hpp"
+#include "Editor/Database/RecordSelection.hpp"
 #include "Editor/Map/Commands/CommandController.hpp"
 #include "Editor/Map/Commands/CommandMenu.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
@@ -158,10 +159,7 @@ private:
       return *m_decoded;
     }
 
-    static const Json empty;
-    const auto& object = m_selected.value();
-    const auto path = Json::json_pointer("/" + m_key);
-    return object.contains(path) ? object.at(path) : empty;
+    return lookup(m_selected.value(), m_key);
   }
 
   CommandController m_commandController;

@@ -4,7 +4,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstddef>
-#include <nlohmann/json.hpp>
+#include <nlohmann/json.hpp> // IWYU pragma: keep
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
@@ -59,27 +59,36 @@ using FieldPath = std::vector<std::string>;
   return path;
 }
 
+[[nodiscard]] inline const nlohmann::ordered_json* fieldChild(const nlohmann::ordered_json& parent, std::string_view key) {
+  if (parent.is_array()) {
+    const auto index = fieldIndex(key, parent.size());
+    return index ? &parent.at(*index) : nullptr;
+  }
+
+  const auto child = parent.find(key);
+  return child == parent.end() ? nullptr : &*child;
+}
+
 [[nodiscard]] inline const nlohmann::ordered_json* databaseField(const nlohmann::ordered_json& document, const FieldPath& path) {
   const auto* node = &document;
   for (const auto& key : path) {
-    if (node->is_array()) {
-      const auto index = fieldIndex(key, node->size());
-      if (!index) {
-        return nullptr;
-      }
-
-      node = &node->at(*index);
-    } else {
-      const auto child = node->find(key);
-      if (child == node->end()) {
-        return nullptr;
-      }
-
-      node = &*child;
+    node = fieldChild(*node, key);
+    if (node == nullptr) {
+      return nullptr;
     }
   }
 
   return node;
+}
+
+[[nodiscard]] inline const nlohmann::ordered_json* databaseField(const nlohmann::ordered_json& document, std::string_view pointer) {
+  // Most lookups during rendering are a single record number or System key.
+  if (pointer.starts_with('/') && pointer.find_first_of("/~", 1) == std::string_view::npos) {
+    return fieldChild(document, pointer.substr(1));
+  }
+
+  const auto path = fieldPath(pointer);
+  return path ? databaseField(document, *path) : nullptr;
 }
 
 [[nodiscard]] inline bool storableField(const nlohmann::ordered_json& value) {

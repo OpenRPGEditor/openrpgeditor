@@ -2,6 +2,7 @@
 #define ORE_DATABASE_COMMAND_CONTROLLER_HPP
 
 #include "Database/CommandSequence.hpp"
+#include "Database/DatabaseField.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/TemplateController.hpp"
 #include <filesystem>
@@ -23,17 +24,18 @@ public:
   , m_insert(insert) {}
 
   [[nodiscard]] bool openRecord(const std::string& record) {
+    resetTarget();
     m_watch = m_pages->watchRecord(record);
     if (!m_watch.valid() || !m_path.starts_with(record + "/") || m_path.contains('~')) {
       return false;
     }
 
-    const Json::json_pointer key(m_path);
-    const auto& data = m_pages->document();
-    return data.contains(key) && prepare(data.at(key));
+    const auto* list = rpgm::databaseField(m_pages->document(), m_path);
+    return list != nullptr && prepare(*list);
   }
 
   [[nodiscard]] bool openTemplate(TemplateController& source) {
+    resetTarget();
     m_template = &source;
     return source.matches(m_path) && prepare(source.list());
   }
@@ -84,6 +86,14 @@ public:
   }
 
 private:
+  void resetTarget() {
+    m_template = nullptr;
+    m_watch = {};
+    m_list = nullptr;
+    m_target = {};
+    m_step = -1;
+  }
+
   bool prepare(const Json& list) {
     auto snapshot = list;
     auto target = rpgm::CommandSequence(snapshot).prepare(m_row, m_insert);

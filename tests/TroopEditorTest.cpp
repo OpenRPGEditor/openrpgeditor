@@ -253,6 +253,28 @@ int main() {
   require(picker);
   const auto area = find.operator()<glacier::Widget>("members")->geometry();
   const auto center = glacier::util::rectCenter(area);
+  const auto openMenu = [&] {
+    for (const auto type : {MouseDown, MouseUp}) {
+      require(view.handle({.type = type, .x = center.x, .y = center.y - 5, .button = 3}, bounds));
+    }
+
+    require(pages.document() == doc && !pages.isModified());
+  };
+
+  openMenu();
+  require(view.handle({.type = KeyEscape}, bounds));
+  openMenu();
+  clickAt({.x = center.x + 20, .y = center.y + 10, .width = 2, .height = 2});
+  require(record.at("members").front().at("hidden") == true);
+  require(pages.undo() && pages.document() == doc);
+  view.refresh();
+
+  openMenu();
+  clickAt({.x = center.x + 20, .y = center.y + 36, .width = 2, .height = 2});
+  require(record.at("members").empty());
+  require(pages.undo() && pages.document() == doc);
+  view.refresh();
+
   for (const auto cancel : {KeyEscape, FocusLost, MouseMove, MouseLeave, MouseDown}) {
     view.handle({.type = MouseDown, .x = center.x, .y = center.y - 5, .button = 1}, bounds);
     view.handle({.type = MouseMove, .x = center.x + 50, .y = center.y + 10, .button = 1}, bounds);

@@ -5,7 +5,10 @@
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/TroopController.hpp"
 #include "Editor/Database/TroopLayout.hpp"
+#include "Editor/Map/Commands/CommandMenu.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/core/Action.hpp"
+#include "glacier/widgets/bars/MenuBar.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/TroopConditions.ui.hpp"
 #include "Editor/Database/TroopRecord.ui.hpp"
@@ -86,6 +89,9 @@ struct TroopEditor::Impl {
   record::Json draft;
   glacier::TabWidget* tabs{};
   std::unique_ptr<record::RecordCommands> events;
+  glacier::MenuBar memberMenu;
+  glacier::Action halfway{""};
+  glacier::Action remove{""};
   glacier::ComboBox* popup{};
   bool opening{};
   glacier::ScopedConnection translation;
@@ -151,6 +157,18 @@ struct TroopEditor::Impl {
 
     main.button("addMember")->clicked.connect([this] {
       addMember();
+    });
+
+    auto* menu = memberMenu.addMenu("");
+    halfway.setCheckable(true);
+    menu->addAction(&halfway);
+    menu->addAction(&remove);
+    halfway.triggered.connect([this](bool hidden) {
+      main.get<glacier::CheckBox>("hidden")->setChecked(hidden);
+    });
+
+    remove.triggered.connect([this](bool) {
+      removeMember();
     });
 
     main.button("removeMember")->clicked.connect([this] {
@@ -333,6 +351,7 @@ struct TroopEditor::Impl {
       return;
     }
 
+    memberMenu.closeMenus();
     showMain();
     dragging = false;
     const auto& obj = selected.value();
@@ -483,7 +502,7 @@ struct TroopEditor::Impl {
     renderer.popClipRect();
   }
 
-  bool dragMember(const glacier::render::InputEvent& event) {
+  bool dragMember(const glacier::render::InputEvent& event, glacier::Rect viewport) {
     using enum glacier::render::InputEventType;
     auto rect = arena();
     const bool lost = (event.type == MouseMove || event.type == MouseLeave) && event.leftButtonHeld == false;
@@ -503,8 +522,11 @@ struct TroopEditor::Impl {
           member = index;
           syncMember();
           if (event.button == 3) {
-            auto* hidden = main.get<glacier::CheckBox>("hidden");
-            hidden->setChecked(!hidden->isChecked());
+            halfway.setText(glacier::tr("Appear Halfway"));
+            halfway.setChecked(formation.member(index).hidden());
+            remove.setText(glacier::tr("Remove"));
+            memberMenu.setLayoutDirection(owner.layoutDirection());
+            CommandMenu::popup(memberMenu, event, spriteRect(index), viewport);
             return true;
           }
 
@@ -762,6 +784,10 @@ bool TroopEditor::handle(const glacier::render::InputEvent& event, glacier::Rect
   }
 
   auto& form = m->editing ? m->conditions : m->main;
+  if (CommandMenu::dispatch(m->memberMenu, event)) {
+    return true;
+  }
+
   if (m->popup && m->popup->isPopupVisible() && m->popup->handlePopupEvent(event)) {
     return true;
   }
@@ -783,7 +809,7 @@ bool TroopEditor::handle(const glacier::render::InputEvent& event, glacier::Rect
     return form.handle(event, m->pointer);
   }
 
-  if (m->dragMember(event) || m->tabs->handleEvent(event) || m->events->handle(event, m->pointer)) {
+  if (m->dragMember(event, viewport) || m->tabs->handleEvent(event) || m->events->handle(event, m->pointer)) {
     return true;
   }
 
@@ -813,6 +839,7 @@ void TroopEditor::render(glacier::render::Renderer& renderer, const glacier::The
   form.layout->render(renderer, theme);
   if (!m->editing) {
     m->paint(renderer, theme);
+    m->memberMenu.renderOpenPopup(renderer, theme);
   }
 
   if (m->popup) {

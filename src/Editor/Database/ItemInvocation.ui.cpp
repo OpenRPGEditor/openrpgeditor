@@ -100,11 +100,10 @@ const ::glacier::LayoutDefinition ITEM_INVOCATION{
     node17.buddy = "animationId";
     node17.width = 103.0F;
     auto& node18 = node6.children.at(1);
-    node18.type = "SpinBox";
+    node18.type = "EllipsisButton";
+    node18.baseClass = "PushButton";
     node18.id = "animationId";
     node18.stretch = 1;
-    node18.minimum = -1.0F;
-    node18.maximum = 99999.0F;
     return root;
   }(),
 };

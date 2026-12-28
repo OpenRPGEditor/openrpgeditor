@@ -1,12 +1,15 @@
 #include "Editor/Database/ItemEditor.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Database/ItemDocument.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/IconPicker.hpp"
 #include "Editor/Database/IconSheet.hpp"
 #include "Editor/Database/ItemController.hpp"
 #include "Editor/Database/RecordPanel.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
+#include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/core/Signal.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -69,7 +72,7 @@ enum class Form {
 bool loadForm(glacier::JsonLayout& form, Form kind, glacier::DiagnosticBag& diagnostics) {
   auto& factory = form.factory();
   factory.registerType<EffectList>("EffectList");
-  factory.registerNative<RecordPanel, CheckerboardButton>();
+  factory.registerNative<RecordPanel, CheckerboardButton, EllipsisButton>();
 #if ORE_COMPILE_LAYOUTS
   const std::array forms{
       &glacier::generated::ITEM_FORM,   &glacier::generated::ITEM_GENERAL, &glacier::generated::ITEM_INVOCATION,
@@ -157,6 +160,10 @@ struct ItemEditor::Impl {
   EffectList* effects{};
   int effectRow{-1};
   IconPicker icons;
+  ObjectPicker animations;
+  ObjectPicker::Objects animationNames;
+  EllipsisButton* animation{};
+  bool grouped{};
   CheckerboardButton* preview{};
   glacier::SpinBox* iconIndex{};
   std::vector<glacier::SpinBox*> numbers;
@@ -196,6 +203,26 @@ struct ItemEditor::Impl {
     iconIndex->valueChanged.connect([this](int) {
       if (!updating) {
         refreshIcon();
+      }
+    });
+
+    animation->clicked.connect([this] {
+      if (controller.slot() < 0 || effects->isEditing() || icons.isOpen() || animations.isOpen()) {
+        return;
+      }
+
+      const int current = controller.animation();
+      auto names = animationNames;
+      names[-1] = glacier::tr("Normal Attack");
+      names[0] = glacier::tr("None");
+      names.try_emplace(current, std::format("#{}", current));
+      animations.setLayoutDirection(form->layoutDirection());
+      animations.open(glacier::tr("Animations"), std::move(names), current, grouped);
+    });
+
+    animations.accepted.connect([this] {
+      if (controller.setAnimation(animations.selectedId())) {
+        refreshAnimation();
       }
     });
 
@@ -245,6 +272,7 @@ struct ItemEditor::Impl {
 
     translation = glacier::translations().changed.connectScoped([this] {
       column->setTitle(glacier::tr("Items"));
+      refreshAnimation();
       updating = true;
       for (const auto* section : {&general, &invocation, &damage}) {
         for (const auto& f : section->fields) {
@@ -304,7 +332,12 @@ struct ItemEditor::Impl {
       return false;
     }
 
-    for (auto* key : {"speed", "successRate", "repeats", "tpGain", "animationId"}) {
+    animation = dynamic_cast<EllipsisButton*>(invocation.form->widget("animationId"));
+    if (animation == nullptr) {
+      return false;
+    }
+
+    for (const auto* key : {"speed", "successRate", "repeats", "tpGain"}) {
       if (!bind<glacier::SpinBox>(invocation, key)) {
         return false;
       }
@@ -434,6 +467,22 @@ struct ItemEditor::Impl {
     return {ResourceManager::instance()->loadSystemImage("IconSet"), effects->choices()->iconSize()};
   }
 
+  void refreshAnimation() const {
+    if (controller.slot() < 0) {
+      return;
+    }
+
+    const int id = controller.animation();
+    if (id == -1) {
+      animation->setText(glacier::tr("Normal Attack"));
+    } else if (id == 0) {
+      animation->setText(glacier::tr("None"));
+    } else {
+      const auto entry = animationNames.find(id);
+      animation->setText(entry == animationNames.end() || entry->second.empty() ? std::format("#{}", id) : entry->second);
+    }
+  }
+
   void refreshIcon() const {
     const int index = iconIndex->value();
     if (controller.slot() < 0 || index <= 0) {
@@ -452,6 +501,10 @@ struct ItemEditor::Impl {
   void closePicker() {
     if (const auto* active = glacier::FocusChain(*form).current(); active != nullptr && active->isPressed()) {
       form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
+    }
+
+    if (animations.isOpen()) {
+      animations.reject();
     }
 
     if (icons.isOpen()) {
@@ -543,6 +596,7 @@ struct ItemEditor::Impl {
     }
 
     refreshIcon();
+    refreshAnimation();
     syncDamage();
     if (reset) {
       note->clearHistory();
@@ -595,10 +649,17 @@ bool ItemEditor::load(const fs::path& file, const nlohmann::ordered_json* events
     return false;
   }
 
+  m->animationNames.clear();
   m->effectRow = -1;
   m->effects->setProject(file.parent_path(), events);
   m->refresh(1);
   return true;
+}
+
+void ItemEditor::setAnimations(const DatabasePages& pages, bool grouped) {
+  m->grouped = grouped;
+  m->animationNames = pages.constantNames("animations");
+  m->refreshAnimation();
 }
 
 void ItemEditor::checkpoint() {
@@ -753,6 +814,11 @@ bool ItemEditor::handle(glacier::render::Renderer& renderer, const glacier::rend
     return false;
   }
 
+  if (m->animations.isOpen()) {
+    m->animations.handle(event);
+    return true;
+  }
+
   if (m->icons.isOpen()) {
     m->icons.handle(event);
     return true;
@@ -846,7 +912,7 @@ void ItemEditor::hidePopup() {
 }
 
 bool ItemEditor::editingOverlay() const {
-  return m->icons.isOpen() || isEditingEffect();
+  return m->animations.isOpen() || m->icons.isOpen() || isEditingEffect();
 }
 
 bool ItemEditor::isEditingEffect() const {
@@ -854,7 +920,10 @@ bool ItemEditor::isEditingEffect() const {
 }
 
 void ItemEditor::renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
-  if (m->icons.isOpen()) {
+  if (m->animations.isOpen()) {
+    m->animations.setLayoutDirection(layoutDirection());
+    m->animations.render(renderer, theme);
+  } else if (m->icons.isOpen()) {
     m->icons.setLayoutDirection(layoutDirection());
     m->icons.layout(renderer.currentClipRect());
     m->icons.render(renderer, theme);

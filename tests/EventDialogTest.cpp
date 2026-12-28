@@ -2225,6 +2225,27 @@ int main() {
     return 223;
   }
 
+  {
+    using Json = nlohmann::ordered_json;
+    constexpr int pluginCode = 700;
+    const Json plugin{{"code", pluginCode}, {"parameters", {"custom"}}};
+    const Json mixed{{"list", Json::array({movedRoute.at("list").front(), plugin})}};
+    route.open(mixed);
+    const auto unchanged = route.route();
+    route.handle({.type = KeyEnd, .shift = true}, viewport);
+    route.handle({.type = KeyCut}, viewport);
+    if (route.route() != unchanged) {
+      return 524;
+    }
+
+    // A rejected cut must leave the earlier valid clipboard available.
+    route.open({{"list", Json::array()}});
+    route.handle({.type = KeyPaste}, viewport);
+    if (route.route().at("list") != movedRoute.at("list")) {
+      return 525;
+    }
+  }
+
   editor::MapState map;
   map.document.reset(20, 20, editor::MapDocument::Layer(400));
   for (auto& layer : map.layers) {

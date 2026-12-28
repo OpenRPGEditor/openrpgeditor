@@ -8,6 +8,8 @@
 #include "Database/CommandValidation.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/MovementParameters.hpp"
+#include "Database/MovementSequence.hpp"
+#include <array>
 #include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <memory>
@@ -50,6 +52,39 @@ bool checkParameters() {
          !toggle.editable({maxSwitch + 1}, maxSwitch) && wait.defaults() == Json::array({60}) && !wait.editable({0}, maxSwitch) &&
          validCommandParameters(magic_enum::enum_integer(EventCode::Wait_del_Movement), Json::array({0})) && !sound.editable(audio, maxSwitch) &&
          validCommandParameters(magic_enum::enum_integer(EventCode::Play_SE_del_Movement), audio);
+}
+
+bool checkSequence() {
+  using Json = nlohmann::ordered_json;
+  using magic_enum::enum_integer;
+  using rpgm::MovementSequence;
+  constexpr int maxSwitch = 80;
+  Json list;
+  MovementSequence sequence(list);
+  sequence.ensureEnd();
+  sequence.ensureEnd();
+  if (list.size() != 1 || list.front().at("code") != enum_integer(EventCode::Event_Dummy)) {
+    return false;
+  }
+
+  list.back().emplace("plugin", "retain");
+  const auto stop = list.back();
+  constexpr std::array path{enum_integer(EventCode::Move_Right), enum_integer(EventCode::Move_Down), enum_integer(EventCode::Move_Left)};
+  auto steps = MovementSequence::path(path);
+  steps.front().emplace("plugin", true);
+  if (!sequence.insert(0, steps, maxSwitch) || sequence.copy(0, 3) != steps || !sequence.move(0, 2, 1) || list.front() != steps.back() || !sequence.move(1, 3, -1)) {
+    return false;
+  }
+
+  const auto saved = list;
+  auto invalid = steps;
+  invalid.back().at("code") = enum_integer(EventCode::Wait_del_Movement);
+  if (sequence.insert(0, invalid, maxSwitch) || sequence.insert(-1, steps, maxSwitch) || sequence.insert(4, steps, maxSwitch) || sequence.erase(0, 4) || !sequence.copy(0, 4).empty() ||
+      sequence.move(0, 2, -1) || sequence.move(1, 3, 1) || list != saved) {
+    return false;
+  }
+
+  return sequence.erase(0, 3) && list.size() == 1 && list.back() == stop && sequence.insert(0, steps, maxSwitch) && list == saved;
 }
 
 struct Observer {
@@ -107,6 +142,10 @@ int main() {
 
   if (!checkParameters()) {
     return 7;
+  }
+
+  if (!checkSequence()) {
+    return 8;
   }
 
   return 0;

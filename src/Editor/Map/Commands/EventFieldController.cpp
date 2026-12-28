@@ -4,6 +4,7 @@
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/ForceAction.hpp"
 #include "Database/EventCommands/SetWeatherEffect.hpp"
+#include "Database/EventCommands/ShopProcessing.hpp"
 #include "Database/Globals.hpp"
 #include "Database/PictureEasing.hpp"
 #include "Editor/App/TranslationKey.hpp"
@@ -153,6 +154,8 @@ void EventFieldController::select(size_t row, size_t option) {
     const auto saved = m_operands.find({m_code, condition, index, next});
     if (saved != m_operands.end()) {
       operand = saved->second;
+    } else if (m_code == EventCode::Shop_Processing) {
+      operand = ShopProcessingGoodCommand{}.id;
     } else if (m_code == EventCode::Force_Action) {
       operand = next == magic_enum::enum_integer(SubjectComparisonSource::Actor) ? 1 : 0;
     } else if (next == magic_enum::enum_integer(QuantityChangeSource::Variable) && (operand < 1 || operand > ObjectLimits::UNLIMITED)) {
@@ -442,7 +445,7 @@ void EventFieldController::rebuild() {
     break;
   }
   case EventCode::Shop_Processing:
-    select(0, trNoop("Type"), {enumOption(ShopType::Item, trNoop("Item")), enumOption(ShopType::Weapon, trNoop("Weapon")), enumOption(ShopType::Armor, trNoop("Armor"))});
+    select(0, trNoop("Type"), {enumOption(ShopType::Item, trNoop("Item")), enumOption(ShopType::Weapon, trNoop("Weapon")), enumOption(ShopType::Armor, trNoop("Armor"))}, 1);
     reference(1, trNoop("Product ID"));
     select(2, trNoop("Price"), {enumOption(PriceType::Standard, trNoop("Standard")), enumOption(PriceType::Specific, trNoop("Custom"))});
     if (is(2, PriceType::Specific)) {

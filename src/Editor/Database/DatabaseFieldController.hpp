@@ -159,7 +159,7 @@ public:
   }
 
   [[nodiscard]] Result create(std::string_view text) {
-    if (!currentPage()) {
+    if (!current()) {
       return Result::Stale;
     }
 
@@ -171,7 +171,11 @@ public:
       }
 
       const auto key = Path{} / std::string(text);
-      return writeAndSelect(key, "", key);
+      if (write(key, "") != Result::Applied) {
+        return Result::Rejected;
+      }
+
+      return selectCreated(key);
     }
     case DatabasePages::DOCUMENTATION_CATEGORY: {
       DocumentationController topics(*m_pages);
@@ -181,12 +185,15 @@ public:
         return Result::Rejected;
       }
 
-      m_path = Path("/docs/0/names") / std::to_string(index);
-      return Result::Applied;
+      return selectCreated(Path("/docs/0/names") / std::to_string(index));
     }
     case DatabasePages::TEMPLATES_CATEGORY: {
       const auto slot = doc.at("templates").size();
-      return writeAndSelect(Path("/templates/-"), TemplateController::newTemplate(slot, text), Path("/templates") / slot / "name");
+      if (write(Path("/templates/-"), TemplateController::newTemplate(slot, text)) != Result::Applied) {
+        return Result::Rejected;
+      }
+
+      return selectCreated(Path("/templates") / slot / "name");
     }
     default:
       return Result::Rejected;
@@ -206,12 +213,13 @@ public:
   }
 
 private:
-  [[nodiscard]] bool currentPage() const {
-    return m_category == m_pages->category() && m_file == m_pages->file();
+  [[nodiscard]] bool current() const {
+    return m_watch.valid() && m_category == m_pages->category() && m_file == m_pages->file();
   }
 
-  [[nodiscard]] bool current() const {
-    return currentPage() && m_watch.valid();
+  Result selectCreated(const Path& path) {
+    static_cast<void>(select(&path));
+    return Result::Applied;
   }
 
   Result writeAndSelect(const Path& path, Json value, Path selected) {

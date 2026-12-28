@@ -199,6 +199,9 @@ enum class Scope {
   trENUM("1 Ally (Dead)", trENUM("1 Ally Dead", _1_Ally_po_Dead_pc)),
   trENUM("All Allies (Dead)", trENUM("All Allies Dead", All_Allies_po_Dead_pc)),
   trENUM("The User", The_User),
+  trENUM("1 Ally (Any)", _1_Ally_po_Any_pc),
+  trENUM("All Allies (Any)", All_Allies_po_Any_pc),
+  trENUM("Everyone", Everyone),
 };
 
 enum class AutoRemovalTiming {

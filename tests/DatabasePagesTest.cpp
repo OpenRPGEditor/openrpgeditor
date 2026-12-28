@@ -297,6 +297,59 @@ bool checkMaximum(const fs::path& data) {
   return pages.setMaximum(1, false) && pages.save() && pages.undo() && pages.document() == saved && pages.isModified() && pages.undo(true) && !pages.isModified();
 }
 
+bool checkExtensionReload(const fs::path& root) {
+  using Pages = editor::DatabasePages;
+  const auto data = root / "data";
+  std::error_code error;
+  if (!fs::create_directories(data, error) || !fs::create_directory(root / "oreconfig", error)) {
+    return false;
+  }
+
+  Database database(root.string(), "", "", false, Database::Purpose::CommandFormatting);
+  database.documents = std::make_shared<rpgm::DatabaseDocuments>(data);
+  for (const int category : {Pages::CONSTANTS_CATEGORY, Pages::TEMPLATES_CATEGORY, Pages::MAPPINGS_CATEGORY, Pages::DOCUMENTATION_CATEGORY, Pages::LOCALES_CATEGORY}) {
+    Pages editor;
+    editor.setDirectory(data);
+    if (!editor.select(category) || !editor.set("/entry", "saved") || !editor.save()) {
+      return false;
+    }
+
+    const auto file = editor.file();
+    const auto original = database.documents->find(file);
+    if (!original || !editor.set("/entry", "draft")) {
+      return false;
+    }
+
+    // A malformed replacement must leave both the draft and shared input intact.
+    std::ofstream(file) << "null";
+    if (editor.reload() || !editor.isModified() || editor.document().at("entry") != "draft" || database.documents->find(file) != original) {
+      return false;
+    }
+
+    if (!fs::remove(file, error) || !editor.reload() || editor.isModified() || editor.document().contains("entry") || database.documents->find(file)) {
+      return false;
+    }
+
+    Pages reopened;
+    reopened.setDirectory(data);
+    if (!reopened.select(category) || reopened.document() != editor.document() || original->value().at("entry") != "saved") {
+      return false;
+    }
+
+    // A competing file creation still conflicts. Removing it allows retry without losing the edit.
+    std::ofstream(file) << R"({"entry":"external"})";
+    if (!editor.set("/entry", "new") || editor.save() || !editor.isModified() || read(file).at("entry") != "external") {
+      return false;
+    }
+
+    if (!fs::remove(file, error) || !editor.save() || editor.isModified() || read(file) != editor.document() || !reopened.reload() || reopened.document() != editor.document()) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 bool checkStagedPages(const fs::path& folder) {
   constexpr int armors = 5;
   const auto file = rpgm::files::dataFile(folder, rpgm::files::ARMORS);
@@ -477,7 +530,7 @@ int main(int argc, char** argv) {
     return 205;
   }
 
-  if (!checkStagedPages(records)) {
+  if (!checkStagedPages(records) || !checkExtensionReload(root / "reload")) {
     return 206;
   }
 

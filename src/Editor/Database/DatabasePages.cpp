@@ -472,8 +472,12 @@ struct DatabasePages::State {
         return fail(trFormat("Invalid data in {}.", path.filename().string()));
       }
 
-      if (cache != nullptr && !cached && input) {
-        cache->publish(path, input);
+      if (cache != nullptr && !cached) {
+        if (input) {
+          cache->publish(path, input);
+        } else if (reload) {
+          cache->forgetDeleted(path);
+        }
       }
 
       documents.insert_or_assign(path, std::make_shared<Document>(std::move(next)));

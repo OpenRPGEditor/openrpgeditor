@@ -37,6 +37,8 @@
 #include <utility>
 #include <vector>
 
+class SearchResult;
+
 namespace editor {
 class DatabaseEditor final : public glacier::Widget {
 public:
@@ -129,6 +131,7 @@ public:
   void removePluginTabs(const ore::script::PluginUi& owner);
   [[nodiscard]] ore::script::PluginUi* activePluginTab() const;
   bool showCategory(int category);
+  [[nodiscard]] bool showReference(const SearchResult& result);
   [[nodiscard]] bool showReference(int category, int id, int entry);
 
   [[nodiscard]] int currentCategory() const noexcept {

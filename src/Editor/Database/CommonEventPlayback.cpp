@@ -1,6 +1,7 @@
 #include "Editor/Database/CommonEventPlayback.hpp"
 
 #include "Database/EventCode.hpp"
+#include "Database/JsonInteger.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 
 #include <charconv>
@@ -19,16 +20,8 @@ namespace editor {
 namespace {
 using Json = nlohmann::ordered_json;
 
-bool integer(const Json& value) {
-  if (value.is_number_unsigned()) {
-    return value.get<Json::number_unsigned_t>() <= std::numeric_limits<int>::max();
-  }
-
-  return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max();
-}
-
 int argument(const Json& args, std::size_t index) {
-  return args.is_array() && index < args.size() && integer(args.at(index)) ? args.at(index).get<int>() : -1;
+  return args.is_array() && index < args.size() && rpgm::fitsInt(args.at(index)) ? args.at(index).get<int>() : -1;
 }
 
 int number(const Json& item, const char* key, int fallback = -1) {
@@ -37,7 +30,7 @@ int number(const Json& item, const char* key, int fallback = -1) {
     return fallback;
   }
 
-  return integer(*field) ? field->get<int>() : -1;
+  return rpgm::fitsInt(*field) ? field->get<int>() : -1;
 }
 
 std::string_view trim(std::string_view text) {
@@ -160,7 +153,7 @@ bool CommonEventPlayback::condition(Step& step, const Json& args) {
   }
 
   const int operation = argument(args, 4);
-  if (type != 1 || operation < 0 || operation > 5 || !integer(args.at(3))) {
+  if (type != 1 || operation < 0 || operation > 5 || !rpgm::fitsInt(args.at(3))) {
     return false;
   }
 

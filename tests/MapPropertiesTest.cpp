@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <png.h>
 #include <print>
@@ -296,6 +297,17 @@ int main() {
     if (button->text() != "0002 Field" || table->cellText(0, 0) != "0001 Bats") {
       return 4;
     }
+
+    auto oversized = village;
+    const Json largeId = std::numeric_limits<Json::number_unsigned_t>::max();
+    oversized.update({{"encounterStep", largeId}});
+    oversized.at("encounterList").front().at("regionSet") = {2, largeId, 6, 8};
+    dialog.open(project, "Village", oversized);
+    draw();
+    const auto* steps = dynamic_cast<glacier::SpinBox*>(form->widget("encounterStep"));
+    CHECK(steps && steps->value() == 30);
+    CHECK(table->cellText(0, 2) == std::format("2, {}, 6, 8", largeId.dump()));
+    CHECK(dialog.result().dump() == oversized.dump());
 
     auto imported = village;
     auto& encounter = imported.at("encounterList").front();

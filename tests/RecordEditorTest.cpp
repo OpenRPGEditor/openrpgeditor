@@ -31,6 +31,7 @@
 #include <cstdlib>
 #include <format>
 #include <fstream>
+#include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <optional>
@@ -52,6 +53,18 @@ void require(bool passed, std::source_location line = std::source_location::curr
 
 int main(int argc, char* const* argv) {
   using enum glacier::render::InputEventType;
+  {
+    constexpr auto minimum = std::numeric_limits<int>::min();
+    constexpr auto maximum = std::numeric_limits<int>::max();
+    const Json imported = {{"elementId", std::numeric_limits<Json::number_unsigned_t>::max()}};
+    require(editor::record::integer(imported, "elementId", 37) == 37);
+    require(editor::record::number(-1, 37) == -1);
+    require(editor::record::number(minimum) == minimum);
+    require(editor::record::number(static_cast<Json::number_unsigned_t>(maximum)) == maximum);
+    require(editor::record::number(static_cast<Json::number_integer_t>(minimum) - 1, 37) == 37);
+    require(editor::record::number(static_cast<Json::number_unsigned_t>(maximum) + 1, 37) == 37);
+  }
+
   std::error_code ec;
   const auto root = fs::temp_directory_path(ec) / std::format("ore-records-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   require(!ec && fs::create_directories(root / "data", ec));

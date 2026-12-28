@@ -75,7 +75,8 @@ int catalogueId(const DatabaseDocuments::Json& row, std::size_t slot) {
   return fitsInt(*field) && *field > 0 ? field->get<int>() : 0;
 }
 
-std::map<int, std::string> catalogueNames(const DatabaseDocuments::Json& rows) {
+namespace {
+std::map<int, std::string> collectNames(const DatabaseDocuments::Json& rows, auto identify) {
   std::map<int, std::string> names;
   if (!rows.is_array()) {
     return names;
@@ -83,7 +84,7 @@ std::map<int, std::string> catalogueNames(const DatabaseDocuments::Json& rows) {
 
   for (std::size_t slot = 0; slot < rows.size(); ++slot) {
     const auto& row = rows.at(slot);
-    const int id = catalogueId(row, slot);
+    const int id = identify(row, slot);
     if (id > 0) {
       const auto name = row.find("name");
       names.try_emplace(id, name != row.end() && name->is_string() ? name->get<std::string>() : std::string{});
@@ -91,6 +92,17 @@ std::map<int, std::string> catalogueNames(const DatabaseDocuments::Json& rows) {
   }
 
   return names;
+}
+} // namespace
+
+std::map<int, std::string> catalogueNames(const DatabaseDocuments::Json& rows) {
+  return collectNames(rows, catalogueId);
+}
+
+std::map<int, std::string> slotNames(const DatabaseDocuments::Json& rows) {
+  return collectNames(rows, [](const DatabaseDocuments::Json& row, std::size_t slot) {
+    return row.is_object() && std::in_range<int>(slot) ? static_cast<int>(slot) : 0;
+  });
 }
 
 bool validSystem(const DatabaseDocuments::Json& system) {

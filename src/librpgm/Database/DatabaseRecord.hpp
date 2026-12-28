@@ -20,6 +20,9 @@ namespace rpgm {
 [[nodiscard]] int catalogueId(const DatabaseDocuments::Json& row, std::size_t slot);
 [[nodiscard]] std::map<int, std::string> catalogueNames(const DatabaseDocuments::Json& rows);
 
+// Resize operations address physical slots, even if an imported ID differs.
+[[nodiscard]] std::map<int, std::string> slotNames(const DatabaseDocuments::Json& rows);
+
 // System, Types and Terms edit the same document. Imported fields may be absent.
 [[nodiscard]] bool validSystem(const DatabaseDocuments::Json& system);
 

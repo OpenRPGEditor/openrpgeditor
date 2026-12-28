@@ -702,24 +702,14 @@ void DatabaseEditor::openMaximum() {
 
     count = m_tiles->document().maximum();
     selected = m_tiles->selectedId();
-    for (const auto& set : m_tiles->document().records()) {
-      records.emplace(set.index, set.name);
-    }
+    records = recordLabels(m_tiles->document().records());
   } else if (showingActors()) {
     count = m_actors->maximum();
-    for (const auto& actor : m_actors->document().records()) {
-      records.emplace(actor.index, actor.name);
-    }
+    records = recordLabels(m_actors->document().records());
   } else {
     count = showingItems() ? m_items->maximum() : m_databasePage->pages().maximum();
     const auto& data = showingItems() ? m_items->items() : m_databasePage->pages().document();
-    for (int id = 1; id <= count; ++id) {
-      const auto& row = data[id];
-      if (row.is_object()) {
-        const auto name = row.find("name");
-        records.emplace(id, name != row.end() && name->is_string() ? name->get<std::string>() : std::string{});
-      }
-    }
+    records = rpgm::slotNames(data);
 
     if (showingItems()) {
       selected = m_items->selectedId();
@@ -1278,14 +1268,7 @@ const nlohmann::ordered_json* DatabaseEditor::stagedRecords(std::string_view fil
     return nullptr;
   }
 
-  // The actor editor owns typed records rather than a mutable JSON document.
-  // Project only the fields used by the picker and trait search.
-  scratch = nlohmann::ordered_json::array();
-  scratch.get_ref<nlohmann::ordered_json::array_t&>().resize(static_cast<std::size_t>(actors.maximum()) + 1);
-  for (const auto& actor : actors.records()) {
-    scratch.at(actor.index) = {{"id", actor.index}, {"name", actor.name}, {"traits", actor.traits()}};
-  }
-
+  scratch = actors.referenceRows();
   return &scratch;
 }
 
@@ -1294,9 +1277,9 @@ void DatabaseEditor::overlayBattleData(std::string_view file, nlohmann::ordered_
     data = *edits;
   } else if (file == rpgm::files::ITEMS && m_items->isModified()) {
     data = m_items->items();
-  } else if (file == rpgm::files::ACTORS && data.is_array()) {
+  } else if (file == rpgm::files::ACTORS) {
     m_actors->document().overlay(data);
-  } else if (file == rpgm::files::TILESETS && m_tiles->document().isModified() && data.is_array()) {
+  } else if (file == rpgm::files::TILESETS && m_tiles->document().isModified()) {
     m_tiles->document().overlay(data);
   }
 }

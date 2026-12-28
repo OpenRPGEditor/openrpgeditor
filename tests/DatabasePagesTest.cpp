@@ -412,6 +412,68 @@ bool checkExtensionReload(const fs::path& root) {
   return true;
 }
 
+bool checkLiveSystemNames(const fs::path& root) {
+  using Pages = editor::DatabasePages;
+  const auto data = root / "data";
+  std::error_code error;
+  if (!fs::create_directories(data, error)) {
+    return false;
+  }
+
+  const auto file = data / rpgm::files::SYSTEM;
+  std::ofstream(file) << R"({"switches":["reserved","Door"],"variables":["","Count"]})";
+  Database database(root.string(), "", "", false, Database::Purpose::CommandFormatting);
+  database.documents = std::make_shared<rpgm::DatabaseDocuments>(data);
+  database.system.emplace();
+  database.system->setSwitches({"reserved", "Door"});
+  database.system->setVariables({"", "Count"});
+  const auto stamp = EditStamp::current();
+  Pages pages;
+  pages.setDirectory(data);
+  if (!pages.select(editor::categoryId(editor::DatabaseCategory::System))) {
+    return false;
+  }
+
+  const Pages::Names switches{{1, "Door"}};
+  const Pages::Names variables{{1, "Count"}};
+  if (!pages.setNames(false, switches, {{1, "Gate"}, {2, "Light"}}) || !pages.setNames(true, variables, {{1, "Score"}, {2, "Rank"}})) {
+    return false;
+  }
+
+  if (database.switchName(1) != "Gate" || database.switchName(2) != "Light" || database.variableName(1) != "Score" || database.variableName(2) != "Rank") {
+    return false;
+  }
+
+  if (!pages.undo() || database.variableName(1) != "Count" || database.variableName(2) != Database::INVALID_DATA_NAME || database.switchName(1) != "Gate") {
+    return false;
+  }
+
+  if (!pages.undo(true) || database.variableName(2) != "Rank" || !pages.set("/switches/1", "Latch") || database.switchName(1) != "Latch") {
+    return false;
+  }
+
+  pages.discard();
+  if (database.switchName(0) != "reserved" || database.switchName(1) != "Door" || database.variableName(1) != "Count" || EditStamp::current() != stamp) {
+    return false;
+  }
+
+  if (!pages.set("/switches/1", "Draft") || pages.set("/variables/1", false) || database.variableName(1) != "Count") {
+    return false;
+  }
+
+  std::ofstream(file) << R"({"switches":["reserved","Reloaded"],"variables":["","Total"]})";
+  if (!pages.reload() || database.switchName(1) != "Reloaded" || database.variableName(1) != "Total") {
+    return false;
+  }
+
+  if (!pages.set("/variables/1", "Final") || !pages.save() || !pages.set("/variables/1", "Temporary")) {
+    return false;
+  }
+
+  pages.setDirectory(data);
+  return database.variableName(1) == "Final" && database.switchName(0) == "reserved" && EditStamp::current() == stamp;
+}
+
 bool checkCommandNames(const fs::path& root) {
   using Category = editor::DatabaseCategory;
 
@@ -802,7 +864,7 @@ int main(int argc, char** argv) {
     return 215;
   }
 
-  if (!checkStagedPages(records) || !checkExtensionReload(root / "reload") || !checkSystemNames(root / "names")) {
+  if (!checkStagedPages(records) || !checkExtensionReload(root / "reload") || !checkSystemNames(root / "names") || !checkLiveSystemNames(root / "live-names")) {
     return 206;
   }
 

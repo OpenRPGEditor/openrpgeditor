@@ -147,7 +147,16 @@ struct Document {
   }
 
   void syncNames(const Json& rows, std::size_t previous, std::size_t first = 1) const {
-    if (schema != Schema::Records || !generation.current() || rpgm::activeDocuments(file.parent_path()) == nullptr) {
+    if (!generation.current()) {
+      return;
+    }
+
+    if (schema == Schema::System) {
+      rpgm::syncSystemNames(file, rows);
+      return;
+    }
+
+    if (schema != Schema::Records || rpgm::activeDocuments(file.parent_path()) == nullptr) {
       return;
     }
 
@@ -218,7 +227,7 @@ struct Document {
   }
 
   void restoreNames() const {
-    if (schema != Schema::Records || !generation.current()) {
+    if ((schema != Schema::Records && schema != Schema::System) || !generation.current()) {
       return;
     }
 
@@ -375,7 +384,9 @@ struct Document {
       }
     } else {
       invalidate();
-      syncNames(data, change.value.size());
+      if (schema != Schema::System || change.path.empty() || change.path.front() == "switches" || change.path.front() == "variables") {
+        syncNames(data, change.value.size());
+      }
     }
 
     if (baseline) {

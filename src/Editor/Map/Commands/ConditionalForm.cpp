@@ -2,6 +2,7 @@
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/Commands/ConditionalForm.ui.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 
@@ -25,7 +26,7 @@ bool supports(const Json& args) {
   }
 
   auto id = [&](size_t i) {
-    return number(i, 1, 9999);
+    return number(i, 1, ObjectLimits::UNLIMITED);
   };
 
   switch (args[0].get<int>()) {
@@ -42,7 +43,7 @@ bool supports(const Json& args) {
   case 5:
     return number(1, 0, 7) && number(2, 0, 1) && (args[2] == 0 || id(3));
   case 6:
-    return number(1, -1, 9999) && number(2, 2, 8) && args[2].get<int>() % 2 == 0;
+    return number(1, -1, ObjectLimits::UNLIMITED) && number(2, 2, 8) && args.at(2).get<int>() % 2 == 0;
   case 7:
     return number(1, 0, 99999999) && number(2, 0, 2);
   case 8:
@@ -213,7 +214,7 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
   };
 
   for (auto* spin : m_ids) {
-    range(spin, 1, 9999);
+    range(spin, 1, ObjectLimits::UNLIMITED);
   }
 
   auto connectRecord = [this](CommandReference& record) {
@@ -235,7 +236,7 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
     connectRecord(*record);
   }
 
-  range(m_character, -1, 9999);
+  range(m_character, -1, ObjectLimits::UNLIMITED);
   range(m_enemy, 1, 8);
   range(m_gold, 0, 99999999);
   range(m_threshold, -99999999, 99999999);

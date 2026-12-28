@@ -1,4 +1,5 @@
 #if !ORE_COMPILE_LAYOUTS
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "glacier/core/Resource.hpp"
 #endif
 
@@ -140,7 +141,7 @@ bool validParameters(int code, const Json& args) {
     return number(0, 1, 9999);
   case 27:
   case 28:
-    return number(0, 1, 9999);
+    return number(0, 1, ObjectLimits::UNLIMITED);
   case 29:
     return number(0, 1, 6);
   case 30:
@@ -628,9 +629,11 @@ void MoveRouteDialog::select(int row) {
       number(1, -1000, 1000);
       break;
     case 15:
+      number(0, 1, 9999);
+      break;
     case 27:
     case 28:
-      number(0, 1, 9999);
+      number(0, 1, ObjectLimits::UNLIMITED);
       break;
     case 29:
       number(0, 1, 6);

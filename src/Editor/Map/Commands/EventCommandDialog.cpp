@@ -14,6 +14,7 @@
 #include "Editor/Map/Commands/ShowTextForm.hpp"
 #include "Editor/Map/Commands/VariableOperandForm.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
 #include "Editor/Scripting/Preview/ScriptPreview.hpp"
@@ -94,7 +95,7 @@ bool supported(int code, const Json& args) {
   }
 
   if (code == 122) {
-    if (!integer(0, 1, 9999) || !integer(1, 1, 9999) || !integer(2, 0, 5) || !integer(3, 0, 4)) {
+    if (!integer(0, 1, ObjectLimits::UNLIMITED) || !integer(1, 1, ObjectLimits::UNLIMITED) || !integer(2, 0, 5) || !integer(3, 0, 4)) {
       return false;
     }
 
@@ -102,11 +103,11 @@ bool supported(int code, const Json& args) {
     case 0:
       return integer(4, -99999999, 99999999);
     case 1:
-      return integer(4, 1, 9999);
+      return integer(4, 1, ObjectLimits::UNLIMITED);
     case 2:
       return integer(4, -99999999, 99999999) && integer(5, -99999999, 99999999);
     case 3:
-      return integer(4, 0, 8) && integer(5, -1, 9999) && integer(6, 0, 9999);
+      return integer(4, 0, 8) && integer(5, -1, ObjectLimits::UNLIMITED) && integer(6, 0, 9999);
     case 4:
       return args.size() > 4 && args[4].is_string();
     }
@@ -115,7 +116,7 @@ bool supported(int code, const Json& args) {
   }
 
   if (code == 121) {
-    return integer(0, 1, 9999) && integer(1, 1, 9999) && integer(2, 0, 1) && args[0] <= args[1];
+    return integer(0, 1, ObjectLimits::UNLIMITED) && integer(1, 1, ObjectLimits::UNLIMITED) && integer(2, 0, 1) && args.at(0) <= args.at(1);
   }
 
   if (code == 123) {
@@ -482,8 +483,10 @@ EventCommandDialog::EventCommandDialog()
     }
   });
 
-  for (auto* spin : {m_frames, m_singleId, m_first, m_last}) {
-    spin->setRange(1, 9999);
+  m_frames->setRange(1, 9999);
+
+  for (auto* spin : {m_singleId, m_first, m_last}) {
+    spin->setRange(1, ObjectLimits::UNLIMITED);
   }
 
   m_frames->valueChanged.connect([this](int value) {

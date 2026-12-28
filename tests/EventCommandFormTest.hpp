@@ -269,6 +269,21 @@ inline bool testEventCommandForm() {
   };
 
   form.setMZ(false);
+  form.open({{"code", 121}, {"parameters", {10001, 10007, 1}}});
+  form.layout(wide);
+  auto* startId = dynamic_cast<glacier::SpinBox*>(form.findChild("firstSwitch"));
+  if (startId == nullptr || !startId->isVisible() || startId->value() != 10001 || !enterNumber(*startId, 10009) || form.command().at("parameters") != Json::array({10009, 10009, 1})) {
+    return false;
+  }
+
+  form.open({{"code", 122}, {"parameters", {10002, 10002, 0, 1, 10004}}});
+  form.layout(wide);
+  auto* operandId = dynamic_cast<glacier::SpinBox*>(form.findChild("operandId"));
+  if (operandId == nullptr || !operandId->isVisible() || operandId->value() != 10004 || !enterNumber(*operandId, 10005) ||
+      form.command().at("parameters") != Json::array({10002, 10002, 0, 1, 10005})) {
+    return false;
+  }
+
   form.open({{"code", 121}, {"parameters", {2, 4, 1}}});
   form.layout(wide);
   auto* single = dynamic_cast<glacier::RadioButton*>(form.findChild("single"));

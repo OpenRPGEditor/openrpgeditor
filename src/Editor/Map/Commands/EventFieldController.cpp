@@ -1,6 +1,7 @@
 #include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Database/EventCode.hpp"
 #include "Editor/App/TranslationKey.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -99,7 +100,7 @@ void EventFieldController::select(size_t row, size_t option) {
     const auto saved = m_operands.find({m_code, condition, index, next});
     if (saved != m_operands.end()) {
       operand = saved->second;
-    } else if (next == 1 && (operand < 1 || operand > 9999)) {
+    } else if (next == 1 && (operand < 1 || operand > ObjectLimits::UNLIMITED)) {
       operand = 1;
     }
   }
@@ -141,6 +142,10 @@ void EventFieldController::rebuild() {
     m_fields.push_back({.index = index, .label = label, .low = low, .high = high, .options = std::move(options), .key = {}, .component = {}, .dependents = dependents});
   };
 
+  const auto reference = [&](size_t index, const char* label, int minimum = 1) {
+    field(index, label, minimum, ObjectLimits::UNLIMITED);
+  };
+
   auto select = [&](size_t index, const char* label, Options options, size_t dependents = 0) {
     field(index, label, 0, 0, std::move(options), dependents);
   };
@@ -152,7 +157,7 @@ void EventFieldController::rebuild() {
   const auto quantity = [&](size_t index) {
     select(index, trNoop("Operation"), CHANGE);
     select(index + 1, trNoop("Amount source"), SOURCE, 1);
-    field(index + 2, is(index + 1, 1) ? trNoop("Variable ID") : trNoop("Amount"), is(index + 1, 1) ? 1 : 0, is(index + 1, 1) ? 9999 : 99999999);
+    field(index + 2, is(index + 1, 1) ? trNoop("Variable ID") : trNoop("Amount"), is(index + 1, 1) ? 1 : 0, is(index + 1, 1) ? ObjectLimits::UNLIMITED : 99999999);
   };
 
   switch (m_code) {
@@ -160,12 +165,12 @@ void EventFieldController::rebuild() {
     break;
   case 127:
   case 128:
-    field(0, m_code == 127 ? trNoop("Weapon ID") : trNoop("Armor ID"), 1);
+    reference(0, m_code == 127 ? trNoop("Weapon ID") : trNoop("Armor ID"));
     quantity(1);
     field(4, trNoop("Include equipment"));
     break;
   case 129:
-    field(0, trNoop("Actor ID"), 1);
+    reference(0, trNoop("Actor ID"));
     select(1, trNoop("Operation"), {{0, trNoop("Add")}, {1, trNoop("Remove")}});
     field(2, trNoop("Initialize"));
     break;
@@ -213,18 +218,18 @@ void EventFieldController::rebuild() {
   case 202:
     select(0, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
     select(1, trNoop("Destination"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}}, 3);
-    field(2, is(1, 1) ? trNoop("Map variable ID") : trNoop("Map ID"), 1);
-    field(3, is(1, 1) ? trNoop("X variable ID") : trNoop("X"), is(1, 1) ? 1 : 0);
-    field(4, is(1, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(1, 1) ? 1 : 0);
+    reference(2, is(1, 1) ? trNoop("Map variable ID") : trNoop("Map ID"));
+    field(3, is(1, 1) ? trNoop("X variable ID") : trNoop("X"), is(1, 1) ? 1 : 0, is(1, 1) ? ObjectLimits::UNLIMITED : 9999);
+    field(4, is(1, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(1, 1) ? 1 : 0, is(1, 1) ? ObjectLimits::UNLIMITED : 9999);
     break;
   case 203: {
-    field(0, trNoop("Event ID (0 this event)"));
+    reference(0, trNoop("Event ID (0 this event)"), 0);
     select(1, trNoop("Destination"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}, {2, trNoop("Exchange")}}, 2);
     const char* const coordinate = is(1, 1) ? trNoop("X variable ID") : trNoop("X");
-    field(2, is(1, 2) ? trNoop("Exchange with event") : coordinate, is(1, 1) ? 1 : 0);
+    field(2, is(1, 2) ? trNoop("Exchange with event") : coordinate, is(1, 1) ? 1 : 0, is(1, 0) ? 9999 : ObjectLimits::UNLIMITED);
 
     if (!is(1, 2)) {
-      field(3, is(1, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(1, 1) ? 1 : 0);
+      field(3, is(1, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(1, 1) ? 1 : 0, is(1, 1) ? ObjectLimits::UNLIMITED : 9999);
     }
 
     select(4, trNoop("Direction"), DIRECTIONS);
@@ -242,8 +247,8 @@ void EventFieldController::rebuild() {
     break;
   case 212:
   case 213:
-    field(0, trNoop("Character ID"), -1);
-    field(1, m_code == 212 ? trNoop("Animation ID") : trNoop("Balloon ID"), 1);
+    reference(0, trNoop("Character ID"), -1);
+    field(1, m_code == 212 ? trNoop("Animation ID") : trNoop("Balloon ID"), 1, m_code == 212 ? ObjectLimits::UNLIMITED : 9999);
     field(2, trNoop("Wait for completion"));
     break;
   case 225:
@@ -261,8 +266,8 @@ void EventFieldController::rebuild() {
 
     select(2, trNoop("Origin"), {{0, trNoop("Upper left")}, {1, trNoop("Center")}});
     select(3, trNoop("Position"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}}, 2);
-    field(4, is(3, 1) ? trNoop("X variable ID") : trNoop("X"), is(3, 1) ? 1 : -9999);
-    field(5, is(3, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(3, 1) ? 1 : -9999);
+    field(4, is(3, 1) ? trNoop("X variable ID") : trNoop("X"), is(3, 1) ? 1 : -9999, is(3, 1) ? ObjectLimits::UNLIMITED : 9999);
+    field(5, is(3, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(3, 1) ? 1 : -9999, is(3, 1) ? ObjectLimits::UNLIMITED : 9999);
     field(6, trNoop("Width (%)"), -2000, 2000);
     field(7, trNoop("Height (%)"), -2000, 2000);
     field(8, trNoop("Opacity"), 0, 255);
@@ -292,7 +297,7 @@ void EventFieldController::rebuild() {
     field(0, trNoop("Movie name"));
     break;
   case 282:
-    field(0, trNoop("Tileset ID"), 1);
+    reference(0, trNoop("Tileset ID"));
     break;
   case 283:
     field(0, trNoop("Floor image"));
@@ -307,7 +312,7 @@ void EventFieldController::rebuild() {
     break;
   case 302:
     select(0, trNoop("Type"), {{0, trNoop("Item")}, {1, trNoop("Weapon")}, {2, trNoop("Armor")}});
-    field(1, trNoop("Product ID"), 1);
+    reference(1, trNoop("Product ID"));
     select(2, trNoop("Price"), {{0, trNoop("Standard")}, {1, trNoop("Custom")}});
     if (is(2, 1)) {
       field(3, trNoop("Amount"), 0, 99999999);
@@ -316,7 +321,7 @@ void EventFieldController::rebuild() {
     field(4, trNoop("Purchase only"));
     break;
   case 303:
-    field(0, trNoop("Actor ID"), 1);
+    reference(0, trNoop("Actor ID"));
     field(1, trNoop("Maximum characters"), 1, 16);
     break;
   case 311:
@@ -329,10 +334,10 @@ void EventFieldController::rebuild() {
   case 318:
   case 326:
     select(0, trNoop("Actor"), {{0, trNoop("Direct")}, {1, trNoop("Variable")}}, 1);
-    field(1, is(0, 1) ? trNoop("Variable ID") : trNoop("Actor ID (0 entire party)"), is(0, 1) ? 1 : 0);
+    reference(1, is(0, 1) ? trNoop("Variable ID") : trNoop("Actor ID (0 entire party)"), is(0, 1) ? 1 : 0);
     if (m_code == 313 || m_code == 318) {
       select(2, trNoop("Operation"), {{0, trNoop("Add")}, {1, trNoop("Remove")}});
-      field(3, m_code == 313 ? trNoop("State ID") : trNoop("Skill ID"), 1);
+      reference(3, m_code == 313 ? trNoop("State ID") : trNoop("Skill ID"));
     } else if (m_code == 317) {
       select(2, trNoop("Parameter"),
              {
@@ -359,26 +364,26 @@ void EventFieldController::rebuild() {
 
     break;
   case 319:
-    field(0, trNoop("Actor ID"), 1);
+    reference(0, trNoop("Actor ID"));
     field(1, trNoop("Equipment type"), 1);
-    field(2, trNoop("Equipment ID (0 none)"));
+    reference(2, trNoop("Equipment ID (0 none)"), 0);
     break;
   case 320:
   case 324:
   case 325: {
-    field(0, trNoop("Actor ID"), 1);
+    reference(0, trNoop("Actor ID"));
     const char* const identity = m_code == 324 ? trNoop("Nickname") : trNoop("Profile");
     field(1, m_code == 320 ? trNoop("Name") : identity);
 
     break;
   }
   case 321:
-    field(0, trNoop("Actor ID"), 1);
-    field(1, trNoop("Class ID"), 1);
+    reference(0, trNoop("Actor ID"));
+    reference(1, trNoop("Class ID"));
     field(2, trNoop("Keep level"));
     break;
   case 322:
-    field(0, trNoop("Actor ID"), 1);
+    reference(0, trNoop("Actor ID"));
     field(1, trNoop("Character sheet"));
     field(2, trNoop("Character index"), 0, 7);
     field(3, trNoop("Face sheet"));
@@ -409,15 +414,15 @@ void EventFieldController::rebuild() {
 
     if (m_code == 333) {
       select(1, trNoop("Operation"), {{0, trNoop("Add")}, {1, trNoop("Remove")}});
-      field(2, trNoop("State ID"), 1);
+      reference(2, trNoop("State ID"));
     }
 
     if (m_code == 336) {
-      field(1, trNoop("Enemy ID"), 1);
+      reference(1, trNoop("Enemy ID"));
     }
 
     if (m_code == 337) {
-      field(1, trNoop("Animation ID"), 1);
+      reference(1, trNoop("Animation ID"));
       field(2, trNoop("All enemies"));
     }
 
@@ -435,11 +440,11 @@ void EventFieldController::rebuild() {
     select(4, trNoop("Background"), {{0, trNoop("Window")}, {1, trNoop("Dim")}, {2, trNoop("Transparent")}});
     break;
   case 103:
-    field(0, trNoop("Variable ID"), 1);
+    reference(0, trNoop("Variable ID"));
     field(1, trNoop("Digits"), 1, 8);
     break;
   case 104:
-    field(0, trNoop("Variable ID"), 1);
+    reference(0, trNoop("Variable ID"));
     select(1, trNoop("Item type"), {{1, trNoop("Regular Item")}, {2, trNoop("Key Item")}, {3, trNoop("Hidden Item A")}, {4, trNoop("Hidden Item B")}});
     break;
   case 105:
@@ -463,12 +468,12 @@ void EventFieldController::rebuild() {
     select(0, trNoop("Condition"), std::move(conditions));
     const int type = args.at(0).get<int>();
     if (type == 0) {
-      field(1, trNoop("Switch ID"), 1);
+      reference(1, trNoop("Switch ID"));
       select(2, trNoop("State"), ON_OFF);
     } else if (type == 1) {
-      field(1, trNoop("Variable ID"), 1);
+      reference(1, trNoop("Variable ID"));
       select(2, trNoop("Compare with"), SOURCE, 1);
-      field(3, is(2, 1) ? trNoop("Variable ID") : trNoop("Value"), is(2, 1) ? 1 : -99999999, is(2, 1) ? 9999 : 99999999);
+      field(3, is(2, 1) ? trNoop("Variable ID") : trNoop("Value"), is(2, 1) ? 1 : -99999999, is(2, 1) ? ObjectLimits::UNLIMITED : 99999999);
       select(4, trNoop("Comparison"), {{0, "="}, {1, "≥"}, {2, "≤"}, {3, ">"}, {4, "<"}, {5, "≠"}});
     } else if (type == 2) {
       field(1, trNoop("Self switch (A–D)"));
@@ -477,7 +482,7 @@ void EventFieldController::rebuild() {
       field(1, trNoop("Seconds"), 0, 5999);
       select(2, trNoop("Comparison"), {{0, trNoop("At least")}, {1, trNoop("At most")}});
     } else if (type == 4 || type == 5) {
-      field(1, type == 4 ? trNoop("Actor ID") : trNoop("Enemy index"), type == 4 ? 1 : 0, type == 4 ? 9999 : 7);
+      field(1, type == 4 ? trNoop("Actor ID") : trNoop("Enemy index"), type == 4 ? 1 : 0, type == 4 ? ObjectLimits::UNLIMITED : 7);
       if (type == 4) {
         select(2, trNoop("Test"), {{0, trNoop("In party")}, {1, trNoop("Name")}, {2, trNoop("Class")}, {3, trNoop("Skill")}, {4, trNoop("Weapon")}, {5, trNoop("Armor")}, {6, trNoop("State")}});
       } else {
@@ -485,18 +490,18 @@ void EventFieldController::rebuild() {
       }
 
       if (!is(2, 0)) {
-        field(3, type == 4 && is(2, 1) ? trNoop("Name") : trNoop("Condition ID"), 1);
+        reference(3, type == 4 && is(2, 1) ? trNoop("Name") : trNoop("Condition ID"));
       }
     } else if (type == 13) {
       select(1, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
     } else if (type == 6) {
-      field(1, trNoop("Character ID"), -1);
+      reference(1, trNoop("Character ID"), -1);
       select(2, trNoop("Facing"), DIRECTIONS);
     } else if (type == 7) {
       field(1, trNoop("Gold"), 0, 99999999);
       select(2, trNoop("Comparison"), {{0, trNoop("At least")}, {1, trNoop("At most")}, {2, trNoop("Less than")}});
     } else {
-      field(1, labels.at(type), type == 8 || type == 9 || type == 10 ? 1 : 0);
+      reference(1, labels.at(type), type == 8 || type == 9 || type == 10 ? 1 : 0);
       if (type == 9 || type == 10) {
         field(2, trNoop("Include equipment"));
       }
@@ -509,11 +514,11 @@ void EventFieldController::rebuild() {
     break;
   }
   case 117:
-    field(0, trNoop("Common event ID"), 1);
+    reference(0, trNoop("Common event ID"));
     break;
   case 122:
-    field(0, trNoop("First variable"), 1);
-    field(1, trNoop("Last variable"), 1);
+    reference(0, trNoop("First variable"));
+    reference(1, trNoop("Last variable"));
     select(2, trNoop("Operation"), {{0, trNoop("Set")}, {1, trNoop("Add")}, {2, trNoop("Subtract")}, {3, trNoop("Multiply")}, {4, trNoop("Divide")}, {5, trNoop("Modulo")}});
     if (is(3, 0) || is(3, 1)) {
       select(3, trNoop("Operand"), SOURCE, 1);
@@ -523,11 +528,11 @@ void EventFieldController::rebuild() {
       field(4, trNoop("Minimum"), -99999999, 99999999);
       field(5, trNoop("Maximum"), -99999999, 99999999);
     } else if (is(3, 3)) {
-      field(5, trNoop("Data ID"));
+      reference(5, trNoop("Data ID"), 0);
       field(6, trNoop("Property"));
     } else {
       const char* const operand = is(3, 4) ? trNoop("Script") : trNoop("Value");
-      field(4, is(3, 1) ? trNoop("Variable ID") : operand, is(3, 1) ? 1 : -99999999, is(3, 1) ? 9999 : 99999999);
+      field(4, is(3, 1) ? trNoop("Variable ID") : operand, is(3, 1) ? 1 : -99999999, is(3, 1) ? ObjectLimits::UNLIMITED : 99999999);
     }
 
     break;
@@ -546,7 +551,7 @@ void EventFieldController::rebuild() {
     quantity(0);
     break;
   case 126:
-    field(0, trNoop("Item ID"), 1);
+    reference(0, trNoop("Item ID"));
     quantity(1);
     break;
   case 140:
@@ -554,9 +559,9 @@ void EventFieldController::rebuild() {
     break;
   case 201:
     select(0, trNoop("Destination"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}}, 3);
-    field(1, is(0, 1) ? trNoop("Map variable ID") : trNoop("Map ID"), 1);
-    field(2, is(0, 1) ? trNoop("X variable ID") : trNoop("X"), is(0, 1) ? 1 : 0);
-    field(3, is(0, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(0, 1) ? 1 : 0);
+    reference(1, is(0, 1) ? trNoop("Map variable ID") : trNoop("Map ID"));
+    field(2, is(0, 1) ? trNoop("X variable ID") : trNoop("X"), is(0, 1) ? 1 : 0, is(0, 1) ? ObjectLimits::UNLIMITED : 9999);
+    field(3, is(0, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(0, 1) ? 1 : 0, is(0, 1) ? ObjectLimits::UNLIMITED : 9999);
     select(4, trNoop("Direction"), DIRECTIONS);
     select(5, trNoop("Fade"), {{0, trNoop("Black")}, {1, trNoop("White")}, {2, trNoop("None")}});
     break;
@@ -570,7 +575,7 @@ void EventFieldController::rebuild() {
   case 301:
     select(0, trNoop("Encounter"), {{0, trNoop("Direct")}, {1, trNoop("Variable")}, {2, trNoop("Random encounter")}}, 1);
     if (!is(0, 2)) {
-      field(1, is(0, 1) ? trNoop("Variable ID") : trNoop("Troop ID"), 1);
+      reference(1, is(0, 1) ? trNoop("Variable ID") : trNoop("Troop ID"));
     }
 
     field(2, trNoop("Allow escape"));

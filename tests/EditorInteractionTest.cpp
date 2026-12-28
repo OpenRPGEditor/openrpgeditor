@@ -13,6 +13,7 @@
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/ClipboardManager.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/LayoutDirection.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -31,6 +32,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <format>
 #include <fstream>
 #include <iostream>
 #include <png.h>
@@ -772,6 +774,27 @@ int main() {
   frame(objects);
   auto* results = child<glacier::TableView>(objects, "objects");
   CHECK(results && results->firstVisibleRow() == 0);
+  const auto* query = child<glacier::LineEdit>(objects, "search");
+  CHECK(query != nullptr && query->isFocused());
+  objects.handle({.type = TextInput, .text = "Entry 1"});
+  frame(objects);
+  const int page = results->visibleRowCount();
+  CHECK(results->rowCount() > page);
+  objects.handle({.type = KeyInput, .control = true, .key = glacier::Key::PageDown});
+  CHECK(objects.selectedId() == 1);
+  objects.handle({.type = KeyInput, .key = glacier::Key::PageDown});
+  CHECK(query->isFocused() && query->text() == "Entry 1");
+  CHECK(results->selectedRow() == page && results->firstVisibleRow() == 1);
+  CHECK(results->cellText(page, 1) == std::format("Entry {}", objects.selectedId()));
+  objects.handle({.type = KeyInput, .key = glacier::Key::PageUp});
+  CHECK(objects.selectedId() == 1 && results->firstVisibleRow() == 0);
+  objects.handle({.type = TextInput, .text = "missing"});
+  objects.handle({.type = KeyInput, .key = glacier::Key::PageDown});
+  CHECK(results->rowCount() == 0 && results->selectedRow() == -1);
+  objects.handle({.type = KeyDelete});
+  frame(objects);
+  CHECK(results->rowCount() == 200 && objects.selectedId() == 1);
+
   const auto scrollToEnd = [](glacier::TableView* results, auto sendEvent) {
     const auto x = results->geometry().right() - 5;
     const auto top = results->rowRect(0).y + 5;
@@ -835,6 +858,11 @@ int main() {
   objects.open("Switches", labels, 20, true, commitNames, 42);
   frame(objects);
   CHECK(ranges->rowCount() == 3 && results->rowCount() == 20 && rename->text() == "Gate 20");
+  browseObjects({.type = KeyInput, .key = glacier::Key::PageDown});
+  CHECK(objects.selectedId() == 20 && ranges->selectedRow() == 0 && edits == 0);
+  browseObjects({.type = KeyInput, .key = glacier::Key::PageUp});
+  CHECK(results->selectedRow() < 19 && rename->text() == std::format("Gate {}", objects.selectedId()));
+  browseObjects({.type = KeyEnd});
   browseObjects({.type = KeyDown});
   CHECK(objects.selectedId() == 21 && rename->text() == "Gate 21");
   browseObjects({.type = TextInput, .text = "gAtE 41"});

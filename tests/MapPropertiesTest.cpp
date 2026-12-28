@@ -309,6 +309,35 @@ int main() {
     CHECK(table->cellText(0, 2) == std::format("2, {}, 6, 8", largeId.dump()));
     CHECK(dialog.result().dump() == oversized.dump());
 
+    auto custom = village;
+    auto& customEntry = custom.at("encounterList").front();
+    customEntry.at("weight") = largeId;
+    customEntry.at("regionSet") = {0, 4, 6, 8};
+    dialog.open(project, "Village", custom);
+    draw();
+    auto selection = table->rowRect(0);
+    selection.width = table->columnWidth(0);
+    click(glacier::util::rectCenter(selection));
+    hit("edit");
+    draw();
+    CHECK(dialog.activeDialog() && !dialog.activeDialog()->title().ends_with(" *"));
+    CHECK(childHit("troopId"));
+    draw();
+    send({.type = KeyEnd});
+    send({.type = KeyEnter});
+    CHECK(childHit("ok"));
+    draw();
+    customEntry.at("troopId") = 2;
+    CHECK(dialog.result().dump() == custom.dump());
+    CHECK(table->cellText(0, 1) == largeId.dump());
+    hit("edit");
+    draw();
+    CHECK(childHit("weight"));
+    send({.type = KeyUp});
+    CHECK(childHit("ok"));
+    customEntry.at("weight") = 6;
+    CHECK(dialog.result().dump() == custom.dump());
+
     auto imported = village;
     auto& encounter = imported.at("encounterList").front();
     encounter.at("regionSet") = {0, 4, 6, 8};

@@ -10,7 +10,9 @@
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include <cstddef>
 #include <format>
+#include <initializer_list>
 #include <magic_enum/magic_enum.hpp>
 
 inline bool testCommandReferences() {
@@ -148,6 +150,57 @@ inline bool testCommandReferences() {
 
   for (const bool mz : {false, true}) {
     form.setMZ(mz);
+    const auto pickVariables = [&](EventCode code, Json args, std::initializer_list<std::size_t> indices) {
+      command(code, args);
+      for (const auto index : indices) {
+        const auto* picker = button(std::format("field{}", index));
+        if (!picker || !picker->isVisible() || !picker->text().contains("Leader")) {
+          return false;
+        }
+
+        const auto point = glacier::util::rectCenter(picker->geometry());
+        for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+          form.handle({.type = type, .x = point.x, .y = point.y, .button = 1}, viewport);
+        }
+
+        form.handle({.type = KeyDown}, viewport);
+        form.handle({.type = KeyEnter}, viewport);
+        form.layout(viewport);
+        args.at(index) = 2;
+        if (!picker->text().contains("Reserve") || form.command().at("parameters") != args) {
+          return false;
+        }
+      }
+
+      return true;
+    };
+
+    const int byVariable = magic_enum::enum_integer(TransferMode::Variable_Designation);
+    const int facing = magic_enum::enum_integer(Direction::Down);
+    const int region = magic_enum::enum_integer(TileType::Region_ID);
+    if (!pickVariables(EventCode::Transfer_Player, {byVariable, 1, 1, 1, facing, magic_enum::enum_integer(Fade::White), "extension"}, {1, 2, 3}) ||
+        !pickVariables(EventCode::Set_Vehicle_Location, {magic_enum::enum_integer(VehicleType::Ship), byVariable, 1, 1, 1}, {2, 3, 4}) ||
+        !pickVariables(EventCode::Set_Event_Location, {0, byVariable, 1, 1, facing}, {2, 3}) ||
+        !pickVariables(EventCode::Get_Location_Info, {1, region, magic_enum::enum_integer(LocationSource::Designation_with_variables), 1, 1}, {0, 3, 4})) {
+      return false;
+    }
+
+    if (mz && !pickVariables(EventCode::Get_Location_Info, {1, region, magic_enum::enum_integer(LocationSource::Character), -1, 0}, {0})) {
+      return false;
+    }
+
+    command(EventCode::Set_Event_Location, {0, magic_enum::enum_integer(TransferMode::Exchange_With_Another_Event), 4, 0, facing});
+    if (dynamic_cast<glacier::SpinBox*>(form.findChild("field2")) == nullptr) {
+      return false;
+    }
+
+    command(EventCode::Transfer_Player, {magic_enum::enum_integer(TransferMode::Direct), 1, 0, 0, facing, magic_enum::enum_integer(Fade::Black)});
+    for (const auto* const field : {"field1", "field2", "field3"}) {
+      if (dynamic_cast<glacier::SpinBox*>(form.findChild(field)) == nullptr) {
+        return false;
+      }
+    }
+
     command(EventCode::Change_Equipment, {1, 2, 1, "extension"});
     auto* slot = button("field1");
     auto* equipment = button("field2");

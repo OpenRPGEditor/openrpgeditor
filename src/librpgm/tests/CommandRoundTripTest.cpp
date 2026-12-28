@@ -54,6 +54,27 @@ int main() {
   using Json = nlohmann::ordered_json;
   using Pairs = rpgm::CommandPairs;
 
+  auto inventory = Json::array();
+  for (const auto code : {EventCode::Change_Items, EventCode::Change_Weapons, EventCode::Change_Armors}) {
+    for (const auto operation : magic_enum::enum_values<QuantityChangeOp>()) {
+      for (const auto source : magic_enum::enum_values<QuantityChangeSource>()) {
+        Json parameters = {3, magic_enum::enum_integer(operation), magic_enum::enum_integer(source), 7};
+        if (code != EventCode::Change_Items) {
+          parameters.push_back(true);
+        }
+
+        inventory.push_back({{"code", magic_enum::enum_integer(code)}, {"indent", 1}, {"parameters", parameters}});
+      }
+    }
+  }
+
+  auto savedInventory = Json::array();
+  CommandParser::serialize(savedInventory, CommandParser{}.parse(inventory));
+  if (savedInventory != inventory) {
+    std::println("Inventory command round trip failed for {}", savedInventory.dump());
+    return EXIT_FAILURE;
+  }
+
   for (const bool mz : {false, true}) {
     WaitCommand wait;
     wait.duration = 60;

@@ -1,6 +1,48 @@
 #include "Database/SearchResult.hpp"
+#include "Database/EditStamp.hpp"
+#include "Database/Globals.hpp"
+#include "Database/JsonInteger.hpp"
+#include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
+
+void ReferenceSearchData::indexRecord(Records& records, SpecialDataParent parent, int id, const nlohmann::ordered_json& row) {
+  const bool effects = parent == SpecialDataParent::Skills || parent == SpecialDataParent::Items;
+  const auto entries = row.find(effects ? "effects" : "traits");
+  if (id <= 0 || entries == row.end() || !entries->is_array() || entries->empty()) {
+    return;
+  }
+
+  const EditStamp::Loading loading;
+  auto& record = records[id];
+  const auto name = row.find("name");
+  record.name = name != row.end() && name->is_string() ? name->get<std::string>() : std::string{};
+
+  const auto read = [&entries](auto& properties) {
+    properties.resize(entries->size());
+    for (std::size_t slot = 0; slot < entries->size(); ++slot) {
+      const auto& entry = entries->at(slot);
+      const auto code = entry.find("code");
+      const auto target = entry.find("dataId");
+      if (code == entry.end() || target == entry.end() || !rpgm::fitsInt(*code) || !rpgm::fitsInt(*target) || *code <= 0 || *target <= 0) {
+        continue;
+      }
+
+      // Keep the original slot and ignore plugin-specific value operands.
+      const nlohmann::ordered_json value{{"code", *code}, {"dataId", *target}};
+      value.get_to(properties.at(slot));
+    }
+  };
+
+  if (effects) {
+    read(record.effects);
+  } else {
+    read(record.traits);
+  }
+}
 
 SearchResult::SearchResult(int commonId, int step) {
   m_commonEventId = commonId;

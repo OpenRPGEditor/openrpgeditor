@@ -62,6 +62,19 @@ bool validRecords(const DatabaseDocuments::Json& rows) {
   return true;
 }
 
+int catalogueId(const DatabaseDocuments::Json& row, std::size_t slot) {
+  if (!row.is_object()) {
+    return 0;
+  }
+
+  const auto field = row.find("id");
+  if (field == row.end()) {
+    return std::in_range<int>(slot) ? static_cast<int>(slot) : 0;
+  }
+
+  return fitsInt(*field) && *field > 0 ? field->get<int>() : 0;
+}
+
 std::map<int, std::string> catalogueNames(const DatabaseDocuments::Json& rows) {
   std::map<int, std::string> names;
   if (!rows.is_array()) {
@@ -70,16 +83,7 @@ std::map<int, std::string> catalogueNames(const DatabaseDocuments::Json& rows) {
 
   for (std::size_t slot = 0; slot < rows.size(); ++slot) {
     const auto& row = rows.at(slot);
-    if (!row.is_object()) {
-      continue;
-    }
-
-    const auto field = row.find("id");
-    if (field == row.end() ? !std::in_range<int>(slot) : !fitsInt(*field)) {
-      continue;
-    }
-
-    const int id = field == row.end() ? static_cast<int>(slot) : field->get<int>();
+    const int id = catalogueId(row, slot);
     if (id > 0) {
       const auto name = row.find("name");
       names.try_emplace(id, name != row.end() && name->is_string() ? name->get<std::string>() : std::string{});

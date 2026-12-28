@@ -670,6 +670,28 @@ int main() {
     CHECK(!opened && status->text().contains("changed") && results->rowCount() == 0);
     CHECK(request(SearchType::State, 8) && results->rowCount() == 0);
 
+    // Sparse imported records can omit the ID. Keep both the database slot and
+    // the original effect position, even when an earlier operand is missing.
+    edits.emplace(std::string(rpgm::files::ITEMS), Json::array({nullptr, nullptr, nullptr, {{"name", "Imported cure"}, {"effects", effects}}}));
+    edits.emplace(std::string(rpgm::files::CLASSES), Json::array({nullptr, nullptr, nullptr, nullptr, {{"name", "Imported knight"}, {"traits", traits}}}));
+    CHECK(request(SearchType::Items, 3) && object->text().contains("Imported cure"));
+    CHECK(request(SearchType::Class, 4) && object->text().contains("Imported knight"));
+    CHECK(request(SearchType::State, 7) && results->rowCount() == 3);
+    CHECK(results->cellText(0, 2).contains("Imported cure") && results->cellText(0, 4) == "2");
+    send({.type = KeyEnter});
+    CHECK(opened && opened->getParentType() == SpecialDataParent::Items && opened->getParentId() == 3 && opened->getDataId() == 1);
+    opened.reset();
+
+    publish(rpgm::files::CLASSES, edits.at(rpgm::files::CLASSES));
+    edits.clear();
+    CHECK(request(SearchType::State, 7) && results->rowCount() == 2);
+    CHECK(results->cellText(1, 2).contains("Imported knight"));
+    results->setSelectedRow(1);
+    send({.type = KeyEnter});
+    CHECK(opened && opened->getParentType() == SpecialDataParent::Classes && opened->getParentId() == 4 && opened->getDataId() == 0);
+    opened.reset();
+    publish(rpgm::files::CLASSES, Json::array({nullptr}));
+
     // A scan of many cached maps must still yield to the user. It cannot
     // retain callbacks into a replaced project or navigate to a partial row.
 

@@ -16,6 +16,8 @@ namespace rpgm {
 [[nodiscard]] bool validRecords(const DatabaseDocuments::Json& rows);
 
 // Imported records without an embedded ID use their original array slot.
+// An invalid explicit ID must never select a different row.
+[[nodiscard]] int catalogueId(const DatabaseDocuments::Json& row, std::size_t slot);
 [[nodiscard]] std::map<int, std::string> catalogueNames(const DatabaseDocuments::Json& rows);
 
 // System, Types and Terms edit the same document. Imported fields may be absent.

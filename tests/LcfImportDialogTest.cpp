@@ -46,7 +46,7 @@ bool exercise() {
   const lcfTest::Fixture fixture;
   CHECK(!fixture.directory.empty() && lcfTest::createProject(fixture.directory, lcf::EngineVersion::e2k3));
   const auto path = fixture.directory.generic_u8string();
-  const auto catalog = Json::array({nullptr, {{"id", 1}, {"name", "Old"}, {"plugin", true}, {"list", Json::array()}}});
+  auto catalog = Json::array({nullptr, {{"id", 1}, {"name", "Old"}, {"plugin", true}, {"list", Json::array()}}});
   render::Renderer renderer({.backend = render::BackendType::Null, .initialWidth = 1200, .initialHeight = 800});
   LcfImportDialog dialog;
   dialog.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
@@ -166,8 +166,14 @@ bool exercise() {
   CHECK(clickAt(tabs->tabRect(1)));
   CHECK(!folder->isFocused() && tabs->currentIndex() == 1 && !find("eventPanel")->isVisible() && !find("modes")->isVisible());
   CHECK(source->selectedRow() == 0 && commands->rowCount() == 3 && target->currentIndex() == 1 && review->isEnabled());
-  CHECK(click("review"));
+  catalog.at(1).at("name") = "Renamed";
+  CHECK(click("review") && status->text().contains("Renamed"));
   CHECK(dialog.isOpen() && attempts == 2);
+  catalog.at(1).at("name") = "Changed";
+  CHECK(click("review"));
+  CHECK(dialog.isOpen() && attempts == 2 && review->text() == "Review");
+  CHECK(target->currentText().contains("Changed"));
+  CHECK(click("review") && status->text().contains("Changed"));
   CHECK(click("review"));
   CHECK(!dialog.isOpen() && attempts == 3 && selection.mode == LcfImport::Mode::Common && selection.sourceId == 5 && selection.targetId == 1);
   CHECK(applied.before == catalog.at(1) && applied.after.at("name") == "Sun" && applied.after.at("plugin") == true && applied.after.at("switchId") == 12);
@@ -188,6 +194,31 @@ bool exercise() {
   CHECK(review->text() == "Import");
   CHECK(click("cancel"));
   CHECK(!dialog.isOpen() && attempts == 3);
+
+  const lcfTest::Fixture older;
+  CHECK(!older.directory.empty() && lcfTest::createProject(older.directory, lcf::EngineVersion::e2k));
+  CHECK(dialog.open(destination) && click("browse"));
+  dialog.handle(renderer, {.type = KeyEscape}, area);
+  CHECK(dialog.isOpen() && !review->isEnabled());
+  CHECK(click("maker2000") && click("browse"));
+  dialog.handle(renderer, {.type = KeySelectAll}, area);
+  dialog.handle(renderer, {.type = TextInput, .text = older.directory.generic_string()}, area);
+  dialog.handle(renderer, {.type = KeyEnter}, area);
+  CHECK(review->isEnabled() && source->rowCount() == 1 && commands->rowCount() == 3);
+  CHECK(click("all") && click("review"));
+  CHECK(click("event") && review->text() == "Review" && !target->isVisible());
+  CHECK(click("review") && review->text() == "Import");
+  CHECK(click("maker2003") && !review->isEnabled() && commands->rowCount() == 0);
+  CHECK(click("folder"));
+  dialog.handle(renderer, {.type = KeySelectAll}, area);
+  dialog.handle(renderer, {.type = TextInput, .text = std::string(path.begin(), path.end())}, area);
+  dialog.handle(renderer, {.type = KeyEnter}, area);
+  CHECK(review->isEnabled() && click("review"));
+  dialog.handle(renderer, {.type = KeyTab, .control = true}, area);
+  CHECK(tabs->currentIndex() == 1 && review->text() == "Review");
+  dialog.handle(renderer, {.type = KeyTab, .shift = true, .control = true}, area);
+  CHECK(tabs->currentIndex() == 0 && review->isEnabled());
+  CHECK(click("cancel") && !dialog.isOpen() && attempts == 3);
 
   destination.commonEvents = {};
   CHECK(dialog.open(destination) && click("load") && clickAt(tabs->tabRect(1)));

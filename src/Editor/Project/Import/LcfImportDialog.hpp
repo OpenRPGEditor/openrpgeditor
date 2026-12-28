@@ -3,6 +3,7 @@
 
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Project/Import/LcfImport.hpp"
+#include "Editor/Project/Import/LcfImportController.hpp"
 #include "Editor/Project/Import/LcfProject.hpp"
 #include "glacier/core/Signal.hpp"
 #include "glacier/core/Theme.hpp"
@@ -13,8 +14,6 @@
 #include "glacier/widgets/dialogs/DialogButtonBox.hpp"
 #include "glacier/widgets/dialogs/FileDialog.hpp"
 
-#include <functional>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -37,16 +36,7 @@ class LcfImportDialog final : public glacier::Dialog {
 public:
   using Json = LcfImport::Json;
 
-  struct Destination {
-    bool mz{};
-    int mapId{};
-    int eventId{};
-    Json map;
-    Json mappings;
-    std::function<const Json*()> commonEvents;
-    // Return an error if the target changed since review.
-    std::function<std::string(const LcfImport::Request&, const LcfImport::Change&)> commit;
-  };
+  using Destination = LcfImportController::Destination;
 
   LcfImportDialog();
   bool open(Destination destination);
@@ -63,19 +53,13 @@ private:
   void selectSource(int row);
   void selectEvent(int row);
   void showCommands();
-  void showDestinations();
+  void showDestinations(int preferred = 0);
   void update();
   void submit();
   void message(std::string text);
   [[nodiscard]] LcfImport::Request request() const;
 
-  struct Review {
-    LcfImport::Request request;
-    LcfImport::Change change;
-  };
-
-  std::optional<Review> m_review;
-  Destination m_destination;
+  LcfImportController m_controller;
   LcfProject m_source;
   std::vector<int> m_sourceIds;
   std::vector<int> m_targetIds;

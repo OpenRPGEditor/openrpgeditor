@@ -168,10 +168,9 @@ struct PageLinks {
 
     switch (command.mode) {
     case TransferMode::Direct:
-      if (!shift(command.x, command.y, local)) {
-        return;
-      }
-
+      // A failed shift leaves the coordinates unchanged. The engine still
+      // moves and turns the target, so its event ID must follow the merge.
+      shift(command.x, command.y, local);
       break;
     case TransferMode::Variable_Designation:
       dynamic = true;

@@ -173,6 +173,23 @@ std::vector<int> troops(const Json& map, int region) {
   return result;
 }
 
+void sharedEncounters() {
+  const auto original = Json::array({rule(42), rule(17, {3, 7})});
+  const Json reordered = {{"weight", 4}, {"plugin", "field"}, {"regionSet", Json::array()}, {"troopId", 42}};
+  for (const auto& other : {Json::array({reordered, rule(17, {3, 7})}), Json::array({rule(42), rule(17, {7, 3})})}) {
+    Fixture fixture{strip({3}, original), strip({7}, other)};
+    require(fixture.compose({place(1, 0, 0), place(2, 1, 0)}));
+    require(troops(fixture.result, 9) == std::vector{42});
+    require(fixture.result.at("encounterList") == original);
+  }
+
+  // Reordering troops changes which troop a given random roll selects.
+  Fixture reversed{strip({3}, original), strip({7}, Json::array({rule(17, {3, 7}), rule(42)}))};
+  require(reversed.compose({place(1, 0, 0), place(2, 1, 0)}));
+  require(troops(reversed.result, 3) == std::vector{42, 17});
+  require(troops(reversed.result, 7) == std::vector{17, 42});
+}
+
 void regions() {
   const auto base = strip({0, 7}, Json::array({rule(11), rule(12, {7})}));
   const auto conflict = strip({0, 7, 1}, Json::array({rule(21, {7}), rule(22, {1}), rule(23, {3})}));
@@ -363,6 +380,7 @@ void boundaries() {
 
 int main() {
   planesAndEvents();
+  sharedEncounters();
   regions();
   regionDefinitions();
   destinationChecks();

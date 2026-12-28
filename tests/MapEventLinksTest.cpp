@@ -1,5 +1,8 @@
 #include "Database/EditStamp.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
 #include "Editor/Map/MapAssembly.hpp"
+#include <magic_enum/magic_enum.hpp>
 
 #include <cstdint>
 #include <cstdlib>
@@ -218,7 +221,19 @@ void malformedAndOpaque() {
   require(input.dump() == before);
   const auto max = std::numeric_limits<int>::max();
   translated(201, {0, 7, max, 0, 2, 0}, {0, 7, max, 0, 2, 0}, true);
-  translated(203, {1, 0, 0, max, 0}, {1, 0, 0, max, 0}, true);
+}
+
+void unresolvedLocations() {
+  constexpr auto code = magic_enum::enum_integer(EventCode::Set_Event_Location);
+  constexpr auto direct = magic_enum::enum_integer(TransferMode::Direct);
+  constexpr auto down = magic_enum::enum_integer(Direction::Down);
+  constexpr auto max = std::numeric_limits<int>::max();
+
+  translated(code, {1, direct, 0, max, down}, {2, direct, 0, max, down}, true);
+  translated(code, {1, direct, -1, 4, down, "tail"}, {2, direct, -1, 4, down, "tail"}, true);
+  translated(code, {6, direct, 3, -1, down}, {8, direct, 3, -1, down}, true);
+  translated(code, {0, direct, 3, -1, down}, {0, direct, 3, -1, down}, true);
+  translated(code, {-1, direct, 3, -1, down}, {-1, direct, 3, -1, down}, true);
 }
 } // namespace
 
@@ -229,4 +244,5 @@ int main() {
   idComparisons();
   scriptsAndPlugins();
   malformedAndOpaque();
+  unresolvedLocations();
 }

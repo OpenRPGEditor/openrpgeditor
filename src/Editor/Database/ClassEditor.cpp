@@ -15,6 +15,8 @@
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/dialogs/DialogButtonBox.hpp"
+#include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <cstdint>
@@ -136,6 +138,14 @@ struct ClassEditor::Impl {
 
     parameter.spin("level")->setRange(1, 99);
     parameter.spin("growth")->setRange(0, 20);
+    for (const auto* key : {"start", "end", "growth"}) {
+      parameter.spin(key)->valueChanged.connect([this](int) {
+        if (!updating) {
+          updateParameterEquation();
+        }
+      });
+    }
+
     parameter.spin("level")->valueChanged.connect([this](int level) {
       if (!updating) {
         syncLevel(level);
@@ -381,12 +391,21 @@ struct ClassEditor::Impl {
     syncLevel(1);
   }
 
+  void updateParameterEquation() const {
+    const int start = parameter.spin("start")->value();
+    const int end = parameter.spin("end")->value();
+    const int growth = parameter.spin("growth")->value();
+    parameter.get<glacier::Label>("symbols")->setText(glacier::trFormat("Generate Curve   ·   L = level   ·   t = (L − 1) / 98   ·   g = ({} − 10) / 10", growth));
+    parameter.get<glacier::Label>("equation")->setText(glacier::trFormat("P(L) = ceil({0} + ({1} − {0}) × (t + g × (t² − t)))", start, end));
+  }
+
   void syncLevel(int level) {
     updating = true;
     parameter.spin("start")->setValue(values.front());
     parameter.spin("end")->setValue(values.back());
     parameter.spin("level")->setValue(level);
     parameter.spin("value")->setValue(values[level - 1]);
+    updateParameterEquation();
     updating = false;
   }
 
@@ -396,8 +415,13 @@ struct ClassEditor::Impl {
       auto* spin = experience.spin(SETTINGS.at(index));
       const int value = exp.at(index);
       // Imported classes can exceed the stock editor ranges.
-      spin->setRange(glacier::util::min(index == 1 ? 0 : 10, value), glacier::util::max(index == 1 ? 40 : 50, value));
+      const int low = glacier::util::min(index == 1 ? 0 : 10, value);
+      const int high = glacier::util::max(index == 1 ? 40 : 50, value);
+      auto* slider = experience.get<glacier::Slider>(std::format("{}Slider", SETTINGS.at(index)));
+      slider->setRange(static_cast<float>(low), static_cast<float>(high));
+      spin->setRange(low, high);
       spin->setValue(value);
+      slider->setValue(static_cast<float>(value));
     }
 
     updating = false;
@@ -410,6 +434,12 @@ struct ClassEditor::Impl {
     table->clearRows();
     table->setHeaders({glacier::tr("Level"), glacier::tr("Total"), glacier::tr("Next")});
     const bool next = experience.get<glacier::CheckBox>("next")->isChecked();
+    const auto symbols = glacier::trFormat("L = level   ·   n = L − 1   ·   p = 0.9 + {} / 250", exp.at(2));
+    experience.get<glacier::Label>("symbols")->setText(next ? glacier::trFormat("{}   ·   Next = EXP(L + 1) − EXP(L)", symbols) : symbols);
+    experience.get<glacier::Label>("equation")
+        ->setText(exp.at(3) <= 0 ? glacier::tr("EXP(L) = 0 when Acceleration B is zero or negative")
+                                 : glacier::trFormat("EXP(L) = round({} × n^p × L × (L + 1) / (6 + L² / (50 × {})) + {} × n)", exp.at(0), exp.at(3), exp.at(1)));
+
     const auto totalAt = [this](int level) {
       return rpg::equations::experienceForLevel(level, exp.at(0), exp.at(1), exp.at(2), exp.at(3));
     };

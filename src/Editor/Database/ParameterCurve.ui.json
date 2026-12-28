@@ -14,6 +14,24 @@
       "id": "graph"
     },
     {
+      "type": "VBox",
+      "height": 44,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "type": "Label",
+          "id": "symbols",
+          "stretch": 1
+        },
+        {
+          "type": "Label",
+          "id": "equation",
+          "stretch": 1
+        }
+      ]
+    },
+    {
       "type": "HBox",
       "padding": 0,
       "spacing": 5,

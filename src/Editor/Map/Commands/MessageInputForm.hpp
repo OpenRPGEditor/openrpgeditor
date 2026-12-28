@@ -1,5 +1,6 @@
 #pragma once
 #include "Database/EventCode.hpp"
+#include "Database/EventCommands/SelectItem.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/Glacier.hpp"
 #include <array>
@@ -37,6 +38,7 @@ private:
   bool m_ready{}, m_loading{};
   EventCode m_code{EventCode::Event_Dummy};
   EventPageExtras* m_source{};
+  SelectItemCommand m_selection;
   ObjectPicker m_picker;
   nlohmann::ordered_json m_parameters;
   glacier::JsonLayout* m_form{};

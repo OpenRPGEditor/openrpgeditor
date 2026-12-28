@@ -8,6 +8,7 @@
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/EventCommands/MovePicture.hpp"
+#include "Database/EventCommands/SelectItem.hpp"
 #include "Database/EventCommands/SetWeatherEffect.hpp"
 #include "Database/EventCommands/ShakeScreen.hpp"
 #include "Database/EventCommands/ShowPicture.hpp"
@@ -113,6 +114,44 @@ int main() {
   const auto overflow = std::numeric_limits<Json::number_unsigned_t>::max();
   if (!validCommandParameters(showAnimation, Json::array({-1, 2, true})) || validCommandParameters(showAnimation, Json::array({overflow, 2, true}))) {
     return EXIT_FAILURE;
+  }
+
+  const int selectItem = magic_enum::enum_integer(EventCode::Select_Item);
+  if (validCommandParameters(selectItem, Json::array()) || validCommandParameters(selectItem, Json{1, "bad"}) || validCommandParameters(selectItem, Json{1, overflow})) {
+    return EXIT_FAILURE;
+  }
+
+  for (const auto& args : {Json{1}, Json{1, 0}, Json{1, 0, "extra"}, Json{1, magic_enum::enum_integer(ItemType::Key_Item)}}) {
+    if (!validCommandParameters(selectItem, args)) {
+      return EXIT_FAILURE;
+    }
+
+    const auto rows = Json::array({{{"code", selectItem}, {"indent", 0}, {"parameters", args}}});
+    const auto commands = CommandParser{}.parse(rows);
+    const auto selection = std::dynamic_pointer_cast<SelectItemCommand>(commands.at(0));
+    if (!selection || selection->type != ItemType::Key_Item) {
+      return EXIT_FAILURE;
+    }
+
+    auto saved = Json::array();
+    CommandParser::serialize(saved, commands);
+    if (saved != rows) {
+      return EXIT_FAILURE;
+    }
+
+    selection->type = ItemType::Hidden_Item_B;
+    saved.clear();
+    CommandParser::serialize(saved, commands);
+    auto edited = args;
+    if (edited.size() == 1) {
+      edited.push_back(magic_enum::enum_integer(selection->type));
+    } else {
+      edited.at(1) = magic_enum::enum_integer(selection->type);
+    }
+
+    if (saved.at(0).at("parameters") != edited) {
+      return EXIT_FAILURE;
+    }
   }
 
   auto inventory = Json::array();

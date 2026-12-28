@@ -1,5 +1,6 @@
 #pragma once
 #include "Database/EventCommands/IEventCommand.hpp"
+#include <cstdint>
 
 struct SelectItemCommand final : IEventCommand {
   SelectItemCommand() = default;
@@ -23,4 +24,13 @@ struct SelectItemCommand final : IEventCommand {
   void visitReferences(CommandReference& ref) override {
     ref.field(SearchType::Variable, item);
   }
+
+private:
+  enum class TypeEncoding : std::uint8_t {
+    Explicit,
+    Omitted,
+    Zero,
+  };
+
+  TypeEncoding m_encoding{TypeEncoding::Explicit};
 };

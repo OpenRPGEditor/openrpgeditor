@@ -1110,6 +1110,34 @@ inline bool testEventCommandForm() {
     return false;
   }
 
+  const int keyItem = magic_enum::enum_integer(ItemType::Key_Item) - magic_enum::enum_integer(ItemType::Regular_Item);
+  for (const auto& args : {Json{1}, Json{1, 0, "extra"}}) {
+    form.open({{"code", magic_enum::enum_integer(EventCode::Select_Item)}, {"parameters", args}});
+    form.layout(wide);
+    if (!itemType->isVisible() || itemType->currentIndex() != keyItem || !ok->isEnabled() || form.command().at("parameters") != args) {
+      return false;
+    }
+
+    clickControl(*storeIn);
+    form.handle({.type = KeyDown}, wide);
+    form.handle({.type = KeyEnter}, wide);
+    auto expected = args;
+    expected.at(0) = 2;
+    if (form.command().at("parameters") != expected) {
+      return false;
+    }
+
+    itemType->setCurrentIndex(0);
+    if (form.command().at("parameters").at(1) != magic_enum::enum_integer(ItemType::Regular_Item)) {
+      return false;
+    }
+
+    itemType->setCurrentIndex(keyItem);
+    if (form.command().at("parameters") != expected) {
+      return false;
+    }
+  }
+
   form.open({{"code", 105}, {"parameters", {2, false}}}, false, "First\nSecond");
   form.layout(wide);
   auto* speed = dynamic_cast<glacier::SpinBox*>(form.findChild("scrollSpeed"));

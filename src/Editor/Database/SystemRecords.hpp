@@ -21,6 +21,8 @@ public:
   explicit SystemRecords(DatabasePages& pages, std::function<std::map<int, std::string>()> actors = {});
   ~SystemRecords() override;
   void refresh();
+  [[nodiscard]] bool hasPendingProperty() const;
+  [[nodiscard]] bool commitProperty();
   void setStartMaps(StartMaps maps, bool grouped);
   [[nodiscard]] ObjectPicker* activeStart() const;
   [[nodiscard]] glacier::Dialog* activeDialog() const;

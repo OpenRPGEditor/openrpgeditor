@@ -127,6 +127,8 @@ struct SystemRecords::Impl {
   std::map<glacier::TableView*, std::vector<Path>> rows;
   std::vector<glacier::Widget*> fields;
   Path selected;
+  std::optional<std::string> initialText;
+  std::array<int, SystemController::AUDIO_KEYS.size()> initialMixer{};
   std::string pendingType;
   int pendingMaximum{};
   bool updating{};
@@ -1162,6 +1164,7 @@ struct SystemRecords::Impl {
     }
 
     selected = paths.at(static_cast<std::size_t>(row));
+    initialText.reset();
     if (category == SystemController::SYSTEM) {
       showMotionControls(motion);
     }
@@ -1186,11 +1189,13 @@ struct SystemRecords::Impl {
       const bool audio = (table.objectName() == "music" || table.objectName() == "sounds") && selected.back() == "name";
       form->widget("audio")->setVisible(audio);
       if (audio) {
-        for (const auto* key : SystemController::AUDIO_KEYS) {
+        for (std::size_t index = 0; index < initialMixer.size(); ++index) {
+          const auto* key = SystemController::AUDIO_KEYS.at(index);
           auto* control = get<glacier::SpinBox>(key);
           const auto* item = find(selected.parent_pointer() / key);
           control->setEnabled(item && item->is_number_integer() && *item >= control->minimum() && *item <= control->maximum());
           control->setValue(control->isEnabled() ? item->get<int>() : 0);
+          initialMixer.at(index) = control->value();
         }
       }
 
@@ -1201,6 +1206,10 @@ struct SystemRecords::Impl {
       edit->setReadOnly(member);
       edit->setText(member ? std::string(table.cellText(row, 0)) : display(*value));
       edit->setEnabled(member || !value->is_boolean());
+      if (!member && edit->isEnabled()) {
+        initialText = edit->text();
+      }
+
       auto* apply = get<glacier::PushButton>("apply");
       apply->setEnabled(!member || !std::ranges::contains(unavailableMembers, selected));
       const auto action = value->is_boolean() ? glacier::tr("Toggle") : glacier::tr("Apply");
@@ -1335,7 +1344,7 @@ struct SystemRecords::Impl {
       for (const auto* key : SystemController::AUDIO_KEYS) {
         const auto* spin = get<glacier::SpinBox>(key);
         if (spin->isEnabled()) {
-          audio.emplace(key, spin->value());
+          audio.emplace(key, spin->previewValue());
         }
       }
     }
@@ -1375,14 +1384,14 @@ struct SystemRecords::Impl {
     return true;
   }
 
-  void apply() {
+  bool apply() {
     if (category != SystemController::SYSTEM || selected.empty()) {
-      return;
+      return false;
     }
 
     if (SystemController::isMember(selected)) {
       chooseMember(false);
-      return;
+      return false;
     }
 
     const auto audio = mixerValues();
@@ -1392,6 +1401,8 @@ struct SystemRecords::Impl {
     } else {
       refresh();
     }
+
+    return result == SystemController::Result::Applied;
   }
 
   void chooseMember(bool add) {
@@ -1473,6 +1484,31 @@ ImagePicker* SystemRecords::activeImage() const {
 
 void SystemRecords::refresh() {
   m->refresh();
+}
+
+bool SystemRecords::hasPendingProperty() const {
+  if (m->category != SystemController::SYSTEM || m->selected.empty() || !m->initialText) {
+    return false;
+  }
+
+  if (m->get<glacier::LineEdit>("value")->text() != *m->initialText) {
+    return true;
+  }
+
+  if (m->form->widget("audio")->isVisible()) {
+    for (std::size_t index = 0; index < m->initialMixer.size(); ++index) {
+      const auto* spin = m->get<glacier::SpinBox>(SystemController::AUDIO_KEYS.at(index));
+      if (spin->isEnabled() && spin->previewValue() != m->initialMixer.at(index)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+bool SystemRecords::commitProperty() {
+  return !hasPendingProperty() || m->apply();
 }
 
 void SystemRecords::filter(std::string_view text, bool byName) {

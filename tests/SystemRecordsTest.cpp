@@ -573,7 +573,9 @@ void exercise(bool mz) {
   require(pitch->isEnabled() && pitch->value() == 100);
   auto cueCell = music->rowRect(0);
   cueCell.width = music->columnWidth(0);
+  require(!editor.hasPendingProperty() && editor.commitProperty());
   pitch->setValue(108);
+  require(editor.hasPendingProperty());
   click(cueCell, 2);
   auto* audioPicker = dynamic_cast<editor::AudioPicker*>(editor.activeDialog());
   require(audioPicker != nullptr && audioPicker->audio().at("pitch") == 108);
@@ -615,6 +617,12 @@ void exercise(bool mz) {
   pitch->setValue(117);
   click(find.operator()<glacier::PushButton>("apply")->geometry());
   require(pages.document().at("titleBgm").at("pitch") == 95 && pages.undo());
+  editor.refresh();
+  selectRow(*music, 0);
+  find.operator()<glacier::LineEdit>("value")->setText("Renamed");
+  require(editor.hasPendingProperty() && editor.commitProperty());
+  require(!editor.hasPendingProperty() && pages.document().at("titleBgm").at("name") == "Renamed");
+  require(pages.undo() && pages.document().at("titleBgm") == document.at("titleBgm"));
   editor.refresh();
   selectRow(*music, 0);
   pitch->setValue(112);

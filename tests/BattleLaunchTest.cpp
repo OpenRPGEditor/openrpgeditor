@@ -964,6 +964,29 @@ void checkFilteredNumber(editor::DatabaseEditor& panel, const glacier::SpinBox& 
   require(!panel.isModified() && field.value() == original);
 }
 
+void checkSystemDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& file) {
+  using enum glacier::render::InputEventType;
+  const auto previous = panel.currentCategory();
+  require(panel.showCategory(editor::categoryId(editor::DatabaseCategory::System)));
+  const auto systemFile = file.parent_path() / rpgm::files::SYSTEM;
+  auto expected = read(systemFile);
+  const auto* pitch = dynamic_cast<const glacier::SpinBox*>(panel.findChild("pitch"));
+  require(pitch != nullptr && pitch->value() == 100 && !panel.isModified());
+  const auto point = glacier::util::rectCenter(pitch->geometry());
+  for (const auto action : {MouseMove, MouseDown, MouseUp}) {
+    panel.handle(renderer, {.type = action, .x = point.x, .y = point.y, .button = 1, .clicks = 1, .leftButtonHeld = action == MouseDown});
+  }
+
+  require(pitch->isFocused());
+  panel.handle(renderer, {.type = KeySelectAll, .control = true});
+  panel.handle(renderer, {.type = TextInput, .text = "117"});
+  require(pitch->hasPendingChange() && panel.isModified() && read(systemFile) == expected);
+  require(panel.save(file));
+  expected.at("titleBgm").at("pitch") = 117;
+  require(!panel.isModified() && read(systemFile) == expected);
+  require(panel.showCategory(previous));
+}
+
 void checkSkillDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& file) {
   using enum glacier::render::InputEventType;
   require(panel.showCategory(2));
@@ -1661,12 +1684,14 @@ int main() {
     std::ofstream(fixture / rpgm::files::ITEMS) << R"([null,{"id":1,"name":"Herb","price":10,"effects":[],"plugin":{"tag":"rare"}}])";
     std::ofstream(fixture / rpgm::files::ACTORS) << R"([null,{"id":1,"name":"Hero","classId":1,"initialLevel":1,"maxLevel":99,"faceName":"Actor1","faceIndex":0}])";
     std::ofstream(fixture / rpgm::files::CLASSES) << R"([null,{"id":1,"name":"Knight"}])";
-    std::ofstream(fixture / rpgm::files::SYSTEM) << R"({"gameTitle":"Sample","optFollowers":false,"battleback1Name":"","battleback2Name":""})";
+    std::ofstream(fixture / rpgm::files::SYSTEM)
+        << R"({"gameTitle":"Sample","titleBgm":{"name":"Theme","pitch":100,"pan":0,"volume":90,"extra":7},"optFollowers":false,"battleback1Name":"","battleback2Name":""})";
     rpgm::DatabaseDocuments sheets(fixture);
     editor::DatabaseEditor panel;
     require(panel.isEnabled() && panel.tilesets().loadTilesets(file, {}, sheets.open(file)));
     panel.bindDatabase(file, nullptr);
     panel.setGeometry({.x = 0, .y = 0, .width = 1280, .height = 720});
+    checkSystemDraft(panel, renderer, file);
     checkSheets(panel, renderer, file);
     checkTilesetForm(panel, renderer, file);
     checkActorButtons(panel, renderer, fixture);

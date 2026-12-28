@@ -1003,10 +1003,14 @@ glacier::LineEdit* DatabasePageEditor::propertyInput() const {
 }
 
 bool DatabasePageEditor::editingProperty() const {
-  return propertyInput() != nullptr;
+  return propertyInput() != nullptr || (m_system != nullptr && m_panel == m_system && m_system->hasPendingProperty());
 }
 
 bool DatabasePageEditor::hasPendingProperty() const {
+  if (m_system != nullptr && m_panel == m_system) {
+    return m_system->hasPendingProperty();
+  }
+
   if (m_recordsPanel != nullptr && m_panel == m_recordsPanel) {
     return m_recordsPanel->hasPendingInput();
   }
@@ -1015,6 +1019,10 @@ bool DatabasePageEditor::hasPendingProperty() const {
 }
 
 bool DatabasePageEditor::commitProperty() {
+  if (m_system != nullptr && m_panel == m_system) {
+    return m_system->commitProperty();
+  }
+
   if (m_recordsPanel != nullptr && m_panel == m_recordsPanel) {
     m_recordsPanel->commitInput();
     return true;

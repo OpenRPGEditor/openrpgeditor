@@ -261,6 +261,15 @@ struct SystemRecords::Impl {
     } else {
       bindFields(*form->rootWidget());
       if (category == SystemController::SYSTEM) {
+        for (const auto* id : {"titleGrid", "startGrid"}) {
+          auto* grid = dynamic_cast<glacier::GridLayout*>(form->widget(id)->layout());
+          if (grid == nullptr) {
+            return false;
+          }
+
+          grid->setColumnStretch(0, 0);
+        }
+
         for (const auto* id : {"boatImageLabel", "shipImageLabel", "airshipImageLabel", "windowColorLabel"}) {
           auto* label = form->widget(id);
           if (label == nullptr) {
@@ -934,6 +943,54 @@ struct SystemRecords::Impl {
     return available ? grid : nullptr;
   }
 
+  void layoutPage(const glacier::Rect& bounds) const {
+    form->setGeometry(bounds);
+    if (category != SystemController::SYSTEM || tabs->currentIndex() != 0) {
+      return;
+    }
+
+    auto* grid = commandGrid("options", "optionGrid");
+    if (grid == nullptr) {
+      return;
+    }
+
+    // Only pair options when both translated captions fit. Keep hidden engine flags out of the row count.
+    std::array<float, 2> widths{};
+    int count = 0;
+    for (const auto& cell : grid->cells()) {
+      if (cell.widget->isVisible()) {
+        auto& width = widths.at(static_cast<std::size_t>(count % 2));
+        width = glacier::util::max(width, cell.widget->sizeHint().width);
+        ++count;
+      }
+    }
+
+    const auto gap = grid->spacing();
+    const int columns = count > 1 && widths.front() + widths.back() + gap <= grid->owner()->geometry().width ? 2 : 1;
+    int index = 0;
+    for (const auto& cell : grid->cells()) {
+      const int slot = cell.widget->isVisible() ? index++ : 0;
+      if (cell.row == slot / columns && cell.column == slot % columns) {
+        continue;
+      }
+
+      const auto entries = grid->cells();
+      grid = grid->owner()->setLayout<glacier::GridLayout>();
+      grid->setSpacing(gap);
+      grid->setMargins({});
+      grid->setColumnStretch(0, 1);
+      grid->setColumnStretch(1, columns - 1);
+      index = 0;
+      for (const auto& entry : entries) {
+        const int position = entry.widget->isVisible() ? index++ : 0;
+        grid->addWidget(entry.widget, position / columns, position % columns);
+      }
+
+      form->setGeometry(bounds);
+      break;
+    }
+  }
+
   void showCommands() const {
     auto* menus = commandGrid("menus", "menuGrid");
     auto* categories = commandGrid("categories", "categoryGrid");
@@ -1206,7 +1263,7 @@ struct SystemRecords::Impl {
       get<glacier::PushButton>("add")->setEnabled(members->isDummyRow(members->rowCount()));
     }
 
-    form->setGeometry(owner.geometry());
+    layoutPage(owner.geometry());
     const auto* listName = page == 0 ? "partyMembers" : "magicSkills";
     auto* first = get<glacier::TableView>(category == SystemController::TERMS ? "messageList" : listName);
     for (auto& [table, paths] : rows) {
@@ -1468,7 +1525,7 @@ void SystemRecords::setImagePair(const std::string& first, const std::string& se
 
 void SystemRecords::setGeometry(const glacier::Rect& bounds) {
   glacier::Widget::setGeometry(bounds);
-  m->form->setGeometry(bounds);
+  m->layoutPage(bounds);
 }
 
 bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Rect viewport) {

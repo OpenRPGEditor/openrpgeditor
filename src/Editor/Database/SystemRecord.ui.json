@@ -25,43 +25,33 @@
               "translatable": true,
               "padding": 5,
               "spacing": 3,
-              "height": 91,
               "children": [
                 {
-                  "type": "HBox",
+                  "type": "Grid",
+                  "id": "titleGrid",
+                  "columns": 2,
                   "padding": 0,
-                  "spacing": 5,
-                  "height": 28,
+                  "spacing": 2,
                   "children": [
                     {
                       "text": "Game Title",
                       "translatable": true,
-                      "width": 76,
                       "buddy": "gameTitle"
                     },
                     {
                       "type": "LineEdit",
                       "id": "gameTitle",
-                      "stretch": 1
-                    }
-                  ]
-                },
-                {
-                  "type": "HBox",
-                  "padding": 0,
-                  "spacing": 5,
-                  "height": 28,
-                  "children": [
+                      "height": 26
+                    },
                     {
                       "text": "Currency",
                       "translatable": true,
-                      "width": 76,
                       "buddy": "currencyUnit"
                     },
                     {
                       "type": "LineEdit",
                       "id": "currencyUnit",
-                      "stretch": 1
+                      "height": 26
                     }
                   ]
                 }
@@ -96,7 +86,8 @@
                           "type": "CheckerboardButton",
                           "id": "boatImage",
                           "baseClass": "PushButton",
-                          "stretch": 1
+                          "width": 48,
+                          "height": 48
                         }
                       ]
                     },
@@ -116,7 +107,8 @@
                           "type": "CheckerboardButton",
                           "id": "shipImage",
                           "baseClass": "PushButton",
-                          "stretch": 1
+                          "width": 48,
+                          "height": 48
                         }
                       ]
                     },
@@ -136,7 +128,8 @@
                           "type": "CheckerboardButton",
                           "id": "airshipImage",
                           "baseClass": "PushButton",
-                          "stretch": 1
+                          "width": 48,
+                          "height": 48
                         }
                       ]
                     },
@@ -156,12 +149,13 @@
                           "type": "CheckerboardButton",
                           "id": "windowColor",
                           "baseClass": "PushButton",
-                          "stretch": 1
+                          "width": 48,
+                          "height": 48
                         }
                       ]
                     }
                   ],
-                  "height": 72
+                  "height": 69
                 },
                 {
                   "type": "TableView",
@@ -193,85 +187,57 @@
               "translatable": true,
               "padding": 5,
               "spacing": 3,
-              "height": 153,
               "children": [
                 {
-                  "type": "HBox",
+                  "type": "Grid",
+                  "id": "startGrid",
+                  "columns": 2,
                   "padding": 0,
-                  "spacing": 5,
-                  "stretch": 1,
+                  "spacing": 2,
                   "children": [
                     {
                       "text": "Player",
                       "translatable": true,
-                      "buddy": "playerStart",
-                      "width": 55
+                      "buddy": "playerStart"
                     },
                     {
                       "type": "EllipsisButton",
                       "baseClass": "PushButton",
                       "id": "playerStart",
-                      "stretch": 1
-                    }
-                  ]
-                },
-                {
-                  "type": "HBox",
-                  "padding": 0,
-                  "spacing": 5,
-                  "stretch": 1,
-                  "children": [
+                      "height": 26
+                    },
                     {
                       "text": "Boat",
                       "translatable": true,
-                      "buddy": "boatStart",
-                      "width": 55
+                      "buddy": "boatStart"
                     },
                     {
                       "type": "EllipsisButton",
                       "baseClass": "PushButton",
                       "id": "boatStart",
-                      "stretch": 1
-                    }
-                  ]
-                },
-                {
-                  "type": "HBox",
-                  "padding": 0,
-                  "spacing": 5,
-                  "stretch": 1,
-                  "children": [
+                      "height": 26
+                    },
                     {
                       "text": "Ship",
                       "translatable": true,
-                      "buddy": "shipStart",
-                      "width": 55
+                      "buddy": "shipStart"
                     },
                     {
                       "type": "EllipsisButton",
                       "baseClass": "PushButton",
                       "id": "shipStart",
-                      "stretch": 1
-                    }
-                  ]
-                },
-                {
-                  "type": "HBox",
-                  "padding": 0,
-                  "spacing": 5,
-                  "stretch": 1,
-                  "children": [
+                      "height": 26
+                    },
                     {
                       "text": "Airship",
                       "translatable": true,
-                      "buddy": "airshipStart",
-                      "width": 55
+                      "buddy": "airshipStart"
                     },
                     {
                       "type": "EllipsisButton",
                       "baseClass": "PushButton",
                       "id": "airshipStart",
-                      "stretch": 1
+                      "height": 26
                     }
                   ]
                 }
@@ -362,83 +328,93 @@
               "spacing": 3,
               "children": [
                 {
-                  "type": "CheckBox",
-                  "id": "optSideView",
-                  "text": "Side-view Battle",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "optTransparent",
-                  "text": "Start Transparent",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "optFollowers",
-                  "text": "Show Player Followers",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "optSlipDeath",
-                  "text": "Knockout by Slip Damage",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "optFloorDeath",
-                  "text": "Knockout by Floor Damage",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "optDisplayTp",
-                  "text": "Display TP in Battle",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "optExtraExp",
-                  "text": "EXP for Reserve Members",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "optAutosave",
-                  "text": "Enable Autosave",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "optKeyItemsNumber",
-                  "text": "Show Key Item Count",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "optSplashScreen",
-                  "text": "Show Splash Screen",
-                  "translatable": true,
-                  "height": 24
-                },
-                {
-                  "type": "CheckBox",
-                  "id": "optMessageSkip",
-                  "text": "Enable Message Skip",
-                  "translatable": true,
-                  "height": 24
+                  "type": "Grid",
+                  "id": "optionGrid",
+                  "columns": 1,
+                  "padding": 0,
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "type": "CheckBox",
+                      "id": "optSideView",
+                      "text": "Side-view Battle",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "optTransparent",
+                      "text": "Start Transparent",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "optFollowers",
+                      "text": "Show Player Followers",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "optSlipDeath",
+                      "text": "Knockout by Slip Damage",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "optFloorDeath",
+                      "text": "Knockout by Floor Damage",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "optDisplayTp",
+                      "text": "Display TP in Battle",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "optExtraExp",
+                      "text": "EXP for Reserve Members",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "optAutosave",
+                      "text": "Enable Autosave",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "optKeyItemsNumber",
+                      "text": "Show Key Item Count",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "optSplashScreen",
+                      "text": "Show Splash Screen",
+                      "translatable": true,
+                      "height": 24
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "optMessageSkip",
+                      "text": "Enable Message Skip",
+                      "translatable": true,
+                      "height": 24
+                    }
+                  ]
                 }
-              ]
+              ],
+              "id": "options"
             },
             {
               "type": "GroupBox",

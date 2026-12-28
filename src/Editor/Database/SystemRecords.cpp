@@ -1,6 +1,7 @@
 #include "Editor/Widgets/WindowSkinPriv.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/containers/GroupBox.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #if !ORE_COMPILE_LAYOUTS
 #include "glacier/core/Resource.hpp"
@@ -9,6 +10,7 @@
 #include "Database/Globals.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/NumberEditorPriv.hpp"
 #include "Editor/Database/StartMaps.hpp"
 #include "Editor/Database/SystemController.hpp"
 #include "Editor/Database/SystemRecords.hpp"
@@ -127,6 +129,7 @@ struct SystemRecords::Impl {
   int section{};
   std::map<glacier::TableView*, std::vector<Path>> rows;
   std::vector<glacier::Widget*> fields;
+  std::vector<glacier::SpinBox*> numbers;
   Path selected;
   std::optional<std::string> initialText;
   std::array<int, SystemController::AUDIO_KEYS.size()> initialMixer{};
@@ -193,6 +196,7 @@ struct SystemRecords::Impl {
     selected = Path{};
     rows.clear();
     fields.clear();
+    numbers.clear();
     mzColumns = false;
     tabs = get<glacier::TabWidget>("sections");
     if (tabs) {
@@ -222,6 +226,10 @@ struct SystemRecords::Impl {
     } else {
       bindFields(*form->rootWidget());
       if (category == SystemController::SYSTEM) {
+        for (const auto* key : SystemController::AUDIO_KEYS) {
+          numbers.push_back(get<glacier::SpinBox>(key));
+        }
+
         for (const auto* id : {"titleGrid", "startGrid"}) {
           auto* grid = dynamic_cast<glacier::GridLayout*>(form->widget(id)->layout());
           if (grid == nullptr) {
@@ -444,6 +452,7 @@ struct SystemRecords::Impl {
     table->setHeaderVisible(false);
     auto* input = get<glacier::LineEdit>(key + "Name");
     auto* maximum = get<glacier::SpinBox>(key + "Max");
+    numbers.push_back(maximum);
     table->rowSelected.connect([this, table, input](int row) {
       if (!updating) {
         showType(*table, *input, row);
@@ -1540,16 +1549,17 @@ void SystemRecords::refresh() {
 }
 
 glacier::LineEdit* SystemRecords::propertyInput() const {
+  if (m->category == SystemController::TYPES) {
+    return activeNumberEditor(m->numbers);
+  }
+
   if (m->category != SystemController::SYSTEM || m->selected.empty() || !m->initialText) {
     return nullptr;
   }
 
   if (m->form->widget("audio")->isVisible()) {
-    for (const auto* key : SystemController::AUDIO_KEYS) {
-      auto* field = m->get<glacier::SpinBox>(key)->activeEditor();
-      if (field != nullptr && (field->canUndo() || field->canRedo())) {
-        return field;
-      }
+    if (auto* input = activeNumberEditor(m->numbers)) {
+      return input;
     }
   }
 

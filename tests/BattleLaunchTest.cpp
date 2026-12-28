@@ -3,6 +3,7 @@
 #include "Database/DatabaseSave.hpp"
 #include "Database/Globals.hpp"
 #include "Database/SearchResult.hpp"
+#include "Database/SystemFields.hpp"
 #include "Editor/App/EditorExit.hpp"
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/AnimationDetails.hpp"
@@ -985,6 +986,41 @@ void checkFilteredNumber(editor::DatabaseEditor& panel, glacier::render::Rendere
   require(!panel.isModified() && field.value() == original);
 }
 
+void checkTypeDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer) {
+  using enum glacier::render::InputEventType;
+  const auto previous = panel.currentCategory();
+  require(panel.showCategory(editor::categoryId(editor::DatabaseCategory::Types)));
+  auto* name = dynamic_cast<glacier::LineEdit*>(panel.findChild("elementsName"));
+  require(name != nullptr && name->text() == "Fire");
+  name->setText("Flame");
+  require(panel.isModified());
+
+  for (const std::string key : rpgm::SystemTypeList::KEYS) {
+    const auto* limit = dynamic_cast<const glacier::SpinBox*>(panel.findChild(key + "Max"));
+    require(limit != nullptr && limit->isEnabled());
+    const auto original = limit->value();
+    const auto point = glacier::util::rectCenter(limit->geometry());
+    for (const auto action : {MouseMove, MouseDown, MouseUp}) {
+      panel.handle(renderer, {.type = action, .x = point.x, .y = point.y, .button = 1, .clicks = 1, .leftButtonHeld = action == MouseDown});
+    }
+
+    require(limit->isFocused());
+    panel.handle(renderer, {.type = KeySelectAll, .control = true});
+    panel.handle(renderer, {.type = TextInput, .text = "117"});
+    require(limit->previewValue() == 117 && panel.canUndo());
+    panel.handle(renderer, {.type = KeyUndo, .control = true});
+    require(name->text() == "Flame" && limit->previewValue() == original && panel.canRedo());
+    panel.handle(renderer, {.type = KeyRedo, .control = true});
+    require(name->text() == "Flame" && limit->previewValue() == 117);
+    panel.handle(renderer, {.type = KeyEscape});
+    require(limit->previewValue() == original && panel.isModified());
+  }
+
+  panel.undo();
+  require(name->text() == "Fire" && !panel.isModified());
+  require(panel.showCategory(previous));
+}
+
 void checkSystemDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& file) {
   using enum glacier::render::InputEventType;
   const auto previous = panel.currentCategory();
@@ -1737,13 +1773,14 @@ int main() {
     std::ofstream(fixture / rpgm::files::ACTORS) << R"([null,{"id":1,"name":"Hero","classId":1,"initialLevel":1,"maxLevel":99,"faceName":"Actor1","faceIndex":0}])";
     std::ofstream(fixture / rpgm::files::CLASSES) << R"([null,{"id":1,"name":"Knight"}])";
     std::ofstream(fixture / rpgm::files::SYSTEM)
-        << R"({"gameTitle":"Sample","titleBgm":{"name":"Theme","pitch":100,"pan":0,"volume":90,"extra":7},"optFollowers":false,"battleback1Name":"","battleback2Name":""})";
+        << R"({"elements":["","Fire","Ice"],"gameTitle":"Sample","titleBgm":{"name":"Theme","pitch":100,"pan":0,"volume":90,"extra":7},"optFollowers":false,"battleback1Name":"","battleback2Name":""})";
     rpgm::DatabaseDocuments sheets(fixture);
     editor::DatabaseEditor panel;
     require(panel.isEnabled() && panel.tilesets().loadTilesets(file, {}, sheets.open(file)));
     panel.bindDatabase(file, nullptr);
     panel.setGeometry({.x = 0, .y = 0, .width = 1280, .height = 720});
     checkSystemDraft(panel, renderer, file);
+    checkTypeDraft(panel, renderer);
     checkSheets(panel, renderer, file);
     checkTilesetForm(panel, renderer, file);
     checkActorButtons(panel, renderer, fixture);

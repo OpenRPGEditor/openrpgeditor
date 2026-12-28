@@ -2,6 +2,14 @@
   "prefix": "/assets",
   "files": [
     {
+      "path": "../../DISCLAIMER",
+      "alias": "DISCLAIMER"
+    },
+    {
+      "path": "../../LICENSE",
+      "alias": "LICENSE"
+    },
+    {
       "path": "../Editor/Scripting/Plugins/ShaderPreview.ui.json",
       "alias": "layouts/ShaderPreview.json"
     },

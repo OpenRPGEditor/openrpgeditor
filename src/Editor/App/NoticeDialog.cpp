@@ -1,55 +1,107 @@
-#if !ORE_COMPILE_LAYOUTS
-#include "glacier/core/Resource.hpp"
-#endif
-
-#include "Editor/App/EditorExit.hpp"
 #include "Editor/App/NoticeDialog.hpp"
+#include "Editor/App/ApplicationLicense.hpp"
+#include "Editor/App/ButtonInput.hpp"
+#include "Editor/App/EditorExit.hpp"
+#include "Editor/App/FormBindings.hpp"
+#include "Editor/App/Notice.ui.hpp"
 #include "glacier/core/Theme.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/layout/VBoxLayout.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Math.hpp"
-#if ORE_LIVE_LAYOUTS
-#include "Editor/App/LiveLayouts.hpp"
-#endif
-#include "glacier/core/Image.hpp"
-#include "glacier/core/Translation.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp"
 #include <chrono>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
-
-#if ORE_COMPILE_LAYOUTS
-#include "Editor/App/Notice.ui.hpp"
-#endif
 
 namespace editor {
 
 NoticeDialog::NoticeDialog()
-: glacier::Dialog("OpenRPGEditor") {
+: Dialog("OpenRPGEditor") {
   setOpen(false);
-  m_form = emplaceChild<glacier::JsonLayout>();
-  m_ok = emplaceChild<glacier::PushButton>();
-  m_cancel = emplaceChild<glacier::PushButton>();
-  m_discard = emplaceChild<glacier::PushButton>();
-  m_ok->setObjectName("ok");
-  m_cancel->setObjectName("cancel");
-  m_discard->setObjectName("discard");
-  glacier::DiagnosticBag diagnostics;
-#if ORE_COMPILE_LAYOUTS
-  const bool loaded = m_form->load(glacier::generated::NOTICE, diagnostics);
-#else
-  const auto bytes = glacier::Resource::read(":/assets/layouts/Notice.json");
-  const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
-#endif
-#if ORE_LIVE_LAYOUTS
-  LiveLayouts::track(*m_form, "Notice");
-#endif
-  if (!loaded) {
-    diagnostics.error("{}", glacier::tr("The notice layout could not be loaded"));
+  auto* form = emplaceChild<glacier::JsonLayout>();
+  m_frame = form;
+  FormBindings fields(*form, "Notice");
+  if (fields.load<glacier::generated::NOTICE>()) {
+    fields.bind(m_summary, "summary");
+    fields.bind(m_detail, "detail");
+    fields.bind(m_documents, "documents");
+    fields.bind(m_iconSlot, "icon");
+    fields.bind(m_buttonRow, "footer");
+    fields.bind(m_ok, "ok");
+    fields.bind(m_cancel, "cancel");
+    fields.bind(m_discard, "discard");
   }
+
+  if (!fields.valid()) {
+    fallback();
+  }
+
+  m_disclaimer = m_documents->emplaceChild<glacier::MultiLineLabel>();
+  m_license = m_documents->emplaceChild<glacier::MultiLineLabel>();
+  for (auto* page : {m_disclaimer, m_license}) {
+    page->setWordWrap(true);
+    page->setScrollable(true);
+  }
+
+  m_documents->addTab(m_disclaimer, glacier::tr("Disclaimer"));
+  m_documents->addTab(m_license, glacier::tr("License"));
+
+  m_ok->clicked.connect([this] {
+    const auto confirm = std::move(m_confirm);
+    accept();
+    if (confirm) {
+      confirm();
+    }
+  });
+
+  m_cancel->clicked.connect([this] {
+    reject();
+  });
+  m_discard->clicked.connect([this] {
+    const auto discard = std::move(m_onDiscard);
+    reject();
+    if (discard) {
+      discard();
+    }
+  });
 }
 
-void NoticeDialog::show(std::string title, const std::string& summary, const std::string& detail, std::function<void()> confirm, glacier::Image icon, std::string confirmText) {
+void NoticeDialog::fallback() {
+  // An incomplete external layout must still let the user read a recovery
+  // warning, decline an action, or save before closing the application.
+  m_frame->setVisible(false);
+  m_iconSlot = nullptr;
+  m_frame = emplaceChild<glacier::Widget>();
+  auto* column = m_frame->setLayout<glacier::VBoxLayout>();
+  column->setMargins({});
+  m_summary = m_frame->emplaceChild<glacier::MultiLineLabel>();
+  m_detail = m_frame->emplaceChild<glacier::MultiLineLabel>();
+  for (auto* label : {m_summary, m_detail}) {
+    label->setScrollable(true);
+    column->addWidget(label);
+  }
+
+  m_documents = m_frame->emplaceChild<glacier::TabWidget>();
+  column->addWidget(m_documents);
+  m_buttonRow = m_frame->emplaceChild<glacier::Widget>();
+  m_buttonRow->setFixedHeight(34);
+  column->addWidget(m_buttonRow);
+  m_ok = m_buttonRow->emplaceChild<glacier::PushButton>();
+  m_discard = m_buttonRow->emplaceChild<glacier::PushButton>();
+  m_cancel = m_buttonRow->emplaceChild<glacier::PushButton>();
+}
+
+void NoticeDialog::show(std::string title, std::string summary, std::string detail, std::function<void()> confirm, glacier::Image icon, std::string confirmText) {
   m_icon = std::move(icon);
   if (confirm && confirmText.empty()) {
     confirmText = glacier::tr("Regenerate");
@@ -57,19 +109,49 @@ void NoticeDialog::show(std::string title, const std::string& summary, const std
 
   m_ok->setText(confirm ? std::move(confirmText) : glacier::tr("OK"));
   m_cancel->setText(glacier::tr("Cancel"));
-  m_cancel->setVisible(bool(confirm));
+  m_cancel->setVisible(static_cast<bool>(confirm));
   m_onDiscard = {};
   m_discard->setVisible(false);
-  m_discard->setHovered(false);
+  m_documents->setVisible(false);
+  m_documents->setFocused(false);
+  for (auto* page : {m_disclaimer, m_license}) {
+    page->setFocused(false);
+    page->setHovered(false);
+    page->setText({});
+  }
+
   m_confirm = std::move(confirm);
-  m_cancel->setFocused(false);
-  m_ok->setFocused(false);
-  m_cancel->setHovered(false);
-  m_ok->setHovered(false);
+  for (auto* button : {m_ok, m_cancel, m_discard}) {
+    button->setHovered(false);
+    button->setPressed(false);
+    button->setFocused(false);
+  }
+
+  for (auto* label : {m_summary, m_detail}) {
+    label->setHovered(false);
+    label->setFocused(false);
+    // Reopening the same warning must start at its first line.
+    label->setText({});
+  }
+
+  if (m_iconSlot != nullptr) {
+    m_iconSlot->setVisible(!m_icon.isNull());
+  }
+
   setTitle(std::move(title));
-  m_form->setValue("summary", summary);
-  m_form->setValue("detail", detail);
+  m_summary->setText(std::move(summary));
+  m_detail->setVisible(!detail.empty());
+  m_detail->setText(std::move(detail));
   setOpen(true);
+}
+
+void NoticeDialog::showAbout(glacier::Image icon) {
+  show(glacier::tr("About OpenRPGEditor"), glacier::tr("OpenRPGEditor"), glacier::tr("A map and database editor for RPG Maker MV and MZ built with GlacierUI."), {}, std::move(icon));
+  m_disclaimer->setText(applicationDisclaimer());
+  m_license->setText(applicationLicense());
+  m_documents->setCurrentIndex(0);
+  m_documents->setVisible(true);
+  m_documents->setFocused(true);
 }
 
 void NoticeDialog::askToResetPage(int pageNumber, std::function<void()> reset) {
@@ -105,7 +187,7 @@ bool NoticeDialog::exec(glacier::render::Renderer& renderer, const glacier::Them
     }
 
     const auto metrics = renderer.window().displayMetrics();
-    const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+    const glacier::Rect viewport{.x = 0, .y = 0, .width = metrics.logicalViewportWidth(), .height = metrics.logicalViewportHeight()};
     renderer.beginFrame(theme);
     render(renderer, theme);
     if (exit != nullptr) {
@@ -158,6 +240,10 @@ void NoticeDialog::askToSave(std::string project, std::function<void()> save, st
 
 void NoticeDialog::handle(const glacier::render::InputEvent& event, glacier::Rect viewport) {
   using enum glacier::render::InputEventType;
+  if (!isOpen()) {
+    return;
+  }
+
   if (event.type == KeyEscape) {
     reject();
     return;
@@ -167,42 +253,24 @@ void NoticeDialog::handle(const glacier::render::InputEvent& event, glacier::Rec
     return;
   }
 
-  const bool discard = m_discard->isVisible() && m_discard->geometry().contains({event.x, event.y});
-  if (event.type == MouseDown && event.button == 1 && discard) {
-    auto action = std::move(m_onDiscard);
-    reject();
-    if (action) {
-      action();
+  glacier::FocusChain focus(*this);
+  if (event.type == MouseDown && event.button == 1 && focus.handleEvent(event)) {
+    return;
+  }
+
+  if (m_documents->isVisible() && (event.type == MouseDown || event.type == MouseMove || event.type == MouseUp || event.type == MouseLeave || event.type == FocusLost) &&
+      m_documents->handleEvent(event)) {
+    return;
+  }
+
+  for (auto* button : {m_ok, m_cancel, m_discard}) {
+    if (handleButton(*button, event)) {
+      return;
     }
-
-    return;
   }
 
-  const bool hit = m_ok->geometry().contains({event.x, event.y});
-  const bool cancel = m_cancel->isVisible() && m_cancel->geometry().contains({event.x, event.y});
-  if (event.type == MouseMove) {
-    m_discard->setHovered(discard);
-    m_ok->setHovered(hit);
-    m_cancel->setHovered(cancel);
-  }
-
-  if (event.type == KeyTab && m_cancel->isVisible() && !m_discard->isVisible()) {
-    m_cancel->setFocused(!m_cancel->isFocused());
-    m_ok->setFocused(!m_cancel->isFocused());
-    return;
-  }
-
-  if ((event.type == KeyEnter && m_cancel->isFocused()) || (event.type == MouseDown && event.button == 1 && cancel)) {
-    reject();
-    return;
-  }
-
-  if (event.type == KeyEnter || (event.type == MouseDown && event.button == 1 && hit)) {
-    auto confirm = std::move(m_confirm);
-    accept();
-    if (confirm) {
-      confirm();
-    }
+  if (event.type != MouseDown && !focus.handleEvent(event) && event.type == KeyEnter) {
+    m_ok->click();
   }
 }
 
@@ -212,16 +280,38 @@ void NoticeDialog::render(glacier::render::Renderer& renderer, const glacier::Th
   }
 
   const auto& metrics = renderer.window().displayMetrics();
-  const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
-  const float inset = m_icon.isNull() ? 0.f : 90.f;
-  layoutIn(viewport, {.width = glacier::util::max(450.F, m_form->sizeHint().width + 48.F) + inset, .height = glacier::util::max(168.F, m_form->sizeHint().height + 112.F)});
-  const auto area = contentsRect().inset(glacier::Margins::uniform(14));
-  m_form->setGeometry({area.x + inset, area.y, area.width - inset, area.height - 40});
-  m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, {m_ok, m_cancel->isVisible() ? m_cancel : nullptr, m_discard->isVisible() ? m_discard : nullptr});
-  renderer.drawRectFilled(viewport, glacier::Color::fromHex(0, .3f));
-  glacier::Dialog::render(renderer, theme);
-  if (!m_icon.isNull()) {
-    renderer.drawImage({area.x, area.y, 76, 76}, m_icon);
+  const glacier::Rect viewport{.x = 0, .y = 0, .width = metrics.logicalViewportWidth(), .height = metrics.logicalViewportHeight()};
+  const auto padding = glacier::Margins::uniform(14);
+  const float inset = m_iconSlot != nullptr && m_iconSlot->isVisible() ? m_iconSlot->minimumSize().width + 14 : 0;
+  const float textWidth = glacier::util::max(glacier::measureDefaultText(m_summary->text()).width, glacier::measureDefaultText(m_detail->text()).width);
+  const auto buttons = m_footer.metrics();
+  float buttonWidth = buttons.width;
+  int count = 0;
+  for (const auto* button : {m_ok, m_cancel, m_discard}) {
+    if (button->isVisible()) {
+      buttonWidth = glacier::util::max(buttonWidth, button->sizeHint().width);
+      ++count;
+    }
+  }
+
+  const float footerWidth = (static_cast<float>(count) * buttonWidth) + (static_cast<float>(count - 1) * buttons.spacing) + padding.horizontal();
+  const float width = glacier::util::max(footerWidth, glacier::util::max(450.F, textWidth + 72) + inset);
+
+  // Measure wrapping at the actual viewport width before sizing the body.
+  // Very long explanations scroll independently of the action buttons.
+  layoutIn(viewport, {.width = width, .height = glacier::util::max(168.F, geometry().height)});
+  m_frame->setGeometry(contentsRect().inset(padding));
+  const float height = glacier::util::max(168.F, m_frame->sizeHint().height + TITLE_BAR_HEIGHT + padding.vertical());
+  if (glacier::util::min(height, viewport.height) != geometry().height) {
+    layoutIn(viewport, {.width = width, .height = height});
+    m_frame->setGeometry(contentsRect().inset(padding));
+  }
+
+  m_footer.layout(m_buttonRow->geometry(), {m_ok, m_cancel, m_discard});
+  renderer.drawRectFilled(viewport, glacier::Color::fromHex(0, .3F));
+  Dialog::render(renderer, theme);
+  if (m_iconSlot != nullptr && m_iconSlot->isVisible()) {
+    renderer.drawImage(m_iconSlot->geometry(), m_icon);
   }
 }
 } // namespace editor

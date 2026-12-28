@@ -1830,7 +1830,7 @@ int main(int argc, char** argv) {
   about.setIcon(artwork("icons/castle.svg", "icons/castle.png"));
   menu.addMenu(trNoop("&Help"))->addAction(&about);
   about.triggered.connect([&](bool) {
-    notice.show(glacier::tr("About OpenRPGEditor"), glacier::tr("OpenRPGEditor"), glacier::tr("A map and database editor for RPG Maker MV and MZ built with GlacierUI."), {}, about.icon());
+    notice.showAbout(about.icon());
   });
 
   glacier::Menu* gitMenu = nullptr;

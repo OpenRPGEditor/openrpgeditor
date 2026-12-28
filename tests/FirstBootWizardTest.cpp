@@ -7,12 +7,14 @@
 #include "glacier/layout/GridLayout.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/Slider.hpp"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
@@ -48,6 +50,12 @@ int main() {
     CHECK(dynamic_cast<glacier::GridLayout*>(page->rootWidget()->layout()));
   }
 
+  const auto* welcome = dynamic_cast<const glacier::JsonLayout*>(wizard.page(1));
+  CHECK(welcome != nullptr);
+  const auto* license = dynamic_cast<const glacier::MultiLineLabel*>(welcome->widget("license"));
+  std::ifstream file(ORE_LICENSE_PATH, std::ios::binary);
+  const std::string expected{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  CHECK(license != nullptr && license->isScrollable() && !expected.empty() && license->text() == expected);
   CHECK(!wizard.back());
   CHECK(wizard.next());
   CHECK(wizard.back());

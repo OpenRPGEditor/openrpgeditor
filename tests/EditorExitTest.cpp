@@ -2,6 +2,8 @@
 #include "Editor/App/NoticeDialog.hpp"
 #include "Editor/App/ProjectProgress.hpp"
 #include "glacier/core/Application.hpp"
+#include "glacier/core/LayoutDirection.hpp"
+#include "glacier/core/Resource.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
@@ -10,6 +12,8 @@
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/display/MultiLineLabel.hpp"
 #include "glacier/widgets/display/ProgressBar.hpp"
 #include <optional>
@@ -56,6 +60,106 @@ void press(editor::EditorExit& exit, std::string_view label, render::Renderer& r
   }
 
   require(false);
+}
+
+void aboutLicense(render::Renderer& renderer) {
+  const auto resource = glacier::Resource::read(":/assets/LICENSE");
+  if (!resource || resource->empty()) {
+    require(false);
+    return;
+  }
+
+  const auto disclaimerBytes = glacier::Resource::read(":/assets/DISCLAIMER");
+  if (!disclaimerBytes || disclaimerBytes->empty()) {
+    require(false);
+    return;
+  }
+
+  const std::string disclaimerText(disclaimerBytes->begin(), disclaimerBytes->end());
+  const std::string expected(resource->begin(), resource->end());
+  const auto theme = glacier::Theme::glacier();
+  editor::NoticeDialog notice;
+  const auto frame = [&] {
+    renderer.beginFrame(theme);
+    notice.render(renderer, theme);
+    renderer.endFrame();
+  };
+
+  const auto* documents = dynamic_cast<glacier::TabWidget*>(notice.findChild("documents"));
+  require(documents != nullptr && documents->count() == 2);
+  const auto* disclaimer = dynamic_cast<glacier::MultiLineLabel*>(documents->page(0));
+  const auto* license = dynamic_cast<glacier::MultiLineLabel*>(documents->page(1));
+  const auto* footer = dynamic_cast<glacier::Widget*>(notice.findChild("footer"));
+  const auto* detail = dynamic_cast<glacier::MultiLineLabel*>(notice.findChild("detail"));
+  require(disclaimer != nullptr && license != nullptr && footer != nullptr && detail != nullptr);
+  notice.show("Information", "Ready", "Saved");
+  frame();
+  const auto ordinary = notice.geometry();
+  require(!documents->isVisible());
+  notice.handle({.type = KeyEscape}, VIEWPORT);
+
+  for (const auto direction : {glacier::LayoutDirection::LeftToRight, glacier::LayoutDirection::RightToLeft}) {
+    notice.setLayoutDirection(direction);
+    notice.showAbout({});
+    frame();
+    require(documents->isVisible() && documents->currentIndex() == 0);
+    require(disclaimer->isVisible() && disclaimer->text() == disclaimerText && !license->isVisible());
+    require(detail->geometry().bottom() <= documents->geometry().y && documents->geometry().bottom() <= footer->geometry().y);
+    const bool rtl = direction == glacier::LayoutDirection::RightToLeft;
+    notice.handle({.type = rtl ? KeyLeft : KeyRight}, VIEWPORT);
+    require(documents->currentIndex() == 1);
+    notice.handle({.type = rtl ? KeyRight : KeyLeft}, VIEWPORT);
+    require(documents->currentIndex() == 0);
+
+    const auto tab = glacier::util::rectCenter(documents->tabRect(1));
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      notice.handle({.type = type, .x = tab.x, .y = tab.y, .button = 1}, VIEWPORT);
+    }
+
+    frame();
+    require(license->isVisible() && !disclaimer->isVisible() && license->isScrollable() && license->text() == expected);
+    require(license->firstVisibleLine() == 0 && license->lineCount() > 8);
+    const auto point = glacier::util::rectCenter(license->geometry());
+    notice.handle({.type = MouseMove, .x = point.x, .y = point.y}, VIEWPORT);
+    notice.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, VIEWPORT);
+    notice.handle({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}, VIEWPORT);
+    require(license->isFocused());
+    notice.handle({.type = MouseWheel, .y = -2}, VIEWPORT);
+    require(license->firstVisibleLine() > 0);
+    notice.handle({.type = KeyHome}, VIEWPORT);
+    require(license->firstVisibleLine() == 0);
+    notice.handle({.type = MouseLeave}, VIEWPORT);
+    notice.handle({.type = MouseWheel, .y = -2}, VIEWPORT);
+    require(license->firstVisibleLine() == 0);
+    notice.handle({.type = KeyEnd}, VIEWPORT);
+    require(license->firstVisibleLine() > 0);
+    notice.handle({.type = KeyEscape}, VIEWPORT);
+  }
+
+  notice.show("Information", "Ready", "Saved");
+  frame();
+  require(!documents->isVisible() && !license->isFocused() && detail->text() == "Saved");
+  require(notice.geometry().height == ordinary.height && notice.geometry().width == ordinary.width);
+  notice.handle({.type = KeyEnter}, VIEWPORT);
+  require(!notice.isOpen());
+
+  int resets = 0;
+  notice.askToResetPage(2, [&] {
+    ++resets;
+  });
+  frame();
+  const auto* reset = dynamic_cast<const glacier::PushButton*>(notice.findChild("ok"));
+  require(reset != nullptr);
+  const auto point = glacier::util::rectCenter(reset->geometry());
+  notice.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, VIEWPORT);
+  require(resets == 0 && notice.isOpen());
+  notice.handle({.type = MouseUp, .x = 0, .y = 0, .button = 1}, VIEWPORT);
+  require(resets == 0 && notice.isOpen());
+  for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+    notice.handle({.type = type, .x = point.x, .y = point.y, .button = 1}, VIEWPORT);
+  }
+
+  require(resets == 1 && !notice.isOpen());
 }
 
 void projectProgress(render::Renderer& renderer) {
@@ -252,6 +356,7 @@ void busyExit() {
 int main() {
   const glacier::Application application("Editor exit tests");
   render::Renderer renderer({.vsync = false, .initialWidth = 1200, .initialHeight = 800});
+  aboutLicense(renderer);
   projectProgress(renderer);
   interruptLoading(renderer);
   cancelAndRetry(renderer);

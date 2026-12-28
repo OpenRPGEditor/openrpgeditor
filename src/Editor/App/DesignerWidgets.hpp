@@ -21,6 +21,5 @@ inline void registerDesignerWidgets(glacier::WidgetFactory& factory) {
   factory.registerType<glacier::ScriptEditor>("DescriptionEditor", "Plugins", "ScriptEditor");
   factory.registerType<glacier::TableView>("PluginTable", "Plugins", "TableView");
   factory.registerType<glacier::TabWidget>("Sections", "Plugins", "TabWidget");
-  factory.registerType<glacier::TableView>("LicenseView", "Application", "TableView");
 }
 } // namespace editor

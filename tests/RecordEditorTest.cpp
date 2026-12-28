@@ -209,6 +209,10 @@ int main(int argc, char* const* argv) {
     return pages.document()[1];
   };
 
+  const auto snapshot = [&record] {
+    return record();
+  };
+
   for (const int category : {2, 4, 5, 8}) {
     open(category);
     for (const float width : {455.F, 710.F, 1080.F}) {
@@ -227,6 +231,18 @@ int main(int argc, char* const* argv) {
   require(record().at("iconIndex") == 7 && !pages.isModified());
   open(4);
   require(button("animationId")->text() == pages.constantNames("animations").at(4));
+
+  // Imported records can have an ID that differs from their array slot.
+  std::ofstream(data / "Animations.json") << R"([null,{"id":4,"name":"Sweep"},null,{"id":6,"name":"Thrust"}])";
+  pages.setDirectory(data);
+  open(4);
+  require(button("animationId")->text() == "Sweep");
+  // Name lookup uses the stored ID. Editing requires matching slots.
+  const auto weapon = snapshot();
+  require(!pages.select(9) && pages.category() == 4 && record() == weapon && !pages.isModified());
+  view.refresh();
+  require(button("animationId")->text() == "Sweep");
+
   std::ofstream(data / "Animations.json") << R"([null,null,null,null,{"id":4,"name":"Arc"},null,{"id":6,"name":"Thrust"}])";
   pages.setDirectory(data);
   open(4);
@@ -419,10 +435,6 @@ int main(int argc, char* const* argv) {
   require(pages.select(12) && pages.set("/iconSize", 16) && pages.select(6));
   view.setImage("Raven");
   require(record()["battlerName"] == "Raven");
-  const auto snapshot = [&record] {
-    return record();
-  };
-
   require(button("dropItems/0")->text().contains("Potion"));
   const auto enemy = snapshot();
   const auto typeNumber = [&](std::string_view field, int value) {

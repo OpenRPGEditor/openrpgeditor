@@ -83,41 +83,9 @@ bool stringList(const Json& value) {
          });
 }
 
-bool validRecord(const Json& record, size_t index) {
-  if (record.is_null()) {
-    return true;
-  }
-
-  if (index == 0 || !record.is_object()) {
-    return false;
-  }
-
-  if (record.contains("id") && (!record["id"].is_number_integer() || record["id"] != index)) {
-    return false;
-  }
-
-  for (auto* key : {"name", "note", "description"}) {
-    if (record.contains(key) && !record[key].is_string()) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
 bool valid(const Json& value, Schema schema) {
   if (schema == Schema::Records) {
-    if (!value.is_array() || value.empty()) {
-      return false;
-    }
-
-    for (size_t index = 0; index < value.size(); ++index) {
-      if (!validRecord(value[index], index)) {
-        return false;
-      }
-    }
-
-    return true;
+    return rpgm::validRecords(value);
   }
 
   if (!value.is_object()) {
@@ -482,7 +450,7 @@ struct Document {
     }
 
     target->swap(change.value);
-    const bool accepted = record ? validRecord(data[slot], slot) : valid(data, schema);
+    const bool accepted = record ? rpgm::validRecord(data.at(slot), slot) : valid(data, schema);
     if (!accepted) {
       target->swap(change.value);
     } else if (record) {

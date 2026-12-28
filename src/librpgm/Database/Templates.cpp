@@ -2,6 +2,7 @@
 
 #include "Database/IModifiable.hpp"
 #include "Database/ProjectExtensions.hpp"
+#include "Utils/AtomicFile.hpp"
 
 #include <algorithm>
 #include <filesystem>
@@ -41,19 +42,13 @@ Templates Templates::load(const std::filesystem::path& path) {
 }
 
 bool Templates::serialize(const std::filesystem::path& path) {
-  std::ofstream file(path);
-  if (file.is_open()) {
-    const nlohmann::ordered_json data = *this;
-    file << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
-    if (!file.flush()) {
-      return false;
-    }
-
-    markSaved();
-    return true;
+  const nlohmann::ordered_json data = *this;
+  if (!rpgm::writeFileAtomic(path, data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace))) {
+    return false;
   }
 
-  return false;
+  markSaved();
+  return true;
 }
 
 void Templates::forEachChild(const std::function<void(IModifiable&)>& visit) {

@@ -452,8 +452,8 @@ void Database::serializeProject() {
     constants.update(ExtensionJson(*gameConstants));
     if (!m_constantsFile.write(basePath / "data/Constants.json", constants)) {
       RPGM_WARN("Could not save game constants");
-    } else if (gameConstants->generateJS) {
-      gameConstants->generateConstantsJS(basePath / "js/Constants.js");
+    } else if (gameConstants->generateJS && !gameConstants->generateConstantsJS(basePath / "js/Constants.js")) {
+      RPGM_WARN("Could not save Constants.js");
     }
   }
 

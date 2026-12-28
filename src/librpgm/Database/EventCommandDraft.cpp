@@ -9,7 +9,11 @@
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/EventCommands/MovePicture.hpp"
 #include "Database/EventCommands/ScrollingText.hpp"
+#include "Database/EventCommands/SetWeatherEffect.hpp"
+#include "Database/EventCommands/ShowPicture.hpp"
 #include "Database/EventCommands/ShowText.hpp"
+#include "Database/EventCommands/TintPicture.hpp"
+#include "Database/EventCommands/TintScreen.hpp"
 #include "Database/EventCommands/Wait.hpp"
 #include "Database/Globals.hpp"
 #include "Database/PictureEasing.hpp"
@@ -40,9 +44,7 @@ Json serializedParameters(const IEventCommand& command) {
 
 Json movePictureParameters(bool mz) {
   MovePictureCommand picture;
-  picture.x = 0;
-  picture.y = 0;
-  picture.waitForCompletion = true;
+
   if (mz) {
     picture.easing = PictureEasing::Linear;
   }
@@ -90,35 +92,19 @@ const std::vector<Command> COMMANDS{
     {.code = EventCode::Show_Balloon_Icon, .name = trNoop("Show Balloon Icon"), .defaults = {0, magic_enum::enum_integer(BalloonIcon::Exclamation), false}},
     {.code = EventCode::Change_Player_Followers, .name = trNoop("Change Player Followers"), .defaults = {magic_enum::enum_integer(ValueControl::ON)}},
     {.code = EventCode::Gather_Followers, .name = trNoop("Gather Followers"), .defaults = Json::array()},
-    {.code = EventCode::Tint_Screen, .name = trNoop("Tint Screen"), .defaults = {{0, 0, 0, 0}, 60, true}},
+    {.code = EventCode::Tint_Screen, .name = trNoop("Tint Screen"), .defaults = serializedParameters(TintScreenCommand{})},
     {.code = EventCode::Flash_Screen, .name = trNoop("Flash Screen"), .defaults = {{255, 255, 255, 170}, 60, true}},
     {.code = EventCode::Shake_Screen, .name = trNoop("Shake Screen"), .defaults = {5, 5, 60, true}},
-    {
-        .code = EventCode::Show_Picture,
-        .name = trNoop("Show Picture"),
-        .defaults =
-            {
-                1,
-                "",
-                magic_enum::enum_integer(PictureOrigin::Upper_Left),
-                magic_enum::enum_integer(PictureDesignationSource::Direct_designation),
-                0,
-                0,
-                100,
-                100,
-                255,
-                magic_enum::enum_integer(Blend::Normal),
-            },
-    },
+    {.code = EventCode::Show_Picture, .name = trNoop("Show Picture"), .defaults = serializedParameters(ShowPictureCommand{})},
     {
         .code = EventCode::Move_Picture,
         .name = trNoop("Move Picture"),
         .defaults = movePictureParameters(false),
     },
     {.code = EventCode::Rotate_Picture, .name = trNoop("Rotate Picture"), .defaults = {1, 0}},
-    {.code = EventCode::Tint_Picture, .name = trNoop("Tint Picture"), .defaults = {1, {0, 0, 0, 0}, 60, true}},
+    {.code = EventCode::Tint_Picture, .name = trNoop("Tint Picture"), .defaults = serializedParameters(TintPictureCommand{})},
     {.code = EventCode::Erase_Picture, .name = trNoop("Erase Picture"), .defaults = {1}},
-    {.code = EventCode::Set_Weather_Effect, .name = trNoop("Set Weather Effect"), .defaults = {"none", 5, 60, true}},
+    {.code = EventCode::Set_Weather_Effect, .name = trNoop("Set Weather Effect"), .defaults = serializedParameters(SetWeatherEffectCommand{})},
     {.code = EventCode::Play_Movie, .name = trNoop("Play Movie"), .defaults = {""}},
     {.code = EventCode::Change_Map_Display_Name, .name = trNoop("Change Map Display Name"), .defaults = {magic_enum::enum_integer(ValueControl::ON)}},
     {.code = EventCode::Change_Tileset, .name = trNoop("Change Tileset"), .defaults = {1}},
@@ -296,7 +282,7 @@ const std::vector<Command> COMMANDS{
     {.code = EventCode::Erase_Event, .name = trNoop("Erase Event"), .defaults = Json::array()},
     {.code = EventCode::Fadeout_Screen, .name = trNoop("Fadeout Screen"), .defaults = Json::array()},
     {.code = EventCode::Fadein_Screen, .name = trNoop("Fadein Screen"), .defaults = Json::array()},
-    {.code = EventCode::Wait, .name = trNoop("Wait"), .defaults = {60}},
+    {.code = EventCode::Wait, .name = trNoop("Wait"), .defaults = serializedParameters(WaitCommand{})},
     {.code = EventCode::Play_BGM, .name = trNoop("Play BGM"), .defaults = Json::array({DEFAULT_AUDIO})},
     {.code = EventCode::Fadeout_BGM, .name = trNoop("Fadeout BGM"), .defaults = {10}},
     {.code = EventCode::Save_BGM, .name = trNoop("Save BGM"), .defaults = Json::array()},

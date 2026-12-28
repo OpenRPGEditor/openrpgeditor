@@ -207,7 +207,7 @@ void EventFieldController::rebuild() {
     }
 
     if (m_code != EventCode::Change_Window_Color) {
-      field(offset + 1, trNoop("Frames"), 1, 999);
+      field(offset + 1, trNoop("Frames"), m_code == EventCode::Flash_Screen ? 1 : 0, 999);
       field(offset + 2, trNoop("Wait for completion"));
     }
 
@@ -310,7 +310,7 @@ void EventFieldController::rebuild() {
   case EventCode::Set_Weather_Effect:
     field(0, trNoop("Weather (none, rain, storm, snow)"));
     field(1, trNoop("Power"), 0, 9);
-    field(2, trNoop("Frames"), 1, 999);
+    field(2, trNoop("Frames"), 0, 999);
     field(3, trNoop("Wait for completion"));
     break;
   case EventCode::Play_Movie:

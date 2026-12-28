@@ -8,6 +8,10 @@
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/EventCommands/MovePicture.hpp"
+#include "Database/EventCommands/SetWeatherEffect.hpp"
+#include "Database/EventCommands/ShowPicture.hpp"
+#include "Database/EventCommands/TintScreen.hpp"
+#include "Database/EventCommands/Wait.hpp"
 #include "Database/Globals.hpp"
 #include "Database/PictureEasing.hpp"
 #include "Database/TrackedVector.hpp"
@@ -21,9 +25,81 @@
 #include <print>
 #include <utility>
 
+namespace {
+bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, EventCode alternate, bool mz) {
+  using Json = nlohmann::ordered_json;
+  const auto code = magic_enum::enum_integer(initial.code());
+  auto defaults = Json::array();
+  initial.serializeParameters(defaults);
+
+  rpgm::EventCommandDraft draft;
+  draft.open(Json::object());
+  if (!draft.select(code, mz) || draft.parameters() != defaults) {
+    return false;
+  }
+
+  auto saved = draft.record();
+  auto& values = saved.at("parameters");
+  values.clear();
+  edited.serializeParameters(values);
+  values.push_back("extension");
+
+  draft.open(saved);
+  draft.update(edited);
+  return draft.select(magic_enum::enum_integer(alternate), mz) && draft.select(code, mz) && draft.record() == saved && !draft.modified();
+}
+} // namespace
+
 int main() {
   using Json = nlohmann::ordered_json;
   using Pairs = rpgm::CommandPairs;
+
+  for (const bool mz : {false, true}) {
+    WaitCommand wait;
+    wait.duration = 60;
+    if (!checkDraft(WaitCommand{}, wait, EventCode::Move_Picture, mz)) {
+      return EXIT_FAILURE;
+    }
+
+    SetWeatherEffectCommand weather{};
+    weather.effect = WeatherEffect::Rain;
+    weather.power = 6;
+    weather.duration = 60;
+    weather.waitForCompletion = true;
+    if (!checkDraft(SetWeatherEffectCommand{}, weather, EventCode::Wait, mz)) {
+      return EXIT_FAILURE;
+    }
+
+    TintScreenCommand tint{};
+    tint.color.r = -32;
+    tint.color.gray = 64;
+    tint.waitForCompletion = true;
+    if (!checkDraft(TintScreenCommand{}, tint, EventCode::Wait, mz)) {
+      return EXIT_FAILURE;
+    }
+
+    ShowPictureCommand shown;
+    shown.imageName = "Background";
+    shown.value1 = 0;
+    shown.value2 = 48;
+    if (!checkDraft(ShowPictureCommand{}, shown, EventCode::Move_Picture, mz)) {
+      return EXIT_FAILURE;
+    }
+
+    MovePictureCommand picture;
+    if (mz) {
+      picture.easing = PictureEasing::Linear;
+    }
+
+    auto moved = picture;
+    moved.x = 0;
+    moved.y = 0;
+    moved.waitForCompletion = true;
+    if (!checkDraft(picture, moved, EventCode::Wait, mz)) {
+      return EXIT_FAILURE;
+    }
+  }
+
   for (const auto mode : {
            std::optional<PictureEasing>{},
            std::optional{PictureEasing::Linear},
@@ -182,7 +258,7 @@ int main() {
     const auto children = [&](const Json& list) {
       auto rows = Json::array();
       for (const auto& row : list) {
-        if (row.at("code") == std::to_underlying(pair.child)) {
+        if (row.at("code") == magic_enum::enum_integer(pair.child)) {
           rows.push_back(row);
         }
       }
@@ -193,14 +269,14 @@ int main() {
     const auto expected = children(source);
     const auto actual = children(output);
     if (expected.empty() || expected != actual) {
-      std::println("Child {} expected {} got {}", std::to_underlying(pair.child), expected.dump(), actual.dump());
+      std::println("Child {} expected {} got {}", magic_enum::enum_integer(pair.child), expected.dump(), actual.dump());
       passed = false;
     }
   }
 
   int count = 0;
   CommandParser::visitRows(commands, [&](const auto& command, int step) {
-    if (step != count || std::cmp_greater_equal(step, source.size()) || source.at(step).at("code") != std::to_underlying(command->code())) {
+    if (step != count || std::cmp_greater_equal(step, source.size()) || source.at(step).at("code") != magic_enum::enum_integer(command->code())) {
       passed = false;
     }
 
@@ -213,7 +289,7 @@ int main() {
 
   CommandRows rows;
   rows.parse(source);
-  if (rows[6].indent != 1 || rows.command(6) == nullptr || rows.command(6) != rows.command(5)) {
+  if (rows.at(6).indent != 1 || rows.command(6) == nullptr || rows.command(6) != rows.command(5)) {
     return EXIT_FAILURE;
   }
 
@@ -227,7 +303,7 @@ int main() {
       firstStep = step;
     }
 
-    if (std::cmp_greater_equal(step, source.size()) || source.at(step).at("code") != std::to_underlying(command->code())) {
+    if (std::cmp_greater_equal(step, source.size()) || source.at(step).at("code") != magic_enum::enum_integer(command->code())) {
       passed = false;
     }
   });

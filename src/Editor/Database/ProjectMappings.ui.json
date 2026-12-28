@@ -30,6 +30,12 @@
           "id": "entryName"
         },
         {
+          "type": "Label",
+          "width": 26,
+          "id": "formatHelp",
+          "text": "ⓘ"
+        },
+        {
           "type": "PushButton",
           "width": 36,
           "id": "marker0",

@@ -53,6 +53,7 @@ public:
 
   void open(int category);
   [[nodiscard]] bool selectReference(int id, int entry);
+  [[nodiscard]] int selectedSlot() const;
   bool setMaximum(int count);
   glacier::Signal<int> battleTestRequested;
   void refreshChoices();

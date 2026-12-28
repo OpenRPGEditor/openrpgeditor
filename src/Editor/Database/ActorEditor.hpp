@@ -41,6 +41,16 @@ public:
     return m_controller.document().maximum();
   }
 
+  [[nodiscard]] int selectedSlot() const {
+    const int row = m_controller.row();
+    const auto& actors = m_controller.document().records();
+    if (row < 0 || std::cmp_greater_equal(row, actors.size())) {
+      return -1;
+    }
+
+    return static_cast<int>(m_controller.current().index);
+  }
+
   bool setMaximum(int count);
   void undo(bool redo);
   [[nodiscard]] bool hasPendingInput() const;

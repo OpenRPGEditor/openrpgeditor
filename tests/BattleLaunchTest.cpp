@@ -8,6 +8,7 @@
 #include "Editor/Database/AnimationDetails.hpp"
 #include "Editor/Database/AnimationTimeline.hpp"
 #include "Editor/Database/BattleTest.hpp"
+#include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabaseEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
@@ -865,6 +866,42 @@ void checkActorButtons(editor::DatabaseEditor& panel, glacier::render::Renderer&
   require(actors->maximum() == 1 && actors->document().copy(0) == original && !panel.isModified());
 }
 
+void checkFilteredSlots(const fs::path& data) {
+  std::error_code error;
+  require(fs::create_directories(data, error) && !error);
+  const auto tiles = data / rpgm::files::TILESETS;
+  std::ofstream(tiles) << R"([null,{"id":1,"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[]}])";
+  std::ofstream(data / rpgm::files::ACTORS) << R"([null,{"name":"Hero","classId":1,"initialLevel":1},null,{"name":"Mage","classId":1,"initialLevel":1}])";
+  std::ofstream(data / rpgm::files::ITEMS) << R"([null,{"name":"Herb"},null,{"id":71,"name":"Tonic"},{"id":71,"name":"Potion"}])";
+  std::ofstream(data / rpgm::files::SKILLS) << R"([null,{"id":1,"name":"Heal"},null,{"name":"Spark"}])";
+  rpgm::DatabaseDocuments documents(data);
+  editor::DatabaseEditor panel;
+  require(panel.tilesets().loadTilesets(tiles, {}, documents.open(tiles)));
+  panel.bindDatabase(tiles, nullptr);
+  auto* filter = dynamic_cast<glacier::LineEdit*>(panel.findChild("databaseFilter"));
+  require(filter != nullptr);
+  const auto check = [&]<class Form>(editor::DatabaseCategory category, const char* query, int slot) {
+    require(panel.showCategory(editor::categoryId(category)));
+    for (const auto& child : panel.children()) {
+      if (const auto* form = dynamic_cast<const Form*>(child.get())) {
+        filter->setText(query);
+        require(form->selectedSlot() == slot);
+        filter->setText("missing record");
+        require(form->selectedSlot() == -1);
+        filter->setText("");
+        return;
+      }
+    }
+
+    require(false);
+  };
+
+  check.operator()<editor::ActorEditor>(editor::DatabaseCategory::Actor, "Mage", 3);
+  check.operator()<editor::ItemEditor>(editor::DatabaseCategory::Item, "Potion", 4);
+  check.operator()<editor::DatabasePageEditor>(editor::DatabaseCategory::Skill, "Spark", 3);
+  require(!panel.isModified());
+}
+
 void checkObjectLimits(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& data) {
   using enum glacier::render::InputEventType;
   const auto folder = data.parent_path() / "oreconfig";
@@ -1589,6 +1626,7 @@ int main() {
   const auto data = root / "data";
   require(!ec && fs::create_directories(data, ec));
   checkTilesetController(root);
+  checkFilteredSlots(root / "slots" / "data");
   rpgm::DatabaseDocuments documents(data);
   require(rpgm::files::mapName(1) == "Map001.json" && rpgm::files::mapName(1000) == "Map1000.json");
   require(root / rpgm::files::projectRelative(rpgm::files::SYSTEM) == data / "System.json");

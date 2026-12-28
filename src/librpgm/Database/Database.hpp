@@ -29,6 +29,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 using std::string_view_literals::operator""sv;
@@ -793,7 +794,7 @@ struct Database {
   }
 
 private:
-  friend void rpgm::syncRecordName(const std::filesystem::path& file, std::size_t slot, std::string_view name);
+  friend void rpgm::syncRecordName(const std::filesystem::path& file, std::size_t slot, std::optional<std::string_view> name);
 
   static std::string eventLabel(const nlohmann::ordered_json& event);
 

@@ -1,8 +1,10 @@
 #pragma once
 #include "Database/JsonTransaction.hpp"
 
+#include <cstddef>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 struct Database;
@@ -86,7 +88,8 @@ std::shared_ptr<Database> openDatabase(const std::shared_ptr<DatabaseDocuments>&
 DatabaseDocuments* activeDocuments(const std::filesystem::path& directory);
 // The editor owns the undo history. Keep the typed records used by command
 // labels and object pickers in step without creating a second edit.
-void syncRecordName(const std::filesystem::path& file, size_t slot, std::string_view name);
+// A missing slot is distinct from a present record with an empty name.
+void syncRecordName(const std::filesystem::path& file, std::size_t slot, std::optional<std::string_view> name);
 
 inline DatabaseDocuments::Input databaseInput(const std::filesystem::path& file, bool reload = false) {
   if (!reload) {

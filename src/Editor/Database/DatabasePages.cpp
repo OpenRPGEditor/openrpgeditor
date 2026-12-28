@@ -132,7 +132,12 @@ struct Document {
   std::map<std::size_t, std::weak_ptr<bool>> watches;
 
   void syncName(const Json& row, std::size_t slot) const {
-    if (!generation.current() || !row.is_object()) {
+    if (!generation.current()) {
+      return;
+    }
+
+    if (row.is_null()) {
+      rpgm::syncRecordName(file, slot, std::nullopt);
       return;
     }
 
@@ -140,13 +145,17 @@ struct Document {
     rpgm::syncRecordName(file, slot, name == row.end() ? std::string_view{} : name->get_ref<const std::string&>());
   }
 
-  void syncNames(const Json& rows) const {
+  void syncNames(const Json& rows, std::size_t previous, std::size_t first = 1) const {
     if (schema != Schema::Records || !generation.current() || rpgm::activeDocuments(file.parent_path()) == nullptr) {
       return;
     }
 
-    for (std::size_t slot = 1; slot < rows.size(); ++slot) {
+    for (auto slot = first; slot < rows.size(); ++slot) {
       syncName(rows.at(slot), slot);
+    }
+
+    for (auto slot = rows.size(); slot < previous; ++slot) {
+      rpgm::syncRecordName(file, slot, std::nullopt);
     }
   }
 
@@ -212,8 +221,14 @@ struct Document {
     }
 
     if (baseline) {
-      syncNames(*baseline);
+      syncNames(*baseline, data.size());
       return;
+    }
+
+    if (originalSize && *originalSize < data.size()) {
+      for (auto slot = *originalSize; slot < data.size(); ++slot) {
+        rpgm::syncRecordName(file, slot, std::nullopt);
+      }
     }
 
     for (const auto& [slot, row] : originals) {
@@ -269,6 +284,7 @@ struct Document {
       tail.clear();
     }
 
+    syncNames(data, previous, previous);
     if (baseline) {
       if (data == *baseline) {
         baseline.reset();
@@ -356,7 +372,7 @@ struct Document {
       }
     } else {
       invalidate();
-      syncNames(data);
+      syncNames(data, change.value.size());
     }
 
     if (baseline) {
@@ -510,12 +526,13 @@ struct DatabasePages::State {
       }
 
       // Leave pending edits valid when reading or validating a replacement fails.
-      if (const auto previous = documents.find(path); previous != documents.end()) {
+      const auto previous = documents.find(path);
+      if (previous != documents.end()) {
         previous->second->invalidate();
       }
 
       if (reload) {
-        next.syncNames(next.data);
+        next.syncNames(next.data, previous == documents.end() ? 0 : previous->second->data.size());
       }
 
       documents.insert_or_assign(path, std::make_shared<Document>(std::move(next)));

@@ -37,6 +37,7 @@
 #include "Editor/Map/EventImageBox.hpp"
 #include "Editor/Map/EventLocaleDialog.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Project/Project.hpp"
 #include "glacier/widgets/containers/Viewport.hpp"
 #include <cstddef>
 #include <memory>
@@ -208,6 +209,9 @@ EventDialog::EventDialog()
     input->textChanged.connect([this, id](std::string_view value) {
       if (value != text(m_draft, id)) {
         m_draft[id] = value;
+        if (isOpen() && !m_loading && std::string_view(id) == "name") {
+          refreshEventName(number(m_draft, "id", 0));
+        }
       }
     });
   }
@@ -560,6 +564,14 @@ void EventDialog::showPage() {
   Json empty = Json::array();
   m_commandController.bind(*m_commands, page != nullptr && page->contains("list") ? page->at("list") : empty);
   m_loading = false;
+}
+
+void EventDialog::setRouteMap(const MapState* map) {
+  m_routeMap = map;
+  m_commandController.setEventContext(map != nullptr ? &map->eventRecords() : nullptr, m_draft);
+  if (isOpen()) {
+    refreshCommands();
+  }
 }
 
 void EventDialog::setTiles(const MapTiles* tiles) {

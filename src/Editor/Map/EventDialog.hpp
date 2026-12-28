@@ -22,6 +22,7 @@
 #include <vector>
 
 namespace editor {
+struct MapState;
 struct MapTiles;
 class CommandView;
 class EventImageBox;
@@ -41,11 +42,15 @@ public:
     m_extensions = std::move(extensions);
   }
 
+  void refreshEventName(int id) {
+    if (m_commands != nullptr) {
+      m_commandController.refreshEventName(*m_commands, id);
+    }
+  }
+
   void setTiles(const MapTiles* tiles);
 
-  void setRouteMap(const MapState* map) {
-    m_routeMap = map;
-  }
+  void setRouteMap(const MapState* map);
 
   void setCommandFont(const glacier::FontDescriptor& font);
   void configurePickers(bool grouped, bool mz = false, const EventPageExtras::NameProvider& names = {});

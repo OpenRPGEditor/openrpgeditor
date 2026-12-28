@@ -398,6 +398,29 @@ void comparisons(ReferenceSearch& refs, Event& event, CommonEvent& common) {
   check(refs.getListSize() == 0, "Arithmetic does not assign a map ID");
 }
 
+void balloonPreview(const Database& db) {
+  ShowBalloonIconCommand balloon;
+  for (const auto icon : magic_enum::enum_values<BalloonIcon>()) {
+    balloon.index = icon;
+    for (const int target : {-1, 0, 1}) {
+      balloon.id = target;
+      for (const bool wait : {false, true}) {
+        balloon.waitForCompletion = wait;
+        const auto plain = balloon.stringRep(db, false);
+        const auto label = db.eventNameOrId(target) + ", " + DecodeEnumName(icon);
+        check(plain.ends_with(wait ? label + " " + Database::parentheses("Wait") : label), "Separate the balloon target, icon and optional wait marker");
+
+        std::string text;
+        for (const auto& run : ColorFormatter::runs(balloon.stringRep(db, true))) {
+          text += run.text;
+        }
+
+        check(text == plain, "Balloon colors preserve the preview text");
+      }
+    }
+  }
+}
+
 void locationPreview(const Database& db) {
   for (const auto mode : magic_enum::enum_values<TransferMode>()) {
     for (const auto direction : magic_enum::enum_values<Direction>()) {
@@ -433,6 +456,7 @@ void locationPreview(const Database& db) {
 void search(ReferenceSearch& refs) {
   Database db("", "", "");
   locationPreview(db);
+  balloonPreview(db);
   refs.findAllReferences(7, SearchType::State);
   check(refs.totalSize() == 0, "Empty database");
   db.gameConstants.emplace().switches.emplace(7, "Door");

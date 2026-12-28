@@ -171,8 +171,8 @@ void MappingEditor::rebuild(const Controller::Entry* preferred) {
 
   m_form.layout->widget("names")->setVisible(!importing);
   m_form.layout->widget("sizeRow")->setVisible(m_tab < Controller::EVENT_TAB);
-  m_form.layout->widget("ids")->setVisible(importing && group.catalogue);
-  m_form.layout->widget("files")->setVisible(importing && !group.catalogue);
+  m_form.layout->widget("ids")->setVisible(importing && group.mapping.catalogue != nullptr);
+  m_form.layout->widget("files")->setVisible(importing && group.mapping.catalogue == nullptr);
   if (!importing) {
     m_table->setHeaders({glacier::tr("ID"), glacier::tr("Name")});
     m_table->setFirstColumnWidth(92);
@@ -181,7 +181,7 @@ void MappingEditor::rebuild(const Controller::Entry* preferred) {
       maximum->setRange(1, m_controller.ceiling(m_tab));
       maximum->setValue(m_controller.maximum(m_tab));
     }
-  } else if (group.catalogue != nullptr) {
+  } else if (group.mapping.catalogue != nullptr) {
     m_table->setHeaders({glacier::tr("Source ID"), glacier::tr("Target ID"), glacier::tr("Name")});
     m_table->setFirstColumnWidth(140);
     m_table->setColumnWidth(1, 140);
@@ -221,7 +221,7 @@ void MappingEditor::select(int row) {
     const auto& group = imports::GROUPS.at(static_cast<std::size_t>(m_importTabs->currentIndex()));
     m_form.button("deleteMapping")->setEnabled(valid);
     const auto entry = valid ? *item : Controller::Entry{};
-    if (group.catalogue != nullptr) {
+    if (group.mapping.catalogue != nullptr) {
       m_form.spin("sourceId")->setValue(entry.sourceId);
       m_form.spin("targetId")->setValue(entry.targetId);
     } else {

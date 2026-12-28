@@ -1,6 +1,7 @@
 #include "Editor/Project/Import/LcfImport.hpp"
 
 #include "Database/EventCode.hpp"
+#include "Database/LcfMapping.hpp"
 #include "glacier/core/Translation.hpp"
 
 #include <algorithm>
@@ -82,11 +83,11 @@ struct Conversion {
       }
     };
 
-    load(switches, "switch_mapping");
-    load(variables, "variable_mapping");
-    load(commons, "common_mapping");
-    load(actors, "actor_mapping");
-    load(states, "state_mapping");
+    load(switches, rpgm::LcfMapping::SWITCHES.key);
+    load(variables, rpgm::LcfMapping::VARIABLES.key);
+    load(commons, rpgm::LcfMapping::COMMON_EVENTS.key);
+    load(actors, rpgm::LcfMapping::ACTORS.key);
+    load(states, rpgm::LcfMapping::STATES.key);
   }
 
   void mapName(Json& name, const char* key) const {
@@ -224,13 +225,13 @@ struct Conversion {
       return size > 0 && character(args.at(0));
     case EventCode::Show_Picture:
       if (size > 1) {
-        mapName(args.at(1), "image_mapping");
+        mapName(args.at(1), rpgm::LcfMapping::IMAGES.key);
       }
 
       break;
     case EventCode::Play_SE:
       if (size > 0 && args.at(0).contains("name")) {
-        mapName(args.at(0).at("name"), "sound_mapping");
+        mapName(args.at(0).at("name"), rpgm::LcfMapping::SOUNDS.key);
       }
 
       break;
@@ -322,7 +323,7 @@ struct Conversion {
 
     auto& image = page.at("image");
     if (image.contains("characterName")) {
-      mapName(image.at("characterName"), "characterName_mapping");
+      mapName(image.at("characterName"), rpgm::LcfMapping::CHARACTERS.key);
     }
 
     if (field(image, "pattern") == 3) {
@@ -352,9 +353,9 @@ struct Conversion {
       if ((code == EventCode::Switch_ON || code == EventCode::Switch_OFF) && !args.empty()) {
         mapId(args.at(0), switches);
       } else if (code == EventCode::Change_Image && !args.empty()) {
-        mapName(args.at(0), "characterName_mapping");
+        mapName(args.at(0), rpgm::LcfMapping::CHARACTERS.key);
       } else if (code == EventCode::Play_SE_del_Movement && !args.empty() && args.at(0).contains("name")) {
-        mapName(args.at(0).at("name"), "sound_mapping");
+        mapName(args.at(0).at("name"), rpgm::LcfMapping::SOUNDS.key);
       } else if (code == EventCode::Script_del_Movement) {
         warnings.emplace(tr("Unsupported movement steps were omitted."));
       }

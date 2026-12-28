@@ -466,7 +466,8 @@ void MapPropertiesDialog::refreshEncounters(int selection) {
         }
       }
 
-      m_table->addRow({caption(m_troops, integer(entry, "troopId")), std::to_string(integer(entry, "weight")), range.empty() ? glacier::tr("Entire Map") : range});
+      const auto& weight = field(entry, "weight");
+      m_table->addRow({caption(m_troops, integer(entry, "troopId")), weight.is_number_integer() ? weight.dump() : "0", range.empty() ? glacier::tr("Entire Map") : range});
     }
   }
 
@@ -496,9 +497,9 @@ void MapPropertiesDialog::editEncounter(int row) {
 
   const auto& entry = m_encounterController.entry();
   m_encounterForm->handleEvent({.type = glacier::render::InputEventType::FocusLost});
-  m_troop = integer(entry, "troopId");
+  m_troop = entry.troopId();
   auto* weight = control<glacier::SpinBox>(m_encounterForm, "weight");
-  const int value = integer(entry, "weight", 5);
+  const int value = entry.weight();
   weight->setRange(glacier::util::min(1, value), glacier::util::max(100, value));
   weight->setValue(value);
   const bool limited = m_encounterController.restricted();

@@ -3,6 +3,8 @@
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
+#include "Database/MovementParameters.hpp"
+#include <cstddef>
 #include <cstdint>
 #include <magic_enum/magic_enum.hpp>
 
@@ -113,26 +115,40 @@
     return validCommandParameters(movementCode, args == step.end() ? Json::array() : *args);
   };
   if (code >= magic_enum::enum_integer(EventCode::Move_Down) && code <= magic_enum::enum_integer(EventCode::Script_del_Movement)) {
-    switch (static_cast<EventCode>(code)) {
-    case EventCode::Jump:
-      return has({Integer, Integer});
-    case EventCode::Wait_del_Movement:
-    case EventCode::Switch_ON:
-    case EventCode::Switch_OFF:
-    case EventCode::Speed:
-    case EventCode::Frequency:
-    case EventCode::Change_Opacity:
-    case EventCode::Change_Blend_Mode:
-      return has({Integer});
-    case EventCode::Change_Image:
-      return has({String, Integer});
-    case EventCode::Play_SE_del_Movement:
-      return has({Object}) && audio(parameters[0]);
-    case EventCode::Script_del_Movement:
-      return has({String});
-    default:
-      return true;
+    // Loading accepts values outside the editor ranges and optional audio settings.
+    using Kind = rpgm::MovementParameters::Kind;
+    const auto spec = rpgm::MovementParameters::forCode(magic_enum::enum_cast<EventCode>(code).value_or(EventCode::Event_Dummy));
+    if (parameters.size() < spec.fields.size()) {
+      return false;
     }
+
+    std::size_t index = 0;
+    for (const auto& field : spec.fields) {
+      const auto& value = parameters.at(index++);
+      switch (field.kind) {
+      case Kind::Integer:
+      case Kind::SwitchId:
+        if (!fitsInt(value)) {
+          return false;
+        }
+
+        break;
+      case Kind::Text:
+        if (!value.is_string()) {
+          return false;
+        }
+
+        break;
+      case Kind::Sound:
+        if (!audio(value)) {
+          return false;
+        }
+
+        break;
+      }
+    }
+
+    return true;
   }
 
   switch (static_cast<EventCode>(code)) {

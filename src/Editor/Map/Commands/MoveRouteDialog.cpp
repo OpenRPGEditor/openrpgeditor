@@ -1,10 +1,11 @@
 #if !ORE_COMPILE_LAYOUTS
 #include "glacier/core/Resource.hpp"
-#include <magic_enum/magic_enum.hpp>
 #endif
 
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
+#include "Database/JsonInteger.hpp"
+#include "Database/MovementParameters.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
@@ -27,6 +28,7 @@
 #include "glacier/util/Utilities.hpp"
 #include <array>
 #include <cstddef>
+#include <magic_enum/magic_enum.hpp>
 #include <utility>
 
 #if ORE_LIVE_LAYOUTS
@@ -97,82 +99,11 @@ static_assert(NAMES.size() == magic_enum::enum_integer(EventCode::Script_del_Mov
 
 int codeOf(const Json& command) {
   auto it = command.find("code");
-  return it != command.end() && it->is_number_integer() && *it >= END_CODE && *it < NAMES.size() ? it->get<int>() : UNKNOWN_CODE;
+  return it != command.end() && rpgm::fitsInt(*it) && it->get<int>() >= END_CODE && std::cmp_less(it->get<int>(), NAMES.size()) ? it->get<int>() : UNKNOWN_CODE;
 }
 
-Json defaults(int code) {
-  switch (static_cast<EventCode>(code)) {
-  case EventCode::Jump:
-    return {0, 0};
-  case EventCode::Wait_del_Movement:
-    return {60};
-  case EventCode::Switch_ON:
-  case EventCode::Switch_OFF:
-    return {1};
-  case EventCode::Speed:
-    return {magic_enum::enum_integer(MovementSpeed::Normal)};
-  case EventCode::Frequency:
-    return {magic_enum::enum_integer(MovementFrequency::Normal)};
-  case EventCode::Change_Image:
-    return {"", 0};
-  case EventCode::Change_Opacity:
-    return {255};
-  case EventCode::Change_Blend_Mode:
-    return {magic_enum::enum_integer(Blend::Normal)};
-  case EventCode::Play_SE_del_Movement:
-    return Json::array({{{"name", ""}, {"volume", 90}, {"pitch", 100}, {"pan", 0}}});
-  case EventCode::Script_del_Movement:
-    return {""};
-  default:
-    return Json::array();
-  }
-}
-
-bool validParameters(int code, const Json& args) {
-  if (!args.is_array()) {
-    return false;
-  }
-
-  if (code == UNKNOWN_CODE) {
-    return true;
-  }
-
-  if (args.size() < defaults(code).size()) {
-    return false;
-  }
-
-  auto number = [&](int index, int low, int high) {
-    return args[index].is_number_integer() && args[index] >= low && args[index] <= high;
-  };
-
-  switch (static_cast<EventCode>(code)) {
-  case EventCode::Jump:
-    return number(0, -1000, 1000) && number(1, -1000, 1000);
-  case EventCode::Wait_del_Movement:
-    return number(0, 1, 9999);
-  case EventCode::Switch_ON:
-  case EventCode::Switch_OFF:
-    return number(0, 1, ObjectLimits::UNLIMITED);
-  case EventCode::Speed:
-    return number(0, magic_enum::enum_integer(MovementSpeed::x8_Slower), magic_enum::enum_integer(MovementSpeed::x4_Faster));
-  case EventCode::Frequency:
-    return number(0, magic_enum::enum_integer(MovementFrequency::Lowest), magic_enum::enum_integer(MovementFrequency::Highest));
-  case EventCode::Change_Image:
-    return args[0].is_string() && number(1, 0, 7);
-  case EventCode::Change_Opacity:
-    return number(0, 0, 255);
-  case EventCode::Change_Blend_Mode:
-    return number(0, magic_enum::enum_integer(Blend::Normal), magic_enum::enum_integer(Blend::Screen));
-  case EventCode::Play_SE_del_Movement: {
-    const auto& sound = args[0];
-    return sound.contains("name") && sound["name"].is_string() && sound.contains("volume") && sound["volume"].is_number() && sound.contains("pitch") && sound["pitch"].is_number() &&
-           sound.contains("pan") && sound["pan"].is_number();
-  }
-  case EventCode::Script_del_Movement:
-    return args[0].is_string();
-  default:
-    return true;
-  }
+rpgm::MovementParameters stepParameters(int code) {
+  return rpgm::MovementParameters::forCode(magic_enum::enum_cast<EventCode>(code).value_or(EventCode::Event_Dummy));
 }
 
 std::string display(const Json& command) {
@@ -184,7 +115,8 @@ std::string display(const Json& command) {
 
   auto text = glacier::tr(NAMES.at(static_cast<size_t>(code)));
   const auto args = command.find("parameters");
-  if (args == command.end() || !validParameters(code, *args)) {
+  const auto spec = stepParameters(code);
+  if (args == command.end() || !spec.editable(*args, ObjectLimits::UNLIMITED)) {
     return text;
   }
 
@@ -193,7 +125,7 @@ std::string display(const Json& command) {
     return text + "  " + (name.empty() ? glacier::tr("(None)") : name);
   }
 
-  for (size_t i = 0; i < defaults(code).size(); ++i) {
+  for (size_t i = 0; i < spec.fields.size(); ++i) {
     const auto& value = (*args)[i];
     text += i ? ", " : "  ";
     text += value.is_string() ? value.get<std::string>() : std::to_string(value.get<int>());
@@ -607,7 +539,8 @@ void MoveRouteDialog::select(int row) {
   const auto args = command.find("parameters");
   m_code = codeOf(command);
   m_loading = true;
-  const bool editable = m_code > END_CODE && args != command.end() && validParameters(m_code, *args);
+  const auto spec = stepParameters(m_code);
+  const bool editable = m_code > END_CODE && args != command.end() && spec.editable(*args, ObjectLimits::UNLIMITED);
   if (m_code == magic_enum::enum_integer(EventCode::Script_del_Movement)) {
     ore::script::configureGameScript(*m_parameters, m_mz, ore::script::GameScriptContext::Movement);
   } else {
@@ -625,44 +558,21 @@ void MoveRouteDialog::select(int row) {
     m_labels[i]->setVisible(false);
   }
 
-  auto number = [&](int i, int low, int high) {
-    m_fields[i]->setVisible(true);
-    m_labels[i]->setVisible(true);
-    m_numbers[i]->setVisible(true);
-    m_numbers[i]->setRange(low, high);
-    m_numbers[i]->setValue((*args)[i].get<int>());
-  };
-
   if (editable) {
-    switch (static_cast<EventCode>(m_code)) {
-    case EventCode::Jump:
-      number(0, -1000, 1000);
-      number(1, -1000, 1000);
-      break;
-    case EventCode::Wait_del_Movement:
-      number(0, 1, 9999);
-      break;
-    case EventCode::Switch_ON:
-    case EventCode::Switch_OFF:
-      number(0, 1, ObjectLimits::UNLIMITED);
-      break;
-    case EventCode::Speed:
-      number(0, magic_enum::enum_integer(MovementSpeed::x8_Slower), magic_enum::enum_integer(MovementSpeed::x4_Faster));
-      break;
-    case EventCode::Frequency:
-      number(0, magic_enum::enum_integer(MovementFrequency::Lowest), magic_enum::enum_integer(MovementFrequency::Highest));
-      break;
-    case EventCode::Change_Image:
-      number(1, 0, 7);
-      break;
-    case EventCode::Change_Opacity:
-      number(0, 0, 255);
-      break;
-    case EventCode::Change_Blend_Mode:
-      number(0, magic_enum::enum_integer(Blend::Normal), magic_enum::enum_integer(Blend::Screen));
-      break;
-    default:
-      break;
+    using Kind = rpgm::MovementParameters::Kind;
+    std::size_t position = 0;
+    for (const auto& field : spec.fields) {
+      const auto index = position++;
+      if (field.kind != Kind::Integer && field.kind != Kind::SwitchId) {
+        continue;
+      }
+
+      m_fields.at(index)->setVisible(true);
+      m_labels.at(index)->setVisible(true);
+      auto* input = m_numbers.at(index);
+      input->setVisible(true);
+      input->setRange(field.minimum, field.upperBound(ObjectLimits::UNLIMITED));
+      input->setValue(args->at(index).get<int>());
     }
   }
 
@@ -688,7 +598,7 @@ void MoveRouteDialog::updateButtons() {
   }
 
   m_labels.at(1)->setText(m_code == magic_enum::enum_integer(EventCode::Jump) ? glacier::tr("Y offset") : glacier::tr("Index"));
-  switch (static_cast<EventCode>(m_code)) {
+  switch (magic_enum::enum_cast<EventCode>(m_code).value_or(EventCode::Event_Dummy)) {
   case EventCode::Jump:
     m_labels[0]->setText(glacier::tr("X offset"));
     break;
@@ -820,7 +730,7 @@ void MoveRouteDialog::insertCommand(int code, int before, const std::vector<int>
     steps.push_back({{"code", move}, {"parameters", Json::array()}});
   }
 
-  steps.push_back({{"code", code}, {"parameters", defaults(code)}});
+  steps.push_back({{"code", code}, {"parameters", stepParameters(code).defaults()}});
   insertSteps(steps, before);
 }
 
@@ -947,7 +857,8 @@ void MoveRouteDialog::insertSteps(const Json& steps, int before) {
 
   for (const auto& step : steps) {
     const int code = codeOf(step);
-    if (code <= END_CODE || (!step.contains("parameters") ? !defaults(code).empty() : !validParameters(code, step.at("parameters")))) {
+    const auto spec = stepParameters(code);
+    if (code <= END_CODE || (!step.contains("parameters") ? !spec.fields.empty() : !spec.editable(step.at("parameters"), ObjectLimits::UNLIMITED))) {
       return;
     }
   }

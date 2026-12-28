@@ -2,6 +2,7 @@
 #include "Database/CommandParser.hpp"
 #include "Database/Database.hpp"
 #include "Database/EventCommands/EventDummy.hpp"
+#include "Database/MovementParameters.hpp"
 #include "Database/TrackedVector.hpp"
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
@@ -22,9 +23,7 @@ MovementRouteStepCommand::MovementRouteStepCommand(const std::optional<int>& ind
 
 void MovementRouteStepCommand::serializeParameters(nlohmann::ordered_json& out) const {
   const auto code = step->code();
-  const bool doParameters = code == EventCode::Jump || code == EventCode::Change_Blend_Mode || code == EventCode::Change_Image || code == EventCode::Change_Opacity || code == EventCode::Frequency ||
-                            code == EventCode::Speed || code == EventCode::Play_SE_del_Movement || code == EventCode::Wait_del_Movement || code == EventCode::Script_del_Movement ||
-                            code == EventCode::Switch_ON || code == EventCode::Switch_OFF;
+  const bool doParameters = !rpgm::MovementParameters::forCode(code).fields.empty();
   step->serialize(out.emplace_back(), step->code() != EventCode::Event_Dummy, doParameters);
 }
 

@@ -13,6 +13,7 @@
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Map/EventExtensions.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/core/LayoutDirection.hpp"
 #include "glacier/core/Theme.hpp"
@@ -691,9 +692,14 @@ void DatabaseEditor::openMaximum() {
     }
   }
 
-  m_limitPicker.openMaximum(glacier::tr("Change Maximum"), std::move(records), selected, m_databasePage->groupedObjects(), count, [this](int limit) {
-    return currentCategory() == TILESETS_CATEGORY ? m_tiles->checkMaximum(limit) : std::optional<std::string>{std::string{}};
-  });
+  const auto category = static_cast<std::size_t>(currentCategory());
+  const int ceiling = ObjectLimits(m_file.parent_path()).records(rpgm::files::CORE.at(category));
+  m_limitPicker.openMaximum(
+      glacier::tr("Change Maximum"), std::move(records), selected, m_databasePage->groupedObjects(), count,
+      [this](int limit) {
+        return currentCategory() == TILESETS_CATEGORY ? m_tiles->checkMaximum(limit) : std::optional<std::string>{std::string{}};
+      },
+      1, glacier::util::max(count, ceiling));
 }
 
 bool DatabaseEditor::canRestore(bool redo) const {

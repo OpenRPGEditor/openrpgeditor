@@ -19,6 +19,7 @@
 #include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
 #include "Editor/Database/ImportMappings.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "glacier/core/Translation.hpp"
 #include <filesystem>
 
@@ -1006,7 +1007,12 @@ bool DatabasePages::setMaximum(int count, bool mz) {
 
   Change change{.path = {}, .value = Json::array(), .targetSize = static_cast<size_t>(count) + 1};
   if (count > previous) {
-    auto row = blankRecord(m->file.filename().string(), mz);
+    const auto file = m->file.filename().string();
+    if (count > ObjectLimits(m->directory).records(file)) {
+      return m->fail(tr("This exceeds the project’s object limit."));
+    }
+
+    auto row = blankRecord(file, mz);
     if (row.is_null()) {
       return m->fail(tr("Unknown database category."));
     }

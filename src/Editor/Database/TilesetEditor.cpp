@@ -1,4 +1,5 @@
 #include "TilesetEditor.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Database/TileHelper.hpp"
 #include "Editor/App/FormBindings.hpp"
@@ -10,6 +11,7 @@
 #include "Editor/Database/TilesetRecord.ui.hpp"
 #include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/core/Theme.hpp"
@@ -496,6 +498,10 @@ std::optional<std::string> TilesetEditor::checkMaximum(int limit) const {
 }
 
 void TilesetEditor::resizeSets(int limit) {
+  if (limit > document().maximum() && limit > ObjectLimits(m_controller.file().parent_path()).records(rpgm::files::TILESETS)) {
+    return;
+  }
+
   const int row = m_controller.document().setMaximum(limit, m_selected);
   if (row >= 0) {
     selectSet(row);

@@ -15,6 +15,7 @@
 #include "Editor/Database/TilesetController.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Database/TilesetViewport.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
@@ -807,6 +808,57 @@ void checkActorButtons(editor::DatabaseEditor& panel, glacier::render::Renderer&
   require(actors->maximum() == 1 && actors->document().copy(0) == original && !panel.isModified());
 }
 
+void checkObjectLimits(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& data) {
+  using enum glacier::render::InputEventType;
+  const auto folder = data.parent_path() / "oreconfig";
+  std::error_code error;
+  fs::create_directories(folder, error);
+  require(!error);
+  std::ofstream(folder / "config.json")
+      << R"({"objectLimits":{"actors":2,"classes":3,"items":2,"tilesets":1,"skills":1,"commonEvents":9,"states":0,"troops":"5","armors":-1,"enemies":18446744073709551615}})";
+  const editor::ObjectLimits limits(data);
+  require(limits.records(rpgm::files::COMMON_EVENTS) == 9);
+  for (const auto file : {rpgm::files::STATES, rpgm::files::TROOPS, rpgm::files::ARMORS, rpgm::files::ENEMIES, rpgm::files::WEAPONS}) {
+    require(limits.records(file) == editor::ObjectLimits::UNLIMITED);
+  }
+
+  editor::DatabasePages pages;
+  pages.setDirectory(data);
+  require(pages.select(1) && !pages.setMaximum(4, false) && pages.setMaximum(3, false) && pages.undo());
+  require(pages.select(2) && pages.maximum() == 3);
+  const auto original = pages.document();
+  require(!pages.setMaximum(4, true) && pages.setMaximum(2, true) && !pages.setMaximum(3, true));
+  require(pages.undo() && pages.document() == original);
+
+  for (const auto& child : panel.children()) {
+    if (auto* actors = dynamic_cast<editor::ActorEditor*>(child.get())) {
+      require(!actors->setMaximum(3));
+    } else if (auto* items = dynamic_cast<editor::ItemEditor*>(child.get())) {
+      require(!items->setMaximum(3));
+    }
+  }
+
+  const int previous = panel.tilesets().document().maximum();
+  panel.tilesets().resizeSets(previous + 1);
+  require(panel.tilesets().document().maximum() == previous);
+  require(panel.showItems());
+  const auto* button = dynamic_cast<const glacier::PushButton*>(panel.findChild("itemsMaximum"));
+  require(button != nullptr);
+  const auto point = glacier::util::rectCenter(button->geometry());
+  for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+    panel.handle(renderer, {.type = type, .x = point.x, .y = point.y, .button = 1});
+  }
+
+  require(panel.editingOverlay());
+  panel.handle(renderer, {.type = TextInput, .text = "3"});
+  panel.handle(renderer, {.type = KeyEnter});
+  require(panel.editingOverlay());
+  panel.handle(renderer, {.type = TextInput, .text = "2"});
+  panel.handle(renderer, {.type = KeyEnter});
+  require(!panel.editingOverlay() && panel.isModified());
+  panel.undo();
+}
+
 void checkSkillDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& file) {
   using enum glacier::render::InputEventType;
   require(panel.showCategory(2));
@@ -1508,6 +1560,7 @@ int main() {
     panel.setGeometry({.x = 0, .y = 0, .width = 1280, .height = 720});
     checkBattlebacks(panel, renderer, fixture);
     checkClippedOption(panel, renderer);
+    checkObjectLimits(panel, renderer, fixture);
     ResourceManager::instance()->setBasepath(root.string());
   }
 

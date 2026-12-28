@@ -503,7 +503,7 @@ EventCommandDialog::EventCommandDialog()
       const auto& field = m_controller.fields().at(index);
       const int id = m_objectPicker.selectedId();
       const bool draft = usesVariableNames(field);
-      if (field.record && m_controller.fieldEnabled(field) && (draft ? m_switchSource->variableNames().contains(id) : CommandReference::contains(*field.record, id))) {
+      if (field.record && m_controller.fieldEnabled(field) && (draft ? m_switchSource->variableNames().contains(id) : CommandReference::contains(m_controller.recordSource(*field.record), id))) {
         m_rows.at(index).spin->setValue(id);
       }
     } else if (m_operandPicker) {
@@ -676,7 +676,7 @@ bool EventCommandDialog::addFieldRow() {
       if (usesVariableNames(field)) {
         m_switchSource->openControlPicker(m_objectPicker, id, true);
       } else {
-        CommandReference::open(m_objectPicker, *field.record, id, m_switchSource != nullptr && m_switchSource->groupedObjects());
+        CommandReference::open(m_objectPicker, m_controller.recordSource(*field.record), id, m_switchSource != nullptr && m_switchSource->groupedObjects());
       }
     }
   });
@@ -827,10 +827,12 @@ void EventCommandDialog::useForm(bool enabled) {
       row.active = row.spin;
       if (field.record) {
         const bool draft = usesVariableNames(field);
-        const auto caption = draft ? std::optional{m_switchSource->controlLabel(row.spin->value(), true)} : CommandReference::caption(*field.record, row.spin->value());
+        const auto caption = draft ? std::optional{m_switchSource->controlLabel(row.spin->value(), true)} : CommandReference::caption(m_controller.recordSource(*field.record), row.spin->value());
         if (caption) {
           if (*field.record == CommandReference::Kind::PartyTarget) {
             row.label->setText(glacier::tr("Target"));
+          } else if (*field.record == CommandReference::Kind::EquipmentItem) {
+            row.label->setText(glacier::tr("Equipment"));
           }
 
           row.record->setText(*caption);

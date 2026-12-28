@@ -535,8 +535,8 @@ void EventFieldController::rebuild() {
     break;
   case EventCode::Change_Equipment:
     record(0, trNoop("Actor ID"), Kind::Actor);
-    field(1, trNoop("Equipment type"), 1);
-    reference(2, trNoop("Equipment ID (0 none)"), 0);
+    record(1, trNoop("Equipment slot"), Kind::EquipmentSlot);
+    field(2, trNoop("Equipment ID (0 none)"), 0, ObjectLimits::UNLIMITED, {}, 0, Kind::EquipmentItem);
     break;
   case EventCode::Change_Name:
   case EventCode::Change_Nickname:
@@ -877,6 +877,19 @@ bool EventFieldController::fieldEnabled(const Field& field) const {
   }
 
   return true;
+}
+
+CommandReference::Source EventFieldController::recordSource(CommandReference::Kind kind) const {
+  CommandReference::Source source{.kind = kind};
+  if (m_code == EventCode::Change_Equipment) {
+    const auto& args = m_command.get().at("parameters");
+    if (args.size() >= 2 && args.at(0).is_number_integer() && args.at(1).is_number_integer()) {
+      source.actor = args.at(0).get<int>();
+      source.slot = args.at(1).get<int>();
+    }
+  }
+
+  return source;
 }
 
 const Json& EventFieldController::fieldValue(const Field& field) const {

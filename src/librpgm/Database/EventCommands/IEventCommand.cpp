@@ -316,7 +316,8 @@ void CommandReference::equipment(int actor, int slot, int& id) {
   if (m_type != SearchType::Weapons && m_type != SearchType::Armors) {
     return;
   }
+
   const auto* db = Database::instance();
-  const bool weapon = slot <= 1 || (slot == 2 && db && db->isDualWield(actor));
-  field(weapon ? SearchType::Weapons : SearchType::Armors, id);
+  const int type = db != nullptr && slot > 0 ? db->slotIdToEquipId(actor, slot - 1) : slot;
+  field(type <= 1 ? SearchType::Weapons : SearchType::Armors, id);
 }

@@ -15,6 +15,8 @@ public:
   enum class Kind {
     Actor,
     PartyTarget,
+    EquipmentSlot,
+    EquipmentItem,
     Variable,
     Class,
     Skill,
@@ -24,9 +26,15 @@ public:
     State
   };
 
-  [[nodiscard]] static std::optional<std::string> caption(Kind kind, int id);
-  [[nodiscard]] static bool contains(Kind kind, int id);
-  static void open(ObjectPicker& picker, Kind kind, int id, bool grouped);
+  struct Source {
+    Kind kind{};
+    int actor{};
+    int slot{};
+  };
+
+  [[nodiscard]] static std::optional<std::string> caption(Source source, int id);
+  [[nodiscard]] static bool contains(Source source, int id);
+  static void open(ObjectPicker& picker, Source source, int id, bool grouped);
 
   void bind(FormBindings& form, std::string_view id, Kind kind);
   void load(int id);

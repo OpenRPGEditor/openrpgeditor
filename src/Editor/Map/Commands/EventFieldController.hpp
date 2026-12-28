@@ -46,6 +46,7 @@ public:
     return m_fields;
   }
 
+  [[nodiscard]] CommandReference::Source recordSource(CommandReference::Kind kind) const;
   [[nodiscard]] bool hasSlider(const Field& field) const;
   [[nodiscard]] bool fieldEnabled(const Field& field) const;
   [[nodiscard]] const Json& fieldValue(const Field& field) const;

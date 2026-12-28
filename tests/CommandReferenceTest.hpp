@@ -1,6 +1,7 @@
 #pragma once
 #include "Database/Database.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/EventCommands/ChangeEquipment.hpp"
 #include "Database/Globals.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
@@ -110,8 +111,78 @@ inline bool testCommandReferences() {
     return {};
   });
 
+  project.system->setEquipTypes({"", "Weapon", "Shield", "Head"});
+  auto* actor = project.actors->actor(1);
+  actor->setClassId(1);
+  const auto grant = [&](TraitCode code, int id) {
+    auto& trait = actor->traits().emplace_back();
+    trait.setCode(code);
+    trait.setDataId(id);
+  };
+
+  grant(TraitCode::Equip_Armor, 1);
+  grant(TraitCode::Equip_Weapon, 1);
+  project.armors->armor(1)->setEtypeId(2);
+  project.armors->armor(1)->setAtypeId(1);
+  project.armors->armor(7)->setEtypeId(3);
+  project.armors->armor(7)->setAtypeId(1);
+  project.weapons->weapon(1)->setWtypeId(1);
+  project.weapons->weapon(7)->setWtypeId(2);
+
   for (const bool mz : {false, true}) {
     form.setMZ(mz);
+    command(EventCode::Change_Equipment, {1, 2, 1, "extension"});
+    auto* slot = button("field1");
+    auto* equipment = button("field2");
+    ChangeEquipmentCommand change(0, Json{1, 2, 1});
+    if (slot == nullptr || equipment == nullptr || !slot->text().contains("Shield") || !equipment->text().contains("Armor1") || !change.hasReference(1, SearchType::Armors) ||
+        change.hasReference(1, SearchType::Weapons)) {
+      return false;
+    }
+
+    const auto pickEquipment = [&](editor::EllipsisButton* pick, glacier::render::InputEventType key) {
+      pick->click();
+      form.handle({.type = key}, viewport);
+      form.handle({.type = KeyEnter}, viewport);
+      form.layout(viewport);
+    };
+
+    pickEquipment(equipment, KeyUp);
+    if (!equipment->text().contains("None") || form.command().at("parameters") != Json{1, 2, 0, "extension"}) {
+      return false;
+    }
+
+    pickEquipment(slot, KeyDown);
+    pickEquipment(equipment, KeyDown);
+    if (!slot->text().contains("Head") || !equipment->text().contains("Armor7") || form.command().at("parameters") != Json{1, 3, 7, "extension"}) {
+      return false;
+    }
+
+    grant(TraitCode::Slot_Type, magic_enum::enum_integer(SlotType::Dual_Wield));
+    command(EventCode::Change_Equipment, {1, 2, 1});
+    if (!slot->text().contains("Weapon") || !equipment->text().contains("Weapon1") || !change.stringRep(project, false).contains("Weapon = Weapon1") || !change.hasReference(1, SearchType::Weapons) ||
+        change.hasReference(1, SearchType::Armors)) {
+      return false;
+    }
+
+    pickEquipment(equipment, KeyUp);
+    equipment->click();
+    form.handle({.type = KeyDown}, viewport);
+    grant(TraitCode::Seal_Equip, 1);
+    form.handle({.type = KeyEnter}, viewport);
+    if (form.command().at("parameters") != Json{1, 2, 0}) {
+      return false;
+    }
+
+    actor->traits().pop_back();
+    actor->traits().pop_back();
+    command(EventCode::Change_Equipment, {1, 2, 778, "extra"});
+    equipment->click();
+    form.handle({.type = KeyEnter}, viewport);
+    if (form.command().at("parameters") != Json{1, 2, 778, "extra"}) {
+      return false;
+    }
+
     const int fixed = magic_enum::enum_integer(ActorComparisonSource::Fixed);
     const int variable = magic_enum::enum_integer(ActorComparisonSource::Variable);
     command(EventCode::Change_HP, {fixed, 0, 0, 0, 9, false, "extension"});

@@ -124,6 +124,7 @@ struct SystemRecords::Impl {
   glacier::JsonLayout* form{};
   glacier::TabWidget* tabs{};
   int category{-1};
+  int section{};
   std::map<glacier::TableView*, std::vector<Path>> rows;
   std::vector<glacier::Widget*> fields;
   Path selected;
@@ -200,7 +201,17 @@ struct SystemRecords::Impl {
       }
 
       tabs->currentChanged.connect([this](int) {
-        showSection();
+        if (updating) {
+          return;
+        }
+
+        if (!owner.hasPendingProperty()) {
+          showSection();
+        } else if (!apply()) {
+          updating = true;
+          tabs->setCurrentIndex(section);
+          updating = false;
+        }
       });
     }
 
@@ -367,8 +378,22 @@ struct SystemRecords::Impl {
         rows[table] = {};
         table->setColumnsResizable(true);
         table->rowSelected.connect([this, table](int row) {
-          if (!updating && row >= 0) {
+          if (updating || row < 0) {
+            return;
+          }
+
+          if (!owner.hasPendingProperty()) {
             select(*table, row);
+            return;
+          }
+
+          // Applying rebuilds filtered rows. Follow the destination by path.
+          const auto& paths = rows.at(table);
+          if (std::cmp_less(row, paths.size()) && !apply(paths.at(static_cast<std::size_t>(row))) && owner.hasPendingProperty()) {
+            updating = true;
+            const auto previous = std::ranges::find(paths, selected);
+            table->setSelectedRow(previous == paths.end() ? -1 : static_cast<int>(previous - paths.begin()));
+            updating = false;
           }
         });
       } else if (auto* check = dynamic_cast<glacier::CheckBox*>(widget)) {
@@ -1226,6 +1251,7 @@ struct SystemRecords::Impl {
     }
 
     const int page = tabs->currentIndex();
+    section = page;
     if (category == SystemController::TERMS) {
       for (int i = 0; i < int(TERM_SECTIONS.size()); ++i) {
         form->widget(TERM_SECTIONS[i])->setVisible(i == page);
@@ -1384,7 +1410,7 @@ struct SystemRecords::Impl {
     return true;
   }
 
-  bool apply() {
+  bool apply(const Path& destination = Path{}) {
     if (category != SystemController::SYSTEM || selected.empty()) {
       return false;
     }
@@ -1398,10 +1424,14 @@ struct SystemRecords::Impl {
     const auto result = controller.apply(selected, get<glacier::LineEdit>("value")->text(), audio);
     if (result == SystemController::Result::InvalidNumber) {
       get<glacier::Label>("selection")->setText(glacier::tr("Enter a valid number."));
-    } else {
-      refresh();
+      return false;
     }
 
+    if (result == SystemController::Result::Applied && !destination.empty()) {
+      selected = destination;
+    }
+
+    refresh();
     return result == SystemController::Result::Applied;
   }
 

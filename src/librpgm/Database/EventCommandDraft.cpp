@@ -1,15 +1,25 @@
 #include "Database/EventCommandDraft.hpp"
 #include "Database/CommandValidation.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/EventCommands/ChangeArmors.hpp"
+#include "Database/EventCommands/ChangeEnemyHP.hpp"
+#include "Database/EventCommands/ChangeEnemyMP.hpp"
+#include "Database/EventCommands/ChangeEnemyState.hpp"
+#include "Database/EventCommands/ChangeEnemyTP.hpp"
+#include "Database/EventCommands/ChangeGold.hpp"
+#include "Database/EventCommands/ChangeWindowColor.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/ControlSelfSwitch.hpp"
 #include "Database/EventCommands/ControlSwitches.hpp"
 #include "Database/EventCommands/ControlTimer.hpp"
 #include "Database/EventCommands/ControlVariables.hpp"
+#include "Database/EventCommands/EnemyRecoverAll.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/EventCommands/MovePicture.hpp"
 #include "Database/EventCommands/ScrollingText.hpp"
 #include "Database/EventCommands/SetWeatherEffect.hpp"
+#include "Database/EventCommands/ShowAnimation.hpp"
+#include "Database/EventCommands/ShowBalloonIcon.hpp"
 #include "Database/EventCommands/ShowPicture.hpp"
 #include "Database/EventCommands/ShowText.hpp"
 #include "Database/EventCommands/TintPicture.hpp"
@@ -68,17 +78,13 @@ const std::vector<Command> COMMANDS{
         .name = trNoop("Change Weapons"),
         .defaults = {1, magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase), magic_enum::enum_integer(QuantityChangeSource::Constant), 1, false},
     },
-    {
-        .code = EventCode::Change_Armors,
-        .name = trNoop("Change Armors"),
-        .defaults = {1, magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase), magic_enum::enum_integer(QuantityChangeSource::Constant), 1, false},
-    },
+    {.code = EventCode::Change_Armors, .name = trNoop("Change Armors"), .defaults = serializedParameters(ChangeArmorsCommand{})},
     {.code = EventCode::Change_Party_Member, .name = trNoop("Change Party Member"), .defaults = {1, magic_enum::enum_integer(PartyMemberOperation::_plu__del_Add), false}},
     {.code = EventCode::Change_Save_Access, .name = trNoop("Change Save Access"), .defaults = {magic_enum::enum_integer(AccessMode::Disable)}},
     {.code = EventCode::Change_Menu_Access, .name = trNoop("Change Menu Access"), .defaults = {magic_enum::enum_integer(AccessMode::Disable)}},
     {.code = EventCode::Change_Encounter, .name = trNoop("Change Encounter"), .defaults = {magic_enum::enum_integer(AccessMode::Disable)}},
     {.code = EventCode::Change_Formation_Access, .name = trNoop("Change Formation Access"), .defaults = {magic_enum::enum_integer(AccessMode::Disable)}},
-    {.code = EventCode::Change_Window_Color, .name = trNoop("Change Window Color"), .defaults = Json::array({Json::array({0, 0, 0})})},
+    {.code = EventCode::Change_Window_Color, .name = trNoop("Change Window Color"), .defaults = serializedParameters(ChangeWindowColorCommand{})},
     {
         .code = EventCode::Set_Vehicle_Location,
         .name = trNoop("Set Vehicle Location"),
@@ -88,8 +94,8 @@ const std::vector<Command> COMMANDS{
     {.code = EventCode::Scroll_Map, .name = trNoop("Scroll Map"), .defaults = {magic_enum::enum_integer(Direction::Down), 1, magic_enum::enum_integer(MovementSpeed::Normal)}},
     {.code = EventCode::Get_on_fwsl_off_Vehicle, .name = trNoop("Get on/off Vehicle"), .defaults = Json::array()},
     {.code = EventCode::Change_Transparency, .name = trNoop("Change Transparency"), .defaults = {magic_enum::enum_integer(ValueControl::ON)}},
-    {.code = EventCode::Show_Animation, .name = trNoop("Show Animation"), .defaults = {0, 1, false}},
-    {.code = EventCode::Show_Balloon_Icon, .name = trNoop("Show Balloon Icon"), .defaults = {0, magic_enum::enum_integer(BalloonIcon::Exclamation), false}},
+    {.code = EventCode::Show_Animation, .name = trNoop("Show Animation"), .defaults = serializedParameters(ShowAnimationCommand{})},
+    {.code = EventCode::Show_Balloon_Icon, .name = trNoop("Show Balloon Icon"), .defaults = serializedParameters(ShowBalloonIconCommand{})},
     {.code = EventCode::Change_Player_Followers, .name = trNoop("Change Player Followers"), .defaults = {magic_enum::enum_integer(ValueControl::ON)}},
     {.code = EventCode::Gather_Followers, .name = trNoop("Gather Followers"), .defaults = Json::array()},
     {.code = EventCode::Tint_Screen, .name = trNoop("Tint Screen"), .defaults = serializedParameters(TintScreenCommand{})},
@@ -206,27 +212,15 @@ const std::vector<Command> COMMANDS{
                 1,
             },
     },
-    {
-        .code = EventCode::Change_Enemy_HP,
-        .name = trNoop("Change Enemy HP"),
-        .defaults = {0, magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase), magic_enum::enum_integer(QuantityChangeSource::Constant), 1, false},
-    },
-    {
-        .code = EventCode::Change_Enemy_MP,
-        .name = trNoop("Change Enemy MP"),
-        .defaults = {0, magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase), magic_enum::enum_integer(QuantityChangeSource::Constant), 1},
-    },
-    {.code = EventCode::Change_Enemy_State, .name = trNoop("Change Enemy State"), .defaults = {0, magic_enum::enum_integer(PartyMemberOperation::_plu__del_Add), 1}},
-    {.code = EventCode::Enemy_Recover_All, .name = trNoop("Enemy Recover All"), .defaults = {0}},
+    {.code = EventCode::Change_Enemy_HP, .name = trNoop("Change Enemy HP"), .defaults = serializedParameters(ChangeEnemyHPCommand{})},
+    {.code = EventCode::Change_Enemy_MP, .name = trNoop("Change Enemy MP"), .defaults = serializedParameters(ChangeEnemyMPCommand{})},
+    {.code = EventCode::Change_Enemy_State, .name = trNoop("Change Enemy State"), .defaults = serializedParameters(ChangeEnemyStateCommand{})},
+    {.code = EventCode::Enemy_Recover_All, .name = trNoop("Enemy Recover All"), .defaults = serializedParameters(EnemyRecoverAllCommand{})},
     {.code = EventCode::Enemy_Appear, .name = trNoop("Enemy Appear"), .defaults = {0}},
     {.code = EventCode::Enemy_Transform, .name = trNoop("Enemy Transform"), .defaults = {0, 1}},
     {.code = EventCode::Show_Battle_Animation, .name = trNoop("Show Battle Animation"), .defaults = {0, 1, false}},
     {.code = EventCode::Abort_Battle, .name = trNoop("Abort Battle"), .defaults = Json::array()},
-    {
-        .code = EventCode::Change_Enemy_TP,
-        .name = trNoop("Change Enemy TP"),
-        .defaults = {0, magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase), magic_enum::enum_integer(QuantityChangeSource::Constant), 1},
-    },
+    {.code = EventCode::Change_Enemy_TP, .name = trNoop("Change Enemy TP"), .defaults = serializedParameters(ChangeEnemyTPCommand{})},
     {.code = EventCode::Show_Text, .name = trNoop("Show Text"), .defaults = serializedParameters(ShowTextCommand{})},
     {.code = EventCode::Next_Text, .name = trNoop("Text"), .defaults = serializedParameters(NextTextCommand{})},
     {
@@ -254,11 +248,7 @@ const std::vector<Command> COMMANDS{
     },
     {.code = EventCode::Control_Self_Switch, .name = trNoop("Control Self Switch"), .defaults = serializedParameters(ControlSelfSwitchCommand{})},
     {.code = EventCode::Control_Timer, .name = trNoop("Control Timer"), .defaults = serializedParameters(ControlTimerCommand{})},
-    {
-        .code = EventCode::Change_Gold,
-        .name = trNoop("Change Gold"),
-        .defaults = {magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase), magic_enum::enum_integer(QuantityChangeSource::Constant), 0},
-    },
+    {.code = EventCode::Change_Gold, .name = trNoop("Change Gold"), .defaults = serializedParameters(ChangeGoldCommand{})},
     {
         .code = EventCode::Change_Items,
         .name = trNoop("Change Items"),

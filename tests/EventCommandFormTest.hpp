@@ -2,6 +2,7 @@
 
 #include "Database/CommandSequence.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/EventCommands/ChangeGold.hpp"
 #include "Database/Globals.hpp"
 #include <array>
 #include <format>
@@ -168,7 +169,9 @@ inline bool testEventCommandForm() {
   }
 
   // Leave a high row selected and switch to a shorter command.
-  if (!chooseCommand("command125") || form.command().at("parameters") != Json{0, 0, 0}) {
+  auto gold = Json::array();
+  ChangeGoldCommand{}.serializeParameters(gold);
+  if (!chooseCommand("command125") || form.command().at("parameters") != gold) {
     return false;
   }
 

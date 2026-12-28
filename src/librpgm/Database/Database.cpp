@@ -58,6 +58,7 @@ namespace {
 struct NameUpdates {
   unsigned depth{};
   bool changed{};
+  std::optional<RecordNameChange> single;
 };
 
 NameUpdates& nameUpdates() {
@@ -65,14 +66,15 @@ NameUpdates& nameUpdates() {
   return updates;
 }
 
-void notifyName(SearchType type, int id) {
+void notifyNames(std::optional<RecordNameChange> change) {
   auto& updates = nameUpdates();
   if (updates.depth != 0) {
+    updates.single = updates.changed ? std::nullopt : change;
     updates.changed = true;
     return;
   }
 
-  emit_signal(recordNameChanged(), RecordNameChange{.type = type, .id = id});
+  emit_signal(recordNameChanged(), change);
 }
 } // namespace
 
@@ -89,7 +91,7 @@ RecordNameBatch::~RecordNameBatch() {
   auto& updates = nameUpdates();
   --updates.depth;
   if (updates.depth == 0 && std::exchange(updates.changed, false)) {
-    emit_signal(recordNameChanged(), std::nullopt);
+    emit_signal(recordNameChanged(), std::exchange(updates.single, std::nullopt));
   }
 }
 
@@ -139,10 +141,8 @@ void syncSystemNames(const std::filesystem::path& file, const nlohmann::ordered_
 
   sync("switches", SearchType::Switch, db.system->switches(), &System::setSwitches);
   sync("variables", SearchType::Variable, db.system->variables(), &System::setVariables);
-  if (bulk) {
-    emit_signal(recordNameChanged(), std::nullopt);
-  } else if (change) {
-    notifyName(change->type, change->id);
+  if (bulk || change) {
+    notifyNames(bulk ? std::nullopt : change);
   }
 }
 
@@ -187,7 +187,7 @@ void syncRecordName(const std::filesystem::path& file, std::size_t slot, std::op
       }
     }
 
-    notifyName(type, id);
+    notifyNames(RecordNameChange{.type = type, .id = id});
   };
 
   const auto syncIndex = [&](RecordNames& names, SearchType type) {
@@ -202,7 +202,7 @@ void syncRecordName(const std::filesystem::path& file, std::size_t slot, std::op
       return;
     }
 
-    notifyName(type, id);
+    notifyNames(RecordNameChange{.type = type, .id = id});
   };
 
   const auto catalogue = file.filename();

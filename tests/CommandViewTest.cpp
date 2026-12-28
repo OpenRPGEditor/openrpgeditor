@@ -97,8 +97,15 @@ bool checkSystemLabels() {
     });
   };
 
-  names.at("switches").at(1) = "Gate";
-  rpgm::syncSystemNames(file, names);
+  {
+    const rpgm::RecordNameBatch batch;
+    names.at("switches").at(1) = "Gate";
+    rpgm::syncSystemNames(file, names);
+    if (!changed.empty() || !contains(0, "Door")) {
+      return false;
+    }
+  }
+
   if (changed != std::vector{0} || !contains(0, "Gate") || !contains(1, "Count")) {
     return false;
   }

@@ -1,16 +1,22 @@
 #pragma once
-#include "Editor/App/Translation.hpp"
+#include "Database/LcfMapping.hpp"
+#include "Editor/App/TranslationKey.hpp"
 #include <array>
 
 namespace editor::imports {
 struct Group {
-  const char* key;
+  rpgm::LcfMapping::Group mapping;
   const char* title;
-  const char* catalogue;
 };
 
 inline constexpr std::array GROUPS{
-    Group{"variable_mapping", trNoop("Variables"), "variables"}, Group{"switch_mapping", trNoop("Switches"), "switches"},      Group{"common_mapping", trNoop("Common Events"), "commonEvents"},
-    Group{"actor_mapping", trNoop("Actors"), "actors"},          Group{"state_mapping", trNoop("States"), "states"},           Group{"image_mapping", trNoop("Images"), nullptr},
-    Group{"sound_mapping", trNoop("Sounds"), nullptr},           Group{"characterName_mapping", trNoop("Characters"), nullptr}};
+    Group{.mapping = rpgm::LcfMapping::VARIABLES, .title = trNoop("Variables")},
+    Group{.mapping = rpgm::LcfMapping::SWITCHES, .title = trNoop("Switches")},
+    Group{.mapping = rpgm::LcfMapping::COMMON_EVENTS, .title = trNoop("Common Events")},
+    Group{.mapping = rpgm::LcfMapping::ACTORS, .title = trNoop("Actors")},
+    Group{.mapping = rpgm::LcfMapping::STATES, .title = trNoop("States")},
+    Group{.mapping = rpgm::LcfMapping::IMAGES, .title = trNoop("Images")},
+    Group{.mapping = rpgm::LcfMapping::SOUNDS, .title = trNoop("Sounds")},
+    Group{.mapping = rpgm::LcfMapping::CHARACTERS, .title = trNoop("Characters")},
+};
 } // namespace editor::imports

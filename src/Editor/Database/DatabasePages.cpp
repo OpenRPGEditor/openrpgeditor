@@ -4,10 +4,10 @@
 #include "Database/DatabaseRecord.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Database/JsonTransaction.hpp"
+#include "Database/LcfMapping.hpp"
 #include "Database/ProjectExtensions.hpp"
 #include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
-#include "Editor/Database/ImportMappings.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "glacier/core/Translation.hpp"
 #include <filesystem>
@@ -59,11 +59,7 @@ Json emptyPage(Schema schema) {
     value["generateJS"] = false;
     break;
   case Schema::Mappings:
-    for (const auto& group : imports::GROUPS) {
-      value[group.key] = group.catalogue ? Json::array() : Json::object();
-    }
-
-    break;
+    return rpgm::LcfMapping::blank();
   case Schema::Templates:
     value["templates"] = Json::array();
     break;
@@ -92,38 +88,7 @@ bool valid(const Json& value, Schema schema) {
   case Schema::Constants:
     return rpgm::validConstants(value);
   case Schema::Mappings:
-    for (const auto& group : imports::GROUPS) {
-      if (!value.contains(group.key)) {
-        continue;
-      }
-
-      const auto& entries = value[group.key];
-      if (!group.catalogue) {
-        if (!entries.is_object() || !std::ranges::all_of(entries, [](const Json& item) {
-              return item.is_string();
-            })) {
-          return false;
-        }
-      } else {
-        if (!entries.is_array()) {
-          return false;
-        }
-
-        std::set<int> ids;
-        for (const auto& pair : entries) {
-          if (!pair.is_array() || pair.size() != 2 ||
-              !std::ranges::all_of(pair,
-                                   [](const Json& id) {
-                                     return id.is_number_integer() && id >= 0 && id <= INT_MAX;
-                                   }) ||
-              !ids.insert(pair[0].get<int>()).second) {
-            return false;
-          }
-        }
-      }
-    }
-
-    return true;
+    return rpgm::LcfMapping::valid(value);
   case Schema::Templates: {
     const auto entries = value.find("templates");
     return entries != value.end() && entries->is_array() && std::ranges::all_of(*entries, rpgm::validTemplate);

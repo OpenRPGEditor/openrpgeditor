@@ -7,6 +7,7 @@
 #include "Database/Docs.hpp"
 #include "Database/GameConstants.hpp"
 #include "Database/JsonTransaction.hpp"
+#include "Database/LcfMapping.hpp"
 #include "Database/Templates.hpp"
 #include <array>
 #include <chrono>
@@ -255,6 +256,44 @@ bool checkStagedPages(const fs::path& folder) {
   std::ofstream(weaponFile) << R"([null,{"id":1,"name":"External"}])";
   return !conflict.commit() && read(file) == armorBefore && read(weaponFile).at(1).at("name") == "External" && pages.currentModified() && pages.select(armors) && pages.currentModified() &&
          pages.document().at(1).at("name") == "Shield";
+}
+
+bool checkMappingGroups() {
+  using Mapping = rpgm::LcfMapping;
+  using Result = Mapping::Result;
+  const auto blank = Mapping::blank();
+  if (!Mapping::valid(blank) || !blank.at("variable_mapping").is_array() || !blank.at("characterName_mapping").is_object()) {
+    return false;
+  }
+
+  const Json original{{"variable_mapping", Json::array({{0, 0}, {9, 2}})}, {"image_mapping", {{"folder/~hero", "Hero"}, {"villain", "Enemy"}}}, {"plugin", true}};
+  if (!Mapping::valid(original)) {
+    return false;
+  }
+
+  for (const auto& invalid : {Json::array({{1, 3}, {1, 4}}), Json::array({{1, -1}}), Json::array({{1, std::numeric_limits<Json::number_unsigned_t>::max()}}), Json::array({{1, 2, 3}})}) {
+    if (Mapping::valid(Json{{"actor_mapping", invalid}})) {
+      return false;
+    }
+  }
+
+  const Mapping::Entry hero{.sourceName = "folder/~hero", .targetName = "Hero"};
+  const Mapping::Entry duplicate{.sourceName = "villain", .targetName = "Other"};
+  Json updated;
+  if (Mapping::edit(original, "plugin", nullptr, &hero, updated) != Result::Invalid || !updated.is_null()) {
+    return false;
+  }
+
+  if (Mapping::edit(original, Mapping::IMAGES.key, &hero, &duplicate, updated) != Result::InvalidName || !updated.is_null()) {
+    return false;
+  }
+
+  const Mapping::Entry stale{.sourceId = 9, .targetId = 4, .sourceName = {}, .targetName = {}};
+  if (Mapping::edit(original, Mapping::VARIABLES.key, &stale, nullptr, updated) != Result::Stale || !updated.is_null()) {
+    return false;
+  }
+
+  return Mapping::edit(original, Mapping::IMAGES.key, &hero, nullptr, updated) == Result::Applied && updated == Json{{"villain", "Enemy"}} && original.at("image_mapping").contains("folder/~hero");
 }
 
 bool checkImport(editor::DatabasePages& pages, const fs::path& path) {
@@ -522,7 +561,7 @@ int main(int argc, char** argv) {
     return 28;
   }
 
-  if (!checkImport(pages, events)) {
+  if (!checkMappingGroups() || !checkImport(pages, events)) {
     return 32;
   }
 

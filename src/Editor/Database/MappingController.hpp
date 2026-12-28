@@ -3,6 +3,7 @@
 #define ORE_MAPPING_CONTROLLER_HPP
 
 #include "Database/DatabaseFiles.hpp"
+#include "Database/LcfMapping.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/ImportMappings.hpp"
@@ -35,12 +36,7 @@ public:
     Failed,
   };
 
-  struct Entry {
-    int sourceId{1};
-    int targetId{};
-    std::string sourceName;
-    std::string targetName;
-  };
+  using Entry = rpgm::LcfMapping::Entry;
 
   explicit MappingController(DatabasePages& pages)
   : m_pages(&pages) {}
@@ -168,7 +164,7 @@ public:
     cancelResize();
     const auto& group = imports::GROUPS.at(groupIndex);
     const bool importing = tab == IMPORT_TAB;
-    const bool files = importing && group.catalogue == nullptr;
+    const bool files = importing && group.mapping.catalogue == nullptr;
     m_section = importing ? IMPORT_TAB + groupIndex : static_cast<std::size_t>(tab);
     m_visible.clear();
     const auto& previous = m_selection.at(m_section);
@@ -205,34 +201,30 @@ public:
         }
       }
     } else {
-      const auto& entries = record::field(m_pages->document(), group.key);
-      m_visible.reserve(entries.size());
-      if (files) {
-        for (const auto& [key, value] : entries.items()) {
-          Entry item{.sourceName = key, .targetName = value.get<std::string>()};
+      const auto names = files ? DatabasePages::Names{} : m_pages->constantNames(group.mapping.catalogue);
+      rpgm::LcfMapping::visit(m_pages->document(), group.mapping.key, [&](Entry item) {
+        if (files) {
           if (include(item, m_filter.empty() || matches(std::format("{} {}", item.sourceName, item.targetName)))) {
             append(std::vector<std::string>{item.sourceName, item.targetName});
             m_visible.push_back(std::move(item));
           }
-        }
-      } else {
-        const auto names = m_pages->constantNames(group.catalogue);
-        for (const auto& pair : entries) {
-          Entry item{.sourceId = record::number(pair.at(0)), .targetId = record::number(pair.at(1)), .sourceName = {}, .targetName = {}};
-          const auto found = names.find(item.targetId);
-          auto label = item.targetId == 0 ? glacier::tr("Unassigned") : glacier::tr("Missing target");
-          if (item.targetId != 0 && found != names.end()) {
-            label = found->second;
-          }
 
-          const auto source = std::to_string(item.sourceId);
-          const auto destination = std::to_string(item.targetId);
-          if (include(item, m_byName || m_filter.empty() ? matches(label) : matches(std::format("{} {} {}", label, source, destination)))) {
-            append(std::vector<std::string>{source, destination, std::move(label)});
-            m_visible.push_back(std::move(item));
-          }
+          return;
         }
-      }
+
+        const auto found = names.find(item.targetId);
+        auto label = item.targetId == 0 ? glacier::tr("Unassigned") : glacier::tr("Missing target");
+        if (item.targetId != 0 && found != names.end()) {
+          label = found->second;
+        }
+
+        const auto source = std::to_string(item.sourceId);
+        const auto destination = std::to_string(item.targetId);
+        if (include(item, m_byName || m_filter.empty() ? matches(label) : matches(std::format("{} {} {}", label, source, destination)))) {
+          append(std::vector<std::string>{source, destination, std::move(label)});
+          m_visible.push_back(std::move(item));
+        }
+      });
     }
 
     return m_visible.empty() ? -1 : std::max(selected, 0);
@@ -243,9 +235,21 @@ public:
       return Result::Stale;
     }
 
-    auto entries = record::field(m_pages->document(), group.key);
-    const auto result = group.catalogue != nullptr ? editIds(entries, original, replacement) : editFiles(entries, original, replacement);
-    return result == Result::Applied ? write(group.key, std::move(entries)) : result;
+    Json updated;
+    switch (rpgm::LcfMapping::edit(m_pages->document(), group.mapping.key, original, replacement, updated)) {
+    case rpgm::LcfMapping::Result::Applied:
+      return write(group.mapping.key, std::move(updated));
+    case rpgm::LcfMapping::Result::DuplicateId:
+      return Result::DuplicateId;
+    case rpgm::LcfMapping::Result::InvalidName:
+      return Result::InvalidName;
+    case rpgm::LcfMapping::Result::Stale:
+      return Result::Stale;
+    case rpgm::LcfMapping::Result::Invalid:
+      return Result::Failed;
+    }
+
+    return Result::Failed;
   }
 
 private:
@@ -263,69 +267,6 @@ private:
 
   [[nodiscard]] Result write(std::string_view key, Json entries) const {
     return m_pages->set(std::format("/{}", key), std::move(entries)) ? Result::Applied : Result::Failed;
-  }
-
-  static Result editIds(Json& entries, const Entry* original, const Entry* replacement) {
-    if (entries.is_null()) {
-      entries = Json::array();
-    }
-
-    // An import can reorder the rows while the editor still displays the old order.
-    auto found = entries.end();
-    for (auto it = entries.begin(); it != entries.end(); ++it) {
-      if (original != nullptr && it->at(0) == original->sourceId) {
-        found = it;
-      } else if (replacement != nullptr && it->at(0) == replacement->sourceId) {
-        return Result::DuplicateId;
-      }
-    }
-
-    if (original != nullptr && (found == entries.end() || found->at(1) != original->targetId)) {
-      return Result::Stale;
-    }
-
-    if (replacement == nullptr) {
-      entries.erase(found);
-    } else {
-      auto pair = Json::array({replacement->sourceId, replacement->targetId});
-      if (found == entries.end()) {
-        entries.push_back(std::move(pair));
-      } else {
-        *found = std::move(pair);
-      }
-    }
-
-    return Result::Applied;
-  }
-
-  static Result editFiles(Json& entries, const Entry* original, const Entry* replacement) {
-    if (entries.is_null()) {
-      entries = Json::object();
-    }
-
-    if (original != nullptr) {
-      const auto found = entries.find(original->sourceName);
-      if (found == entries.end() || *found != original->targetName) {
-        return Result::Stale;
-      }
-
-      if (replacement != nullptr && original->sourceName == replacement->sourceName) {
-        *found = replacement->targetName;
-        return Result::Applied;
-      }
-
-      entries.erase(found);
-    }
-
-    if (replacement != nullptr) {
-      if (replacement->sourceName.empty() || entries.contains(replacement->sourceName)) {
-        return Result::InvalidName;
-      }
-
-      entries.emplace(replacement->sourceName, replacement->targetName);
-    }
-
-    return Result::Applied;
   }
 
   DatabasePages* m_pages;

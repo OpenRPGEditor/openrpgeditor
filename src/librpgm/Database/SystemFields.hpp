@@ -13,6 +13,8 @@
 #include <utility>
 
 namespace rpgm {
+[[nodiscard]] nlohmann::ordered_json defaultTerms(bool mz);
+
 // Type IDs are one-based. Slot zero is reserved by the engine.
 class SystemTypeList {
   using Json = nlohmann::ordered_json;

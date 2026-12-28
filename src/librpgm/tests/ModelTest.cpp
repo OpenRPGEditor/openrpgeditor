@@ -92,6 +92,16 @@ bool checkSystemTypes() {
          elements.resized(4) == Json::array({nullptr, "Fire", "", nullptr, ""}) && elements.maximum() == 3;
 }
 
+bool checkDefaultTerms(bool mz) {
+  const auto terms = rpgm::defaultTerms(mz);
+  const auto& basic = terms.at("basic");
+  const auto& params = terms.at("params");
+  const auto& commands = terms.at("commands");
+  const auto& messages = terms.at("messages");
+  return basic.size() == 10 && basic.front() == "Level" && params.size() == 10 && params.front() == "Max HP" && commands.size() == 26 && commands.at(20).is_null() && commands.at(23).is_null() &&
+         commands.back() == "Sell" && messages.contains("victory") && messages.contains("touchUI") == mz && messages.contains("autosave") == mz;
+}
+
 bool checkSystemFields() {
   using Json = nlohmann::ordered_json;
   const auto blank = Json::object();
@@ -223,7 +233,8 @@ bool checkSignals() {
 } // namespace
 
 int main() {
-  if (!checkSignals() || !checkEncounter() || !checkAttackMotions() || !checkSystemTypes() || !checkSystemFields() || !checkWindowTone() || !checkSystemImages() || !checkSystemPositions()) {
+  if (!checkSignals() || !checkEncounter() || !checkAttackMotions() || !checkSystemTypes() || !checkDefaultTerms(false) || !checkDefaultTerms(true) || !checkSystemFields() || !checkWindowTone() ||
+      !checkSystemImages() || !checkSystemPositions()) {
     return EXIT_FAILURE;
   }
 

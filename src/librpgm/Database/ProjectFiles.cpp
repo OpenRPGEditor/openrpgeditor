@@ -5,6 +5,7 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/Map.hpp"
 #include "Database/PackageManifest.hpp"
+#include "Database/SystemFields.hpp"
 #include "Database/Versions.hpp"
 #include "Utils/Log.hpp"
 
@@ -407,8 +408,15 @@ bool writeBlank(const fs::path& root, const NewProject& project) {
   const Json info{{"id", 1}, {"name", "MAP001"}, {"parentId", 0}, {"order", 1}, {"expanded", false}, {"scrollX", 0}, {"scrollY", 0}};
   const Json set{{"id", 1}, {"name", "001"}, {"mode", 1}, {"flags", Json::array({16})}, {"tilesetNames", std::array<std::string, 9>{}}, {"note", ""}};
   Json system{
-      {"gameTitle", project.gameTitle}, {"editMapId", 1}, {"startMapId", 1}, {"startX", 8}, {"startY", 6}, {"switches", Json::array({""})}, {"variables", Json::array({""})},
+      {"gameTitle", project.gameTitle},
+      {"editMapId", 1},
+      {"startMapId", 1},
+      {"startX", 8},
+      {"startY", 6},
+      {"switches", Json::array({""})},
+      {"variables", Json::array({""})},
       {"partyMembers", Json::array()},
+      {"terms", rpgm::defaultTerms(project.isMZ)},
   };
   if (project.isMZ) {
     system.emplace("tileSize", 48);

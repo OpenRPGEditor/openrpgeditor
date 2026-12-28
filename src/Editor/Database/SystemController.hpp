@@ -72,6 +72,12 @@ public:
     m_category = category();
     m_watch = m_pages->watchSystem();
     m_mz = m_category == SYSTEM && detectMZ();
+    // Older blank projects omitted the entire Terms object. Never fill holes in an authored one.
+    m_defaults = nullptr;
+    if (m_category == TERMS && document().is_object() && !document().contains("terms")) {
+      m_defaults = Json{{"terms", rpgm::defaultTerms(detectMZ())}};
+    }
+
     cancelPicker();
   }
 
@@ -80,7 +86,8 @@ public:
   }
 
   [[nodiscard]] const Json* find(const Path& path) const {
-    return rpgm::databaseField(document(), path.to_string());
+    const auto key = path.to_string();
+    return rpgm::databaseField(fieldSource(key), key);
   }
 
   bool set(std::string_view path, Json value) {
@@ -201,12 +208,12 @@ public:
       return std::nullopt;
     }
 
-    return rpgm::systemText(document(), path);
+    return rpgm::systemText(fieldSource(path), path);
   }
 
   [[nodiscard]] bool setFieldText(std::string_view path, std::string_view text) {
     const auto previous = fieldText(path);
-    return current() && previous && (*previous == text || set(path, std::string(text)));
+    return current() && previous && (*previous == text || writeText(path, text));
   }
 
   [[nodiscard]] std::optional<bool> flag(std::string_view path) const {
@@ -223,7 +230,7 @@ public:
     }
 
     const auto* value = find(path);
-    return value != nullptr && value->is_string() && set(path.to_string(), std::string(text));
+    return value != nullptr && value->is_string() && writeText(path.to_string(), text);
   }
 
   struct Setting {
@@ -896,6 +903,30 @@ public:
   }
 
 private:
+  [[nodiscard]] const Json& fieldSource(std::string_view path) const {
+    if (m_defaults.is_object() && current() && (path == "/terms" || path.starts_with("/terms/"))) {
+      return m_defaults;
+    }
+
+    return document();
+  }
+
+  bool writeText(std::string_view path, std::string_view text) {
+    if (!m_defaults.is_object()) {
+      return set(path, std::string(text));
+    }
+
+    // Both callers validate the string slot before editing. Commit creation and text as one undo step.
+    auto draft = m_defaults;
+    auto& value = draft.at(Path(std::string(path)));
+    if (value == text) {
+      return true;
+    }
+
+    value = text;
+    return set("/terms", std::move(draft.at("terms")));
+  }
+
   [[nodiscard]] static std::optional<std::size_t> memberSlot(const Path& selected, const Path& path, const Json& list) {
     if (selected.empty() || selected.parent_pointer() != path) {
       return std::nullopt;
@@ -958,6 +989,7 @@ private:
 
   DatabasePages* m_pages;
   ActorNames m_actors;
+  Json m_defaults;
   std::optional<MemberEdit> m_member;
   std::optional<Path> m_audioTarget;
   DatabasePages::RecordWatch m_watch;

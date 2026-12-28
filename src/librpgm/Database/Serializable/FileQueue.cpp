@@ -1,6 +1,13 @@
 #include "Database/Serializable/FileQueue.hpp"
 #include "Database/EditStamp.hpp"
+#include "Database/JsonTransaction.hpp"
+#include "Database/RecordNames.hpp"
 #include "Utils/Log.hpp"
+#include <fstream>
+#include <functional>
+#include <ios>
+#include <memory>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -10,10 +17,18 @@ public:
   explicit RecordNameReader(std::string_view path)
   : ISerializable(path, Operation::Read) {}
 
-  void deserialize(std::ifstream& input) override {
-    const auto rows = rpgm::readRecordNames(input);
+  void deserialize(std::ifstream& stream) override {
+    if (const auto& snapshot = input()) {
+      if (!rpgm::indexRecordNames(&snapshot->value(), names)) {
+        stream.setstate(std::ios::failbit);
+      }
+
+      return;
+    }
+
+    const auto rows = rpgm::readRecordNames(stream);
     if (!rpgm::indexRecordNames(&rows, names)) {
-      input.setstate(std::ios::failbit);
+      stream.setstate(std::ios::failbit);
     }
   }
 
@@ -25,12 +40,13 @@ public:
 };
 } // namespace
 
-bool FileQueue::enqueueRecordNames(std::string_view path, std::function<void(rpgm::RecordNames)> callback) {
+bool FileQueue::enqueueRecordNames(std::string_view path, std::function<void(rpgm::RecordNames)> callback, std::shared_ptr<const rpgm::JsonTransaction> snapshot) {
   if (!callback) {
     return false;
   }
 
   auto reader = std::make_shared<RecordNameReader>(path);
+  reader->setInput(std::move(snapshot));
   return enqueue(reader, [reader, callback = std::move(callback)](const auto&) {
     callback(std::move(reader->names));
   });

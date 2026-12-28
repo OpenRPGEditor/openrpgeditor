@@ -1,4 +1,5 @@
 #include "Database/Database.hpp"
+#include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseGeneration.hpp"
 #include "Database/Docs.hpp"
@@ -6,12 +7,15 @@
 #include "Database/GameConstants.hpp"
 #include "Database/ProjectExtensions.hpp"
 #include "Database/ProjectFiles.hpp"
+#include "Database/RecordNames.hpp"
 #include "Database/Templates.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "Database/Serializable/FileQueue.hpp"
 
@@ -285,19 +289,23 @@ void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann:
   if (m_references) {
     // Event commands need names, never animation frames, terrain flags or
     // nested command lists. Keep these indexes out of the editable collections.
-    auto& queue = FileQueue::instance();
-    queue.enqueueRecordNames(rpgm::files::projectRelative(rpgm::files::ANIMATIONS), [this](auto names) {
+    const auto enqueueNames = [this](std::string_view file, auto ready) {
+      const auto path = rpgm::files::projectRelative(file);
+      FileQueue::instance().enqueueRecordNames(path, std::move(ready), documents ? documents->find(basePath / path) : nullptr);
+    };
+
+    enqueueNames(rpgm::files::ANIMATIONS, [this](auto names) {
       m_references->animations = std::move(names);
     });
 
     if (!rpgm::indexRecordNames(tilesetsIndex, m_references->tilesets)) {
-      queue.enqueueRecordNames(rpgm::files::projectRelative(rpgm::files::TILESETS), [this](auto names) {
+      enqueueNames(rpgm::files::TILESETS, [this](auto names) {
         m_references->tilesets = std::move(names);
       });
     }
 
     if (!rpgm::indexRecordNames(eventsIndex, m_references->commonEvents)) {
-      queue.enqueueRecordNames(rpgm::files::projectRelative(rpgm::files::COMMON_EVENTS), [this](auto names) {
+      enqueueNames(rpgm::files::COMMON_EVENTS, [this](auto names) {
         m_references->commonEvents = std::move(names);
       });
     }

@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 bool rpgm::references::hasEntry(const nlohmann::ordered_json& rows, std::string_view file, int id, int entry) {
   if (id <= 0 || !rows.is_array() || std::cmp_greater_equal(id, rows.size())) {
@@ -48,6 +49,64 @@ bool rpgm::references::hasEntry(const nlohmann::ordered_json& rows, std::string_
 
   const auto entries = row.find(field);
   return entries != row.end() && entries->is_array() && std::cmp_less(entry, entries->size());
+}
+
+bool ReferenceSearchData::sameInput(const nlohmann::ordered_json& left, const nlohmann::ordered_json& right) {
+  using Json = nlohmann::ordered_json;
+  if (&left == &right) {
+    return true;
+  }
+
+  // Keep one cursor per nesting level, even for very wide event arrays.
+  struct Level {
+    Json::const_iterator left;
+    Json::const_iterator right;
+    Json::const_iterator end;
+    bool object;
+  };
+
+  std::vector<Level> levels;
+  const auto compare = [&levels](const Json& before, const Json& after) {
+    // JSON equality coerces 7 and 7.0, but only the integer is a reference ID.
+    if (before.type() != after.type()) {
+      return false;
+    }
+
+    if (!before.is_structured()) {
+      return before == after;
+    }
+
+    if (before.size() != after.size()) {
+      return false;
+    }
+
+    levels.push_back({.left = before.begin(), .right = after.begin(), .end = before.end(), .object = before.is_object()});
+    return true;
+  };
+
+  if (!compare(left, right)) {
+    return false;
+  }
+
+  while (!levels.empty()) {
+    auto& level = levels.back();
+    if (level.left == level.end) {
+      levels.pop_back();
+      continue;
+    }
+
+    if (level.object && level.left.key() != level.right.key()) {
+      return false;
+    }
+
+    const auto& before = *level.left++;
+    const auto& after = *level.right++;
+    if (!compare(before, after)) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 void ReferenceSearchData::indexRecord(Records& records, SpecialDataParent parent, int id, const nlohmann::ordered_json& row) {

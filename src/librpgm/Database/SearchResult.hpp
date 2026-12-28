@@ -37,6 +37,7 @@ struct ReferenceSearchData {
   };
 
   using Records = std::map<int, Record>;
+  [[nodiscard]] static bool sameInput(const nlohmann::ordered_json& left, const nlohmann::ordered_json& right);
   static void indexRecord(Records& records, SpecialDataParent parent, int id, const nlohmann::ordered_json& row);
 
   std::map<SpecialDataParent, std::shared_ptr<Records>> records;

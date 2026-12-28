@@ -1,6 +1,7 @@
 ﻿#include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Database.hpp"
 #include <cctype>
+#include <string_view>
 
 IEventCommand::IEventCommand(const std::optional<int>& _indent)
 : m_indent(_indent) {}
@@ -226,82 +227,129 @@ void CommandReference::message(std::string& value) {
   }
 }
 
+namespace {
+size_t skipScriptSpacing(std::string_view source, size_t offset) {
+  while (offset < source.size()) {
+    offset = source.find_first_not_of(" \t\n\r\f\v", offset);
+    if (offset == std::string_view::npos) {
+      return source.size();
+    }
+
+    const auto rest = source.substr(offset);
+    if (rest.starts_with("//")) {
+      offset = source.find_first_of("\r\n", offset + 2);
+    } else if (rest.starts_with("/*")) {
+      const auto end = source.find("*/", offset + 2);
+      if (end == std::string_view::npos) {
+        return source.size();
+      }
+
+      offset = end + 2;
+    } else {
+      return offset;
+    }
+  }
+
+  return source.size();
+}
+
+bool consumeScriptToken(std::string_view source, size_t& offset, std::string_view token) {
+  const auto start = skipScriptSpacing(source, offset);
+  if (!source.substr(start).starts_with(token)) {
+    return false;
+  }
+
+  offset = start + token.size();
+  return true;
+}
+} // namespace
+
 void CommandReference::script(std::string& script) {
-  if (m_text) {
+  if (m_text != nullptr) {
     text(script, SearchType::Script);
     return;
   }
-  if ((m_type != SearchType::Variable && m_type != SearchType::Switch) || !m_id) {
+
+  if ((m_type != SearchType::Variable && m_type != SearchType::Switch) || m_id == 0) {
     return;
   }
+
   const bool variable = m_type == SearchType::Variable;
   const std::string_view object = variable ? "$gameVariables" : "$gameSwitches";
   const auto number = std::to_string(m_id);
   std::string alias;
-  if (auto* db = Database::instance(); db && db->gameConstants) {
+
+  if (auto* db = Database::instance(); db != nullptr && db->gameConstants) {
     const auto& ids = variable ? db->gameConstants->variables : db->gameConstants->switches;
     if (const auto it = ids.find(m_id); it != ids.end() && !it->second.empty()) {
       alias = (variable ? "VAR_" : "SW_") + it->second;
     }
   }
+
   // Only remap direct arguments. Expressions and computed IDs need review.
+  bool member = false;
   for (size_t i = 0; i < script.size();) {
-    const char c = script[i];
-    if (c == '/' && i + 1 < script.size()) {
-      if (script[i + 1] == '/') {
-        return;
-      }
-      if (script[i + 1] == '*') {
-        auto end = script.find("*/", i + 2);
-        if (end == std::string::npos) {
-          return;
-        }
-        i = end + 2;
-        continue;
-      }
+    i = skipScriptSpacing(script, i);
+    if (i == script.size()) {
+      break;
     }
-    if (c == '"' || c == '\'' || c == '`') {
-      i++;
-      while (i < script.size() && script[i] != c) {
-        if (script[i] == '\\') {
+
+    const char character = script.at(i);
+    const bool qualified = member;
+    member = character == '.';
+
+    if (character == '"' || character == '\'' || character == '`') {
+      ++i;
+      while (i < script.size() && script.at(i) != character) {
+        if (script.at(i) == '\\') {
           ++i;
         }
+
         ++i;
       }
+
       ++i;
       continue;
     }
-    if (c != '$' || !std::string_view(script).substr(i).starts_with(object) ||
-        (i && (std::isalnum(static_cast<unsigned char>(script[i - 1])) || script[i - 1] == '_' || script[i - 1] == '$' || script[i - 1] == '.'))) {
+
+    if (character != '$' || qualified || !std::string_view(script).substr(i).starts_with(object)) {
       ++i;
       continue;
     }
+
+    const auto previous = i == 0 ? ' ' : script.at(i - 1);
+    if (std::isalnum(static_cast<unsigned char>(previous)) != 0 || previous == '_' || previous == '$') {
+      ++i;
+      continue;
+    }
+
     i += object.size();
-    const auto rest = std::string_view(script).substr(i);
-    constexpr std::string_view setter = ".setValue(";
-    constexpr std::string_view getter = ".value(";
-    const bool write = rest.starts_with(setter);
-    if (!write && !rest.starts_with(getter)) {
+    auto cursor = i;
+    if (!consumeScriptToken(script, cursor, ".")) {
       continue;
     }
-    i += write ? setter.size() : getter.size();
-    const auto start = script.find_first_not_of(" \t\n\r", i);
-    if (start == std::string::npos) {
-      return;
-    }
-    auto end = script.find_first_of(" \t\n\r,)", start);
-    if (end == std::string::npos) {
+
+    const bool write = consumeScriptToken(script, cursor, "setValue");
+    if ((!write && !consumeScriptToken(script, cursor, "value")) || !consumeScriptToken(script, cursor, "(")) {
       continue;
     }
-    auto token = std::string_view(script).substr(start, end - start);
-    const auto delimiter = script.find_first_not_of(" \t\n\r", end);
-    if (delimiter == std::string::npos || script[delimiter] != (write ? ',' : ')') || (token != number && (alias.empty() || token != alias))) {
+
+    const auto start = skipScriptSpacing(script, cursor);
+    if (!consumeScriptToken(script, cursor, number) && (alias.empty() || !consumeScriptToken(script, cursor, alias))) {
       continue;
     }
+
+    const auto end = cursor;
+    if (!consumeScriptToken(script, cursor, write ? "," : ")")) {
+      continue;
+    }
+
     m_found = true;
+
     if (!m_newId) {
       return;
     }
+
     const auto replacement = std::to_string(*m_newId);
     script.replace(start, end - start, replacement);
     i = start + replacement.size();

@@ -19,6 +19,7 @@ public:
     Dungeon,
     Cut,
     Merge,
+    Split,
   };
 
   explicit MapBrowser(Project& project);

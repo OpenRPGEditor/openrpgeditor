@@ -14,6 +14,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <span>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -546,10 +547,16 @@ const Json* MapTreeDocument::map(int id) {
 }
 
 int MapTreeDocument::nextId() const {
-  if (!m->ready()) {
-    return 0;
+  const auto ids = nextIds(1);
+  return ids.empty() ? 0 : ids.front();
+}
+
+std::vector<int> MapTreeDocument::nextIds(std::size_t count) const {
+  if (!m->ready() || count == 0 || count > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+    return {};
   }
 
+  std::vector<int> ids;
   const bool extensions = m->extensions();
   for (std::int64_t candidate = 1; candidate <= std::numeric_limits<int>::max(); ++candidate) {
     const auto id = static_cast<int>(candidate);
@@ -572,15 +579,18 @@ int MapTreeDocument::nextId() const {
     std::error_code error;
     const bool occupied = reserved(path, error) || (extensions && reserved(m->configPath().parent_path() / std::format("Regions{:03}.json", id), error));
     if (error) {
-      return 0;
+      return {};
     }
 
     if (!occupied) {
-      return id;
+      ids.push_back(id);
+      if (ids.size() == count) {
+        return ids;
+      }
     }
   }
 
-  return 0;
+  return {};
 }
 
 bool MapTreeDocument::canMove(int id, int target, Drop where) const {
@@ -647,34 +657,71 @@ bool MapTreeDocument::move(int id, int target, Drop where) {
 }
 
 int MapTreeDocument::insert(int parentId, Json item, Json value, int expectedId) {
-  if ((parentId && !info(parentId)) || !item.is_object() || !field(item, "name").is_string() || !validMap(value)) {
+  Insertion insertion{.id = expectedId, .info = std::move(item), .map = std::move(value)};
+  return insertMaps(parentId, {&insertion, 1}, true);
+}
+
+bool MapTreeDocument::insertBatch(int parentId, std::vector<Insertion> items) {
+  return insertMaps(parentId, items, false) != 0;
+}
+
+int MapTreeDocument::insertMaps(int parentId, std::span<Insertion> items, bool selectFirst) {
+  if (items.empty() || (parentId != 0 && info(parentId) == nullptr)) {
     m->fail(tr("Invalid map or parent."));
     return 0;
   }
 
-  const int id = nextId();
-  if (expectedId != 0 && id != expectedId) {
-    m->fail(tr("The proposed map ID is no longer available."));
+  const auto ids = nextIds(items.size());
+  if (ids.empty()) {
+    m->fail(tr("No free map ID."));
     return 0;
   }
 
-  if (id <= 0) {
-    m->fail(tr("No free map ID."));
-    return 0;
+  std::size_t index = 0;
+  for (auto& item : items) {
+    if (!item.info.is_object() || !field(item.info, "name").is_string() || !validMap(item.map)) {
+      m->fail(tr("Invalid map or parent."));
+      return 0;
+    }
+
+    const int proposed = ids.at(index++);
+    if (item.id != proposed && (!selectFirst || item.id != 0)) {
+      m->fail(tr("The proposed map ID is no longer available."));
+      return 0;
+    }
+
+    item.id = proposed;
   }
 
   m->pullView();
   auto next = m->now;
   auto tree = children(next.index);
-  tree[parentId].push_back(id);
-  item["id"] = id;
-  if (!item.contains("expanded")) {
-    item["expanded"] = false;
+  auto& records = next.index.get_ref<Json::array_t&>();
+  const auto required = static_cast<std::size_t>(ids.back()) + 1;
+  if (records.size() < required) {
+    records.resize(required);
   }
 
-  next.index[id] = std::move(item);
-  if (parentId) {
-    next.index[parentId]["expanded"] = true;
+  for (auto& item : items) {
+    tree[parentId].push_back(item.id);
+    if (item.info.contains("id")) {
+      item.info.at("id") = item.id;
+    } else {
+      item.info.emplace("id", item.id);
+    }
+
+    item.info.emplace("expanded", false);
+    next.index.at(item.id) = std::move(item.info);
+    next.edits[item.id] = std::make_shared<Json>(std::move(item.map));
+  }
+
+  if (parentId != 0) {
+    auto& parent = next.index.at(parentId);
+    if (parent.contains("expanded")) {
+      parent.at("expanded") = true;
+    } else {
+      parent.emplace("expanded", true);
+    }
   }
 
   if (!order(next.index, tree)) {
@@ -682,10 +729,15 @@ int MapTreeDocument::insert(int parentId, Json item, Json value, int expectedId)
     return 0;
   }
 
-  next.edits[id] = std::make_shared<Json>(std::move(value));
-  next.current = id;
-  m->remember(id);
-  return m->accept(std::move(next)) ? id : 0;
+  if (selectFirst) {
+    next.current = ids.front();
+  }
+
+  for (const int id : ids) {
+    m->remember(id);
+  }
+
+  return m->accept(std::move(next)) ? ids.front() : 0;
 }
 
 bool MapTreeDocument::erase(int id, MapState* replacement) {
@@ -891,6 +943,14 @@ bool MapTreeDocument::loadRegions(RegionDefinitions& target, int id) {
   // A parked region edit needs the same map baseline as the active canvas.
   if (map(id) == nullptr) {
     return false;
+  }
+
+  return prepareRegions(target, id);
+}
+
+bool MapTreeDocument::prepareRegions(RegionDefinitions& target, int id) {
+  if (id <= 0 || !m->extensions()) {
+    return m->fail(tr("Region definitions are unavailable."));
   }
 
   RegionDefinitions next;

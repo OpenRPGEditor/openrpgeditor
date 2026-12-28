@@ -82,9 +82,22 @@ struct PageLinks {
   const Source& local;
   int destination{};
   std::span<const Source> sources;
+  const MapAssembly::Locate* locate{};
   bool custom{}, dynamic{}, unresolved{}, indirect{};
 
   bool shift(int& column, int& row, const Source& target) {
+    if (locate != nullptr) {
+      const auto tile = (*locate)(column, row);
+      if (!tile || tile->mapId != destination) {
+        unresolved = true;
+        return false;
+      }
+
+      column = tile->x;
+      row = tile->y;
+      return true;
+    }
+
     const auto shiftedX = static_cast<std::int64_t>(column) + target.x;
     const auto shiftedY = static_cast<std::int64_t>(row) + target.y;
     if (column < 0 || row < 0 || !std::in_range<int>(shiftedX) || !std::in_range<int>(shiftedY)) {
@@ -105,6 +118,21 @@ struct PageLinks {
     }
 
     if (command.mode != TransferMode::Direct || command.mapId <= 0) {
+      return;
+    }
+
+    if (locate != nullptr) {
+      if (command.mapId == local.mapId) {
+        if (const auto tile = (*locate)(command.x, command.y)) {
+          params.at(mapSlot) = tile->mapId;
+          params.at(mapSlot + 1) = tile->x;
+          params.at(mapSlot + 2) = tile->y;
+        } else {
+          // A gap still exists on the original map.
+          unresolved = true;
+        }
+      }
+
       return;
     }
 
@@ -165,6 +193,10 @@ struct PageLinks {
 
   // A missing event must remain absent even if another placement claims its ID.
   [[nodiscard]] int missingEventId(int id) const {
+    if (locate != nullptr) {
+      return id;
+    }
+
     if (local.denseEventCount > 0) {
       return id <= local.denseEventCount && local.denseEventCount < std::numeric_limits<int>::max() ? local.denseEventCount + 1 : id;
     }
@@ -389,7 +421,7 @@ struct PageLinks {
 };
 } // namespace
 
-void MapAssembly::remapEvent(Json& event, const MapPlacement& source, int destinationId, const std::vector<Source>& transformedPlacements, std::vector<std::string>& warnings) {
+void MapAssembly::remapEvent(Json& event, const MapPlacement& source, int destinationId, const std::vector<Source>& transformedPlacements, std::vector<std::string>& warnings, const Locate& locate) {
   const auto local = std::ranges::find(transformedPlacements, source.mapId, &Source::mapId);
   const auto pages = event.find("pages");
   if (pages == event.end() || !pages->is_array() || destinationId <= 0 || local == transformedPlacements.end()) {
@@ -401,7 +433,7 @@ void MapAssembly::remapEvent(Json& event, const MapPlacement& source, int destin
 
   for (std::size_t pageIndex = 0; pageIndex < pages->size(); ++pageIndex) {
     auto& page = pages->at(pageIndex);
-    PageLinks links{.local = *local, .destination = destinationId, .sources = transformedPlacements};
+    PageLinks links{.local = *local, .destination = destinationId, .sources = transformedPlacements, .locate = locate ? &locate : nullptr};
     if (const auto route = page.find("moveRoute"); route != page.end()) {
       links.custom = hasScript(*route);
     }
@@ -413,19 +445,19 @@ void MapAssembly::remapEvent(Json& event, const MapPlacement& source, int destin
     }
 
     if (links.custom) {
-      warnings.push_back(trFormat("Merged event {}, page {} from map {} contains scripts or plugin commands. Check their map, event and region references.", id, pageIndex + 1, source.mapId));
+      warnings.push_back(trFormat("Event {}, page {} from map {} contains scripts or plugin commands. Check their map, event and region references.", id, pageIndex + 1, source.mapId));
     }
 
     if (links.dynamic) {
-      warnings.push_back(trFormat("Merged event {}, page {} from map {} uses variables for a location. Check the map ID and coordinates.", id, pageIndex + 1, source.mapId));
+      warnings.push_back(trFormat("Event {}, page {} from map {} uses variables for a location. Check the map ID and coordinates.", id, pageIndex + 1, source.mapId));
     }
 
     if (links.unresolved) {
-      warnings.push_back(trFormat("Merged event {}, page {} from map {} has a missing event or invalid location. Check its destination.", id, pageIndex + 1, source.mapId));
+      warnings.push_back(trFormat("Event {}, page {} from map {} has a missing event or invalid location. Check its destination.", id, pageIndex + 1, source.mapId));
     }
 
     if (links.indirect) {
-      warnings.push_back(trFormat("Merged event {}, page {} from map {} stores an ID in a variable. Check later uses of that variable.", id, pageIndex + 1, source.mapId));
+      warnings.push_back(trFormat("Event {}, page {} from map {} stores an ID in a variable. Check later uses of that variable.", id, pageIndex + 1, source.mapId));
     }
   }
 }

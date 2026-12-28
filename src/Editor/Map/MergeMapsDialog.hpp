@@ -2,6 +2,7 @@
 #define ORE_MERGE_MAPS_DIALOG_HPP
 
 #include "Editor/Map/MapMergeBounds.hpp"
+#include "Editor/Map/MapPieceViewport.hpp"
 #include "Editor/Map/MapPlacement.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
@@ -124,7 +125,7 @@ private:
   std::vector<Part> m_parts;
   MapMergeBounds m_bounds;
   std::optional<Drag> m_drag;
-  std::optional<View> m_zoom;
+  MapPieceViewport m_canvas;
   glacier::Vec2 m_pointer{.x = -1, .y = -1};
   Validator m_validator;
   std::string m_warning;

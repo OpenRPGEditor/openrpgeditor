@@ -1,0 +1,141 @@
+{
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "HBox",
+      "height": 30,
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "cuts",
+          "text": "Movable cuts",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "grid",
+          "text": "Tile grid",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "boxes",
+          "text": "Rectangles",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "fit",
+          "text": "Fit map",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "reset",
+          "text": "Reset",
+          "translatable": true,
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "height": 30,
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "vertical",
+          "text": "Vertical",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "horizontal",
+          "text": "Horizontal",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "Label",
+          "text": "Width",
+          "translatable": true,
+          "buddy": "columns"
+        },
+        {
+          "type": "SpinBox",
+          "id": "columns",
+          "min": 1,
+          "max": 65536,
+          "value": 1,
+          "width": 98
+        },
+        {
+          "type": "Label",
+          "text": "Height",
+          "translatable": true,
+          "buddy": "rows"
+        },
+        {
+          "type": "SpinBox",
+          "id": "rows",
+          "min": 1,
+          "max": 65536,
+          "value": 1,
+          "width": 98
+        },
+        {
+          "type": "Label",
+          "id": "summary",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "Label",
+      "id": "preview",
+      "stretch": 1,
+      "tabStop": true
+    },
+    {
+      "type": "Label",
+      "id": "status",
+      "height": 24
+    },
+    {
+      "type": "HBox",
+      "id": "footer",
+      "height": 34,
+      "padding": 0,
+      "children": [
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "ok",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

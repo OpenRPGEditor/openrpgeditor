@@ -525,6 +525,23 @@ target_link_libraries(ore_map_operations_test PRIVATE ore_project)
 list(APPEND editor_targets ore_map_operations_test)
 add_test(NAME map_operations COMMAND ore_map_operations_test)
 
+add_executable(ore_split_map_dialog_test "${CMAKE_CURRENT_LIST_DIR}/SplitMapDialogTest.cpp")
+target_link_libraries(ore_split_map_dialog_test PRIVATE ore_project)
+if(NOT ORE_COMPILE_LAYOUTS)
+  glacier_add_resources(ore_split_map_dialog_test assets/editor.grc)
+endif()
+
+list(APPEND editor_targets ore_split_map_dialog_test)
+add_test(NAME split_map_dialog COMMAND ore_split_map_dialog_test)
+if(UNIX AND NOT APPLE)
+  set_tests_properties(split_map_dialog PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
+endif()
+
+add_executable(ore_map_split_test "${CMAKE_CURRENT_LIST_DIR}/MapSplitTest.cpp")
+target_link_libraries(ore_map_split_test PRIVATE ore_project)
+list(APPEND editor_targets ore_map_split_test)
+add_test(NAME map_split COMMAND ore_map_split_test)
+
 add_executable(ore_merge_maps_dialog_test "${CMAKE_CURRENT_LIST_DIR}/MergeMapsDialogTest.cpp")
 target_link_libraries(ore_merge_maps_dialog_test PRIVATE ore_project)
 if(NOT ORE_COMPILE_LAYOUTS)

@@ -222,10 +222,24 @@ int main() {
     return EXIT_FAILURE;
   }
 
+  auto draftRows = source;
+  const rpgm::CommandSequence edits(draftRows);
+  const auto message = edits.prepare(0);
+  const auto scroll = edits.prepare(3);
+  const auto insert = edits.prepare(0, true);
+  if (!message || message->command != source.front() || message->dialogue != "First\nSecond" || !scroll || scroll->dialogue != "Scroll" || !insert || !insert->inserting() || draftRows != source) {
+    return EXIT_FAILURE;
+  }
+
   // The MZ speaker can be present but empty. MV has no fifth operand.
   for (const auto* speaker : {"", "Celeste"}) {
     auto dialogue = Json::array({source.front(), source.at(1)});
     dialogue.front().at("parameters").push_back(speaker);
+    const auto target = rpgm::CommandSequence(dialogue).prepare(0);
+    if (!target || target->command != dialogue.front() || target->dialogue != "First") {
+      return EXIT_FAILURE;
+    }
+
     auto saved = Json::array();
     CommandParser::serialize(saved, CommandParser{}.parse(dialogue));
     if (saved != dialogue) {

@@ -4,7 +4,6 @@
 #include "Database/CommandSequence.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/TemplateController.hpp"
-#include "Editor/Map/Commands/EventCommands.hpp"
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -87,7 +86,7 @@ public:
 private:
   bool prepare(const Json& list) {
     auto snapshot = list;
-    auto target = EventCommandEditor(snapshot).prepare(m_row, m_insert);
+    auto target = rpgm::CommandSequence(snapshot).prepare(m_row, m_insert);
     if (!target) {
       return false;
     }
@@ -106,7 +105,7 @@ private:
   DatabasePages::RecordWatch m_watch;
   TemplateController* m_template{};
   Json m_list;
-  EventCommandEditor::Target m_target;
+  rpgm::CommandSequence::Target m_target;
 };
 } // namespace editor
 

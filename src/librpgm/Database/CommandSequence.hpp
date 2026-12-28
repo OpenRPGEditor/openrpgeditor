@@ -75,6 +75,18 @@ public:
 
   int replace(int row, const Json& command);
 
+  struct Target {
+    Json command = Json::object();
+    std::string dialogue;
+    bool hasElse{};
+
+    [[nodiscard]] bool inserting() const {
+      return command.empty();
+    }
+  };
+
+  [[nodiscard]] std::optional<Target> prepare(int row, bool insert = false) const;
+
   struct Edit {
     std::optional<std::string_view> message;
     bool inserting{};

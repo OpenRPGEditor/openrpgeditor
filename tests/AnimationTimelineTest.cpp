@@ -184,6 +184,58 @@ int insertFrameState() {
   return 0;
 }
 
+int selectionDuringWrite() {
+  using Json = nlohmann::ordered_json;
+  const auto fire = Json::parse(R"({"id":4,"frames":[[[0,0,0,100,0,0,255,0]]],"timings":[],"animation1Name":"Fire"})");
+  auto ice = fire;
+  ice.at("animation1Name") = "Ice";
+
+  const auto checkSelection = [&](const Json& selected, auto edit) {
+    editor::AnimationTimeline timeline;
+    timeline.setGeometry({.x = 0, .y = 0, .width = 900, .height = 510});
+    timeline.setRecord(fire, "/4");
+    int notifications{};
+    timeline.trackChanged.connect([&](const std::string&, const Json&) {
+      ++notifications;
+    });
+
+    const auto selectNext = [&](const Json&, const auto&...) {
+      timeline.setRecord(selected, "/5");
+      return true;
+    };
+
+    timeline.setRecordWriter(selectNext);
+    timeline.setTrackWriter(selectNext);
+    CHECK(edit(timeline));
+    CHECK(timeline.frame() == 0 && !timeline.expanded(0) && notifications == 0);
+
+    // Inspect the next edit's snapshot without saving another change.
+    Json current;
+    timeline.setRecordWriter([&](const Json& snapshot, const Json&) {
+      current = snapshot;
+      return false;
+    });
+
+    CHECK(!timeline.insertFrame() && current == selected);
+    return 0;
+  };
+
+  // Duplicate records still belong to distinct database slots.
+  for (const auto* selected : {&fire, &std::as_const(ice)}) {
+    CHECK(checkSelection(*selected, [](auto& timeline) {
+            return timeline.insertFrame();
+          }) == 0);
+    CHECK(checkSelection(*selected, [](auto& timeline) {
+            return timeline.placeCell(0, 2, 4, 0) == 0;
+          }) == 0);
+    CHECK(checkSelection(*selected, [](auto& timeline) {
+            return timeline.addKey(0);
+          }) == 0);
+  }
+
+  return 0;
+}
+
 int repeatPlayback() {
   editor::AnimationTimeline timeline;
   using Json = nlohmann::ordered_json;
@@ -586,6 +638,7 @@ int editorIntegration() {
 int main(int argc, char* const* argv) {
   CHECK(timelineDirection() == 0);
   CHECK(insertFrameState() == 0);
+  CHECK(selectionDuringWrite() == 0);
   CHECK(repeatPlayback() == 0);
   CHECK(propertyEditing() == 0);
   CHECK(editorIntegration() == 0);

@@ -1,4 +1,7 @@
-#pragma once
+#ifndef ORE_EDITOR_PROJECT_MIGRATION_DIALOG_HPP
+#define ORE_EDITOR_PROJECT_MIGRATION_DIALOG_HPP
+
+#include "Editor/Project/MigrationController.hpp"
 
 #include "Editor/Project/ProjectMigration.hpp"
 #include "glacier/core/Theme.hpp"
@@ -6,7 +9,8 @@
 #include "glacier/render/Renderer.hpp"
 #include "glacier/widgets/views/DiffView.hpp"
 #include <filesystem>
-#include <optional>
+#include <span>
+#include <string_view>
 
 namespace editor {
 class ExitOverlay;
@@ -27,13 +31,6 @@ public:
 private:
   using Side = glacier::LineDiff::Side;
 
-  struct Draft {
-    SettingsDecision decision;
-    std::vector<std::optional<Side>> changes;
-    int selected{};
-    bool valid{true};
-  };
-
   bool setup();
   void chooseAll(SettingsChoice choice);
   void review();
@@ -42,7 +39,7 @@ private:
   void update();
   void updateChange(int index);
   std::span<const SettingsConflict> m_conflicts;
-  std::vector<Draft> m_drafts;
+  MigrationController m_controller;
   glacier::JsonLayout* m_warning{};
   glacier::JsonLayout* m_review{};
   glacier::JsonLayout* m_active{};
@@ -60,3 +57,5 @@ private:
 
 [[nodiscard]] MigrationResult offerSettingsMigration(glacier::render::Renderer& renderer, const glacier::Theme& theme, const std::filesystem::path& root, ExitOverlay* exit = nullptr);
 } // namespace editor
+
+#endif

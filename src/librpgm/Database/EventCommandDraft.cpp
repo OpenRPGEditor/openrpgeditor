@@ -17,6 +17,7 @@
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/EventCommands/MovePicture.hpp"
 #include "Database/EventCommands/ScrollingText.hpp"
+#include "Database/EventCommands/SetVehicleLocation.hpp"
 #include "Database/EventCommands/SetWeatherEffect.hpp"
 #include "Database/EventCommands/ShowAnimation.hpp"
 #include "Database/EventCommands/ShowBalloonIcon.hpp"
@@ -24,6 +25,7 @@
 #include "Database/EventCommands/ShowText.hpp"
 #include "Database/EventCommands/TintPicture.hpp"
 #include "Database/EventCommands/TintScreen.hpp"
+#include "Database/EventCommands/TransferPlayer.hpp"
 #include "Database/EventCommands/Wait.hpp"
 #include "Database/Globals.hpp"
 #include "Database/PictureEasing.hpp"
@@ -68,6 +70,11 @@ struct Command {
   EventCode code;
   const char* name;
   Json defaults;
+  Json (*createDefaults)() = nullptr;
+
+  [[nodiscard]] bool hasSettings() const {
+    return createDefaults != nullptr || !defaults.empty();
+  }
 };
 
 // Only the parameters change when switching types. The owning event list
@@ -88,7 +95,10 @@ const std::vector<Command> COMMANDS{
     {
         .code = EventCode::Set_Vehicle_Location,
         .name = trNoop("Set Vehicle Location"),
-        .defaults = {magic_enum::enum_integer(VehicleType::Boat), magic_enum::enum_integer(TransferMode::Direct), 1, 0, 0},
+        .createDefaults =
+            [] {
+              return serializedParameters(SetVehicleLocationCommand{});
+            },
     },
     {.code = EventCode::Set_Event_Location, .name = trNoop("Set Event Location"), .defaults = {0, magic_enum::enum_integer(TransferMode::Direct), 0, 0, magic_enum::enum_integer(Direction::Retain)}},
     {.code = EventCode::Scroll_Map, .name = trNoop("Scroll Map"), .defaults = {magic_enum::enum_integer(Direction::Down), 1, magic_enum::enum_integer(MovementSpeed::Normal)}},
@@ -261,7 +271,10 @@ const std::vector<Command> COMMANDS{
     {
         .code = EventCode::Transfer_Player,
         .name = trNoop("Transfer Player"),
-        .defaults = {magic_enum::enum_integer(TransferMode::Direct), 1, 0, 0, magic_enum::enum_integer(Direction::Retain), magic_enum::enum_integer(Fade::Black)},
+        .createDefaults =
+            [] {
+              return serializedParameters(TransferPlayerCommand{});
+            },
     },
     {
         .code = EventCode::Set_Movement_Route,
@@ -463,12 +476,12 @@ std::string EventCommandDraft::caption(int code) {
 
 bool EventCommandDraft::hasSettings(int code) {
   const auto* item = definition(code);
-  return item != nullptr && !item->defaults.empty();
+  return item != nullptr && item->hasSettings();
 }
 
 bool EventCommandDraft::immediate(int code) {
   const auto* item = definition(code);
-  return item != nullptr && item->defaults.empty();
+  return item != nullptr && !item->hasSettings();
 }
 
 bool EventCommandDraft::modified() const {
@@ -508,7 +521,7 @@ bool EventCommandDraft::select(int code, bool mz) {
     return true;
   }
 
-  Json parameters = item->defaults;
+  Json parameters = item->createDefaults != nullptr ? item->createDefaults() : item->defaults;
   if (item->code == EventCode::Show_Choices) {
     parameters.at(0) = Json::array({i18n::tr("Yes"), i18n::tr("No")});
   } else if (mz && item->code == EventCode::Show_Text) {

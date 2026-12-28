@@ -131,6 +131,13 @@
         },
         {
           "type": "PushButton",
+          "id": "command339",
+          "text": "Force Action",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
           "id": "command340",
           "text": "Abort Battle",
           "translatable": true,
@@ -142,9 +149,6 @@
           "text": "Gather Followers",
           "translatable": true,
           "stretch": 1
-        },
-        {
-          "type": "Spring"
         },
         {
           "type": "Spring"

@@ -540,6 +540,7 @@ bool checkCommandPages(editor::EventCommandDialog& dialog, glacier::render::Rend
           Name_Input_Processing,
           Change_Transparency,
           Get_on_fwsl_off_Vehicle,
+          Force_Action,
           Abort_Battle,
           Gather_Followers,
       },

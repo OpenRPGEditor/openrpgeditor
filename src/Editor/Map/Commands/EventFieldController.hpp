@@ -44,7 +44,8 @@ public:
     return m_fields;
   }
 
-  [[nodiscard]] Json& fieldValue(const Field& field) const;
+  [[nodiscard]] const Json& fieldValue(const Field& field) const;
+  [[nodiscard]] Json& parameter(const Field& field) const;
 
 private:
   void rebuild();
@@ -52,6 +53,8 @@ private:
   EventCode m_code{EventCode::Event_Dummy};
   std::vector<Field> m_fields;
   bool m_mz{};
+  Json m_targetMode;
+  int m_targetIndex{};
   std::map<int, Json> m_locations;
   std::map<int, Json> m_conditions;
   std::map<std::tuple<EventCode, int, size_t, int>, Json> m_operands;

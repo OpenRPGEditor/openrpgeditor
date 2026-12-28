@@ -653,7 +653,7 @@ bool EventCommandDialog::addFieldRow() {
       m_rows.at(i).slider->setValue(static_cast<float>(value));
     }
 
-    m_controller.fieldValue(m_controller.fields().at(i)) = value;
+    m_controller.parameter(m_controller.fields().at(i)) = value;
     updateFields();
     validateFields();
     validate();
@@ -676,7 +676,7 @@ bool EventCommandDialog::addFieldRow() {
       return;
     }
 
-    m_controller.fieldValue(m_controller.fields().at(i)) = std::string(text);
+    m_controller.parameter(m_controller.fields().at(i)) = std::string(text);
     updateFields();
     validateFields();
     validate();

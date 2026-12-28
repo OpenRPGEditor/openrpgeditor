@@ -4,8 +4,10 @@
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/ChangeGold.hpp"
 #include "Database/EventCommands/ForceAction.hpp"
+#include "Database/EventCommands/MovePicture.hpp"
 #include "Database/EventCommands/ShopProcessing.hpp"
 #include "Database/Globals.hpp"
+#include "Database/PictureEasing.hpp"
 #include <array>
 #include <format>
 #include <magic_enum/magic_enum.hpp>
@@ -116,6 +118,76 @@ inline bool checkShopProducts(editor::EventCommandDialog& form, glacier::Rect vi
     form.reject();
   }
 
+  return true;
+}
+
+inline bool checkPictureEasing(editor::EventCommandDialog& form, glacier::Rect viewport) {
+  using Json = nlohmann::ordered_json;
+  const auto code = magic_enum::enum_integer(EventCode::Move_Picture);
+  auto original = Json::array();
+  MovePictureCommand{}.serializeParameters(original);
+
+  const auto open = [&](bool mz, const Json& args) {
+    form.setMZ(mz);
+    form.open({{"code", code}, {"parameters", args}});
+    form.layout(viewport);
+    return dynamic_cast<glacier::ComboBox*>(form.findChild("field11"));
+  };
+
+  for (const bool mz : {false, true}) {
+    for (const auto& tail : {Json(77), Json("plugin"), Json(true), Json{{"key", 1}}}) {
+      auto args = original;
+      args.push_back(tail);
+      const auto* easing = open(mz, args);
+      const auto* ok = dynamic_cast<glacier::PushButton*>(form.findChild("ok"));
+      if ((easing != nullptr && easing->isVisible()) || ok == nullptr || !ok->isEnabled() || form.command().at("parameters") != args) {
+        return false;
+      }
+
+      form.reject();
+    }
+  }
+
+  const auto slowEnd = magic_enum::enum_index(PictureEasing::SlowEnd);
+  if (!slowEnd) {
+    return false;
+  }
+
+  auto* easing = open(true, original);
+  if (easing == nullptr || !easing->isVisible() || easing->currentIndex() != 0 || form.command().at("parameters") != original) {
+    return false;
+  }
+
+  auto expected = original;
+  expected.push_back(magic_enum::enum_integer(PictureEasing::SlowEnd));
+  easing->setCurrentIndex(static_cast<int>(*slowEnd));
+  if (form.command().at("parameters") != expected) {
+    return false;
+  }
+
+  form.reject();
+  expected.push_back("extension");
+  const auto* mv = open(false, expected);
+  if ((mv != nullptr && mv->isVisible()) || form.command().at("parameters") != expected) {
+    return false;
+  }
+
+  form.reject();
+  easing = open(true, expected);
+  if (easing == nullptr || easing->currentIndex() != static_cast<int>(*slowEnd) || easing->items().size() != magic_enum::enum_count<PictureEasing>()) {
+    return false;
+  }
+
+  int index{};
+  for (const auto value : magic_enum::enum_values<PictureEasing>()) {
+    easing->setCurrentIndex(index++);
+    expected.at(original.size()) = magic_enum::enum_integer(value);
+    if (form.command().at("parameters") != expected) {
+      return false;
+    }
+  }
+
+  form.reject();
   return true;
 }
 
@@ -529,6 +601,10 @@ inline bool testEventCommandForm() {
     if (!enemyFields.fieldEnabled(enemyFields.fields().at(4)) || enemy.at("parameters").at(4) != false) {
       return false;
     }
+  }
+
+  if (!checkPictureEasing(form, wide)) {
+    return false;
   }
 
   if (!checkBattleAnimation(form, wide) || !checkScrollMap(form, wide) || !checkWeatherControls(form, wide) || !checkShakeControls(form, wide) || !checkShopProducts(form, wide)) {

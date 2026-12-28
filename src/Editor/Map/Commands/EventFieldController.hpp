@@ -31,6 +31,7 @@ public:
     std::optional<size_t> component;
     size_t dependents{};
     std::optional<CommandReference::Kind> record;
+    Json defaultValue;
   };
 
   explicit EventFieldController(Json& command)

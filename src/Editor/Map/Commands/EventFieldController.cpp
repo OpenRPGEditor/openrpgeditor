@@ -71,9 +71,11 @@ void EventFieldController::select(size_t row, size_t option) {
     return;
   }
 
-  if (m_code == EventCode::Scroll_Map && field.index == args.size()) {
-    if (option == 1) {
+  if (field.index == args.size() && !field.defaultValue.is_null()) {
+    if (field.defaultValue.is_boolean() && option == 1) {
       args.push_back(true);
+    } else if (option < field.options.size() && field.options.at(option).first != field.defaultValue) {
+      args.push_back(field.options.at(option).first);
     }
 
     return;
@@ -234,6 +236,26 @@ void EventFieldController::rebuild() {
     field(index, label, 0, 0, std::move(options), dependents);
   };
 
+  // MV plugins can use these slots. In MZ, present omitted options without changing the command.
+  const auto mzOption = [&](size_t index, const char* label, const Json& initial, Options options = {}) {
+    if (!m_mz || args.size() < index) {
+      return;
+    }
+
+    if (args.size() > index) {
+      const auto& value = args.at(index);
+      const bool known = value.is_number_integer() && std::ranges::any_of(options, [&](const auto& option) {
+                           return value == option.first;
+                         });
+
+      if (initial.is_boolean() ? !value.is_boolean() : !known) {
+        return;
+      }
+    }
+
+    m_fields.push_back({.index = index, .label = label, .low = 0, .high = 0, .options = std::move(options), .key = {}, .component = {}, .defaultValue = initial});
+  };
+
   auto is = [&](size_t index, auto value) {
     return index < args.size() && args.at(index) == magic_enum::enum_integer(value);
   };
@@ -354,7 +376,7 @@ void EventFieldController::rebuild() {
     select(4, trNoop("Direction"), DIRECTIONS);
     break;
   }
-  case EventCode::Scroll_Map: {
+  case EventCode::Scroll_Map:
     select(0, trNoop("Direction"),
            {enumOption(Direction::Down, trNoop("Down")), enumOption(Direction::Left, trNoop("Left")), enumOption(Direction::Right, trNoop("Right")), enumOption(Direction::Up, trNoop("Up"))});
     field(1, trNoop("Distance"), 1, 100);
@@ -368,16 +390,8 @@ void EventFieldController::rebuild() {
                enumOption(MovementSpeed::x4_Faster, trNoop("4× Speed")),
            });
 
-    constexpr size_t waitIndex = 3;
-    if (m_mz && args.size() == waitIndex) {
-      // Imported MV commands omit the flag. Only write it when the user toggles it.
-      m_fields.push_back({.index = waitIndex, .label = trNoop("Wait for completion"), .low = 0, .high = 1, .options = {}, .key = {}, .component = {}});
-    } else if (m_mz && args.size() > waitIndex && args.at(waitIndex).is_boolean()) {
-      field(waitIndex, trNoop("Wait for completion"));
-    }
-
+    mzOption(3, trNoop("Wait for completion"), false);
     break;
-  }
   case EventCode::Change_Transparency:
   case EventCode::Change_Player_Followers:
     select(0, trNoop("State"), ON_OFF);
@@ -419,13 +433,13 @@ void EventFieldController::rebuild() {
     if (m_code == EventCode::Move_Picture) {
       field(10, trNoop("Frames"), 1, 999);
       field(11, trNoop("Wait for completion"));
-      select(12, trNoop("Easing"),
-             {
-                 enumOption(PictureEasing::Linear, trNoop("Linear")),
-                 enumOption(PictureEasing::SlowStart, trNoop("Slow start")),
-                 enumOption(PictureEasing::SlowEnd, trNoop("Slow end")),
-                 enumOption(PictureEasing::SlowStartAndEnd, trNoop("Slow start and end")),
-             });
+      mzOption(12, trNoop("Easing"), magic_enum::enum_integer(PictureEasing::Linear),
+               {
+                   enumOption(PictureEasing::Linear, trNoop("Linear")),
+                   enumOption(PictureEasing::SlowStart, trNoop("Slow start")),
+                   enumOption(PictureEasing::SlowEnd, trNoop("Slow end")),
+                   enumOption(PictureEasing::SlowStartAndEnd, trNoop("Slow start and end")),
+               });
     }
 
     break;
@@ -943,9 +957,8 @@ const Json& EventFieldController::fieldValue(const Field& field) const {
     return m_targetMode;
   }
 
-  if (m_code == EventCode::Scroll_Map && field.index == m_command.get().at("parameters").size()) {
-    static const Json unchecked = false;
-    return unchecked;
+  if (!field.defaultValue.is_null() && field.index == m_command.get().at("parameters").size()) {
+    return field.defaultValue;
   }
 
   return parameter(field);
@@ -966,7 +979,7 @@ bool EventFieldController::edit(size_t row, std::string_view text) {
   }
 
   const auto& field = m_fields.at(row);
-  if (!fieldEnabled(field) || (m_code == EventCode::Scroll_Map && fieldValue(field).is_boolean())) {
+  if (!fieldEnabled(field) || !field.defaultValue.is_null()) {
     return false;
   }
 

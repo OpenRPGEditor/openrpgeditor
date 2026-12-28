@@ -5,6 +5,9 @@
 #include "Database/Battler.hpp"
 #include "Database/Class.hpp"
 #include "Database/Damage.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseRecord.hpp"
+#include "Database/EditStamp.hpp"
 #include "Database/Effect.hpp"
 #include "Database/Enemy.hpp"
 #include "Database/Item.hpp"
@@ -124,6 +127,24 @@ bool checkMessages() {
   return Json(messages) == mv && fresh.size() == 51 && !fresh.contains("touchUI") && !fresh.contains("autosave");
 }
 
+bool checkBlankRecords() {
+  const auto stamp = EditStamp::current();
+  for (const bool mz : {false, true}) {
+    const auto skill = rpgm::blankRecord(rpgm::files::SKILLS, mz);
+    const auto state = rpgm::blankRecord(rpgm::files::STATES, mz);
+    if (skill.at("damage").at("formula") != "0" || skill.at("damage").at("variance") != 20 || skill.contains("messageType") != mz || state.contains("messageType") != mz) {
+      return false;
+    }
+
+    const auto animation = rpgm::blankRecord(rpgm::files::ANIMATIONS, mz);
+    if (animation.contains("effectName") != mz || animation.contains("frames") == mz) {
+      return false;
+    }
+  }
+
+  return rpgm::blankRecord({}, false).is_null() && EditStamp::current() == stamp && !EditStamp::loading();
+}
+
 template <typename T>
 bool sparseRecord() {
   // A local record and a value-initialized serializer row must supply the same defaults.
@@ -161,6 +182,10 @@ int main() {
 
   if (!checkMessages()) {
     return 6;
+  }
+
+  if (!checkBlankRecords()) {
+    return 7;
   }
 
   return 0;

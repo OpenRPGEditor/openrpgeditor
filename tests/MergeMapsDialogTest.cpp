@@ -296,6 +296,45 @@ int main() {
     click("cancel");
   }
 
+  const auto withEvent = [](std::string name) {
+    auto map = MapOperations::create(6, 4);
+    auto& events = map.at("events").get_ref<Json::array_t&>();
+    events.resize(4);
+    events.at(3) = {{"id", 3}, {"name", std::move(name)}, {"x", 2}, {"y", 1}, {"pages", Json::array()}};
+    return map;
+  };
+  require(document.edit(1, Json::object(), withEvent("Guard")));
+  require(document.edit(4, Json::object(), withEvent("Archer")));
+  require(dialog.open(project, document, 1));
+  dialog.layout(area);
+  add("East");
+  const auto assign = [&] {
+    click("slot");
+    send({.type = KeySelectAll, .control = true});
+    send({.type = TextInput, .text = "42"});
+    click("assign");
+  };
+  assign();
+  require(dialog.placements().back().eventSlots.at(3) == 42 && control("auto")->isEnabled());
+  click("event");
+  send({.type = TextInput, .text = "Guard"});
+  send({.type = KeyEnter});
+  assign();
+  require(dialog.placements().front().eventSlots.empty() && text("status").contains("Archer"));
+  click("event");
+  send({.type = TextInput, .text = "Archer"});
+  send({.type = KeyEnter});
+  click("auto");
+  require(dialog.placements().back().eventSlots.empty() && !control("auto")->isEnabled());
+  assign();
+  center = util::rectCenter(control("preview")->geometry());
+  zoom(3);
+  drag(48, 0);
+  send({.type = MouseUp, .x = center.x + 120, .y = center.y, .button = 1});
+  require(dialog.placements().back().x == 7 && dialog.placements().back().eventSlots.at(3) == 42 && ready());
+  click("ok");
+  require(!dialog.isOpen() && dialog.placements().back().eventSlots.at(3) == 42);
+  require(document.undo() && document.undo());
   require(document.isModified() && document.undo() && !document.isModified());
   return 0;
 }

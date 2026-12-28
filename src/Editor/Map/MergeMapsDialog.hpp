@@ -69,6 +69,16 @@ private:
     MapPlacement original;
   };
 
+  struct EventSlot {
+    int row{};
+    int original{};
+    int destination{};
+    std::string label;
+  };
+
+  void refreshEvents();
+  void selectEvent(int destination);
+  void assignSlot(int destination);
   void choose();
   bool add(int id);
   void remove();
@@ -89,6 +99,13 @@ private:
   glacier::ListWidget* m_list{};
   glacier::PushButton* m_add{};
   glacier::PushButton* m_remove{};
+  glacier::PushButton* m_event{};
+  glacier::SpinBox* m_slot{};
+  glacier::PushButton* m_assign{};
+  glacier::PushButton* m_auto{};
+  std::vector<EventSlot> m_events;
+  int m_selectedSlot{};
+  bool m_choosingEvent{};
   glacier::SpinBox* m_x{};
   glacier::SpinBox* m_y{};
   glacier::Label* m_preview{};

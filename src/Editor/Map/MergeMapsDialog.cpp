@@ -1,8 +1,11 @@
 #include "Editor/Map/MergeMapsDialog.hpp"
+#include "Database/MapData.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
+#include "Editor/Map/MergeEventSlots.hpp"
 #include "Editor/Map/MergeMapsDialog.ui.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/Project.hpp"
 
 #include "Editor/Map/MapMergeBounds.hpp"
@@ -75,6 +78,10 @@ MergeMapsDialog::MergeMapsDialog()
   bindings.bind(m_list, "maps");
   bindings.bind(m_add, "add");
   bindings.bind(m_remove, "remove");
+  bindings.bind(m_event, "event");
+  bindings.bind(m_slot, "slot");
+  bindings.bind(m_assign, "assign");
+  bindings.bind(m_auto, "auto");
   bindings.bind(m_x, "x");
   bindings.bind(m_y, "y");
   bindings.bind(m_preview, "preview");
@@ -93,7 +100,29 @@ MergeMapsDialog::MergeMapsDialog()
   m_add->clicked.connect([this] {
     choose();
   });
+  m_slot->setRange(1, MergeEventSlots::MAX_MANUAL_SLOT);
+  m_event->setSizePolicy(SizePolicy::ignored());
+  m_event->clicked.connect([this] {
+    ObjectPicker::Objects choices;
+    for (const auto& entry : m_events) {
+      choices.emplace(entry.destination, entry.label);
+    }
+
+    m_choosingEvent = true;
+    m_picker.open(tr("Merged event IDs"), std::move(choices), m_selectedSlot, false);
+  });
+  m_assign->clicked.connect([this] {
+    assignSlot(m_slot->previewValue());
+  });
+  m_auto->clicked.connect([this] {
+    assignSlot(0);
+  });
   m_picker.accepted.connect([this] {
+    if (m_choosingEvent) {
+      selectEvent(m_picker.selectedId());
+      return;
+    }
+
     if (add(m_picker.selectedId())) {
       m_add->setFocused(false);
       m_list->setFocused(true);
@@ -127,6 +156,7 @@ MergeMapsDialog::MergeMapsDialog()
   finished.connect([this](DialogCode) {
     m_document = nullptr;
     m_catalog.clear();
+    m_events.clear();
     m_tiles = {};
 
     for (auto& part : m_parts) {
@@ -171,6 +201,7 @@ bool MergeMapsDialog::open(const Project& project, MapTreeDocument& document, in
   }
 
   if (initialMapId == 0) {
+    refreshEvents();
     select(-1);
     update();
   }
@@ -203,6 +234,86 @@ void MergeMapsDialog::setValidator(Validator validator) {
   }
 }
 
+void MergeMapsDialog::refreshEvents() {
+  m_events.clear();
+  MergeEventSlots slots;
+  for (const auto& part : m_parts) {
+    const auto* map = m_document->map(part.position.mapId);
+    if (map == nullptr || !slots.reserve(part.position, *map)) {
+      selectEvent(0);
+      return;
+    }
+  }
+
+  int selected{};
+  for (int row = 0; row < m_list->count(); ++row) {
+    const auto& position = m_parts.at(row).position;
+    const auto& map = *m_document->map(position.mapId);
+    for (const auto& event : rpgm::mapData::events(map)) {
+      if (event.is_null()) {
+        continue;
+      }
+
+      const int original = event.at("id").get<int>();
+      const int destination = slots.assign(position, original);
+      const auto name = event.find("name");
+      const auto label = std::format("{}  /  #{:04}  {}", m_list->cellText(row, 0), original, name != event.end() && name->is_string() ? name->get<std::string>() : std::string{});
+      m_events.push_back({.row = row, .original = original, .destination = destination, .label = label});
+      if (row == m_list->currentRow() && selected == 0) {
+        selected = destination;
+      }
+    }
+  }
+
+  selectEvent(selected == 0 && !m_events.empty() ? m_events.front().destination : selected);
+}
+
+void MergeMapsDialog::selectEvent(int destination) {
+  const auto entry = std::ranges::find(m_events, destination, &EventSlot::destination);
+  const bool enabled = entry != m_events.end();
+  m_selectedSlot = enabled ? destination : 0;
+  m_event->setText(enabled ? entry->label : tr("No events"));
+  m_event->setToolTip(enabled ? entry->label : std::string{});
+  m_event->setEnabled(enabled);
+  m_slot->setEnabled(enabled);
+  m_slot->setValue(enabled ? destination : 1);
+  m_assign->setEnabled(enabled);
+  m_auto->setEnabled(enabled && m_parts.at(entry->row).position.eventSlots.contains(entry->original));
+}
+
+void MergeMapsDialog::assignSlot(int destination) {
+  const auto entry = std::ranges::find(m_events, m_selectedSlot, &EventSlot::destination);
+  if (entry == m_events.end()) {
+    return;
+  }
+
+  const int row = entry->row;
+  const int original = entry->original;
+  auto& overrides = m_parts.at(row).position.eventSlots;
+  if (destination == 0) {
+    overrides.erase(original);
+  } else {
+    const auto owner = std::ranges::find(m_events, destination, &EventSlot::destination);
+    if (owner != m_events.end() && owner != entry && m_parts.at(owner->row).position.eventSlots.contains(owner->original)) {
+      message(trFormat("ID {} is reserved by {}. Choose another ID or release it with Auto.", destination, owner->label));
+      m_slot->setValue(m_selectedSlot);
+      return;
+    }
+
+    overrides.insert_or_assign(original, destination);
+  }
+
+  refreshEvents();
+  const auto result = std::ranges::find_if(m_events, [row, original](const auto& item) {
+    return item.row == row && item.original == original;
+  });
+  if (result != m_events.end()) {
+    selectEvent(result->destination);
+  }
+
+  update();
+}
+
 void MergeMapsDialog::choose() {
   auto choices = m_catalog;
 
@@ -215,6 +326,7 @@ void MergeMapsDialog::choose() {
   }
 
   update();
+  m_choosingEvent = false;
   const int first = choices.begin()->first;
   m_picker.open(tr("Add Map"), std::move(choices), first, false);
 }
@@ -259,6 +371,7 @@ bool MergeMapsDialog::add(int id) {
   m_parts.push_back({.position = position, .width = width, .height = height, .badge = std::format("{:04}", id), .tiles = std::move(image)});
   m_list->addItem(std::format("{}  {}", m_parts.back().badge, m_catalog.at(id)));
   m_list->setCurrentRow(m_list->count() - 1);
+  refreshEvents();
   update();
   return true;
 }
@@ -285,6 +398,7 @@ void MergeMapsDialog::remove() {
   }
 
   m_list->setCurrentRow(util::min(row, m_list->count() - 1));
+  refreshEvents();
   update();
 }
 
@@ -372,6 +486,14 @@ void MergeMapsDialog::update() {
 void MergeMapsDialog::confirm() {
   if (!m_footer.at(ACCEPT)->isEnabled()) {
     return;
+  }
+
+  if (m_selectedSlot > 0 && m_slot->previewValue() != m_selectedSlot) {
+    const int requested = m_slot->previewValue();
+    assignSlot(requested);
+    if (m_selectedSlot != requested) {
+      return;
+    }
   }
 
   std::string notice;
@@ -569,7 +691,7 @@ void MergeMapsDialog::handle(const render::InputEvent& event, Rect area) {
   }
 
   if (event.type == KeyEscape) {
-    for (auto* spin : {m_x, m_y}) {
+    for (auto* spin : {m_x, m_y, m_slot}) {
       if (spin->isFocused() && spin->handleEvent(event)) {
         previewOffset();
         return;
@@ -635,13 +757,14 @@ void MergeMapsDialog::handle(const render::InputEvent& event, Rect area) {
   glacier::SpinBox* entering = nullptr;
 
   if (event.type == MouseDown && event.button == 1) {
-    for (auto* spin : {m_x, m_y}) {
+    for (auto* spin : {m_x, m_y, m_slot}) {
       if (!spin->isFocused() && spin->geometry().contains(m_pointer) && !spin->minusButtonRect().contains(m_pointer) && !spin->plusButtonRect().contains(m_pointer)) {
         entering = spin;
       }
     }
   }
 
+  const bool editingSlot = m_slot->isFocused();
   const bool editing = m_x->isFocused() || m_y->isFocused();
   const bool handled = m_form->handleEvent(event);
 
@@ -653,7 +776,9 @@ void MergeMapsDialog::handle(const render::InputEvent& event, Rect area) {
     previewOffset();
   }
 
-  if (event.type == KeyEnter && (!handled || editing)) {
+  if (event.type == KeyEnter && editingSlot) {
+    assignSlot(m_slot->previewValue());
+  } else if (event.type == KeyEnter && (!handled || editing)) {
     confirm();
   }
 }

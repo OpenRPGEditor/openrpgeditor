@@ -169,7 +169,11 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
   });
 
   m_traits->changed.connect([this](Json traits) {
-    if (!m_updating && m_controller.row() >= 0 && m_controller.setTraits(std::move(traits))) {
+    if (!m_updating && m_controller.row() >= 0) {
+      if (!m_controller.setTraits(std::move(traits))) {
+        m_traits->setEntries(true, m_controller.bindTraits(), true);
+      }
+
       showEquipment();
       markChanged();
     }
@@ -366,7 +370,7 @@ void ActorEditor::populate() {
   }
 
   m_class->setCurrentIndex(int(index));
-  m_traits->setEntries(true, actor.traits(), reset);
+  m_traits->setEntries(true, m_controller.bindTraits(), reset);
   m_refreshGraphics = true;
   m_updating = false;
 }

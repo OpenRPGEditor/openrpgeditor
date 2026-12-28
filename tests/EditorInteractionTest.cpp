@@ -832,7 +832,7 @@ int main() {
     return true;
   };
 
-  objects.open("Switches", labels, 20, true, commitNames);
+  objects.open("Switches", labels, 20, true, commitNames, 42);
   frame(objects);
   CHECK(ranges->rowCount() == 3 && results->rowCount() == 20 && rename->text() == "Gate 20");
   browseObjects({.type = KeyDown});
@@ -855,6 +855,11 @@ int main() {
   CHECK(cancelsPress(*resize, browseObjects));
   click(browseObjects, resize->geometry());
   frame(objects);
+  browseObjects({.type = TextInput, .text = "43"});
+  browseObjects({.type = KeyEnter});
+  frame(objects);
+  const auto* maximum = child<glacier::LineEdit>(objects, "maximum");
+  CHECK(maximum && maximum->isVisible() && maximum->isFocused() && edits == 0);
   browseObjects({.type = TextInput, .text = "42"});
   browseObjects({.type = KeyEnter});
   frame(objects);

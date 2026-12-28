@@ -5,6 +5,10 @@
 int main() {
   using Operations = editor::MapOperations;
   using Json = Operations::Json;
+  if (!Operations::valid(Operations::create(1, 1, 10001)) || !Operations::create(1, 1, 0).is_null()) {
+    return 101;
+  }
+
   const auto blank = Operations::create();
   if (!Operations::valid(blank) || blank["data"].size() != 17 * 13 * 6 || !blank["events"].empty() || Operations::edit(nullptr, blank) != blank) {
     return 1;

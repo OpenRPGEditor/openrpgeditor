@@ -1,9 +1,11 @@
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Database/Database.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/core/String.hpp"
 #include "glacier/util/Utilities.hpp"
 #include <format>
+#include <utility>
 
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Map/EventPageExtras.ui.hpp"
@@ -165,7 +167,12 @@ void EventPageExtras::openPicker(ObjectPicker& picker, size_t index, int selecte
     objects.try_emplace(selected, std::string{});
   }
 
-  picker.open(std::move(title), std::move(objects), selected, m_grouped, std::move(commit));
+  int limit = ObjectPicker::NAME_LIMIT;
+  if (const auto* database = Database::instance(); commit && database != nullptr) {
+    limit = ObjectLimits(database->basePath / "data").maximum(index == 0 ? "switches" : "variables", limit);
+  }
+
+  picker.open(std::move(title), std::move(objects), selected, m_grouped, std::move(commit), limit);
 }
 
 void EventPageExtras::openControlPicker(ObjectPicker& picker, int selected, bool variable) {

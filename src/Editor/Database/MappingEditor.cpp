@@ -177,7 +177,9 @@ void MappingEditor::rebuild(const Controller::Entry* preferred) {
     m_table->setHeaders({glacier::tr("ID"), glacier::tr("Name")});
     m_table->setFirstColumnWidth(92);
     if (m_tab < Controller::EVENT_TAB) {
-      m_form.spin("maximum")->setValue(m_controller.maximum(m_tab));
+      auto* maximum = m_form.spin("maximum");
+      maximum->setRange(1, m_controller.ceiling(m_tab));
+      maximum->setValue(m_controller.maximum(m_tab));
     }
   } else if (group.catalogue != nullptr) {
     m_table->setHeaders({glacier::tr("Source ID"), glacier::tr("Target ID"), glacier::tr("Name")});
@@ -237,6 +239,9 @@ bool MappingEditor::applied(Controller::Result result) {
     return true;
   case Controller::Result::Confirm:
     message(glacier::trFormat("Entries after {} will be removed. Click Change Maximum again to confirm.", m_form.spin("maximum")->value()));
+    break;
+  case Controller::Result::LimitExceeded:
+    message(glacier::tr("This exceeds the project’s object limit."));
     break;
   case Controller::Result::DuplicateId:
     message(glacier::tr("Source ID already mapped."));

@@ -168,18 +168,22 @@ void typedDatabase() {
   auto& tree = f.tree;
   auto db = f.project.database = std::make_shared<Database>(f.root.string(), (f.root / "Game.rpgproject").string(), "1.6.2", false, Database::Purpose::CommandFormatting);
   db->documents = f.project.documents;
+  std::ofstream(f.config) << R"({"objectLimits":{"maps":5},"mapStateList":[[3,2]]})";
   require(db->config.load(f.config));
   auto& index = db->mapInfos.emplace();
   db->system.emplace();
   require(tree.open(f.project) && tree.move(5, 3, Drop::Before));
+  require(tree.nextId() == 2 && tree.nextIds(2).empty());
   require(index.map(5)->parentId() == 1 && index.map(1)->children().front() == index.map(5));
   require(tree.insert(1, {{"name", "New"}}, contents()) == 2);
+  require(tree.nextId() == 0 && tree.insert(1, {{"name", "Extra"}}, contents()) == 0);
   require(index.currentMap() == index.map(2) && db->system->editMapId() == 2);
   require(tree.setExpanded(1, false) && !index.map(1)->expanded());
   require(tree.erase(2) && !index.map(2) && index.currentMap() == index.map(1));
   require(tree.undo() && index.currentMap() == index.map(2) && index.map(2)->name() == "New");
   require(tree.setState(2, MapStateType::WorkInProgress) && tree.save());
   require(db->config.mapStateList.at(2) == MapStateType::WorkInProgress && editor::readFile(f.system)["editMapId"] == 2);
+  require(editor::readFile(f.config).at("objectLimits").at("maps") == 5);
   db->config.mapStateList.clear();
   require(!tree.undo() && !tree.save());
 }

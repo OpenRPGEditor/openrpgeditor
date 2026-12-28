@@ -8,6 +8,10 @@
 #include <utility>
 
 namespace rpgm {
+// Editable arrays reserve slot zero. Imported records may omit an ID.
+[[nodiscard]] bool validRecord(const DatabaseDocuments::Json& record, std::size_t slot);
+[[nodiscard]] bool validRecords(const DatabaseDocuments::Json& rows);
+
 // One template per expansion. The caller assigns the destination slot.
 [[nodiscard]] DatabaseDocuments::Json blankRecord(std::string_view file, bool mz);
 

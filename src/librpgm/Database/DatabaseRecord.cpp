@@ -14,11 +14,49 @@
 #include "Database/Troop.hpp"
 #include "Database/TroopPages.hpp"
 #include "Database/Weapon.hpp"
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <string_view>
 
 namespace rpgm {
+bool validRecord(const DatabaseDocuments::Json& record, std::size_t slot) {
+  if (record.is_null()) {
+    return true;
+  }
+
+  if (slot == 0 || !record.is_object()) {
+    return false;
+  }
+
+  const auto id = record.find("id");
+  if (id != record.end() && (!id->is_number_integer() || *id != slot)) {
+    return false;
+  }
+
+  constexpr std::array fields{"name", "note", "description"};
+  return std::ranges::all_of(fields, [&record](const char* key) {
+    const auto field = record.find(key);
+    return field == record.end() || field->is_string();
+  });
+}
+
+bool validRecords(const DatabaseDocuments::Json& rows) {
+  if (!rows.is_array() || rows.empty()) {
+    return false;
+  }
+
+  for (std::size_t slot = 0; slot < rows.size(); ++slot) {
+    if (!validRecord(rows.at(slot), slot)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 DatabaseDocuments::Json blankRecord(std::string_view file, bool mz) {
   using Json = DatabaseDocuments::Json;
   const EditStamp::Loading loading;

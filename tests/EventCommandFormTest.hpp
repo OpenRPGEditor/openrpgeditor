@@ -4,6 +4,7 @@
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/ChangeGold.hpp"
 #include "Database/EventCommands/ForceAction.hpp"
+#include "Database/EventCommands/ShopProcessing.hpp"
 #include "Database/Globals.hpp"
 #include <array>
 #include <format>
@@ -67,6 +68,48 @@ inline bool checkBattleAnimation(editor::EventCommandDialog& form, glacier::Rect
 
     enemy->setValue(12);
     if (form.command().at("parameters").front() != 12) {
+      return false;
+    }
+
+    form.reject();
+  }
+
+  return true;
+}
+
+inline bool checkShopProducts(editor::EventCommandDialog& form, glacier::Rect viewport) {
+  using Json = nlohmann::ordered_json;
+  const auto code = magic_enum::enum_integer(EventCode::Shop_Processing);
+  const auto custom = magic_enum::enum_integer(PriceType::Specific);
+  const int initial = ShopProcessingGoodCommand{}.id;
+  for (const bool mz : {false, true}) {
+    form.setMZ(mz);
+    const Json original{magic_enum::enum_integer(ShopType::Item), 10245, custom, 700, true, "extension"};
+    form.open({{"code", code}, {"parameters", original}});
+    form.layout(viewport);
+    auto* type = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
+    auto* product = dynamic_cast<glacier::SpinBox*>(form.findChild("field1"));
+    if (type == nullptr || product == nullptr) {
+      return false;
+    }
+
+    const auto select = [&](ShopType kind, int id) {
+      const auto index = magic_enum::enum_integer(kind);
+      type->setCurrentIndex(index);
+      return product->value() == id && form.command().at("parameters") == Json{index, id, custom, 700, true, "extension"};
+    };
+
+    if (!select(ShopType::Weapon, initial)) {
+      return false;
+    }
+
+    product->setValue(27);
+    if (!select(ShopType::Armor, initial)) {
+      return false;
+    }
+
+    product->setValue(48);
+    if (!select(ShopType::Item, 10245) || !select(ShopType::Weapon, 27) || !select(ShopType::Armor, 48)) {
       return false;
     }
 
@@ -392,7 +435,7 @@ inline bool testEventCommandForm() {
     }
   }
 
-  if (!checkBattleAnimation(form, wide) || !checkWeatherControls(form, wide) || !checkShakeControls(form, wide)) {
+  if (!checkBattleAnimation(form, wide) || !checkWeatherControls(form, wide) || !checkShakeControls(form, wide) || !checkShopProducts(form, wide)) {
     return false;
   }
 

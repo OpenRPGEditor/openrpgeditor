@@ -95,6 +95,23 @@ bool checkCommandMetadata() {
         std::println(stderr, "Lost metadata on {}", magic_enum::enum_name(type));
         return false;
       }
+
+      auto& args = row.at("parameters");
+      if (mz && type == EventCode::Scroll_Map) {
+        args.back() = true;
+      }
+
+      args.push_back("plugin");
+      args.push_back(Json{{"value", code}});
+      commands.clear();
+      CommandRows::parseList(Json::array({row}), commands);
+      saved.clear();
+      CommandParser::serialize(saved, commands);
+      // Audio records serialize keys in a different order. Only array order is significant.
+      if (saved.empty() || nlohmann::json(saved.front().at("parameters")) != nlohmann::json(args)) {
+        std::println(stderr, "Changed trailing operands on {}", magic_enum::enum_name(type));
+        return false;
+      }
     }
   }
 

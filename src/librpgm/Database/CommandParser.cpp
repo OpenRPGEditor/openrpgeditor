@@ -51,19 +51,17 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
     command.m_extensions = std::move(extra);
   };
 
+  const json emptyParameters;
+  auto known = json::array();
+
   while (index < parser.size()) {
     const auto& head = currentCommand();
     EventCode code = EventCode::Event_Dummy;
     head.at("code").get_to(code);
-    const auto parameters = head.value("parameters", json());
+    const auto args = head.find("parameters");
+    const auto& parameters = args == head.end() ? emptyParameters : *args;
     const auto indent = head.value("indent", std::optional<int>{});
-    std::size_t parameterCount = parameters.size();
-
-    const auto measureParameters = [&] {
-      auto known = json::array();
-      ret.back()->serializeParameters(known);
-      return known.size();
-    };
+    std::optional<std::size_t> parameterCount;
 
     const auto parseGroup = [&]<typename Parent, typename Child>(std::vector<std::shared_ptr<Child>> Parent::* member, std::size_t headSize, std::size_t lineSize = 1) {
       auto parent = std::make_shared<Parent>(indent, parameters);
@@ -74,8 +72,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
         ++index;
         const auto& row = currentCommand();
         const auto operands = row.find("parameters");
-        const json empty;
-        auto line = std::make_shared<Child>(row.value("indent", std::optional<int>{}), operands == row.end() ? empty : *operands);
+        auto line = std::make_shared<Child>(row.value("indent", std::optional<int>{}), operands == row.end() ? emptyParameters : *operands);
         preserveRow(*line, row, lineSize);
         lines.push_back(std::move(line));
       }
@@ -123,7 +120,6 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Conditional_Branch:
       ret.emplace_back(new ConditionalBranchCommand(indent, parameters));
-      parameterCount = measureParameters();
       break;
     case EventCode::Else:
       ret.emplace_back(new ElseCommand(indent));
@@ -151,35 +147,27 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Control_Switches:
       ret.emplace_back(new ControlSwitches(indent, parameters));
-      parameterCount = measureParameters();
       break;
     case EventCode::Control_Variables:
       ret.emplace_back(new ControlVariables(indent, parameters));
-      parameterCount = measureParameters();
       break;
     case EventCode::Control_Self_Switch:
       ret.emplace_back(new ControlSelfSwitchCommand(indent, parameters));
-      parameterCount = measureParameters();
       break;
     case EventCode::Control_Timer:
       ret.emplace_back(new ControlTimerCommand(indent, parameters));
-      parameterCount = measureParameters();
       break;
     case EventCode::Change_Gold:
       ret.emplace_back(new ChangeGoldCommand(indent, parameters));
-      parameterCount = measureParameters();
       break;
     case EventCode::Change_Items:
       ret.emplace_back(new ChangeItemsCommand(indent, parameters));
-      parameterCount = measureParameters();
       break;
     case EventCode::Change_Weapons:
       ret.emplace_back(new ChangeWeaponsCommand(indent, parameters));
-      parameterCount = measureParameters();
       break;
     case EventCode::Change_Armors:
       ret.emplace_back(new ChangeArmorsCommand(indent, parameters));
-      parameterCount = measureParameters();
       break;
     case EventCode::Change_Party_Member:
       ret.emplace_back(new ChangePartyMemberCommand(indent, parameters));
@@ -275,7 +263,6 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Move_Picture:
       ret.emplace_back(new MovePictureCommand(indent, parameters));
-      parameterCount = measureParameters();
       break;
     case EventCode::Rotate_Picture:
       ret.emplace_back(new RotatePictureCommand(indent, parameters));
@@ -333,8 +320,6 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Get_Location_Info:
       ret.emplace_back(new GetLocationInfoCommand(indent, parameters));
-      // MZ character mode consumes one ID. Keep any trailing operands verbatim.
-      parameterCount = measureParameters();
       break;
     case EventCode::Battle_Processing:
       ret.emplace_back(new BattleProcessingCommand(indent, parameters));
@@ -606,7 +591,16 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       continue;
     }
 
-    preserveRow(*ret.back(), head, parameterCount);
+    // Explicit widths cover grouped and compact encodings. Otherwise the typed
+    // serializer owns the prefix, leaving engine and plugin additions intact.
+    if (!parameterCount && !parameters.empty()) {
+      known.clear();
+
+      ret.back()->serializeParameters(known);
+      parameterCount = known.size();
+    }
+
+    preserveRow(*ret.back(), head, parameterCount.value_or(0));
     ++index;
   }
 

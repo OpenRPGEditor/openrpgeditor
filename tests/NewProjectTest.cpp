@@ -75,7 +75,7 @@ bool starter(const fs::path& root, bool mz) {
   std::error_code ec;
   const auto folder = root / (mz ? "newdata" : "NewData");
   const std::string version = mz ? "RPGMZ 1.10.0" : "RPGMV 1.6.1";
-  const NewProject blank{.directory = folder, .isMZ = mz, .version = version, .example = folder, .gameTitle = "Example", .initialData = InitialData::Blank};
+  const NewProject blank{.directory = folder, .isMZ = mz, .version = version, .example = folder, .gameTitle = "Example", .initialData = InitialData::Blank, .locale = "ja_JP"};
   auto missing = blank;
   missing.example.clear();
   CHECK(!ProjectFiles::create(missing));
@@ -87,6 +87,18 @@ bool starter(const fs::path& root, bool mz) {
   CHECK(!fs::exists(folder, ec));
   const auto marker = ProjectFiles::create(blank);
   CHECK(marker);
+  const auto data = read(folder / "data/System.json");
+  CHECK(data.at("locale") == blank.locale);
+  CHECK(data.at("windowTone") == Json::array({0, 0, 0, 0}));
+  CHECK(data.contains("titleCommandWindow") == mz && data.contains("advanced") == mz);
+  if (mz) {
+    const auto& window = data.at("titleCommandWindow");
+    CHECK(window.at("background") == 0 && window.at("offsetX") == 0 && window.at("offsetY") == 0);
+    const auto& advanced = data.at("advanced");
+    CHECK(advanced.at("windowOpacity") == 192 && advanced.at("fontSize") == 26);
+    CHECK(advanced.at("fallbackFonts").is_string() && !advanced.at("fallbackFonts").get_ref<const std::string&>().empty());
+  }
+
   const auto stored = ProjectFiles::readVersion(*marker);
   CHECK(stored && stored->version == version);
   editor::Project view;

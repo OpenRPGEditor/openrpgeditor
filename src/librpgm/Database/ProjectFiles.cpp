@@ -10,6 +10,7 @@
 #include "Database/SystemFields.hpp"
 #include "Database/Vehicle.hpp"
 #include "Database/Versions.hpp"
+#include "Database/WindowTone.hpp"
 #include "Utils/Log.hpp"
 
 #include <magic_enum/magic_enum.hpp>
@@ -413,6 +414,9 @@ bool writeBlank(const fs::path& root, const NewProject& project) {
   const Json set{{"id", 1}, {"name", "001"}, {"mode", 1}, {"flags", Json::array({16})}, {"tilesetNames", std::array<std::string, 9>{}}, {"note", ""}};
   Json system{
       {"gameTitle", project.gameTitle},
+      {"locale", project.locale},
+      {"currencyUnit", ""},
+      {"windowTone", rpgm::neutralWindowTone()},
       {"editMapId", 1},
       {"startMapId", 1},
       {"startX", 8},
@@ -434,7 +438,18 @@ bool writeBlank(const fs::path& root, const NewProject& project) {
   system.update(rpgm::defaultSystemOptions(project.isMZ));
   if (project.isMZ) {
     system.emplace("tileSize", 48);
-    system.emplace("advanced", Json{{"screenWidth", 816}, {"screenHeight", 624}, {"uiAreaWidth", 816}, {"uiAreaHeight", 624}});
+    constexpr int fontSize = 26;
+    constexpr int windowOpacity = 192;
+    system.emplace("titleCommandWindow", Json{{"background", magic_enum::enum_integer(TextBackground::Window)}, {"offsetX", 0}, {"offsetY", 0}});
+    system.emplace("advanced", Json{
+                                   {"screenWidth", 816},
+                                   {"screenHeight", 624},
+                                   {"uiAreaWidth", 816},
+                                   {"uiAreaHeight", 624},
+                                   {"windowOpacity", windowOpacity},
+                                   {"fontSize", fontSize},
+                                   {"fallbackFonts", "Verdana, sans-serif"},
+                               });
   }
 
   PackageManifest package;

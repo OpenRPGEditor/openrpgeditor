@@ -16,6 +16,7 @@
 #include <ios>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -80,6 +81,40 @@ bool checkDocumentation(const fs::path& root) {
   const auto previous = read(collection);
   topics.docs.push_back(topic);
   return !topics.serialize(collection) && read(collection) == previous;
+}
+
+bool checkConstantEdits() {
+  using Result = GameConstants::EditResult;
+  Json group = Json::array({Json::array({7, "HERO"}), Json::array({2, "MAGE"})});
+  const auto original = group;
+  if (GameConstants::editAlias(group, 7, "OLD", "NEW") != Result::Stale || GameConstants::editAlias(group, 7, "HERO", "MAGE") != Result::Duplicate ||
+      GameConstants::editAlias(group, 2, std::nullopt, "NEW") != Result::Duplicate || GameConstants::editAlias(group, 7, "HERO", "BAD NAME") != Result::Invalid || group != original) {
+    return false;
+  }
+
+  if (GameConstants::editAlias(group, 7, "HERO", "$HERO") != Result::Applied || GameConstants::editAlias(group, 10001, std::nullopt, "MAGE_2") != Result::Applied ||
+      GameConstants::editAlias(group, 2, "MAGE", std::nullopt) != Result::Applied || group != Json::array({Json::array({7, "$HERO"}), Json::array({10001, "MAGE_2"})})) {
+    return false;
+  }
+
+  Json document{{"actors", group}, {"items", group}, {"extension", true}};
+  if (!GameConstants::validExports(document)) {
+    return false;
+  }
+
+  document.at("actors").push_back(Json::array({8, "$HERO"}));
+  if (GameConstants::validExports(document)) {
+    return false;
+  }
+
+  document.at("actors").back() = Json::array({7, "OTHER"});
+  if (GameConstants::validExports(document)) {
+    return false;
+  }
+
+  group.push_back(nullptr);
+  const auto malformed = group;
+  return !GameConstants::validExports(Json{{"actors", group}}) && GameConstants::editAlias(group, 7, "$HERO", std::nullopt) == Result::Failed && group == malformed;
 }
 
 bool checkExtensionIntegers(const fs::path& root) {
@@ -361,7 +396,7 @@ int main(int argc, char** argv) {
     return 214;
   }
 
-  if (!checkExtensionIntegers(root)) {
+  if (!checkConstantEdits() || !checkExtensionIntegers(root)) {
     return 211;
   }
 

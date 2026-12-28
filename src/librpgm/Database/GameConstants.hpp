@@ -1,12 +1,29 @@
 #pragma once
 
+#include <cstdint>
+#include <filesystem>
 #include <map>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
+#include <string_view>
 
 struct GameConstants {
   friend void to_json(nlohmann::ordered_json& json, const GameConstants& constants);
   friend void from_json(const nlohmann::ordered_json& json, GameConstants& constants);
+
+  enum class EditResult : std::uint8_t {
+    Applied,
+    Stale,
+    Invalid,
+    Duplicate,
+    Failed,
+  };
+
+  // Omit the original alias to insert, or the replacement to remove.
+  [[nodiscard]] static EditResult editAlias(nlohmann::ordered_json& group, int id, std::optional<std::string_view> original, std::optional<std::string_view> replacement);
+  [[nodiscard]] static bool validExports(const nlohmann::ordered_json& document);
+
   enum class Type {
     Variable,
     Switch,

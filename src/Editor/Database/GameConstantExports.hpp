@@ -31,8 +31,4 @@ inline constexpr std::array GROUPS{
     Group{.key = "commonEvents", .title = trNoop("Common Events"), .file = rpgm::files::COMMON_EVENTS, .prefix = "CMN_", .singular = "Common Event", .fallback = "COMMON_EVENT"},
     Group{.key = "maps", .title = trNoop("Maps"), .file = rpgm::files::MAP_INFOS, .prefix = "MAP_", .singular = "Map", .fallback = "MAP"},
 };
-
-inline bool validAlias(std::string_view alias) {
-  return !alias.empty() && alias.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_$") == alias.npos;
-}
 } // namespace editor::constants

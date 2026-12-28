@@ -3,6 +3,7 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseRecord.hpp"
 #include "Database/DatabaseSave.hpp"
+#include "Database/GameConstants.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/LcfMapping.hpp"
 #include "Database/ProjectExtensions.hpp"
@@ -24,7 +25,6 @@
 #include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string_view>
 #include <utility>
 
@@ -981,27 +981,6 @@ std::map<int, std::string> DatabasePages::constantNames(std::string_view key) co
   return names;
 }
 
-namespace {
-bool validateExports(const Json& data) {
-  for (const auto& group : constants::GROUPS) {
-    if (!data.contains(group.key)) {
-      continue;
-    }
-
-    std::set<int> ids;
-    std::set<std::string> aliases;
-    for (const auto& pair : data[group.key]) {
-      const auto& alias = pair[1].get_ref<const std::string&>();
-      if (pair[0] < 1 || pair[0] > INT_MAX || !constants::validAlias(alias) || !ids.insert(pair[0].get<int>()).second || !aliases.insert(alias).second) {
-        return false;
-      }
-    }
-  }
-
-  return true;
-}
-} // namespace
-
 bool DatabasePages::stageConstants(rpgm::DatabaseSave& batch) {
   if (!extensionsEnabled()) {
     return m->fail(tr("Project extensions are disabled."));
@@ -1009,7 +988,7 @@ bool DatabasePages::stageConstants(rpgm::DatabaseSave& batch) {
 
   m->error.clear();
   const auto doc = m->documents.find(rpgm::files::dataFile(m->directory, extensionFiles::CONSTANTS));
-  if (doc == m->documents.end() || !validateExports(doc->second->data)) {
+  if (doc == m->documents.end() || !::GameConstants::validExports(doc->second->data)) {
     return m->fail(tr("Check for duplicate IDs, duplicate aliases or invalid constants."));
   }
 
@@ -1117,7 +1096,7 @@ bool DatabasePages::stagePages(rpgm::DatabaseSave& batch, bool onlyConstants) {
     }
 
     if (page.schema == Schema::Constants) {
-      if (!validateExports(page.data)) {
+      if (!::GameConstants::validExports(page.data)) {
         return m->fail(tr("Check for duplicate IDs, duplicate aliases or invalid constants."));
       }
 

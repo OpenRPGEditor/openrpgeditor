@@ -6,13 +6,24 @@
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
 
-namespace rpgm {
 namespace {
 using Json = nlohmann::ordered_json;
-} // namespace
 
-bool validConstants(const Json& object) {
+bool validAlias(std::string_view alias) {
+  return !alias.empty() && alias.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_$") == std::string_view::npos;
+}
+
+bool validPair(const Json& pair) {
+  return pair.is_array() && pair.size() == 2 && rpgm::fitsInt(pair.at(0)) && pair.at(1).is_string();
+}
+
+// Keep incomplete drafts readable so users can repair them before export.
+bool checkConstants(const Json& object, bool exporting) {
   if (!object.is_object()) {
     return false;
   }
@@ -35,14 +46,88 @@ bool validConstants(const Json& object) {
       return false;
     }
 
+    if (!exporting) {
+      if (!std::ranges::all_of(value, validPair)) {
+        return false;
+      }
+
+      continue;
+    }
+
+    std::set<int> ids;
+    std::set<std::string_view> aliases;
     for (const auto& pair : value) {
-      if (!pair.is_array() || pair.size() != 2 || !fitsInt(pair.at(0)) || !pair.at(1).is_string()) {
+      if (!validPair(pair)) {
+        return false;
+      }
+
+      const auto id = pair.at(0).get<int>();
+      const auto& alias = pair.at(1).get_ref<const std::string&>();
+      if (id < 1 || !validAlias(alias) || !ids.insert(id).second || !aliases.insert(alias).second) {
         return false;
       }
     }
   }
 
   return true;
+}
+
+} // namespace
+
+bool GameConstants::validExports(const Json& document) {
+  return checkConstants(document, true);
+}
+
+GameConstants::EditResult GameConstants::editAlias(Json& group, int id, std::optional<std::string_view> original, std::optional<std::string_view> replacement) {
+  if (!group.is_array() || (!original && !replacement)) {
+    return EditResult::Failed;
+  }
+
+  auto selected = group.end();
+  bool duplicate = false;
+  for (auto row = group.begin(); row != group.end(); ++row) {
+    if (!validPair(*row)) {
+      return EditResult::Failed;
+    }
+
+    const bool sameId = row->at(0) == id;
+    const auto& alias = row->at(1).get_ref<const std::string&>();
+    if (selected == group.end() && original && sameId && alias == *original) {
+      selected = row;
+    } else if (sameId || (replacement && alias == *replacement)) {
+      duplicate = true;
+    }
+  }
+
+  if (original && selected == group.end()) {
+    return EditResult::Stale;
+  }
+
+  if (!replacement) {
+    group.erase(selected);
+    return EditResult::Applied;
+  }
+
+  if (!validAlias(*replacement)) {
+    return EditResult::Invalid;
+  }
+
+  if (duplicate) {
+    return EditResult::Duplicate;
+  }
+
+  if (original) {
+    selected->at(1) = std::string(*replacement);
+  } else {
+    group.push_back(Json::array({id, std::string(*replacement)}));
+  }
+
+  return EditResult::Applied;
+}
+
+namespace rpgm {
+bool validConstants(const Json& object) {
+  return checkConstants(object, false);
 }
 
 bool validTemplate(const Json& entry) {

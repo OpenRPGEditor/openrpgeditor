@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -162,6 +163,84 @@ bool exerciseFields(editor::DatabasePages& pages) {
          pages.document().at(escaped) == "translation";
 }
 
+bool exerciseReload(const fs::path& data) {
+  using Pages = editor::DatabasePages;
+  using Path = Pages::Json::json_pointer;
+  using enum editor::DatabaseFieldController::Result;
+  Pages pages;
+  pages.setDirectory(data);
+  if (!pages.selectLocale("en", 2)) {
+    return false;
+  }
+
+  const auto file = pages.file();
+  std::ofstream(file) << R"({"hero":"First"})";
+  if (!pages.reload()) {
+    return false;
+  }
+
+  const Path key("/hero");
+  Pages::RecordWatch closed;
+  std::shared_ptr<const Pages::Json> snapshot;
+  {
+    Pages reader;
+    reader.setDirectory(data);
+    if (!reader.selectLocale("en", 2)) {
+      return false;
+    }
+
+    snapshot = reader.watchLocale("en", 2).lock();
+    closed = reader.watchField(key);
+    if (!closed.valid()) {
+      return false;
+    }
+  }
+
+  if (!snapshot || snapshot->at(key) != "First" || closed.valid()) {
+    return false;
+  }
+
+  editor::DatabaseFieldController fields(pages);
+  const auto pinned = pages.watchLocale("en", 2).lock();
+  if (!pinned || !fields.select(&key).editable) {
+    return false;
+  }
+
+  std::ofstream(file) << R"({"hero":"Second"})";
+  if (!pages.reload() || fields.apply("Stale") != Stale || fields.create("extra") != Stale || pages.isModified() || pages.canUndo() || pages.document().at(key) != "Second" ||
+      pinned->at(key) != "First") {
+    return false;
+  }
+
+  static_cast<void>(fields.select(nullptr));
+  if (!pages.reload() || fields.create("extra") != Stale || pages.isModified()) {
+    return false;
+  }
+
+  const auto previous = pages.watchLocale("en", 2).lock();
+  static_cast<void>(fields.select(&key));
+  pages.setDirectory(data);
+  if (!previous || !pages.selectLocale("en", 2) || fields.apply("Stale") != Stale || pages.isModified() || pages.document().at(key) != "Second") {
+    return false;
+  }
+
+  static_cast<void>(fields.select(&key));
+  std::ofstream(file) << "{";
+  if (pages.reload() || fields.apply("Draft") != Applied || pages.document().at(key) != "Draft") {
+    return false;
+  }
+
+  static_cast<void>(fields.select(nullptr));
+  pages.discard();
+  if (fields.create("extra") != Stale || pages.isModified()) {
+    return false;
+  }
+
+  static_cast<void>(fields.select(nullptr));
+  return fields.create("extra") == Applied && fields.create("extra") == DuplicateKey && fields.create("another") == Applied && fields.apply("New") == Applied &&
+         pages.document().at("another") == "New" && pages.document().at("hero") == "Second";
+}
+
 bool exerciseImages(editor::DatabasePages& pages) {
   using Path = editor::DatabasePages::Json::json_pointer;
   editor::DatabaseFieldController fields(pages);
@@ -234,6 +313,10 @@ int main() {
 
   std::ofstream(project.root / "locales/en/Map0001.json") << "{}";
   std::ofstream(project.root / "data/System.json") << R"({"title1Name":"Clouds","title2Name":"Castle","battleback1Name":"Beach","battleback2Name":"Sky"})";
+  if (!exerciseReload(project.root / "data")) {
+    return 37;
+  }
+
   const glacier::Application app("Advanced database fields");
   glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null, .initialWidth = 1000, .initialHeight = 680});
   const auto theme = glacier::Theme::glacier();

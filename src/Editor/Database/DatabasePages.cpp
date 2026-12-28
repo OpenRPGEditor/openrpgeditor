@@ -358,6 +358,13 @@ struct DatabasePages::State {
   Document* current{};
   std::string error;
 
+  void invalidateWatches() const {
+    // Readers may retain a snapshot after the editor closes or changes project.
+    for (const auto& [path, page] : documents) {
+      page->invalidate();
+    }
+  }
+
   template <typename Action>
   auto preserveSelection(Action action) {
     auto previousFile = file;
@@ -456,6 +463,11 @@ struct DatabasePages::State {
         }
       }
 
+      // Leave pending edits valid when reading or validating a replacement fails.
+      if (const auto previous = documents.find(path); previous != documents.end()) {
+        previous->second->invalidate();
+      }
+
       documents.insert_or_assign(path, std::make_shared<Document>(std::move(next)));
     }
 
@@ -477,9 +489,12 @@ struct DatabasePages::State {
 DatabasePages::DatabasePages()
 : m(std::make_unique<State>()) {}
 
-DatabasePages::~DatabasePages() = default;
+DatabasePages::~DatabasePages() {
+  m->invalidateWatches();
+}
 
 void DatabasePages::setDirectory(const fs::path& data, DraftNames drafts) {
+  m->invalidateWatches();
   m = std::make_unique<State>();
   m->drafts = std::move(drafts);
   m->directory = data.lexically_normal();

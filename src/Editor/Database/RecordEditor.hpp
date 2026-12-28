@@ -19,6 +19,8 @@ public:
   ~RecordEditor() override;
   void setRecord(std::string path);
   void refresh();
+  [[nodiscard]] bool hasPendingInput() const;
+  void commitInput();
   [[nodiscard]] bool selectStep(int step);
   EffectList* effects() const;
   void setGeometry(const glacier::Rect& bounds) override;

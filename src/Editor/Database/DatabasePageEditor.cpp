@@ -147,6 +147,10 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
 
   m_advanced->toggled.connect([this](bool) {
     if (!m_updating) {
+      if (m_recordsPanel != nullptr && m_panel == m_recordsPanel) {
+        m_recordsPanel->commitInput();
+      }
+
       refresh();
     }
   });
@@ -212,6 +216,10 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   m_fields->setBranchRadius(4);
   m_records->rowSelected.connect([this](int row) {
     if (!m_updating) {
+      if (m_recordsPanel != nullptr && m_panel == m_recordsPanel) {
+        m_recordsPanel->commitInput();
+      }
+
       m_tree.forget();
       showRecord(row);
     }
@@ -948,10 +956,19 @@ bool DatabasePageEditor::editingProperty() const {
 }
 
 bool DatabasePageEditor::hasPendingProperty() const {
+  if (m_recordsPanel != nullptr && m_panel == m_recordsPanel) {
+    return m_recordsPanel->hasPendingInput();
+  }
+
   return (m_timeline != nullptr && m_timeline->isVisible() && m_timeline->hasPendingProperty()) || (m_open && m_panel == nullptr && m_fieldController.hasDraft(m_value->text()));
 }
 
 bool DatabasePageEditor::commitProperty() {
+  if (m_recordsPanel != nullptr && m_panel == m_recordsPanel) {
+    m_recordsPanel->commitInput();
+    return true;
+  }
+
   if (m_timeline != nullptr && m_timeline->isVisible() && !m_timeline->commitProperty()) {
     return false;
   }

@@ -8,6 +8,7 @@
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/EnemyDraft.hpp"
 #include "Editor/Database/IconSheet.hpp"
+#include "Editor/Database/NumberEditorPriv.hpp"
 #include "Editor/Database/RecordCommands.hpp"
 #include "Editor/Database/RecordController.hpp"
 #include "Editor/Database/RecordForm.hpp"
@@ -986,6 +987,10 @@ void RecordEditor::refresh() {
 void RecordEditor::setRecord(std::string path) {
   m->selected.path = std::move(path);
   refresh();
+}
+
+glacier::LineEdit* RecordEditor::propertyInput() const {
+  return m->active == &m->main ? activeNumberEditor(m->numbers) : nullptr;
 }
 
 bool RecordEditor::hasPendingInput() const {

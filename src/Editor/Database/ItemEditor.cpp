@@ -5,6 +5,7 @@
 #include "Editor/Database/IconPicker.hpp"
 #include "Editor/Database/IconSheet.hpp"
 #include "Editor/Database/ItemController.hpp"
+#include "Editor/Database/NumberEditorPriv.hpp"
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -668,6 +669,10 @@ void ItemEditor::checkpoint() {
 
 const nlohmann::ordered_json& ItemEditor::items() const {
   return m->controller.document().rows();
+}
+
+glacier::LineEdit* ItemEditor::propertyInput() const {
+  return m->ready && isVisible() ? activeNumberEditor(m->numbers) : nullptr;
 }
 
 bool ItemEditor::hasPendingInput() const {

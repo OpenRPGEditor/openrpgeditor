@@ -4,11 +4,13 @@
 
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/EffectList.hpp"
+#include "Editor/Database/NumberEditorPriv.hpp"
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
 #include "Editor/Widgets/FormInputPriv.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
+#include <array>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -429,6 +431,10 @@ void ActorEditor::undo(bool redo) {
   if (m_controller.undo(redo)) {
     refresh();
   }
+}
+
+glacier::LineEdit* ActorEditor::propertyInput() const {
+  return m_ready && isVisible() ? activeNumberEditor(std::array{m_initial, m_maximum, m_faceIndex}) : nullptr;
 }
 
 bool ActorEditor::hasPendingInput() const {

@@ -989,6 +989,14 @@ void DatabasePageEditor::showEffects(bool selected) {
 }
 
 glacier::LineEdit* DatabasePageEditor::propertyInput() const {
+  if (m_recordsPanel != nullptr && m_panel == m_recordsPanel) {
+    return m_recordsPanel->propertyInput();
+  }
+
+  if (m_system != nullptr && m_panel == m_system) {
+    return m_system->propertyInput();
+  }
+
   if (m_timeline != nullptr && m_timeline->isVisible() && m_timeline->editingProperty()) {
     return m_timeline->propertyInput();
   }
@@ -1003,10 +1011,14 @@ glacier::LineEdit* DatabasePageEditor::propertyInput() const {
 }
 
 bool DatabasePageEditor::editingProperty() const {
-  return propertyInput() != nullptr;
+  return propertyInput() != nullptr || (m_system != nullptr && m_panel == m_system && m_system->hasPendingProperty());
 }
 
 bool DatabasePageEditor::hasPendingProperty() const {
+  if (m_system != nullptr && m_panel == m_system) {
+    return m_system->hasPendingProperty();
+  }
+
   if (m_recordsPanel != nullptr && m_panel == m_recordsPanel) {
     return m_recordsPanel->hasPendingInput();
   }
@@ -1015,6 +1027,10 @@ bool DatabasePageEditor::hasPendingProperty() const {
 }
 
 bool DatabasePageEditor::commitProperty() {
+  if (m_system != nullptr && m_panel == m_system) {
+    return m_system->commitProperty();
+  }
+
   if (m_recordsPanel != nullptr && m_panel == m_recordsPanel) {
     m_recordsPanel->commitInput();
     return true;

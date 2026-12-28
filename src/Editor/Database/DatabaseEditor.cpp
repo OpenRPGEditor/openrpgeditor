@@ -129,9 +129,12 @@ DatabaseEditor::DatabaseEditor()
 
   m_limitPicker.accepted.connect([this] {
     const int count = m_limitPicker.maximum();
+    // Record the field edit before resizing repopulates the selected row.
     if (showingActors()) {
+      m_actors->commitInput();
       m_actors->setMaximum(count);
     } else if (showingItems()) {
+      m_items->commitInput();
       m_items->setMaximum(count);
     } else if (showingPage()) {
       m_databasePage->setMaximum(count);
@@ -553,6 +556,9 @@ bool DatabaseEditor::showReference(int category, int id, int entry) {
     if (!showCategory(category)) {
       return false;
     }
+  } else if (showingActors() || showingItems()) {
+    // A reference jump bypasses the focus change from clicking a record.
+    commitRecordInput();
   } else if (showingPage() && !m_databasePage->commitProperty()) {
     return false;
   }
@@ -726,16 +732,32 @@ void DatabaseEditor::openMaximum() {
       1, glacier::util::max(count, ceiling));
 }
 
+glacier::LineEdit* DatabaseEditor::historyInput() const {
+  if (m_filter->isFocused() && m_filter->isVisible() && m_filter->isEnabled()) {
+    return m_filter;
+  }
+
+  if (showingActors()) {
+    return m_actors->propertyInput();
+  }
+
+  if (showingItems()) {
+    return m_items->propertyInput();
+  }
+
+  return showingPage() ? m_databasePage->propertyInput() : nullptr;
+}
+
 bool DatabaseEditor::canRestore(bool redo) const {
   if (!hasActiveDocument() || editingOverlay()) {
     return false;
   }
 
-  if (showingPage()) {
-    if (const auto* field = m_databasePage->propertyInput()) {
-      return redo ? field->canRedo() : field->canUndo();
-    }
+  if (const auto* field = historyInput()) {
+    return redo ? field->canRedo() : field->canUndo();
+  }
 
+  if (showingPage()) {
     const auto& pages = m_databasePage->pages();
     return redo ? pages.canRedo() : pages.canUndo();
   }
@@ -757,17 +779,17 @@ void DatabaseEditor::undo(bool redo) {
     return;
   }
 
-  if (showingPage()) {
-    if (auto* field = m_databasePage->propertyInput()) {
-      if (redo) {
-        field->redo();
-      } else {
-        field->undo();
-      }
-
-      return;
+  if (auto* field = historyInput()) {
+    if (redo) {
+      field->redo();
+    } else {
+      field->undo();
     }
 
+    return;
+  }
+
+  if (showingPage()) {
     if (m_databasePage->pages().undo(redo)) {
       m_databasePage->refreshChoices();
       m_databasePage->refresh();
@@ -866,6 +888,11 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
 
   if (m_systemImages.isOpen()) {
     m_systemImages.handle(event);
+    return;
+  }
+
+  if ((event.type == KeyUndo || event.type == KeyRedo) && hasActiveDocument() && !editingOverlay()) {
+    undo(event.type == KeyRedo);
     return;
   }
 

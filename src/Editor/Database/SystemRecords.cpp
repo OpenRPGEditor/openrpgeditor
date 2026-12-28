@@ -1,6 +1,7 @@
 #include "Editor/Widgets/WindowSkinPriv.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/containers/GroupBox.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #if !ORE_COMPILE_LAYOUTS
 #include "glacier/core/Resource.hpp"
@@ -9,6 +10,7 @@
 #include "Database/Globals.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/NumberEditorPriv.hpp"
 #include "Editor/Database/StartMaps.hpp"
 #include "Editor/Database/SystemController.hpp"
 #include "Editor/Database/SystemRecords.hpp"
@@ -124,9 +126,13 @@ struct SystemRecords::Impl {
   glacier::JsonLayout* form{};
   glacier::TabWidget* tabs{};
   int category{-1};
+  int section{};
   std::map<glacier::TableView*, std::vector<Path>> rows;
   std::vector<glacier::Widget*> fields;
+  std::vector<glacier::SpinBox*> numbers;
   Path selected;
+  std::optional<std::string> initialText;
+  std::array<int, SystemController::AUDIO_KEYS.size()> initialMixer{};
   std::string pendingType;
   int pendingMaximum{};
   bool updating{};
@@ -190,6 +196,7 @@ struct SystemRecords::Impl {
     selected = Path{};
     rows.clear();
     fields.clear();
+    numbers.clear();
     mzColumns = false;
     tabs = get<glacier::TabWidget>("sections");
     if (tabs) {
@@ -198,7 +205,17 @@ struct SystemRecords::Impl {
       }
 
       tabs->currentChanged.connect([this](int) {
-        showSection();
+        if (updating) {
+          return;
+        }
+
+        if (!owner.hasPendingProperty()) {
+          showSection();
+        } else if (!apply()) {
+          updating = true;
+          tabs->setCurrentIndex(section);
+          updating = false;
+        }
       });
     }
 
@@ -209,6 +226,10 @@ struct SystemRecords::Impl {
     } else {
       bindFields(*form->rootWidget());
       if (category == SystemController::SYSTEM) {
+        for (const auto* key : SystemController::AUDIO_KEYS) {
+          numbers.push_back(get<glacier::SpinBox>(key));
+        }
+
         for (const auto* id : {"titleGrid", "startGrid"}) {
           auto* grid = dynamic_cast<glacier::GridLayout*>(form->widget(id)->layout());
           if (grid == nullptr) {
@@ -235,7 +256,7 @@ struct SystemRecords::Impl {
           policy.setHorizontalPolicy(glacier::SizePolicy::Minimum);
           button->setSizePolicy(policy);
           button->toggled.connect([this, mode](bool checked) {
-            if (checked && !updating) {
+            if (checked && !updating && commitBeforeRadioChange()) {
               controller.setBattleMode(mode);
               refresh();
             }
@@ -263,15 +284,17 @@ struct SystemRecords::Impl {
         constexpr int lastStartingMember = 3;
         party->setMinimumSize({.height = party->rowRect(lastStartingMember).bottom() - party->geometry().y});
 
-        for (const auto* id : {"partyMembers", "magicSkills"}) {
-          get<glacier::TableView>(id)->dummyRowActivated.connect([this] {
+        const auto addMember = [this] {
+          if (owner.commitProperty()) {
             chooseMember(true);
-          });
+          }
+        };
+
+        for (const auto* id : {"partyMembers", "magicSkills"}) {
+          get<glacier::TableView>(id)->dummyRowActivated.connect(addMember);
         }
 
-        get<glacier::PushButton>("add")->clicked.connect([this] {
-          chooseMember(true);
-        });
+        get<glacier::PushButton>("add")->clicked.connect(addMember);
 
         get<glacier::PushButton>("remove")->clicked.connect([this] {
           removeMember();
@@ -320,6 +343,10 @@ struct SystemRecords::Impl {
 
         color->setSizePolicy(glacier::SizePolicy::ignored());
         color->clicked.connect([this] {
+          if (!owner.commitProperty()) {
+            return;
+          }
+
           if (auto tone = controller.requestTone()) {
             owner.toneRequested.emit(*tone);
           }
@@ -365,8 +392,22 @@ struct SystemRecords::Impl {
         rows[table] = {};
         table->setColumnsResizable(true);
         table->rowSelected.connect([this, table](int row) {
-          if (!updating && row >= 0) {
+          if (updating || row < 0) {
+            return;
+          }
+
+          if (!owner.hasPendingProperty()) {
             select(*table, row);
+            return;
+          }
+
+          // Applying rebuilds filtered rows. Follow the destination by path.
+          const auto& paths = rows.at(table);
+          if (std::cmp_less(row, paths.size()) && !apply(paths.at(static_cast<std::size_t>(row))) && owner.hasPendingProperty()) {
+            updating = true;
+            const auto previous = std::ranges::find(paths, selected);
+            table->setSelectedRow(previous == paths.end() ? -1 : static_cast<int>(previous - paths.begin()));
+            updating = false;
           }
         });
       } else if (auto* check = dynamic_cast<glacier::CheckBox*>(widget)) {
@@ -411,6 +452,7 @@ struct SystemRecords::Impl {
     table->setHeaderVisible(false);
     auto* input = get<glacier::LineEdit>(key + "Name");
     auto* maximum = get<glacier::SpinBox>(key + "Max");
+    numbers.push_back(maximum);
     table->rowSelected.connect([this, table, input](int row) {
       if (!updating) {
         showType(*table, *input, row);
@@ -639,7 +681,7 @@ struct SystemRecords::Impl {
       for (const int size : group.choices) {
         auto* button = get<glacier::RadioButton>(std::format("{}{}", group.key, size));
         button->toggled.connect([this, key = group.key, size](bool checked) {
-          if (checked && !updating) {
+          if (checked && !updating && commitBeforeRadioChange()) {
             controller.setAssetSize(key, size);
             refresh();
           }
@@ -648,7 +690,24 @@ struct SystemRecords::Impl {
     }
   }
 
-  void showSizes() const {
+  bool commitBeforeRadioChange() {
+    if (owner.commitProperty()) {
+      return true;
+    }
+
+    // The toggle has already changed. Restore it without replacing the invalid field.
+    updating = true;
+    showRadioChoices(controller.battleMode());
+    updating = false;
+    return false;
+  }
+
+  void showRadioChoices(std::optional<BattleMode> battleMode) const {
+    form->widget("battleModes")->setVisible(battleMode.has_value());
+    for (const auto& [id, mode] : BATTLE_MODES) {
+      get<glacier::RadioButton>(id)->setChecked(battleMode == mode);
+    }
+
     form->widget("sizes")->setVisible(controller.isMZ());
     for (const auto& group : SystemController::SIZES) {
       const auto current = controller.assetSize(group.key);
@@ -718,7 +777,7 @@ struct SystemRecords::Impl {
   }
 
   void chooseStart(std::size_t slot) {
-    if (!maps.names || !maps.dimensions || owner.activeDialog() != nullptr) {
+    if (!maps.names || !maps.dimensions || owner.activeDialog() != nullptr || !owner.commitProperty()) {
       return;
     }
 
@@ -761,7 +820,7 @@ struct SystemRecords::Impl {
   }
 
   void chooseVehicle(std::size_t slot) {
-    if (owner.activeDialog() != nullptr) {
+    if (owner.activeDialog() != nullptr || !owner.commitProperty()) {
       return;
     }
 
@@ -1071,12 +1130,7 @@ struct SystemRecords::Impl {
     }
 
     const auto battleMode = controller.battleMode();
-    form->widget("battleModes")->setVisible(battleMode.has_value());
-    for (const auto& [id, mode] : BATTLE_MODES) {
-      get<glacier::RadioButton>(id)->setChecked(battleMode == mode);
-    }
-
-    showSizes();
+    showRadioChoices(battleMode);
     showMotions();
     showVehicles();
     showTone();
@@ -1162,6 +1216,7 @@ struct SystemRecords::Impl {
     }
 
     selected = paths.at(static_cast<std::size_t>(row));
+    initialText.reset();
     if (category == SystemController::SYSTEM) {
       showMotionControls(motion);
     }
@@ -1186,11 +1241,13 @@ struct SystemRecords::Impl {
       const bool audio = (table.objectName() == "music" || table.objectName() == "sounds") && selected.back() == "name";
       form->widget("audio")->setVisible(audio);
       if (audio) {
-        for (const auto* key : SystemController::AUDIO_KEYS) {
+        for (std::size_t index = 0; index < initialMixer.size(); ++index) {
+          const auto* key = SystemController::AUDIO_KEYS.at(index);
           auto* control = get<glacier::SpinBox>(key);
           const auto* item = find(selected.parent_pointer() / key);
           control->setEnabled(item && item->is_number_integer() && *item >= control->minimum() && *item <= control->maximum());
           control->setValue(control->isEnabled() ? item->get<int>() : 0);
+          initialMixer.at(index) = control->value();
         }
       }
 
@@ -1198,9 +1255,14 @@ struct SystemRecords::Impl {
       const bool member = SystemController::isMember(selected);
       get<glacier::Label>("selection")->setText(member ? glacier::trFormat("ID {}", display(*value)) : std::string(table.cellText(row, 0)));
       auto* edit = get<glacier::LineEdit>("value");
+      edit->clearHistory();
       edit->setReadOnly(member);
       edit->setText(member ? std::string(table.cellText(row, 0)) : display(*value));
       edit->setEnabled(member || !value->is_boolean());
+      if (!member && edit->isEnabled()) {
+        initialText = edit->text();
+      }
+
       auto* apply = get<glacier::PushButton>("apply");
       apply->setEnabled(!member || !std::ranges::contains(unavailableMembers, selected));
       const auto action = value->is_boolean() ? glacier::tr("Toggle") : glacier::tr("Apply");
@@ -1217,6 +1279,7 @@ struct SystemRecords::Impl {
     }
 
     const int page = tabs->currentIndex();
+    section = page;
     if (category == SystemController::TERMS) {
       for (int i = 0; i < int(TERM_SECTIONS.size()); ++i) {
         form->widget(TERM_SECTIONS[i])->setVisible(i == page);
@@ -1335,7 +1398,7 @@ struct SystemRecords::Impl {
       for (const auto* key : SystemController::AUDIO_KEYS) {
         const auto* spin = get<glacier::SpinBox>(key);
         if (spin->isEnabled()) {
-          audio.emplace(key, spin->value());
+          audio.emplace(key, spin->previewValue());
         }
       }
     }
@@ -1375,23 +1438,29 @@ struct SystemRecords::Impl {
     return true;
   }
 
-  void apply() {
+  bool apply(const Path& destination = Path{}) {
     if (category != SystemController::SYSTEM || selected.empty()) {
-      return;
+      return false;
     }
 
     if (SystemController::isMember(selected)) {
       chooseMember(false);
-      return;
+      return false;
     }
 
     const auto audio = mixerValues();
     const auto result = controller.apply(selected, get<glacier::LineEdit>("value")->text(), audio);
     if (result == SystemController::Result::InvalidNumber) {
       get<glacier::Label>("selection")->setText(glacier::tr("Enter a valid number."));
-    } else {
-      refresh();
+      return false;
     }
+
+    if (result == SystemController::Result::Applied && !destination.empty()) {
+      selected = destination;
+    }
+
+    refresh();
+    return result == SystemController::Result::Applied;
   }
 
   void chooseMember(bool add) {
@@ -1418,6 +1487,10 @@ struct SystemRecords::Impl {
   }
 
   void chooseImages(bool title) {
+    if (!owner.commitProperty()) {
+      return;
+    }
+
     if (const auto pair = controller.requestImages(title)) {
       owner.imagePairRequested.emit(title ? "titles1" : "battlebacks1", title ? "titles2" : "battlebacks2", pair->first, pair->second);
     }
@@ -1475,6 +1548,51 @@ void SystemRecords::refresh() {
   m->refresh();
 }
 
+glacier::LineEdit* SystemRecords::propertyInput() const {
+  if (m->category == SystemController::TYPES) {
+    return activeNumberEditor(m->numbers);
+  }
+
+  if (m->category != SystemController::SYSTEM || m->selected.empty() || !m->initialText) {
+    return nullptr;
+  }
+
+  if (m->form->widget("audio")->isVisible()) {
+    if (auto* input = activeNumberEditor(m->numbers)) {
+      return input;
+    }
+  }
+
+  auto* field = m->get<glacier::LineEdit>("value");
+  const bool history = field->isFocused() && (field->canUndo() || field->canRedo());
+  return history || field->text() != *m->initialText ? field : nullptr;
+}
+
+bool SystemRecords::hasPendingProperty() const {
+  if (m->category != SystemController::SYSTEM || m->selected.empty() || !m->initialText) {
+    return false;
+  }
+
+  if (m->get<glacier::LineEdit>("value")->text() != *m->initialText) {
+    return true;
+  }
+
+  if (m->form->widget("audio")->isVisible()) {
+    for (std::size_t index = 0; index < m->initialMixer.size(); ++index) {
+      const auto* spin = m->get<glacier::SpinBox>(SystemController::AUDIO_KEYS.at(index));
+      if (spin->isEnabled() && spin->previewValue() != m->initialMixer.at(index)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+bool SystemRecords::commitProperty() {
+  return !hasPendingProperty() || m->apply();
+}
+
 void SystemRecords::filter(std::string_view text, bool byName) {
   if (m->query == text && m->byName == byName) {
     return;
@@ -1517,6 +1635,15 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
 
   if ((event.type == MouseDown || event.type == MouseWheel) && !viewport.contains(m->pointer)) {
     return false;
+  }
+
+  if (event.type == KeyEscape && m->initialText && m->category == SystemController::SYSTEM && !m->selected.empty()) {
+    auto* field = m->get<glacier::LineEdit>("value");
+    if (field->isFocused()) {
+      field->setText(*m->initialText);
+      field->clearHistory();
+      return true;
+    }
   }
 
   if (event.type == KeyEscape && !m->pendingType.empty()) {

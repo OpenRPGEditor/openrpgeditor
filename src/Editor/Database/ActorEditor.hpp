@@ -1,4 +1,5 @@
 #pragma once
+#include "glacier/widgets/input/LineEdit.hpp"
 
 #include "Database/ActorDocument.hpp"
 #include "Editor/Database/ActorController.hpp"
@@ -53,6 +54,7 @@ public:
 
   bool setMaximum(int count);
   void undo(bool redo);
+  [[nodiscard]] glacier::LineEdit* propertyInput() const;
   [[nodiscard]] bool hasPendingInput() const;
   void commitInput();
   bool save();

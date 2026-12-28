@@ -121,6 +121,13 @@ bool exerciseFields(editor::DatabasePages& pages) {
     return false;
   }
 
+  const auto original = pages.document().at(member);
+  for (const auto& invalid : {Path("/1/learnings/"), Path("/1/learnings/99999999999999999999999/level")}) {
+    if (fields.select(&invalid).editable || fields.apply("5") != Stale || fields.change(Remove) != Stale || pages.document().at(member) != original) {
+      return false;
+    }
+  }
+
   // Invalidate the captured record even when the replacement has an identical path.
   if (!fields.select(&member).member || !pages.set("/1/learnings/0/level", 9) || fields.change(Remove) != Stale) {
     return false;

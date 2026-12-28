@@ -1,5 +1,6 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseField.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseRecord.hpp"
 #include "Database/DatabaseSave.hpp"
@@ -16,9 +17,7 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <climits>
-#include <cmath>
 #include <cstddef>
 #include <deque>
 #include <format>
@@ -107,51 +106,8 @@ bool valid(const Json& value, Schema schema) {
   }
 }
 
-// JSON_NOEXCEPTION makes invalid pointer constructors fatal. Validate escapes
-// and array indices before accessing any node, including plugin-supplied keys.
-using Path = std::vector<std::string>;
-
-bool parsePointer(std::string_view pointer, Path& path) {
-  if (pointer.empty()) {
-    return true;
-  }
-
-  if (pointer.front() != '/') {
-    return false;
-  }
-
-  for (size_t i = 0; i < pointer.size(); ++i) {
-    const char c = pointer[i];
-    if (c == '/') {
-      path.emplace_back();
-    } else if (c == '~') {
-      if (++i == pointer.size() || (pointer[i] != '0' && pointer[i] != '1')) {
-        return false;
-      }
-
-      path.back() += pointer[i] == '0' ? '~' : '/';
-    } else {
-      path.back() += c;
-    }
-  }
-
-  return true;
-}
-
-bool storable(const Json& value) {
-  if (value.is_number_float()) {
-    return std::isfinite(value.get<double>());
-  }
-
-  if (value.is_structured()) {
-    return std::ranges::all_of(value, storable);
-  }
-
-  return !value.is_discarded() && !value.is_binary();
-}
-
 struct Change {
-  Path path;
+  rpgm::FieldPath path;
   Json value;
   std::optional<size_t> targetSize;
 };
@@ -292,9 +248,9 @@ struct Document {
 
     auto* target = &data;
     size_t slot = 0;
-    for (size_t i = 0; i < change.path.size(); ++i) {
-      const auto& key = change.path[i];
-      const bool last = i + 1 == change.path.size();
+    for (std::size_t depth = 0; depth < change.path.size(); ++depth) {
+      const auto& key = change.path.at(depth);
+      const bool last = depth + 1 == change.path.size();
       if (target->is_array()) {
         if (last && key == "-") {
           auto next = *target;
@@ -304,18 +260,16 @@ struct Document {
           break;
         }
 
-        size_t index{};
-        const auto end = key.data() + key.size();
-        const auto result = std::from_chars(key.data(), end, index);
-        if (key.empty() || (key.size() > 1 && key.front() == '0') || result.ec != std::errc{} || result.ptr != end || index >= target->size()) {
+        const auto index = rpgm::fieldIndex(key, target->size());
+        if (!index) {
           return false;
         }
 
-        if (!i) {
-          slot = index;
+        if (depth == 0) {
+          slot = *index;
         }
 
-        target = &(*target)[index];
+        target = &target->at(*index);
       } else if (target->is_object()) {
         if (!target->contains(key)) {
           if (!last) {
@@ -422,9 +376,14 @@ struct DatabasePages::State {
   }
 
   bool edit(Document* target, std::string_view pointer, Json value) {
-    Change change{.path = {}, .value = std::move(value), .targetSize = std::nullopt};
+    auto path = rpgm::fieldPath(pointer);
+    if (target == nullptr || !path || !rpgm::storableField(value)) {
+      return fail(tr("Invalid database field or value."));
+    }
+
+    Change change{.path = std::move(*path), .value = std::move(value), .targetSize = std::nullopt};
     bool changed = false;
-    if (target == nullptr || !parsePointer(pointer, change.path) || !storable(change.value) || !target->exchange(change, changed)) {
+    if (!target->exchange(change, changed)) {
       return fail(tr("Invalid database field or value."));
     }
 
@@ -677,22 +636,22 @@ const std::string& DatabasePages::error() const {
 
 DatabasePages::RecordWatch DatabasePages::watchRecord(std::string_view pointer) const {
   auto* const page = m->current;
-  if (page == nullptr || page->schema != Schema::Records || !pointer.starts_with('/') || pointer.size() < 2 || pointer.at(1) == '0') {
+  if (page == nullptr || page->schema != Schema::Records || !pointer.starts_with('/')) {
     return {};
   }
 
-  std::size_t slot{};
-  const auto* const end = pointer.data() + pointer.size();
-  const auto parsed = std::from_chars(pointer.data() + 1, end, slot);
-  if (parsed.ec != std::errc{} || parsed.ptr != end || slot >= page->data.size() || !page->data.at(slot).is_object()) {
+  const auto slot = rpgm::fieldIndex(pointer.substr(1), page->data.size());
+  if (!slot || *slot == 0 || !page->data.at(*slot).is_object()) {
     return {};
   }
 
-  return watchSlot(slot);
+  return watchSlot(*slot);
 }
 
 DatabasePages::RecordWatch DatabasePages::watchField(const Json::json_pointer& field) const {
-  if (m->current == nullptr || !document().contains(field)) {
+  const auto pointer = field.to_string();
+  const auto path = rpgm::fieldPath(pointer);
+  if (m->current == nullptr || !path || rpgm::databaseField(document(), *path) == nullptr) {
     return {};
   }
 
@@ -700,7 +659,6 @@ DatabasePages::RecordWatch DatabasePages::watchField(const Json::json_pointer& f
     return watchSlot(0);
   }
 
-  const auto pointer = field.to_string();
   return watchRecord(std::string_view(pointer).substr(0, pointer.find('/', 1)));
 }
 

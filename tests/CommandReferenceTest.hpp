@@ -10,6 +10,7 @@
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include <format>
 #include <magic_enum/magic_enum.hpp>
 
 inline bool testCommandReferences() {
@@ -35,6 +36,20 @@ inline bool testCommandReferences() {
   populate(project.states.emplace().states(), "State");
   populate(project.troops.emplace().troops(), "Troop");
   populate(project.tilesets.emplace().tilesets(), "Tileset");
+  populate(project.animations.emplace().animations(), "Animation");
+  auto& enemies = project.enemies.emplace().enemies();
+  auto& events = project.commonEvents.emplace().events();
+  events.resize(8);
+  for (int id : {1, 7}) {
+    auto& enemy = enemies.emplace_back();
+    enemy.setIsValid(true);
+    enemy.setId(id);
+    enemy.setName(std::format("Enemy{}", id));
+    auto& event = events.at(id).emplace();
+    event.setId(id);
+    event.setName(std::format("Common{}", id));
+  }
+
   editor::EventPageExtras extras;
   editor::EventCommandDialog form;
   form.setSwitchSource(&extras);
@@ -182,6 +197,26 @@ inline bool testCommandReferences() {
     equipment->click();
     form.handle({.type = KeyEnter}, viewport);
     if (form.command().at("parameters") != Json{1, 2, 778, "extra"}) {
+      return false;
+    }
+
+    command(EventCode::Common_Event, {1, "extension"});
+    if (!selectNext("field0", "Common") || form.command().at("parameters") != Json{7, "extension"}) {
+      return false;
+    }
+
+    command(EventCode::Enemy_Transform, {2, 1, "extension"});
+    if (!selectNext("field1", "Enemy") || form.command().at("parameters") != Json{2, 7, "extension"}) {
+      return false;
+    }
+
+    command(EventCode::Show_Animation, {-1, 1, true});
+    if (!selectNext("field1", "Animation") || form.command().at("parameters") != Json{-1, 7, true}) {
+      return false;
+    }
+
+    command(EventCode::Show_Battle_Animation, {2, 1, true});
+    if (!selectNext("field1", "Animation") || form.command().at("parameters") != Json{2, 7, true}) {
       return false;
     }
 

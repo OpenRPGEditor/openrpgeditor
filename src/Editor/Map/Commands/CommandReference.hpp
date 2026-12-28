@@ -25,7 +25,10 @@ public:
     Armor,
     Troop,
     Tileset,
-    State
+    State,
+    CommonEvent,
+    Enemy,
+    Animation,
   };
 
   struct Source {

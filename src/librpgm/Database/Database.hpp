@@ -200,6 +200,17 @@ struct Database {
     return object ? object->name() : INVALID_DATA_NAME.data();
   }
 
+  struct CommandReferences {
+    rpgm::RecordNames animations;
+    rpgm::RecordNames tilesets;
+    rpgm::RecordNames commonEvents;
+  };
+
+  // A formatting database keeps these names without loading the editable records.
+  [[nodiscard]] const CommandReferences* commandReferences() const {
+    return m_references ? &*m_references : nullptr;
+  }
+
   [[nodiscard]] std::string animationName(const int id) const {
     if (m_references) {
       return referenceName(m_references->animations, id);
@@ -781,12 +792,6 @@ struct Database {
 
 private:
   static std::string eventLabel(const nlohmann::ordered_json& event);
-
-  struct CommandReferences {
-    rpgm::RecordNames animations;
-    rpgm::RecordNames tilesets;
-    rpgm::RecordNames commonEvents;
-  };
 
   static std::string referenceName(const rpgm::RecordNames& names, int id) {
     const auto it = names.find(id);

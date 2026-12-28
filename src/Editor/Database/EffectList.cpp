@@ -7,6 +7,7 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/EffectEntry.hpp"
 #include "Database/Globals.hpp"
+#include "Database/JsonInteger.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Database/EffectEntryControllerPriv.hpp"
 #include "Editor/Database/EffectList.hpp"
@@ -38,7 +39,6 @@
 #include "Editor/Database/EffectListForm.ui.hpp"
 #endif
 #include <charconv>
-#include <climits>
 #include <cmath>
 #include <fstream>
 #include <map>
@@ -130,7 +130,7 @@ const Json& field(const Json& value, std::string_view name) {
 }
 
 int id(const Json& value) {
-  return value.is_number_integer() && value >= INT_MIN && value <= INT_MAX ? value.get<int>() : 0;
+  return rpgm::fitsInt(value) ? value.get<int>() : 0;
 }
 
 void fit(glacier::Widget& root) {

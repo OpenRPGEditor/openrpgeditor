@@ -2,10 +2,10 @@
 #define ORE_RECORD_SELECTION_HPP
 
 #include "Database/DatabaseField.hpp"
+#include "Database/JsonInteger.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include <cstddef>
 #include <format>
-#include <limits>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -35,7 +35,7 @@ inline const Json& at(const Json& array, std::size_t index) {
 }
 
 inline int number(const Json& val, int fallback = 0) {
-  return val.is_number_integer() && val >= std::numeric_limits<int>::min() && val <= std::numeric_limits<int>::max() ? val.get<int>() : fallback;
+  return rpgm::fitsInt(val) ? val.get<int>() : fallback;
 }
 
 inline int integer(const Json& obj, std::string_view key, int fallback = 0) {

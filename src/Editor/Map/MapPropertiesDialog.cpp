@@ -1,5 +1,6 @@
 #include "Editor/Map/MapPropertiesDialog.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/JsonInteger.hpp"
 #include "Database/TilesetDocument.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/Database/MapDraftsPriv.hpp"
@@ -34,7 +35,7 @@ std::string text(const Json& data, std::string_view id) {
 
 int integer(const Json& data, std::string_view id, int fallback = 0) {
   const auto& value = field(data, id);
-  return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max() ? value.get<int>() : fallback;
+  return rpgm::fitsInt(value) ? value.get<int>() : fallback;
 }
 
 ObjectPicker::Objects catalogue(const Project& project, std::string_view file, const Json* draft = nullptr) {
@@ -460,7 +461,7 @@ void MapPropertiesDialog::refreshEncounters(int selection) {
               range += ", ";
             }
 
-            range += std::to_string(id.get<int>());
+            range += id.dump();
           }
         }
       }

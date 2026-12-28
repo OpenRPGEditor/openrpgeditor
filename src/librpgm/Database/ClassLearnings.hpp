@@ -2,10 +2,10 @@
 #define RPGM_DATABASE_CLASS_LEARNINGS_HPP
 
 #include "Database/Class.hpp"
+#include "Database/JsonInteger.hpp"
 
 #include <algorithm>
 #include <cstddef>
-#include <limits>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
@@ -106,7 +106,7 @@ public:
 
   [[nodiscard]] static int number(const Json& entry, std::string_view key, int fallback = 0) {
     const auto value = entry.find(key);
-    return value != entry.end() && value->is_number_integer() && *value >= std::numeric_limits<int>::min() && *value <= std::numeric_limits<int>::max() ? value->get<int>() : fallback;
+    return value != entry.end() && fitsInt(*value) ? value->get<int>() : fallback;
   }
 
 private:

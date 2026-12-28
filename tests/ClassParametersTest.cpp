@@ -2,6 +2,7 @@
 #include "Database/ClassLearnings.hpp"
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <source_location>
 
 namespace {
@@ -87,6 +88,14 @@ int main() {
   expected.front().at(2) = 42;
   require(Json(extended).at("params") == expected);
   require(Json(extended).at("expParams") == Json::array({71, 21, 30, 30, "extension"}));
+
+  const auto overflow = std::numeric_limits<Json::number_unsigned_t>::max();
+  const auto invalidExp = Json::array({overflow, 20, 30, 30});
+  Class oversized;
+  from_json(Json{{"expParams", invalidExp}}, oversized);
+  require(oversized.expParams().front() == 30);
+  require(Json(oversized).at("expParams") == invalidExp);
+  require(rpgm::ClassLearnings::number(Json{{"level", overflow}}, "level", 1) == 1);
 
   Class compact;
   from_json(Json{{"expParams", Json::array({36})}}, compact);

@@ -1,23 +1,15 @@
 #include "Database/ProjectExtensions.hpp"
 #include "Database/GameConstants.hpp"
+#include "Database/JsonInteger.hpp"
 #include "Database/Template.hpp"
 #include <algorithm>
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
-#include <utility>
 
 namespace rpgm {
 namespace {
 using Json = nlohmann::ordered_json;
-
-bool fitsInt(const Json& value) {
-  if (value.is_number_unsigned()) {
-    return std::in_range<int>(value.get<Json::number_unsigned_t>());
-  }
-
-  return value.is_number_integer() && std::in_range<int>(value.get<Json::number_integer_t>());
-}
 } // namespace
 
 bool validConstants(const Json& object) {

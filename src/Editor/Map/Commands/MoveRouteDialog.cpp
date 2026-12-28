@@ -6,6 +6,7 @@
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
 #include "Database/MovementParameters.hpp"
+#include "Database/MovementSequence.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
@@ -245,22 +246,12 @@ MoveRouteDialog::MoveRouteDialog()
   });
 
   m_preview->strokeFinished.connect([this](int before, std::vector<int> moves) {
-    auto steps = Json::array();
-    for (int code : moves) {
-      steps.push_back({{"code", code}, {"parameters", Json::array()}});
-    }
-
-    insertSteps(steps, before);
+    insertSteps(rpgm::MovementSequence::path(moves), before);
     selectStep(before + int(moves.size()), false);
   });
 
   m_preview->movesRequested.connect([this](std::vector<int> moves) {
-    auto commands = Json::array();
-    for (int code : moves) {
-      commands.push_back({{"code", code}, {"parameters", Json::array()}});
-    }
-
-    insertSteps(commands);
+    insertSteps(rpgm::MovementSequence::path(moves));
   });
 
   m_commands->rowSelected.connect([this](int row) {
@@ -499,10 +490,11 @@ void MoveRouteDialog::open(const Json& route, std::optional<int> target) {
   previewTarget();
   m_placement->setVisible(false);
   m_route = route;
-  auto& list = m_route["list"];
-  if (list.empty() || codeOf(list.back()) != END_CODE) {
-    list.push_back({{"code", END_CODE}, {"parameters", Json::array()}});
+  if (!m_route.contains("list")) {
+    m_route.emplace("list", Json::array());
   }
+
+  rpgm::MovementSequence(m_route.at("list")).ensureEnd();
 
   m_loading = true;
   for (size_t i = 0; i < KEYS.size(); ++i) {
@@ -725,11 +717,7 @@ void MoveRouteDialog::insertCommand(int code, int before, const std::vector<int>
     return;
   }
 
-  auto steps = Json::array();
-  for (int move : path) {
-    steps.push_back({{"code", move}, {"parameters", Json::array()}});
-  }
-
+  auto steps = rpgm::MovementSequence::path(path);
   steps.push_back({{"code", code}, {"parameters", stepParameters(code).defaults()}});
   insertSteps(steps, before);
 }
@@ -851,36 +839,24 @@ bool MoveRouteDialog::handlePlacement(const glacier::render::InputEvent& event) 
 }
 
 void MoveRouteDialog::insertSteps(const Json& steps, int before) {
-  if (!steps.is_array() || steps.empty()) {
+  const int row = before < 0 ? firstStep() : before;
+  record();
+  if (!rpgm::MovementSequence(m_route.at("list")).insert(row, steps, ObjectLimits::UNLIMITED)) {
     return;
   }
 
-  for (const auto& step : steps) {
-    const int code = codeOf(step);
-    const auto spec = stepParameters(code);
-    if (code <= END_CODE || (!step.contains("parameters") ? !spec.fields.empty() : !spec.editable(step.at("parameters"), ObjectLimits::UNLIMITED))) {
-      return;
-    }
-  }
-
-  record();
-  const int row = before < 0 ? firstStep() : before;
-  auto& list = m_route["list"];
-  list.insert(list.begin() + row, steps.begin(), steps.end());
   refresh(row);
   selectStep(row + int(steps.size()) - 1, before < 0);
   record();
 }
 
 void MoveRouteDialog::removeSteps() {
-  if (firstStep() >= pastStep()) {
+  const int row = firstStep();
+  record();
+  if (!rpgm::MovementSequence(m_route.at("list")).erase(row, pastStep())) {
     return;
   }
 
-  record();
-  const int row = firstStep();
-  auto& list = m_route["list"];
-  list.erase(list.begin() + row, list.begin() + pastStep());
   refresh(row);
   record();
 }
@@ -888,16 +864,9 @@ void MoveRouteDialog::removeSteps() {
 void MoveRouteDialog::move(int offset) {
   const int first = firstStep();
   const int end = pastStep();
-  if (first >= end || first + offset < 0 || end + offset >= m_commands->count()) {
-    return;
-  }
-
   record();
-  auto& list = m_route["list"].get_ref<Json::array_t&>();
-  if (offset < 0) {
-    std::rotate(list.begin() + first - 1, list.begin() + first, list.begin() + end);
-  } else {
-    std::rotate(list.begin() + first, list.begin() + end, list.begin() + end + 1);
+  if (!rpgm::MovementSequence(m_route.at("list")).move(first, end, offset)) {
+    return;
   }
 
   refresh(first + offset);
@@ -974,9 +943,13 @@ void MoveRouteDialog::handle(const glacier::render::InputEvent& event, glacier::
           insertSteps(*steps);
         }
       } else if (firstStep() < pastStep()) {
-        const auto& list = m_route["list"];
-        const auto copied = clipboard.set(kind, Json(list.begin() + firstStep(), list.begin() + pastStep()));
-        if (copied && event.type == KeyCut) {
+        const auto steps = rpgm::MovementSequence(m_route.at("list")).copy(firstStep(), pastStep());
+        // Keep the selection and previous clipboard intact if Paste would reject the cut.
+        if (steps.empty() || (event.type == KeyCut && !rpgm::MovementSequence::canInsert(steps, ObjectLimits::UNLIMITED))) {
+          return;
+        }
+
+        if (clipboard.set(kind, steps) && event.type == KeyCut) {
           removeSteps();
         }
       }

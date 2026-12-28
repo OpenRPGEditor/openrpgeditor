@@ -249,6 +249,7 @@ add_library(librpgm STATIC
     Database/EventCommandDraft.cpp
     Database/DatabaseRecord.cpp
     Database/LcfMapping.cpp
+    Database/MovementSequence.cpp
 )
 set_source_files_properties(Utils/AtomicFile.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 target_compile_features(librpgm PUBLIC cxx_std_23)

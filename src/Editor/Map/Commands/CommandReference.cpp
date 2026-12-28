@@ -1,9 +1,11 @@
 #include "Editor/Map/Commands/CommandReference.hpp"
 #include "Database/Database.hpp"
+#include "Database/Globals.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "glacier/core/Translation.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <format>
 #include <optional>
@@ -16,7 +18,7 @@ namespace {
 using Kind = CommandReference::Kind;
 
 template <class Visitor>
-void visit(Kind kind, const Visitor& visitor) {
+void visit(CommandReference::Source source, const Visitor& visitor) {
   auto* db = Database::instance();
   if (!db) {
     return;
@@ -30,7 +32,56 @@ void visit(Kind kind, const Visitor& visitor) {
     }
   };
 
-  switch (kind) {
+  switch (source.kind) {
+  case Kind::EquipmentSlot:
+    if (db->system) {
+      const auto count = db->system->equipTypes().size();
+      for (size_t index = 1; index < count && index <= ObjectLimits::UNLIMITED; ++index) {
+        const int slot = static_cast<int>(index);
+        if (visitor(slot, db->equipTypeName(db->slotIdToEquipId(source.actor, slot - 1)))) {
+          break;
+        }
+      }
+    }
+
+    break;
+  case Kind::EquipmentItem: {
+    if (!db->system || source.slot <= 0 || std::cmp_greater_equal(source.slot, db->system->equipTypes().size()) || !db->actors || !db->actors->actor(source.actor) || !db->classes) {
+      break;
+    }
+
+    const int type = db->slotIdToEquipId(source.actor, source.slot - 1);
+    const bool weapon = type == 1;
+    if (weapon ? !db->weapons : !db->armors) {
+      break;
+    }
+
+    if (visitor(0, glacier::tr("None")) || db->isEquipTypeSealed(source.actor, type)) {
+      break;
+    }
+
+    // Resolve actor and class permissions once for the whole picker.
+    const auto allowed = db->traitsSet(source.actor, weapon ? TraitCode::Equip_Weapon : TraitCode::Equip_Armor);
+    const auto offer = [&](const auto& item, int category) {
+      return item.isValid() && item.id() > 0 && item.id() <= ObjectLimits::UNLIMITED && std::ranges::find(allowed, category) != allowed.end() && visitor(item.id(), item.name());
+    };
+
+    if (weapon) {
+      for (const auto& item : db->weapons->weapons()) {
+        if (offer(item, item.wtypeId())) {
+          break;
+        }
+      }
+    } else {
+      for (const auto& item : db->armors->armors()) {
+        if (item.etypeId() == type && offer(item, item.atypeId())) {
+          break;
+        }
+      }
+    }
+
+    break;
+  }
   case Kind::Variable:
     if (db->system) {
       const auto& names = db->system->variables();
@@ -90,6 +141,10 @@ void visit(Kind kind, const Visitor& visitor) {
 
 std::string title(Kind kind) {
   switch (kind) {
+  case Kind::EquipmentSlot:
+    return glacier::tr("Equipment Slot");
+  case Kind::EquipmentItem:
+    return glacier::tr("Equipment");
   case Kind::Variable:
     return glacier::tr("Variables");
   case Kind::PartyTarget:
@@ -141,13 +196,13 @@ void CommandReference::load(int id) {
   }
 }
 
-std::optional<std::string> CommandReference::caption(Kind kind, int id) {
+std::optional<std::string> CommandReference::caption(Source source, int id) {
   // Do not keep pointers into the database across reloads.
   bool available = false;
   std::string name;
-  visit(kind, [&](int key, std::string_view label) {
+  visit(source, [&](int key, std::string_view label) {
     available = true;
-    if (kind == Kind::PartyTarget && id == 0) {
+    if (source.kind == Kind::PartyTarget && id == 0) {
       return true;
     }
 
@@ -163,15 +218,19 @@ std::optional<std::string> CommandReference::caption(Kind kind, int id) {
     return std::nullopt;
   }
 
-  if (kind == Kind::PartyTarget && id == 0) {
+  if (source.kind == Kind::PartyTarget && id == 0) {
     return glacier::tr("Entire Party");
+  }
+
+  if (source.kind == Kind::EquipmentItem && id == 0) {
+    return name;
   }
 
   return Database::nameAndId(name, id);
 }
 
 void CommandReference::refresh() {
-  const auto label = caption(m_kind, value());
+  const auto label = caption({.kind = m_kind}, value());
   m_caption = label.value_or(std::string{});
   m_button->setVisible(label.has_value());
   m_id->setVisible(!label);
@@ -186,16 +245,16 @@ void CommandReference::setEnabled(bool enabled, bool hideDisabled) {
 }
 
 void CommandReference::open(ObjectPicker& picker, bool grouped) const {
-  open(picker, m_kind, value(), grouped);
+  open(picker, {.kind = m_kind}, value(), grouped);
 }
 
-void CommandReference::open(ObjectPicker& picker, Kind kind, int id, bool grouped) {
+void CommandReference::open(ObjectPicker& picker, Source source, int id, bool grouped) {
   ObjectPicker::Objects names;
-  if (kind == Kind::PartyTarget) {
+  if (source.kind == Kind::PartyTarget) {
     names.emplace(0, glacier::tr("Entire Party"));
   }
 
-  visit(kind, [&](int key, std::string_view label) {
+  visit(source, [&](int key, std::string_view label) {
     names.try_emplace(key, label);
     return false;
   });
@@ -203,7 +262,7 @@ void CommandReference::open(ObjectPicker& picker, Kind kind, int id, bool groupe
   // Pasted commands may point to records absent from this project. Selecting
   // the original reference should not replace it with the first available ID.
   names.try_emplace(id, std::string{});
-  picker.open(title(kind), std::move(names), id, grouped);
+  picker.open(title(source.kind), std::move(names), id, grouped);
 }
 
 void CommandReference::accept(int id) {
@@ -212,21 +271,21 @@ void CommandReference::accept(int id) {
     return;
   }
 
-  if (contains(m_kind, id)) {
+  if (contains({.kind = m_kind}, id)) {
     m_id->setValue(id);
   } else {
     refresh();
   }
 }
 
-bool CommandReference::contains(Kind kind, int id) {
+bool CommandReference::contains(Source source, int id) {
   // The picker owns a snapshot. Only apply targets still present in the project.
-  if (kind == Kind::PartyTarget && id == 0) {
+  if (source.kind == Kind::PartyTarget && id == 0) {
     return true;
   }
 
   bool found = false;
-  visit(kind, [&](int key, std::string_view) {
+  visit(source, [&](int key, std::string_view) {
     found = key == id;
     return found;
   });

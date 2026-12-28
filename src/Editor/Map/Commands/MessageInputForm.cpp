@@ -1,5 +1,6 @@
 #include "Editor/Map/Commands/MessageInputForm.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/EventCommands/SelectItem.hpp"
 #include "Database/Globals.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/Translation.hpp"
@@ -12,6 +13,7 @@
 #include <format>
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <utility>
 
 namespace editor {
@@ -26,7 +28,7 @@ constexpr int DEFAULT_BACKGROUND = magic_enum::enum_integer(TextBackground::Wind
 constexpr int FIRST_ITEM = magic_enum::enum_integer(ItemType::Regular_Item);
 
 bool supports(EventCode code, const Json& args, int capacity) {
-  if (!args.is_array() || args.size() < 2) {
+  if (!args.is_array() || args.empty() || (args.size() == 1 && code != EventCode::Select_Item)) {
     return false;
   }
 
@@ -35,7 +37,7 @@ bool supports(EventCode code, const Json& args, int capacity) {
   };
 
   if (code == EventCode::Input_Number || code == EventCode::Select_Item) {
-    return number(0, 1, ObjectLimits::UNLIMITED) && (code == EventCode::Input_Number ? number(1, 1, MAX_DIGITS) : number(1, FIRST_ITEM, magic_enum::enum_integer(ItemType::Hidden_Item_B)));
+    return number(0, 1, ObjectLimits::UNLIMITED) && (code == EventCode::Input_Number ? number(1, 1, MAX_DIGITS) : number(1, 0, magic_enum::enum_integer(ItemType::Hidden_Item_B)));
   }
 
   return code == EventCode::Show_Choices && args.at(0).is_array() && std::cmp_less_equal(args.at(0).size(), capacity) &&
@@ -171,7 +173,8 @@ bool MessageInputForm::load(int id, const Json& args, EventPageExtras* source) {
     if (code == EventCode::Input_Number) {
       m_digits->setValue(args.at(1).get<int>());
     } else {
-      m_itemType->setCurrentIndex(args.at(1).get<int>() - FIRST_ITEM);
+      m_selection = SelectItemCommand(std::nullopt, args);
+      m_itemType->setCurrentIndex(magic_enum::enum_integer(m_selection.type) - FIRST_ITEM);
     }
   }
 
@@ -229,8 +232,21 @@ void MessageInputForm::store() {
       m_parameters[4] = background;
     }
   } else {
-    m_parameters[0] = m_id->value();
-    m_parameters.at(1) = m_code == EventCode::Input_Number ? m_digits->value() : m_itemType->currentIndex() + FIRST_ITEM;
+    if (m_code == EventCode::Input_Number) {
+      m_parameters.at(0) = m_id->value();
+      m_parameters.at(1) = m_digits->value();
+    } else {
+      m_selection.item = m_id->value();
+      m_selection.type = magic_enum::enum_cast<ItemType>(m_itemType->currentIndex() + FIRST_ITEM).value_or(ItemType::Key_Item);
+      auto args = Json::array();
+      m_selection.serializeParameters(args);
+      if (m_parameters.size() > 2) {
+        args.insert(args.end(), m_parameters.begin() + 2, m_parameters.end());
+      }
+
+      m_parameters = std::move(args);
+    }
+
     updateName();
   }
 

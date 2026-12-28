@@ -355,8 +355,9 @@
   case EventCode::Enemy_Recover_All:
   case EventCode::Enemy_Appear:
     return has({Integer});
-  case EventCode::Input_Number:
   case EventCode::Select_Item:
+    return has({Integer}) && (parameters.size() == 1 || fitsInt(parameters.at(1)));
+  case EventCode::Input_Number:
   case EventCode::Rotate_Picture:
   case EventCode::Name_Input_Processing:
   case EventCode::Recover_All:

@@ -103,6 +103,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Select_Item:
       ret.emplace_back(new SelectItemCommand(indent, parameters));
+      preserveExtensions(2);
       break;
     case EventCode::Show_Scrolling_Text:
       parseGroup(&ShowScrollTextCommand::text, 2);

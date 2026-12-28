@@ -11,9 +11,11 @@
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
 #include "Database/SearchResult.hpp"
+#include <cstddef>
 #include <magic_enum/magic_enum.hpp>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -214,6 +216,8 @@ bool ReferenceSearch::matches(const SearchResult& result, int id, SearchType typ
   }
 
   switch (result.resultSource()) {
+  case SearchResult::ResultSource::MapProperty:
+    return result.matchesMapProperty(id, type);
   case SearchResult::ResultSource::Event: {
     const auto* event = result.getEvent();
     return event != nullptr && event->isConditionalReference(id, type).contains(result.getPage());
@@ -250,6 +254,42 @@ bool ReferenceSearch::matches(const SearchResult& result, const std::string& tex
 }
 
 void ReferenceSearch::findAllReferences(int targetId, SearchType type) {
+  m_maps.clear();
+  auto* db = Database::instance();
+  if (targetId > 0 && (type == SearchType::Tileset || type == SearchType::Troop) && db != nullptr && (!m_data || m_data->owner.lock().get() == db)) {
+    const auto collect = [&](int mapId, const ReferenceSearchData::MapLinks& links) {
+      if (type == SearchType::Tileset) {
+        if (links.tileset == targetId) {
+          m_maps.push_back(SearchResult::mapProperty(mapId, std::nullopt));
+        }
+
+        return;
+      }
+
+      for (std::size_t row = 0; row < links.troops.size() && std::in_range<int>(row); ++row) {
+        if (links.troops.at(row) == targetId) {
+          m_maps.push_back(SearchResult::mapProperty(mapId, static_cast<int>(row)));
+        }
+      }
+    };
+
+    if (m_data) {
+      for (const auto& [mapId, map] : m_data->maps) {
+        collect(mapId, map.links);
+      }
+    }
+
+    if (db->mapInfos) {
+      for (const auto& info : db->mapInfos->mapInfos()) {
+        if (info && info->id() > 0 && info->mapLoaded() && (!m_data || m_data->typedMaps.contains(info->id()))) {
+          collect(info->id(), ReferenceSearchData::MapLinks::read(*info->map()));
+        }
+      }
+    }
+
+    attach(m_maps);
+  }
+
   m_results.clear();
   visitLoadedEvents(m_data.get(), [&](int mapId, const Event& event) {
     for (const auto& [page, matched] : event.isConditionalReference(targetId, type)) {
@@ -266,6 +306,7 @@ void ReferenceSearch::findAllReferences(int targetId, SearchType type) {
 }
 
 void ReferenceSearch::findAllReferences(const std::string& text, SearchType type) {
+  m_maps.clear();
   clear();
   if (type == SearchType::EventName) {
     visitLoadedEvents(m_data.get(), [&](int mapId, const Event& event) {

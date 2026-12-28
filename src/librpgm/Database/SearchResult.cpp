@@ -9,6 +9,7 @@
 #include "Database/EventPage.hpp"
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
+#include "Database/Map.hpp"
 #include "Database/ReferenceCatalogue.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -44,6 +45,31 @@ std::string name(const Json& row) {
   return value.is_string() ? value.get<std::string>() : std::string{};
 }
 } // namespace
+
+ReferenceSearchData::MapLinks ReferenceSearchData::MapLinks::read(const Json& row) {
+  MapLinks links;
+  links.tileset = integer(row, "tilesetId", 0);
+  const auto& encounters = field(row, "encounterList");
+  if (encounters.is_array()) {
+    links.troops.reserve(encounters.size());
+    for (const auto& entry : encounters) {
+      links.troops.push_back(integer(entry, "troopId", 0));
+    }
+  }
+
+  return links;
+}
+
+ReferenceSearchData::MapLinks ReferenceSearchData::MapLinks::read(const Map& map) {
+  MapLinks links;
+  links.tileset = map.tilesetId();
+  links.troops.reserve(map.encounterList().size());
+  for (const auto& entry : map.encounterList()) {
+    links.troops.push_back(entry.troopId());
+  }
+
+  return links;
+}
 
 int ReferenceSearchData::recordId(SearchType type, const nlohmann::ordered_json& row, std::size_t slot) {
   // ActorDocument identifies imported actors by slot, even when the ID is absent.
@@ -312,6 +338,36 @@ MapInfo* loadedSearchMap(int id) {
 }
 } // namespace
 
+SearchResult SearchResult::mapProperty(int mapId, std::optional<int> encounter) {
+  SearchResult result;
+  result.m_resultSource = ResultSource::MapProperty;
+  result.m_mapId = mapId;
+  result.m_step = encounter.value_or(-1);
+  return result;
+}
+
+bool SearchResult::matchesMapProperty(int id, SearchType type) const {
+  if (!isCurrent() || m_resultSource != ResultSource::MapProperty || id <= 0) {
+    return false;
+  }
+
+  const auto matches = [&](const ReferenceSearchData::MapLinks& links) {
+    if (m_step < 0) {
+      return type == SearchType::Tileset && links.tileset == id;
+    }
+
+    const auto row = static_cast<std::size_t>(m_step);
+    return type == SearchType::Troop && row < links.troops.size() && links.troops.at(row) == id;
+  };
+
+  if (m_data && m_data->maps.contains(m_mapId)) {
+    return matches(m_data->maps.at(m_mapId).links);
+  }
+
+  const auto* info = loadedSearchMap(m_mapId);
+  return info != nullptr && matches(ReferenceSearchData::MapLinks::read(*info->map()));
+}
+
 Event* SearchResult::getEvent() const {
   if (!isCurrent()) {
     return nullptr;
@@ -350,6 +406,7 @@ SearchResult SearchResult::forNavigation() const {
   const auto& source = result.m_data;
   source->owner = m_data->owner;
   switch (m_resultSource) {
+  case ResultSource::MapProperty:
   case ResultSource::Event:
     if (const auto map = m_data->maps.find(m_mapId); map != m_data->maps.end()) {
       source->maps.insert(*map);

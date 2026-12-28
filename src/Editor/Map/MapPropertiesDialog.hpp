@@ -18,6 +18,8 @@ public:
   MapPropertiesDialog();
   void open(const Project& project, std::string name, const nlohmann::ordered_json& data = nullptr, MapDrafts drafts = {});
 
+  void selectReference(int encounter);
+
   void setGroupedObjects(bool grouped) {
     m_grouped = grouped;
   }

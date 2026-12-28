@@ -746,6 +746,8 @@ enum class SearchType {
   trENUM("ConditionSwitchOFF", ConditionSwitchOFF),
   trENUM("Map", Map),
   trENUM("Event", Event),
+  trENUM("Troop", Troop),
+  trENUM("Tileset", Tileset),
 };
 
 enum class MapStateType {

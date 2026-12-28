@@ -24,6 +24,10 @@ public:
   explicit ReferenceSearch(std::shared_ptr<ReferenceSearchData> data)
   : m_data(std::move(data)) {}
 
+  [[nodiscard]] const std::vector<SearchResult>& getMaps() const {
+    return m_maps;
+  }
+
   [[nodiscard]] const std::vector<SearchResult>& getEvents() const {
     return m_results;
   }
@@ -74,10 +78,11 @@ public:
   }
 
   [[nodiscard]] int totalSize() const {
-    return getCommonSize() + getListSize() + getEventSize() + static_cast<int>(m_effects.size() + m_traits.size());
+    return getCommonSize() + getListSize() + getEventSize() + static_cast<int>(m_maps.size() + m_effects.size() + m_traits.size());
   }
 
   void clear() {
+    m_maps.clear();
     m_results.clear();
     m_list.clear();
     m_common.clear();
@@ -96,6 +101,7 @@ private:
     }
   }
 
+  std::vector<SearchResult> m_maps;
   std::vector<SearchResult> m_results;
   std::vector<SearchResult> m_list;
   std::vector<SearchResult> m_common;

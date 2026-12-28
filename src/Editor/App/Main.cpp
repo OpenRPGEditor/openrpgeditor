@@ -1894,6 +1894,10 @@ int main(int argc, char** argv) {
     }
 
     mapBrowser.handle({.type = InputEventType::FocusLost});
+    if (result.resultSource() == Source::MapProperty) {
+      return !eventEditors.isOpen() && mapWorkspace.showMapReference(result.getMapId(), result.getStep());
+    }
+
     if (result.resultSource() == Source::Event) {
       if (eventEditors.isOpen() && result.getMapId() != canvas.entry.id) {
         return false;

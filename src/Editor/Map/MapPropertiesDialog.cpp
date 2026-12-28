@@ -475,6 +475,16 @@ void MapPropertiesDialog::refreshEncounters(int selection) {
   m_form->widget("add")->setEnabled(entries.is_null() || entries.is_array());
 }
 
+void MapPropertiesDialog::selectReference(int encounter) {
+  if (encounter < 0) {
+    m_form->widget("tilesetId")->setFocused(true);
+  } else if (encounter < m_table->rowCount()) {
+    m_table->setSelectedRow(encounter);
+    m_table->scrollToRow(encounter);
+    m_table->setFocused(true);
+  }
+}
+
 void MapPropertiesDialog::removeEncounter() {
   const int row = m_table->selectedRow();
   if (row < 0 || row >= m_table->rowCount()) {

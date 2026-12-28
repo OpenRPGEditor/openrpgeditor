@@ -9,8 +9,10 @@
 #include "Database/EditStamp.hpp"
 #include "Database/Event.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/EventCommands/BattleProcessing.hpp"
 #include "Database/EventCommands/ChangeEquipment.hpp"
 #include "Database/EventCommands/ChangeHP.hpp"
+#include "Database/EventCommands/ChangeTileset.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/ControlSwitches.hpp"
 #include "Database/EventCommands/ControlVariables.hpp"
@@ -147,6 +149,17 @@ void commands() {
   picture.number = picture.value1 = picture.value2 = 7;
   picture.type = PictureDesignationSource::Designation_with_variables;
   check(picture.setReference(7, 11, SearchType::Variable) && picture.value1 == 11 && picture.value2 == 11 && picture.number == 7, "Picture coordinates are independent of its ID");
+  BattleProcessingCommand battle;
+  battle.id = 7;
+  check(battle.setReference(7, 8, SearchType::Troop) && battle.id == 8, "Direct battle troop");
+  battle.type = BattleProcessType::Designation_with_variables;
+  check(!battle.hasReference(8, SearchType::Troop) && battle.hasReference(8, SearchType::Variable), "Variable target");
+  battle.type = BattleProcessType::Same_as_random_encounter;
+  check(!battle.hasReference(8, SearchType::Troop) && !battle.hasReference(8, SearchType::Variable), "Ignore random encounter operand");
+  ChangeTilesetCommand tiles;
+  tiles.tileset = 7;
+  check(tiles.setReference(7, 8, SearchType::Tileset) && tiles.tileset == 8, "Change tileset reference");
+
   ChangeEquipmentCommand equip;
   equip.equipment = 7;
   equip.equipType = 1;
@@ -504,6 +517,18 @@ void search(ReferenceSearch& refs) {
   }
   auto& info = *maps[3];
   info.createMap(20, 10);
+  info.map()->setTilesetId(7);
+  info.map()->encounterList().emplace_back().setTroopId(7);
+  info.map()->encounterList().emplace_back().setTroopId(7);
+  refs.findAllReferences(7, SearchType::Troop);
+  check(refs.getMaps().size() == 2 && refs.totalSize() == 2 && refs.getMaps().back().getStep() == 1, "Keep duplicate encounter rows");
+  info.map()->encounterList().at(1).setTroopId(8);
+  check(!ReferenceSearch::matches(refs.getMaps().back(), 7, SearchType::Troop), "Reject a changed encounter");
+  refs.findAllReferences(7, SearchType::Tileset);
+  check(refs.totalSize() == 1 && refs.getMaps().front().getMapId() == 3 && refs.getMaps().front().getStep() < 0, "Map tileset");
+  refs.findAllReferences("Fortress", SearchType::EventName);
+  check(refs.getMaps().empty(), "Clear map matches for text searches");
+
   auto& event = *info.map()->createNewEvent();
   event.setName("Fortress");
   event.setX(4);

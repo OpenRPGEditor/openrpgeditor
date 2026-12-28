@@ -1,5 +1,7 @@
 #pragma once
+#include "Database/EventCommands/CommandReference.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
 #include <format>
 
 struct ChangeTilesetCommand final : IEventCommand {
@@ -19,4 +21,9 @@ struct ChangeTilesetCommand final : IEventCommand {
   }
 
   int tileset{1};
+
+protected:
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Tileset, tileset);
+  }
 };

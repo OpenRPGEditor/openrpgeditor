@@ -571,6 +571,29 @@ int main() {
     CHECK(opened && opened->getStep() == 3 && opened->getTile() == 3 && opened->getEvent()->name() == "Guard");
     opened.reset();
 
+    edits.emplace(rpgm::files::TROOPS, Json::array({nullptr, {{"id", 7}, {"name", "Slimes"}}}));
+    edits.emplace(rpgm::files::TILESETS, Json::array({nullptr, {{"id", 7}, {"name", "Forest"}}}));
+    staged.at("tilesetId") = 7;
+    staged.emplace("encounterList", Json::array({nullptr, {{"troopId", 7}}}));
+    auto& commands = staged.at("events").at(1).at("pages").at(0).at("list");
+    commands.push_back(command(EventCode::Battle_Processing, {magic_enum::enum_integer(BattleProcessType::Direct_designation), 7, true, false}));
+    commands.push_back(command(EventCode::Change_Tileset, {7}));
+    CHECK(request(SearchType::Troop, 7) && object->text().contains("Slimes") && results->rowCount() == 2);
+    CHECK(results->cellText(0, 4) == "2" && results->cellText(0, 6) == "Encounter");
+    staged.at("encounterList").at(1).at("troopId") = 8;
+    send({.type = KeyEnter});
+    CHECK(!opened && dialog.isOpen() && results->rowCount() == 0);
+    CHECK(request(SearchType::Troop, 7) && results->rowCount() == 1 && results->cellText(0, 0) == "Command");
+    CHECK(request(SearchType::Tileset, 7) && object->text().contains("Forest") && results->rowCount() == 2);
+    send({.type = KeyEnter});
+    CHECK(opened && opened->resultSource() == SearchResult::ResultSource::MapProperty && opened->getMapId() == 3);
+    opened.reset();
+    staged.at("tilesetId") = 1;
+    CHECK(request(SearchType::Tileset, 7) && results->rowCount() == 1 && results->cellText(0, 0) == "Command");
+    commands = Json::array({transfer});
+    staged.erase("encounterList");
+    edits.clear();
+
     CHECK(request(SearchType::Text, "Open") && results->rowCount() == 1 && results->cellText(0, 4) == "3");
     send({.type = KeyEnter});
     CHECK(opened && opened->getStep() == 2 && opened->getCommand() && opened->getCommand()->code() == EventCode::Next_Text);

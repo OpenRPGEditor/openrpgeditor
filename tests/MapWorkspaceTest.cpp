@@ -23,6 +23,7 @@
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include "Utils/AtomicFile.hpp"
 
 #include <chrono>
@@ -459,7 +460,9 @@ void saveWithOpenDraft(render::Renderer& renderer) {
   auto& workspace = fixture.workspace;
   fixture.canvas.layers.at(0).applyStroke({{0, 31}}, "West");
   require(workspace.select(4));
-  require(workspace.request(Action::Properties, 4));
+  require(workspace.showMapReference(4, 0));
+  const auto* encounters = dynamic_cast<glacier::TableView*>(fixture.control("encounterList"));
+  require(encounters != nullptr && encounters->selectedRow() == 0);
   auto* width = dynamic_cast<glacier::SpinBox*>(fixture.control("width"));
   require(width != nullptr);
   width->setValue(11);

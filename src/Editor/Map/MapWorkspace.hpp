@@ -34,6 +34,7 @@ public:
   void reset();
   MapTreeDocument& document();
   bool select(int mapId);
+  bool showMapReference(int mapId, int encounter);
   bool capture();
   bool replaceEvents(int mapId, const MapTreeDocument::Json& before, const MapTreeDocument::Json& after);
   bool save();

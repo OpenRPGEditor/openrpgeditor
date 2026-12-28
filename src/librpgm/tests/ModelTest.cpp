@@ -8,6 +8,7 @@
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
 #include "Database/Map.hpp"
+#include "Database/SystemFields.hpp"
 #include "Database/SystemImages.hpp"
 #include "Database/SystemPositions.hpp"
 #include "Database/WindowTone.hpp"
@@ -63,6 +64,21 @@ bool checkAttackMotions() {
 
   const auto& original = system.at("attackMotions");
   return extended->value.at(0) == original.at(0) && extended->value.at(1) == original.at(1);
+}
+
+bool checkSystemFields() {
+  using Json = nlohmann::ordered_json;
+  const auto blank = Json::object();
+  if (rpgm::systemText(blank, "/gameTitle") != "" || rpgm::systemText(blank, "/currencyUnit") != "" || rpgm::systemText(blank, "/terms/basic/0") || !blank.empty()) {
+    return false;
+  }
+
+  const auto system = Json::parse(R"({"gameTitle":null,"currencyUnit":5,"terms":{"basic":["HP",null]},"menuCommands":[false,1]})", nullptr, false);
+  if (rpgm::systemText(system, "/gameTitle") || rpgm::systemText(system, "/currencyUnit") || rpgm::systemText(system, "/terms/basic/1")) {
+    return false;
+  }
+
+  return rpgm::systemText(system, "/terms/basic/0") == "HP" && rpgm::systemFlag(system, "/menuCommands/0") == false && !rpgm::systemFlag(system, "/menuCommands/1");
 }
 
 bool checkWindowTone() {
@@ -181,7 +197,7 @@ bool checkSignals() {
 } // namespace
 
 int main() {
-  if (!checkSignals() || !checkEncounter() || !checkAttackMotions() || !checkWindowTone() || !checkSystemImages() || !checkSystemPositions()) {
+  if (!checkSignals() || !checkEncounter() || !checkAttackMotions() || !checkSystemFields() || !checkWindowTone() || !checkSystemImages() || !checkSystemPositions()) {
     return EXIT_FAILURE;
   }
 

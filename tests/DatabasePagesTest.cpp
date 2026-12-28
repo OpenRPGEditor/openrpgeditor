@@ -1,4 +1,5 @@
 #include "Editor/Database/DatabasePages.hpp"
+#include "Database/ActorDocument.hpp"
 #include "Database/Database.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
@@ -16,6 +17,7 @@
 #include "Database/Serializable/FileQueue.hpp"
 #include "Database/Templates.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
+#include "Editor/Database/ItemController.hpp"
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -534,6 +536,88 @@ bool checkCommandNames(const fs::path& root) {
   return queue.snapshot().failed == 0 && reopened.commonEventName(2) == "Reopened";
 }
 
+bool checkSpecialNames(const fs::path& root) {
+  const auto data = root / "data";
+  std::error_code error;
+  if (!fs::create_directories(data, error)) {
+    return false;
+  }
+
+  const auto actorsFile = data / rpgm::files::ACTORS;
+  const auto itemsFile = data / rpgm::files::ITEMS;
+  std::ofstream(actorsFile) << R"([null,null,{"id":2,"name":"Hero","classId":1,"initialLevel":1}])";
+  std::ofstream(itemsFile) << R"([null,null,{"id":2,"name":"Herb","price":2}])";
+  Database database(root.string(), "", "", false, Database::Purpose::CommandFormatting);
+  database.documents = std::make_shared<rpgm::DatabaseDocuments>(data);
+  database.actors.emplace();
+  database.items.emplace();
+  rpgm::syncRecordName(actorsFile, 2, "Hero");
+  rpgm::syncRecordName(itemsFile, 2, "Herb");
+  ProjectFiles::ActorDocument actors;
+  editor::ItemController items;
+  std::string message;
+  if (!actors.load(actorsFile) || !items.load(itemsFile, false, message)) {
+    return false;
+  }
+
+  const auto missing = Database::INVALID_DATA_NAME;
+  const auto stamp = EditStamp::current();
+  if (!actors.setMaximum(1) || !items.resize(1, 2)) {
+    return false;
+  }
+
+  if (database.actorName(2) != missing || database.itemName(2) != missing) {
+    return false;
+  }
+
+  if (actors.undo() < 0 || !items.undo(false, 1) || database.actorName(2) != "Hero" || database.itemName(2) != "Herb") {
+    return false;
+  }
+
+  if (!actors.setMaximum(3) || !items.resize(3, 2) || !database.actorName(3).empty() || !database.itemName(3).empty()) {
+    return false;
+  }
+
+  auto actor = actors.records().back();
+  actor.name = "New";
+  if (!actors.update(1, actor) || !items.update(3, "name", "Potion") || database.actorName(3) != "New" || database.itemName(3) != "Potion") {
+    return false;
+  }
+
+  actors.discard();
+  items.discard();
+  if (database.actorName(1) != missing || database.itemName(1) != missing || database.actorName(3) != missing || database.itemName(3) != missing || EditStamp::current() != stamp) {
+    return false;
+  }
+
+  if (!actors.setMaximum(1) || !items.resize(1, 2)) {
+    return false;
+  }
+
+  if (!actors.setMaximum(3) || !items.resize(3, 1) || !database.actorName(2).empty() || !database.itemName(2).empty()) {
+    return false;
+  }
+
+  if (!actors.load(actorsFile, true) || !items.load(itemsFile, true, message) || database.actorName(2) != "Hero" || database.itemName(2) != "Herb" || database.actorName(3) != missing ||
+      database.itemName(3) != missing) {
+    return false;
+  }
+
+  if (!actors.setMaximum(1) || !items.resize(1, 2)) {
+    return false;
+  }
+
+  Database reopened(root.string(), "", "", false, Database::Purpose::CommandFormatting);
+  reopened.documents = std::make_shared<rpgm::DatabaseDocuments>(data);
+  reopened.actors.emplace();
+  reopened.items.emplace();
+  rpgm::syncRecordName(actorsFile, 2, "Friend");
+  rpgm::syncRecordName(itemsFile, 2, "Seed");
+  actors.discard();
+  items.discard();
+  return reopened.actorName(2) == "Friend" && reopened.itemName(2) == "Seed";
+}
+
 bool checkStagedPages(const fs::path& folder) {
   constexpr int armors = 5;
   const auto file = rpgm::files::dataFile(folder, rpgm::files::ARMORS);
@@ -714,7 +798,7 @@ int main(int argc, char** argv) {
     return 205;
   }
 
-  if (!checkCommandNames(root / "command-names")) {
+  if (!checkCommandNames(root / "command-names") || !checkSpecialNames(root / "special-names")) {
     return 215;
   }
 

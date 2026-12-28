@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Database/DatabaseGeneration.hpp"
+
 #include <cstddef>
 #include <filesystem>
 #include <memory>
@@ -107,12 +109,14 @@ private:
 
   static bool decode(const nlohmann::ordered_json& entry, size_t index, Record& actor);
   static nlohmann::ordered_json encode(const Record& actor);
-  void reset(bool syncNames);
+  void reset(std::optional<int> previous);
+  void syncNames(std::size_t first, int previous) const;
   void exchange(Change& change);
   void apply(Change change);
   void replace(size_t row, std::vector<Record> records);
 
   struct Draft {
+    rpgm::DatabaseGeneration generation;
     std::shared_ptr<const rpgm::JsonTransaction> input;
     std::vector<Record> records;
     std::vector<Record> saved;

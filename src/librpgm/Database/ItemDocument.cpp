@@ -1,4 +1,5 @@
 #include "Database/ItemDocument.hpp"
+#include "Database/EditStamp.hpp"
 #include "Database/Globals.hpp"
 #include "Database/Item.hpp"
 #include "Database/JsonInteger.hpp"
@@ -18,6 +19,7 @@
 namespace rpgm {
 namespace {
 ItemDocument::Json blankItem() {
+  const EditStamp::Loading loading;
   Item item;
   item.setValid(true);
   item.setConsumable(true);

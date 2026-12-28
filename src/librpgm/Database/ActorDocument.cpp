@@ -2,6 +2,7 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Database/JsonTransaction.hpp"
+#include "Database/RecordNameChange.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -295,6 +296,7 @@ bool ActorDocument::load(const fs::path& file, bool reload) {
     records.push_back(std::move(actor));
   }
 
+  const int previous = m_file == file && m_draft->generation.current() ? maximum() : 0;
   m_file = file;
   m_draft = std::make_shared<Draft>();
   m_draft->input = input;
@@ -306,27 +308,43 @@ bool ActorDocument::load(const fs::path& file, bool reload) {
 
   m_draft->savedMaximum = data.empty() ? 0 : static_cast<int>(data.size() - 1);
   m_draft->saved = std::move(records);
-  reset(reload);
+  reset(reload ? std::optional{previous} : std::nullopt);
   m_error.clear();
   return true;
 }
 
 void ActorDocument::discard() {
-  reset(m_draft->modified);
+  reset(m_draft->modified ? std::optional{maximum()} : std::nullopt);
 }
 
-void ActorDocument::reset(bool syncNames) {
+void ActorDocument::reset(std::optional<int> previous) {
   m_draft->maximum = m_draft->savedMaximum;
   m_draft->records = m_draft->saved;
-  if (syncNames) {
-    for (const auto& actor : m_draft->records) {
-      rpgm::syncRecordName(m_file, actor.index, actor.name);
-    }
-  }
-
   m_draft->modified = false;
   m_undo.clear();
   m_redo.clear();
+  if (previous) {
+    syncNames(1, *previous);
+  }
+}
+
+void ActorDocument::syncNames(std::size_t first, int previous) const {
+  if (!m_draft->generation.current() || rpgm::activeDocuments(m_file.parent_path()) == nullptr) {
+    return;
+  }
+
+  // The visible rows omit holes. A restored hole must retire its draft name.
+  const rpgm::RecordNameBatch batch;
+  auto actor = std::ranges::lower_bound(records(), first, {}, &Record::index);
+  const auto last = static_cast<std::size_t>(std::max(previous, maximum()));
+  for (auto slot = first; slot <= last; ++slot) {
+    if (actor != records().end() && actor->index == slot) {
+      rpgm::syncRecordName(m_file, slot, actor->name);
+      ++actor;
+    } else {
+      rpgm::syncRecordName(m_file, slot, std::nullopt);
+    }
+  }
 }
 
 bool ActorDocument::update(size_t row, Record record) {
@@ -443,13 +461,17 @@ void ActorDocument::exchange(Change& change) {
     for (auto& previous : change.previous) {
       auto& actor = *current++;
       std::swap(previous, actor);
-      if (previous.name != actor.name) {
+      if (previous.name != actor.name && m_draft->generation.current()) {
         rpgm::syncRecordName(m_file, actor.index, actor.name);
       }
     }
   }
 
   m_draft->refresh();
+  if (change.maximum) {
+    const auto first = static_cast<std::size_t>(std::min(*change.maximum, maximum())) + 1;
+    syncNames(first, *change.maximum);
+  }
 }
 
 void ActorDocument::apply(Change change) {

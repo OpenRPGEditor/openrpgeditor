@@ -5,6 +5,7 @@
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
+#include "Database/MovementDraft.hpp"
 #include "Database/MovementParameters.hpp"
 #include "Database/MovementSequence.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
@@ -16,6 +17,7 @@
 #include "Editor/Map/Commands/MovementRoutePreview.hpp"
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Map/EventGraphic.hpp"
+#include "Editor/Project/AudioCategory.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
@@ -23,10 +25,12 @@
 #include "Editor/Widgets/FormInputPriv.hpp"
 #include "glacier/core/Font.hpp"
 #include "glacier/core/Theme.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <magic_enum/magic_enum.hpp>
@@ -94,7 +98,6 @@ constexpr std::array NAMES{trNoop("End"),
                            trNoop("Change Blend Mode"),
                            trNoop("Play SE"),
                            trNoop("Script")};
-constexpr std::array KEYS{"repeat", "skippable", "wait"};
 
 static_assert(NAMES.size() == magic_enum::enum_integer(EventCode::Script_del_Movement) + 1);
 
@@ -188,8 +191,8 @@ bool MoveRouteDialog::loadForm() {
   bind(m_choiceArea, "choiceArea");
   bind(m_parameterArea, "parameterArea");
   bind(m_buttonRow, "footer");
-  for (size_t i = 0; i < KEYS.size(); ++i) {
-    bind(m_flags[i], KEYS[i]);
+  for (size_t i = 0; i < m_flags.size(); ++i) {
+    bind(m_flags.at(i), rpgm::MovementDraft::optionNames().at(i));
   }
 
   for (size_t i = 0; i < m_fields.size(); ++i) {
@@ -233,7 +236,7 @@ MoveRouteDialog::MoveRouteDialog()
     }
 
     record();
-    m_targetId = m_targetIds[row];
+    m_controller.target = m_targetIds.at(row);
     previewTarget();
     record();
   });
@@ -281,7 +284,7 @@ MoveRouteDialog::MoveRouteDialog()
 
   m_parameters->textChanged.connect([this](std::string_view text) {
     if (!m_loading && (m_code == magic_enum::enum_integer(EventCode::Change_Image) || m_code == magic_enum::enum_integer(EventCode::Script_del_Movement))) {
-      m_route["list"][m_commands->currentRow()]["parameters"][0] = std::string(text);
+      m_controller.draft.setParameter(m_commands->currentRow(), 0, std::string(text));
       updateRow();
     }
   });
@@ -292,7 +295,7 @@ MoveRouteDialog::MoveRouteDialog()
         return;
       }
 
-      m_route["list"][m_commands->currentRow()]["parameters"][i] = value;
+      m_controller.draft.setParameter(m_commands->currentRow(), i, value);
       updateRow();
     });
   }
@@ -306,21 +309,20 @@ MoveRouteDialog::MoveRouteDialog()
   m_imagePicker.accepted.connect([this] {
     const auto& image = m_imagePicker.image();
     const int row = m_commands->currentRow();
-    auto& args = m_route["list"][row]["parameters"];
-    args[0] = image["characterName"];
-    args[1] = image["characterIndex"];
+    m_controller.draft.setParameter(row, 0, image.at("characterName"));
+    m_controller.draft.setParameter(row, 1, image.at("characterIndex"));
     select(row);
-    m_commands->setCellText(row, 0, display(m_route["list"][row]));
+    m_commands->setCellText(row, 0, display(m_controller.draft.step(row)));
   });
 
   m_audio->clicked.connect([this] {
     if (m_code == magic_enum::enum_integer(EventCode::Play_SE_del_Movement)) {
-      m_picker.open(AudioCategory::Se, m_route["list"][m_commands->currentRow()]["parameters"][0]);
+      m_picker.open(AudioCategory::Se, m_controller.draft.parameter(m_commands->currentRow(), 0));
     }
   });
 
   m_picker.accepted.connect([this] {
-    m_route["list"][m_commands->currentRow()]["parameters"][0] = m_picker.audio();
+    m_controller.draft.setParameter(m_commands->currentRow(), 0, m_picker.audio());
     updateRow();
   });
 
@@ -336,10 +338,10 @@ MoveRouteDialog::MoveRouteDialog()
     }
   });
 
-  for (size_t i = 0; i < KEYS.size(); ++i) {
+  for (size_t i = 0; i < m_flags.size(); ++i) {
     m_flags[i]->toggled.connect([this, i](bool checked) {
       if (!m_loading) {
-        m_route[KEYS[i]] = checked;
+        m_controller.draft.setOption(i, checked);
       }
     });
   }
@@ -392,7 +394,7 @@ void MoveRouteDialog::translate() {
   m_choices->setCurrentRow(glacier::util::max(0, choice));
   if (isOpen()) {
     for (int i = 0; i < m_commands->count(); ++i) {
-      m_commands->setCellText(i, 0, display(m_route["list"][i]));
+      m_commands->setCellText(i, 0, display(m_controller.draft.step(i)));
     }
 
     updateButtons();
@@ -444,17 +446,17 @@ void MoveRouteDialog::populateTargets() {
     }
   }
 
-  if (!std::ranges::contains(m_targetIds, m_targetId)) {
-    add(m_targetId, glacier::trFormat("Event {}", m_targetId));
+  if (!std::ranges::contains(m_targetIds, target())) {
+    add(target(), glacier::trFormat("Event {}", target()));
   }
 
   m_target->setItems(std::move(labels));
-  m_target->setCurrentIndex(int(std::ranges::find(m_targetIds, m_targetId) - m_targetIds.begin()));
+  m_target->setCurrentIndex(static_cast<int>(std::ranges::find(m_targetIds, target()) - m_targetIds.begin()));
   m_loading = loading;
 }
 
 void MoveRouteDialog::previewTarget() {
-  const int actor = m_targetId < 0 ? 0 : m_targetId == 0 ? m_eventId : m_targetId;
+  const int actor = target() == 0 ? m_eventId : glacier::util::max(0, target());
   m_preview->setMap(m_map, actor);
   if (m_map && actor == m_eventId && m_x >= 0 && m_x < m_map->document.width && m_y >= 0 && m_y < m_map->document.height) {
     m_preview->setCharacter(m_x, m_y, m_page);
@@ -462,13 +464,22 @@ void MoveRouteDialog::previewTarget() {
 }
 
 void MoveRouteDialog::syncPreview() {
-  if (m_preview->isVisible()) {
-    m_preview->setRoute(m_route, firstStep(), glacier::util::max(m_anchor, m_commands->currentRow()), firstStep());
+  if (!m_preview->isVisible()) {
+    return;
+  }
+
+  const int first = firstStep();
+  const int last = glacier::util::max(m_anchor, m_commands->currentRow());
+  if (m_previewRevision != m_controller.draft.revision()) {
+    m_preview->setRoute(route(), first, last, first);
+    m_previewRevision = m_controller.draft.revision();
+  } else {
+    m_preview->setSelection(first, last, first);
   }
 }
 
 void MoveRouteDialog::open(const Json& route, std::optional<int> target) {
-  if (!m_ready || !route.is_object() || (route.contains("list") && !route["list"].is_array())) {
+  if (!m_ready || !m_controller.open(route, target)) {
     return;
   }
 
@@ -482,34 +493,19 @@ void MoveRouteDialog::open(const Json& route, std::optional<int> target) {
 
   m_drag = {};
   m_autonomous = !target;
-  m_initialTarget = m_targetId = target.value_or(0);
   m_target->setEnabled(!m_autonomous);
   m_flags[2]->setEnabled(!m_autonomous);
   m_togglePreview->setChecked(false);
   populateTargets();
   previewTarget();
   m_placement->setVisible(false);
-  m_route = route;
-  if (!m_route.contains("list")) {
-    m_route.emplace("list", Json::array());
-  }
-
-  rpgm::MovementSequence(m_route.at("list")).ensureEnd();
-
   m_loading = true;
-  for (size_t i = 0; i < KEYS.size(); ++i) {
-    const auto it = route.find(KEYS[i]);
-    m_flags[i]->setChecked(it != route.end() && it->is_boolean() ? it->get<bool>() : i == 0);
-    if (it == route.end() && !(m_autonomous && i == 2)) {
-      m_route[KEYS[i]] = m_flags[i]->isChecked();
-    }
+  for (std::size_t index = 0; index < m_flags.size(); ++index) {
+    m_flags.at(index)->setChecked(m_controller.draft.option(index));
   }
 
   m_loading = false;
-  m_baseline = m_route;
   setOpen(true);
-  m_history.clear();
-  m_revision = 0;
   refresh(0);
   record();
   for (auto* widget : glacier::FocusChain(*this).tabStops()) {
@@ -519,7 +515,7 @@ void MoveRouteDialog::open(const Json& route, std::optional<int> target) {
 
 void MoveRouteDialog::refresh(int row) {
   m_commands->clear();
-  for (const auto& command : m_route["list"]) {
+  for (const auto& command : m_controller.draft.steps()) {
     m_commands->addItem(display(command), ResourceManager::instance()->loadEditorTexture(commandIconPath(codeOf(command))));
   }
 
@@ -527,7 +523,7 @@ void MoveRouteDialog::refresh(int row) {
 }
 
 void MoveRouteDialog::select(int row) {
-  const auto& command = m_route["list"][row];
+  const auto& command = m_controller.draft.step(row);
   const auto args = command.find("parameters");
   m_code = codeOf(command);
   m_loading = true;
@@ -581,7 +577,7 @@ void MoveRouteDialog::updateButtons() {
   m_delete->setEnabled(hasSteps);
   m_parameterLabel->setText(m_code == UNKNOWN_CODE ? glacier::tr("Unknown command. Its settings will be preserved.") : glacier::tr(NAMES.at(static_cast<size_t>(m_code))));
   if (m_audio->isVisible() && row >= 0) {
-    const auto& name = m_route["list"][row]["parameters"][0]["name"].get_ref<const std::string&>();
+    const auto& name = m_controller.draft.parameter(row, 0).at("name").get_ref<const std::string&>();
     m_audio->setText(name.empty() ? glacier::tr("(None)") : name);
   }
 
@@ -624,8 +620,8 @@ void MoveRouteDialog::updateButtons() {
 }
 
 Json MoveRouteDialog::characterImage() const {
-  const auto& args = m_route["list"][m_commands->currentRow()]["parameters"];
-  return {{"characterName", args[0]}, {"characterIndex", args[1]}};
+  const int row = m_commands->currentRow();
+  return {{"characterName", m_controller.draft.parameter(row, 0)}, {"characterIndex", m_controller.draft.parameter(row, 1)}};
 }
 
 void MoveRouteDialog::updateCharacter() {
@@ -638,7 +634,7 @@ void MoveRouteDialog::updateCharacter() {
 void MoveRouteDialog::updateRow() {
   updateCharacter();
   const int row = m_commands->currentRow();
-  m_commands->setCellText(row, 0, display(m_route["list"][row]));
+  m_commands->setCellText(row, 0, display(m_controller.draft.step(row)));
   updateButtons();
 }
 
@@ -664,52 +660,33 @@ void MoveRouteDialog::selectStep(int row, bool extend) {
 }
 
 void MoveRouteDialog::record() {
-  const int row = m_commands->currentRow();
-  if (!m_history.empty() && m_history[m_revision].route == m_route && m_history[m_revision].target == m_targetId) {
-    m_history[m_revision].row = row;
-    m_history[m_revision].anchor = m_anchor;
-    return;
-  }
-
-  if (!m_history.empty()) {
-    m_history.resize(m_revision + 1);
-  }
-
-  if (m_history.size() == 128) {
-    m_history.pop_front();
-  }
-
-  m_history.push_back({m_route, row, m_anchor, m_targetId});
-  m_revision = m_history.size() - 1;
-  m_undo->setEnabled(m_revision > 0);
-  m_redo->setEnabled(false);
+  m_controller.record({.row = m_commands->currentRow(), .anchor = m_anchor});
+  m_undo->setEnabled(m_controller.canUndo());
+  m_redo->setEnabled(m_controller.canRedo());
 }
 
 void MoveRouteDialog::restore(bool redo) {
   record();
-  if (redo ? m_revision + 1 >= m_history.size() : m_revision == 0) {
+  const int previous = target();
+  const auto selection = m_controller.restore(redo);
+  if (!selection) {
     return;
   }
 
-  m_revision = redo ? m_revision + 1 : m_revision - 1;
-  const auto& state = m_history[m_revision];
-  m_route = state.route;
-  if (state.target != m_targetId) {
-    m_targetId = state.target;
+  if (previous != target()) {
     populateTargets();
     previewTarget();
   }
 
   m_loading = true;
-  for (size_t i = 0; i < KEYS.size(); ++i) {
-    m_flags[i]->setChecked(m_route.contains(KEYS[i]) && m_route[KEYS[i]] == true);
+  for (std::size_t index = 0; index < m_flags.size(); ++index) {
+    m_flags.at(index)->setChecked(m_controller.draft.option(index));
   }
 
   m_loading = false;
-  refresh(state.anchor);
-  selectStep(state.row, true);
-  m_undo->setEnabled(m_revision > 0);
-  m_redo->setEnabled(m_revision + 1 < m_history.size());
+  refresh(selection->anchor);
+  selectStep(selection->row, true);
+  record();
 }
 
 void MoveRouteDialog::insertCommand(int code, int before, const std::vector<int>& path) {
@@ -841,7 +818,7 @@ bool MoveRouteDialog::handlePlacement(const glacier::render::InputEvent& event) 
 void MoveRouteDialog::insertSteps(const Json& steps, int before) {
   const int row = before < 0 ? firstStep() : before;
   record();
-  if (!rpgm::MovementSequence(m_route.at("list")).insert(row, steps, ObjectLimits::UNLIMITED)) {
+  if (!m_controller.draft.insert(row, steps, ObjectLimits::UNLIMITED)) {
     return;
   }
 
@@ -853,7 +830,7 @@ void MoveRouteDialog::insertSteps(const Json& steps, int before) {
 void MoveRouteDialog::removeSteps() {
   const int row = firstStep();
   record();
-  if (!rpgm::MovementSequence(m_route.at("list")).erase(row, pastStep())) {
+  if (!m_controller.draft.erase(row, pastStep())) {
     return;
   }
 
@@ -865,7 +842,7 @@ void MoveRouteDialog::move(int offset) {
   const int first = firstStep();
   const int end = pastStep();
   record();
-  if (!rpgm::MovementSequence(m_route.at("list")).move(first, end, offset)) {
+  if (!m_controller.draft.move(first, end, offset)) {
     return;
   }
 
@@ -943,7 +920,7 @@ void MoveRouteDialog::handle(const glacier::render::InputEvent& event, glacier::
           insertSteps(*steps);
         }
       } else if (firstStep() < pastStep()) {
-        const auto steps = rpgm::MovementSequence(m_route.at("list")).copy(firstStep(), pastStep());
+        const auto steps = m_controller.draft.copy(firstStep(), pastStep());
         // Keep the selection and previous clipboard intact if Paste would reject the cut.
         if (steps.empty() || (event.type == KeyCut && !rpgm::MovementSequence::canInsert(steps, ObjectLimits::UNLIMITED))) {
           return;
@@ -1075,7 +1052,7 @@ void MoveRouteDialog::render(glacier::render::Renderer& renderer, const glacier:
   record();
   m_footer.layout(m_buttonRow->geometry(), m_buttons, {m_undo, m_redo});
   renderer.drawRectFilled(viewport, glacier::Color::fromHex(0, .3f));
-  setModifiedTitle(*this, m_route != m_baseline || m_targetId != m_initialTarget);
+  setModifiedTitle(*this, m_controller.modified());
   glacier::Dialog::render(renderer, theme);
   const int active = m_preview->isVisible() ? m_preview->activeStep() : -1;
   if (active >= 0 && active < m_commands->count() && !m_placement->isVisible()) {
@@ -1095,7 +1072,7 @@ void MoveRouteDialog::render(glacier::render::Renderer& renderer, const glacier:
     };
 
     highlight(m_commands, active);
-    highlight(m_choices, codeOf(m_route.at("list").at(static_cast<size_t>(active))) - FIRST_MOVE);
+    highlight(m_choices, codeOf(m_controller.draft.step(active)) - FIRST_MOVE);
   }
 
   m_playbackRow = active;

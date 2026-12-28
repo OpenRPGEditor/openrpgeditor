@@ -88,6 +88,7 @@ add_library(ore_project STATIC
     Editor/Map/Commands/ConditionalForm.cpp
     Editor/Map/Commands/VariableOperandForm.cpp
     Editor/Map/Commands/ShowTextForm.cpp
+    Editor/Map/Commands/MoveRouteController.cpp
     Editor/Map/Commands/MoveRouteDialog.cpp
     Editor/Picker/AudioPicker.cpp
     Editor/Picker/ImagePicker.cpp

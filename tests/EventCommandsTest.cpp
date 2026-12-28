@@ -5,7 +5,9 @@
 #include "Database/EventCommands/ShowChoice.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/CommandPresets.hpp"
+#include "Editor/Map/Commands/MoveRouteController.hpp"
 #include <magic_enum/magic_enum.hpp>
+#include <optional>
 #include <utility>
 using editor::EventCommandEditor;
 using Json = EventCommandEditor::Json;
@@ -130,6 +132,53 @@ bool checkChanges() {
          page.at(3).at("code") == magic_enum::enum_integer(Repeat_Above);
 }
 
+bool checkRouteHistory() {
+  editor::MoveRouteController history;
+  const Json wait{{"code", magic_enum::enum_integer(EventCode::Wait_del_Movement)}, {"parameters", {30}}};
+  if (!history.open({{"list", Json::array({wait})}}, 7)) {
+    return false;
+  }
+
+  const auto initial = history.draft.record();
+  history.record({.row = 1, .anchor = 0});
+  if (history.canUndo() || history.modified() || !history.draft.setParameter(0, 0, 50)) {
+    return false;
+  }
+
+  history.record({});
+  history.target = 9;
+  history.record({});
+  if (!history.modified() || !history.restore(false) || history.target != 7 || history.draft.parameter(0, 0) != 50) {
+    return false;
+  }
+
+  const auto selection = history.restore(false);
+  if (!selection || selection->row != 1 || selection->anchor != 0 || history.draft.record() != initial || history.modified() || !history.canRedo()) {
+    return false;
+  }
+
+  if (!history.restore(true) || !history.draft.setParameter(0, 0, 30)) {
+    return false;
+  }
+
+  history.record({});
+  if (history.modified() || history.canRedo()) {
+    return false;
+  }
+
+  for (int value = 1; value <= 150; ++value) {
+    history.draft.setParameter(0, 0, value);
+    history.record({});
+  }
+
+  int restored = 0;
+  while (history.restore(false)) {
+    ++restored;
+  }
+
+  return restored == 127 && history.draft.parameter(0, 0) == 23 && history.open(Json::object(), std::nullopt) && !history.canUndo() && !history.canRedo() && !history.modified();
+}
+
 bool checkMovementRoute() {
   const Json step = {{"code", 36}, {"indent", nullptr}};
   const Json route = {{"list", Json::array({step, command(0)})}, {"repeat", false}, {"skippable", false}, {"wait", true}};
@@ -159,6 +208,10 @@ bool checkMovementRoute() {
 } // namespace
 
 int main() {
+  if (!checkRouteHistory()) {
+    return 186;
+  }
+
   if (!checkEditTargets()) {
     return 185;
   }

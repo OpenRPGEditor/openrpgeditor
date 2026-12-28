@@ -196,6 +196,21 @@ void commands() {
   check(script.setStringReference("17", "42", SearchType::Script) && next->script.contains("value(42)"), "Script text replacement");
 }
 
+void scriptReferences() {
+  ScriptCommand command;
+  command.script = "// $gameVariables.value(7)\r\n$gameVariables.value(7)";
+  check(command.hasReference(7, SearchType::Variable) && command.setReference(7, 123, SearchType::Variable) && command.script == "// $gameVariables.value(7)\r\n$gameVariables.value(123)",
+        "Resume after a line comment inside a script field");
+
+  command.script = "$gameSwitches . setValue ( 17 /* target */, !$gameSwitches.value\t(17) )";
+  check(command.hasReference(17, SearchType::Switch) && command.setReference(17, 2, SearchType::Switch) && command.script == "$gameSwitches . setValue ( 2 /* target */, !$gameSwitches.value\t(2) )",
+        "Preserve spacing and comments around direct switch arguments");
+
+  command.script = "other. /* member */ $gameVariables.value(7); $gameVariables.value(7 /* offset */ + 1); '$gameVariables.value(7)'";
+  const auto original = command.script;
+  check(!command.hasReference(7, SearchType::Variable) && !command.setReference(7, 12, SearchType::Variable) && command.script == original, "Leave member access, expressions and strings untouched");
+}
+
 void locations() {
   const std::unordered_map<int, int> swap{{-1, 3}, {0, 4}, {1, 2}, {2, 1}, {3, -1}, {4, 0}, {5, 5}};
   SetEventLocationCommand move;
@@ -758,6 +773,7 @@ int main() {
   recordEntries();
   reopenProject();
   commands();
+  scriptReferences();
   locations();
   characterLocations();
   locationRoundtrip();

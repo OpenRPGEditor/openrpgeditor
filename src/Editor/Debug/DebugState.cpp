@@ -5,8 +5,18 @@
 #endif
 #include "Editor/Debug/DebugValue.hpp"
 
-#include "glacier/core/ClipboardManager.hpp"
+#include "Editor/App/ButtonInput.hpp"
+#include "Editor/Debug/DebugStateController.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/input/DoubleSpinBox.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/views/TreeView.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -16,11 +26,8 @@
 namespace editor {
 namespace {
 using Json = nlohmann::json;
-using Clock = std::chrono::steady_clock;
-
-double elapsed(Clock::time_point start) {
-  return std::chrono::duration<double>(Clock::now() - start).count();
-}
+using Clock = debug::DebugStateController::Clock;
+constexpr std::chrono::milliseconds STATUS_INTERVAL{100};
 
 std::string scalar(const Json& data, std::string_view key) {
   auto it = data.find(key);
@@ -126,11 +133,8 @@ struct DebugState::Impl {
   std::vector<size_t> visible;
   std::set<std::string> expanded{"globals"};
   std::string selected;
-  Clock::time_point captured{};
-  Clock::time_point requested{};
+  debug::DebugStateController controller;
   Clock::time_point updated{};
-  bool live{};
-  bool pending{};
   bool rebuilding{};
   bool dirty{};
   glacier::ScopedConnection language;
@@ -210,26 +214,29 @@ struct DebugState::Impl {
   }
 
   void request() {
-    if (!live || pending) {
+    if (!controller.request(Clock::now())) {
       return;
     }
 
-    requested = Clock::now();
-    pending = true;
     status();
     owner.refreshRequested.emit();
   }
 
   void status() {
     updated = Clock::now();
-    refresh->setEnabled(live && !pending);
+    refresh->setEnabled(controller.live() && !controller.pending());
     if (!dump.is_object()) {
-      summary->setText(!live ? glacier::tr("No game attached.") : pending ? glacier::tr("Loading…") : glacier::tr("No snapshot available."));
+      if (!controller.live()) {
+        summary->setText(glacier::tr("No game attached."));
+      } else {
+        summary->setText(controller.pending() ? glacier::tr("Loading…") : glacier::tr("No snapshot available."));
+      }
+
       return;
     }
 
     const auto meta = dump.find("meta");
-    const auto age = elapsed(captured);
+    const auto age = controller.age(updated).count();
     if (meta == dump.end()) {
       summary->setText(glacier::trFormat("Captured {:.1f}s ago", age));
     } else {
@@ -246,7 +253,7 @@ struct DebugState::Impl {
 
   void select(bool preserve) {
     const auto* row = current();
-    const bool editable = live && row && row->editable();
+    const bool editable = controller.live() && row != nullptr && row->editable();
     const bool toggle = editable && row->value->is_boolean();
     selected = row ? row->id : "";
     detail->setText(row ? row->path : "");
@@ -261,7 +268,7 @@ struct DebugState::Impl {
 
   void commit() {
     const auto* row = current();
-    if (!live || !row || !row->editable()) {
+    if (!controller.live() || row == nullptr || !row->editable()) {
       return;
     }
 
@@ -372,40 +379,39 @@ DebugState::DebugState()
 DebugState::~DebugState() = default;
 
 void DebugState::setLive(bool live) {
-  if (m->live == live) {
+  if (!m->controller.setLive(live)) {
     return;
   }
 
-  m->live = live;
   if (live) {
     m->request();
   } else {
-    setDump(nullptr);
+    m->dump = nullptr;
+    m->rebuild();
+    m->status();
   }
 }
 
 void DebugState::setDump(const Json& dump) {
-  m->pending = false;
-  m->captured = Clock::now();
+  if (!m->controller.live()) {
+    return;
+  }
+
+  m->controller.received(Clock::now());
   m->dump = dump;
   m->rebuild();
   m->status();
 }
 
 void DebugState::poll() {
-  if (!m->live) {
+  if (!m->controller.live()) {
     return;
   }
 
-  if (m->pending && elapsed(m->requested) > 10) {
-    m->pending = false;
-  }
-
-  if (m->automatic->isChecked() && elapsed(m->requested) >= m->interval->value()) {
+  const auto now = Clock::now();
+  if (m->controller.refreshDue(now, m->automatic->isChecked(), debug::DebugStateController::Seconds{m->interval->value()})) {
     m->request();
-  }
-
-  if (elapsed(m->updated) >= .1) {
+  } else if (now - m->updated >= STATUS_INTERVAL) {
     m->status();
   }
 }
@@ -420,38 +426,33 @@ void DebugState::setGeometry(const glacier::Rect& area) {
 bool DebugState::handleEvent(const glacier::render::InputEvent& e) {
   using enum glacier::render::InputEventType;
   glacier::FocusChain focus(*this);
-  const glacier::Vec2 p{e.x, e.y};
-  if (e.type == MouseMove) {
+  const glacier::Vec2 point{.x = e.x, .y = e.y};
+  if (e.type == MouseDown && e.button == 1) {
+    focus.handleEvent(e);
+  }
 
-    for (auto* item : focus.tabStops()) {
-      item->setHovered(item->geometry().contains(p));
-    }
-
-    m->interval->handleMouseMove(p);
-    m->tree->handleEvent(e);
+  if (handleButton(*m->refresh, e) || handleButton(*m->automatic, e) || handleButton(*m->apply, e)) {
+    return true;
   }
 
   if (e.type == MouseWheel) {
-    return m->tree->handleEvent(e);
+    return focus.handleEvent(e) || m->tree->handleEvent(e);
   }
 
+  auto* item = focus.current();
   if (e.type == MouseDown && e.button == 1) {
-    focus.handleEvent(e);
-    auto* item = focus.current();
-    if (!item || !item->geometry().contains(p)) {
+    if (item == nullptr || !item->geometry().contains(point)) {
       return false;
     }
 
-    if (auto* button = dynamic_cast<glacier::AbstractButton*>(item)) {
-      button->click();
-    } else if (item == m->interval) {
-      m->interval->handleClick(p);
+    if (item == m->interval) {
+      m->interval->handleClick(point);
     } else if (item == m->tree) {
       if (!m->tree->handleEvent(e)) {
         return false;
       }
 
-      if (e.clicks >= 2 && m->tree->rowAt(p) >= 0) {
+      if (e.clicks >= 2 && m->tree->rowAt(point) >= 0) {
         m->editLeaf();
       }
     }
@@ -459,9 +460,13 @@ bool DebugState::handleEvent(const glacier::render::InputEvent& e) {
     return true;
   }
 
-  auto* item = focus.current();
-  if (e.type == FocusLost && item) {
-    item->setFocused(false);
+  if (e.type == MouseMove || e.type == MouseLeave || e.type == FocusLost) {
+    const bool handled = focus.handleEvent(e);
+    if (e.type == FocusLost && item != nullptr) {
+      item->setFocused(false);
+    }
+
+    return m->tree->handleEvent(e) || handled;
   }
 
   if (item == m->tree) {
@@ -469,41 +474,18 @@ bool DebugState::handleEvent(const glacier::render::InputEvent& e) {
       return true;
     }
 
-    if (e.type != MouseMove && m->tree->handleEvent(e)) {
+    if (m->tree->handleEvent(e)) {
       return true;
     }
   }
 
-  if (auto* field = dynamic_cast<glacier::LineEdit*>(item)) {
-    std::string text(field->text());
-    if (e.type == TextInput) {
-      text += e.text;
-    } else if (e.type == KeyDelete) {
-      text.clear();
-    } else if (e.type == KeyCopy || e.type == KeyCut) {
-      if (!glacier::ClipboardManager::instance().setText(text) || e.type == KeyCopy) {
-        return true;
-      }
-
-      text.clear();
-    } else if (e.type == KeyPaste) {
-      text += glacier::ClipboardManager::instance().text().value_or("");
-    } else if (e.type == KeyBackspace && !text.empty()) {
-      auto i = text.size() - 1;
-      while (i && (static_cast<unsigned char>(text[i]) & 0xc0) == 0x80) {
-        --i;
-      }
-
-      text.resize(i);
-    } else if (e.type == KeyEnter && field == m->editor) {
-      m->commit();
-      return true;
-    } else {
-      return focus.handleEvent(e);
-    }
-
-    field->setText(std::move(text));
+  if (e.type == KeyEnter && item == m->editor) {
+    m->commit();
     return true;
+  }
+
+  if (e.type != KeyTab && (item == m->editor || item == m->filter)) {
+    return item == m->editor ? m->editor->handleEvent(e) : m->filter->handleEvent(e);
   }
 
   return focus.handleEvent(e);

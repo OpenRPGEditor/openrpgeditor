@@ -1,5 +1,13 @@
 #include "Editor/Debug/DebugState.hpp"
+#include "Editor/Debug/DebugStateController.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/input/DoubleSpinBox.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include <cmath>
 
 #include <chrono>
 #include <thread>
@@ -86,37 +94,74 @@ int main() {
     return 4;
   }
 
-  field->setText("abc");
-  apply->click();
+  const auto pointAt = [&](const glacier::Widget& widget, glacier::render::InputEventType type, bool outside = false) {
+    const auto bounds = widget.geometry();
+    panel.handleEvent({.type = type, .x = outside ? -1.F : bounds.x + (bounds.width / 2), .y = outside ? -1.F : bounds.y + (bounds.height / 2), .button = 1, .leftButtonHeld = type == MouseDown});
+  };
+
+  const auto activate = [&](const glacier::Widget& widget) {
+    pointAt(widget, MouseDown);
+    pointAt(widget, MouseUp);
+  };
+
+  for (const auto* button : {static_cast<glacier::Widget*>(apply), static_cast<glacier::Widget*>(automatic), static_cast<glacier::Widget*>(refresh)}) {
+    pointAt(*button, MouseDown);
+    pointAt(*button, MouseUp, true);
+    pointAt(*button, MouseDown);
+    press(FocusLost);
+    pointAt(*button, MouseUp);
+  }
+
+  if (requests != 1 || automatic->isChecked() || edits != 0) {
+    return 23;
+  }
+
+  activate(*field);
+  press(KeySelectAll);
+  panel.handleEvent({.type = TextInput, .text = "abc"});
+  activate(*apply);
   if (edits != 0) {
     return 5;
   }
 
-  field->setText("12.5");
+  activate(*field);
+  press(KeySelectAll);
+  panel.handleEvent({.type = TextInput, .text = "12.5"});
+  press(KeyUndo);
+  if (field->text() != "abc") {
+    return 24;
+  }
+
+  press(KeyRedo);
   panel.setDump(dump);
   if (field->text() != "12.5" || tree->selectedRow() != 3) {
     return 6;
   }
 
-  apply->click();
+  activate(*apply);
   if (edits != 1 || edited != 12.5 || path != R"($gameActor["a b"][0])") {
     return 7;
   }
 
   click(4);
-  apply->click();
+  activate(*apply);
   if (edits != 2 || edited != false || path != R"($gameActor["a b"][1])") {
     return 8;
   }
 
   click(5);
-  field->setText("Lee");
-  apply->click();
+  activate(*field);
+  press(KeySelectAll);
+  panel.handleEvent({.type = TextInput, .text = "Le界e"});
+  press(KeyLeft);
+  press(KeyBackspace);
+  press(KeyEnter);
   if (edits != 3 || edited != "Lee" || path != "$gameActor.name") {
     return 9;
   }
 
-  filter->setText("PaRtY");
+  activate(*filter);
+  panel.handleEvent({.type = TextInput, .text = "PaRtY"});
   if (tree->rowCount() != 4 || !tree->cellText(1, 1).ends_with("other")) {
     return 10;
   }
@@ -129,7 +174,7 @@ int main() {
   filter->setText("");
   click(tree->rowCount() - 1, 13);
   click(tree->rowCount() - 1);
-  apply->click();
+  activate(*apply);
   if (edits != 4 || edited != true || path != "SceneManager._scene._busy") {
     return 12;
   }
@@ -138,10 +183,16 @@ int main() {
     return 13;
   }
 
-  refresh->click();
+  pointAt(*interval, MouseMove);
+  panel.handleEvent({.type = MouseWheel, .y = 1});
+  if (std::abs(interval->value() - 2.1) > 1e-6) {
+    return 25;
+  }
+
+  activate(*refresh);
   panel.setDump(dump);
   interval->setValue(.5);
-  automatic->click();
+  activate(*automatic);
   panel.poll();
   if (requests != 2) {
     return 14;
@@ -183,6 +234,16 @@ int main() {
   }
 
   panel.setLive(false);
+  panel.setDump(large);
   panel.poll();
+
+  using Controller = editor::debug::DebugStateController;
+  Controller controller;
+  const Controller::Time start{};
+  if (!controller.setLive(true) || !controller.request(start) || controller.request(start) || controller.refreshDue(start + 9999ms, true, 500ms) ||
+      !controller.refreshDue(start + 10000ms, true, 500ms)) {
+    return 26;
+  }
+
   return tree->rowCount() == 0 && !apply->isEnabled() && requests == 3 ? 0 : 16;
 }

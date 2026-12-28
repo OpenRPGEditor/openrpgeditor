@@ -1,4 +1,5 @@
 #include "Database/ReferenceSearch.hpp"
+#include "Database/ColorFormatter.hpp"
 #include "Database/CommandParser.hpp"
 #include "Database/CommandRows.hpp"
 #include "Database/CommonEvent.hpp"
@@ -397,8 +398,41 @@ void comparisons(ReferenceSearch& refs, Event& event, CommonEvent& common) {
   check(refs.getListSize() == 0, "Arithmetic does not assign a map ID");
 }
 
+void locationPreview(const Database& db) {
+  for (const auto mode : magic_enum::enum_values<TransferMode>()) {
+    for (const auto direction : magic_enum::enum_values<Direction>()) {
+      const nlohmann::ordered_json params = {1, magic_enum::enum_integer(mode), 2, 3, magic_enum::enum_integer(direction)};
+      SetEventLocationCommand move(std::nullopt, params);
+      check(move.remapReferences(SearchType::Event, {{1, 2}, {2, 1}}), "Remap the event before previewing its location");
+      const auto plain = move.stringRep(db, false);
+      if (direction == Direction::Retain) {
+        check(!plain.contains("Direction"), "Retain omits the direction label");
+      } else {
+        check(plain.ends_with("(Direction: " + DecodeEnumName(direction) + ")"), "Preview the direction stored in the command");
+      }
+
+      std::string text;
+      for (const auto& run : ColorFormatter::runs(move.stringRep(db, true))) {
+        text += run.text;
+      }
+
+      check(text == plain, "Plain location previews contain no color markup");
+      auto expected = params;
+      expected.at(0) = 2;
+      if (mode == TransferMode::Exchange_With_Another_Event) {
+        expected.at(2) = 1;
+      }
+
+      auto saved = nlohmann::ordered_json::array();
+      move.serializeParameters(saved);
+      check(saved == expected, "Remapping preserves the direction and coordinate operands");
+    }
+  }
+}
+
 void search(ReferenceSearch& refs) {
   Database db("", "", "");
+  locationPreview(db);
   refs.findAllReferences(7, SearchType::State);
   check(refs.totalSize() == 0, "Empty database");
   db.gameConstants.emplace().switches.emplace(7, "Door");

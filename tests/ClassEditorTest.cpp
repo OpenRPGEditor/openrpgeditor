@@ -84,6 +84,16 @@ int main() {
     return find.operator()<glacier::SpinBox>(id);
   };
 
+  for (const float width : {550.F, 710.F, 1080.F}) {
+    view.setGeometry({.width = width, .height = bounds.height});
+    const auto first = find.operator()<glacier::PushButton>("params/0")->geometry();
+    for (int index = 1; index < 8; ++index) {
+      const auto rect = find.operator()<glacier::PushButton>(std::format("params/{}", index))->geometry();
+      require(rect.width == first.width && rect.height == first.height && rect.right() <= width);
+    }
+  }
+
+  view.setGeometry(bounds);
   const auto typeNumber = [&](std::string_view field, int number) {
     click(field);
     require(view.handle({.type = KeySelectAll, .control = true}, bounds));

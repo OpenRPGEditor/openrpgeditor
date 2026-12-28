@@ -10,13 +10,15 @@
 #include "Editor/Map/MapTree.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include "Editor/Widgets/ParameterGraphButton.hpp"
 #include "glacier/Glacier.hpp"
 
 namespace editor {
 // Registration belongs to this editor window. Loading a plugin form never
 // changes the designer palette or grants another plugin native constructors.
 inline void registerDesignerWidgets(glacier::WidgetFactory& factory) {
-  factory.registerNative<EllipsisButton, CheckerboardButton, MapTree, CommandView, MovementRoutePreview, EventPageExtras, EventImageBox, EffectList, RecordPanel, DebugMap, DebugState>();
+  factory.registerNative<EllipsisButton, CheckerboardButton, ParameterGraphButton, MapTree, CommandView, MovementRoutePreview, EventPageExtras, EventImageBox, EffectList, RecordPanel, DebugMap,
+                         DebugState>();
   // These form-local names intentionally use standard Glacier controls.
   factory.registerType<glacier::ScriptEditor>("DescriptionEditor", "Plugins", "ScriptEditor");
   factory.registerType<glacier::TableView>("PluginTable", "Plugins", "TableView");

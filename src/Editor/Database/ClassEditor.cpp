@@ -6,7 +6,9 @@
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/RPGEquations.hpp"
+#include "Editor/Widgets/ParameterGraphButton.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
@@ -37,34 +39,6 @@ int maximum(int index) {
 
 using Curve = rpgm::curves::Levels;
 
-void graph(glacier::render::Renderer& renderer, glacier::Rect bounds, const glacier::Theme& theme, const Curve& curve, int limit, glacier::Color color, int position = -1) {
-  if (bounds.width <= 0 || bounds.height <= 0) {
-    return;
-  }
-
-  renderer.pushClipRect(bounds);
-  renderer.drawRectFilled(bounds, theme.palette.windowBg, 3);
-  const float step = bounds.width / curve.size();
-  glacier::Color shade = color;
-  shade.a = .42f;
-  glacier::Vec2 previous{};
-  for (size_t i = 0; i < curve.size(); ++i) {
-    float height = bounds.height * glacier::util::clamp(float(curve[i]) / limit, 0.f, 1.f);
-    glacier::Vec2 point{bounds.x + step * (i + .5f), bounds.bottom() - height};
-    renderer.drawRectFilled({point.x - step * .5f, point.y, step, height}, shade);
-    if (i) {
-      renderer.drawLine(previous, point, color, 1.5f);
-    }
-
-    if (int(i) == position) {
-      renderer.drawLine({point.x, bounds.y}, {point.x, bounds.bottom()}, theme.palette.textPrimary);
-    }
-
-    previous = point;
-  }
-
-  renderer.popClipRect();
-}
 } // namespace
 
 struct ClassEditor::Impl {
@@ -93,6 +67,7 @@ struct ClassEditor::Impl {
   , experience(owner)
   , learning(owner)
   , choices(data ? std::move(data) : std::make_shared<EffectChoices>()) {
+    main.layout->factory().registerNative<ParameterGraphButton>();
     main.layout->factory().registerType("EffectList", [this](glacier::Widget& parent, const glacier::WidgetFactory::Properties&) {
       traits = parent.emplaceChild<EffectList>(choices);
       return glacier::WidgetFactory::Control{.widget = traits};
@@ -131,7 +106,6 @@ struct ClassEditor::Impl {
 
     for (int i = 0; i < 8; ++i) {
       auto* button = main.button(std::format("params/{}", i));
-      button->setTextAlignment(glacier::Alignment::Center, glacier::Alignment::Leading);
       button->clicked.connect([this, i] {
         editParameter(i);
       });
@@ -329,6 +303,11 @@ struct ClassEditor::Impl {
     const bool reset = traitController.bind(selected, "traits");
     traits->setEntries(true, traitController.entries(), reset);
     controller.load();
+    for (std::size_t index = 0; index < COLORS.size(); ++index) {
+      auto* graph = main.get<ParameterGraphButton>(std::format("params/{}", index));
+      graph->setCurve(controller.curve(index), maximum(static_cast<int>(index)), glacier::Color::fromHex(COLORS.at(index)));
+    }
+
     exp = controller.experience();
 
     main.button("expParams")->setText(std::format("[{}, {}, {}, {}]", exp[0], exp[1], exp[2], exp[3]));
@@ -637,16 +616,11 @@ void ClassEditor::render(glacier::render::Renderer& renderer, const glacier::The
   }
 
   m->active->layout->render(renderer, theme);
-  if (m->active == &m->main) {
-    for (int i = 0; i < 8; ++i) {
-      auto* button = m->main.button(std::format("params/{}", i));
-      auto bounds = button->geometry().inset({5, 25, 5, 5});
-      graph(renderer, bounds, theme, m->controller.curve(i), maximum(i), glacier::Color::fromHex(COLORS.at(i)));
-    }
-  } else if (m->active == &m->experience || m->active == &m->parameter) {
+  if (m->active == &m->experience || m->active == &m->parameter) {
     bool param = m->active == &m->parameter;
-    graph(renderer, m->active->layout->widget("graph")->geometry(), theme, m->values, param ? maximum(m->parameterIndex) : glacier::util::max(1, std::ranges::max(m->values)),
-          param ? glacier::Color::fromHex(COLORS[m->parameterIndex]) : theme.palette.accent, param ? m->parameter.spin("level")->value() - 1 : m->experience.table("levels")->selectedRow());
+    ParameterGraphButton::drawCurve(renderer, m->active->layout->widget("graph")->geometry(), theme, m->values, param ? maximum(m->parameterIndex) : glacier::util::max(1, std::ranges::max(m->values)),
+                                    param ? glacier::Color::fromHex(COLORS.at(m->parameterIndex)) : theme.palette.accent,
+                                    param ? m->parameter.spin("level")->value() - 1 : m->experience.table("levels")->selectedRow());
   }
 }
 } // namespace editor

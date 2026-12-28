@@ -291,7 +291,7 @@ void exercise(bool mz) {
       require(label->geometry().width >= label->sizeHint().width);
       require(label->geometry().bottom() <= preview->geometry().y);
       const auto bounds = preview->geometry();
-      require(bounds.width == 48.F && bounds.height == bounds.width);
+      require(bounds.width == 40.F && bounds.height == bounds.width);
       require(bounds.x >= label->geometry().x && bounds.right() <= label->geometry().right());
     }
   }

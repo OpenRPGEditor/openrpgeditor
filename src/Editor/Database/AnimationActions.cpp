@@ -4,6 +4,7 @@
 #include "Editor/Graphics/CellAnimation.hpp"
 #include "Editor/Graphics/FlashScopePriv.hpp"
 #include "glacier/core/Translation.hpp"
+#include <magic_enum/magic_enum.hpp>
 
 #include <algorithm>
 #include <array>
@@ -459,7 +460,7 @@ std::optional<AnimationActions::Change> AnimationActions::addTiming(const Json& 
   if (cells) {
     entry.emplace("flashColor", Json{255, 255, 255, 255});
     entry.emplace("flashDuration", 2);
-    entry.emplace("flashScope", std::to_underlying(FlashScope::None));
+    entry.emplace("flashScope", magic_enum::enum_integer(FlashScope::None));
   } else if (kind == Kind::Flash) {
     entry.emplace("duration", 30);
     entry.emplace("color", Json{255, 255, 255, 255});

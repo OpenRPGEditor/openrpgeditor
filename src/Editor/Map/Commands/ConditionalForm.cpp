@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <utility>
@@ -33,7 +34,7 @@ constexpr std::array PAGES{
     Page::Data, Page::Data, Page::Data, Page::Data, Page::Actor, Page::Entity, Page::Entity, Page::Misc, Page::Misc, Page::Misc, Page::Misc, Page::Misc, Page::Misc, Page::Entity,
 };
 constexpr std::array DIRECTIONS{Direction::Down, Direction::Left, Direction::Right, Direction::Up};
-constexpr auto FIRST_OBJECT = std::to_underlying(ActorConditionType::Class);
+constexpr auto FIRST_OBJECT = magic_enum::enum_integer(ActorConditionType::Class);
 constexpr int SECONDS_PER_MINUTE = 60;
 constexpr int MAX_MINUTES = 99;
 constexpr int MAX_SECONDS = ((MAX_MINUTES + 1) * SECONDS_PER_MINUTE) - 1;
@@ -48,7 +49,7 @@ bool supports(const Json& args) {
   };
 
   const auto option = [&](std::size_t slot, auto first, auto last) {
-    return number(slot, std::to_underlying(first), std::to_underlying(last));
+    return number(slot, magic_enum::enum_integer(first), magic_enum::enum_integer(last));
   };
 
   if (!option(0, ConditionType::Switch, ConditionType::Vehicle)) {
@@ -64,7 +65,7 @@ bool supports(const Json& args) {
     return id(1) && option(2, ValueControl::ON, ValueControl::OFF);
   case ConditionType::Variable:
     return id(1) && option(2, VariableComparisonSource::Constant, VariableComparisonSource::Variable) &&
-           (args.at(2) == std::to_underlying(VariableComparisonSource::Constant) ? number(3, -MAX_AMOUNT, MAX_AMOUNT) : id(3)) &&
+           (args.at(2) == magic_enum::enum_integer(VariableComparisonSource::Constant) ? number(3, -MAX_AMOUNT, MAX_AMOUNT) : id(3)) &&
            option(4, VariableComparisonType::_set__del_Equal_To, VariableComparisonType::_not__set__del_Not_Equal_to);
   case ConditionType::Self_Switch:
     return option(2, ValueControl::ON, ValueControl::OFF) && (args.at(1) == "A" || args.at(1) == "B" || args.at(1) == "C" || args.at(1) == "D");
@@ -72,10 +73,11 @@ bool supports(const Json& args) {
     return number(1, 0, MAX_SECONDS) && option(2, TimerComparisonType::_gteq__del_Greater_than_or_Equal_to, TimerComparisonType::_lteq__del_Less_than_or_Equal_to);
   case ConditionType::Actor:
     return id(1) && option(2, ActorConditionType::In_The_Party, ActorConditionType::State) &&
-           (args.at(2) == std::to_underlying(ActorConditionType::In_The_Party) || (args.at(2) == std::to_underlying(ActorConditionType::Name) ? args.size() > 3 && args.at(3).is_string() : id(3)));
+           (args.at(2) == magic_enum::enum_integer(ActorConditionType::In_The_Party) ||
+            (args.at(2) == magic_enum::enum_integer(ActorConditionType::Name) ? args.size() > 3 && args.at(3).is_string() : id(3)));
   case ConditionType::Enemy:
     return number(1, 0, TroopLayout::MAX_MEMBERS - 1) && option(2, EnemyConditionType::Appeared, EnemyConditionType::State) &&
-           (args.at(2) == std::to_underlying(EnemyConditionType::Appeared) || id(3));
+           (args.at(2) == magic_enum::enum_integer(EnemyConditionType::Appeared) || id(3));
   case ConditionType::Character:
     return number(1, -1, ObjectLimits::UNLIMITED) && option(2, Direction::Down, Direction::Up) && std::ranges::find(DIRECTIONS, static_cast<Direction>(args.at(2).get<int>())) != DIRECTIONS.end();
   case ConditionType::Gold:
@@ -287,10 +289,10 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
 void ConditionalForm::translate() {
   const bool loading = m_loading;
   m_loading = true;
-  m_tabs->setTabText(std::to_underlying(Page::Data), glacier::tr("Data"));
-  m_tabs->setTabText(std::to_underlying(Page::Actor), glacier::tr("Actor"));
-  m_tabs->setTabText(std::to_underlying(Page::Entity), glacier::tr("Entity"));
-  m_tabs->setTabText(std::to_underlying(Page::Misc), glacier::tr("Misc"));
+  m_tabs->setTabText(magic_enum::enum_integer(Page::Data), glacier::tr("Data"));
+  m_tabs->setTabText(magic_enum::enum_integer(Page::Actor), glacier::tr("Actor"));
+  m_tabs->setTabText(magic_enum::enum_integer(Page::Entity), glacier::tr("Entity"));
+  m_tabs->setTabText(magic_enum::enum_integer(Page::Misc), glacier::tr("Misc"));
   auto set = [](glacier::ComboBox* choice, std::vector<std::string> items) {
     int index = choice->currentIndex();
     choice->setItems(std::move(items));
@@ -336,10 +338,10 @@ bool ConditionalForm::load(const Json& args, EventPageExtras* source, bool mz) {
   m_switch->setCurrentIndex(parameter(ConditionType::Switch, 2));
   m_ids.at(0)->setValue(parameter(ConditionType::Switch, 1));
   m_ids.at(1)->setValue(parameter(ConditionType::Variable, 1));
-  m_ids.at(2)->setValue(parameter(ConditionType::Variable, 2) == std::to_underlying(VariableComparisonSource::Variable) ? parameter(ConditionType::Variable, 3) : 1);
-  m_threshold->setValue(parameter(ConditionType::Variable, 2) == std::to_underlying(VariableComparisonSource::Constant) ? parameter(ConditionType::Variable, 3) : 0);
-  m_constant->setChecked(parameter(ConditionType::Variable, 2) == std::to_underlying(VariableComparisonSource::Constant));
-  m_variable->setChecked(parameter(ConditionType::Variable, 2) == std::to_underlying(VariableComparisonSource::Variable));
+  m_ids.at(2)->setValue(parameter(ConditionType::Variable, 2) == magic_enum::enum_integer(VariableComparisonSource::Variable) ? parameter(ConditionType::Variable, 3) : 1);
+  m_threshold->setValue(parameter(ConditionType::Variable, 2) == magic_enum::enum_integer(VariableComparisonSource::Constant) ? parameter(ConditionType::Variable, 3) : 0);
+  m_constant->setChecked(parameter(ConditionType::Variable, 2) == magic_enum::enum_integer(VariableComparisonSource::Constant));
+  m_variable->setChecked(parameter(ConditionType::Variable, 2) == magic_enum::enum_integer(VariableComparisonSource::Variable));
   m_comparison->setCurrentIndex(parameter(ConditionType::Variable, 4));
   m_letter->setCurrentIndex(draft(ConditionType::Self_Switch).at(1).get_ref<const std::string&>().front() - 'A');
   m_self->setCurrentIndex(parameter(ConditionType::Self_Switch, 2));
@@ -350,13 +352,13 @@ bool ConditionalForm::load(const Json& args, EventPageExtras* source, bool mz) {
   m_actorTest = static_cast<ActorConditionType>(parameter(ConditionType::Actor, 2));
   m_name->setText(m_actorTest == ActorConditionType::Name ? draft(ConditionType::Actor).at(3).get<std::string>() : std::string{});
   for (size_t i = 0; i < m_actorObjects.size(); ++i) {
-    m_actorObjects.at(i).load(std::to_underlying(m_actorTest) == static_cast<int>(i) + FIRST_OBJECT ? parameter(ConditionType::Actor, 3) : 1);
+    m_actorObjects.at(i).load(magic_enum::enum_integer(m_actorTest) == static_cast<int>(i) + FIRST_OBJECT ? parameter(ConditionType::Actor, 3) : 1);
   }
 
   m_enemy->setValue(parameter(ConditionType::Enemy, 1) + 1);
-  m_appeared->setChecked(parameter(ConditionType::Enemy, 2) == std::to_underlying(EnemyConditionType::Appeared));
-  m_state->setChecked(parameter(ConditionType::Enemy, 2) == std::to_underlying(EnemyConditionType::State));
-  m_enemyState.load(parameter(ConditionType::Enemy, 2) == std::to_underlying(EnemyConditionType::State) ? parameter(ConditionType::Enemy, 3) : 1);
+  m_appeared->setChecked(parameter(ConditionType::Enemy, 2) == magic_enum::enum_integer(EnemyConditionType::Appeared));
+  m_state->setChecked(parameter(ConditionType::Enemy, 2) == magic_enum::enum_integer(EnemyConditionType::State));
+  m_enemyState.load(parameter(ConditionType::Enemy, 2) == magic_enum::enum_integer(EnemyConditionType::State) ? parameter(ConditionType::Enemy, 3) : 1);
   m_character->setValue(parameter(ConditionType::Character, 1));
   m_direction->setCurrentIndex(static_cast<int>(std::ranges::find(DIRECTIONS, static_cast<Direction>(parameter(ConditionType::Character, 2))) - DIRECTIONS.begin()));
   m_gold->setValue(parameter(ConditionType::Gold, 1));
@@ -368,12 +370,12 @@ bool ConditionalForm::load(const Json& args, EventPageExtras* source, bool mz) {
   m_armorEquipped->setChecked(draft(ConditionType::Armor).at(2) == true);
   const auto& key = draft(ConditionType::Button).at(1).get_ref<const std::string&>();
   m_key->setCurrentIndex(int(std::ranges::find(KEYS, key) - KEYS.begin()));
-  m_keyState->setCurrentIndex(draft(ConditionType::Button).size() > 2 ? parameter(ConditionType::Button, 2) : std::to_underlying(ConditionalBranchCommand::ButtonState::Pressed));
+  m_keyState->setCurrentIndex(draft(ConditionType::Button).size() > 2 ? parameter(ConditionType::Button, 2) : magic_enum::enum_integer(ConditionalBranchCommand::ButtonState::Pressed));
   m_keyState->setVisible(m_mz || draft(ConditionType::Button).size() > 2);
   ore::script::configureGameScript(*m_script, mz);
   m_script->setText(draft(ConditionType::Script).at(1).get<std::string>());
   m_vehicle->setCurrentIndex(parameter(ConditionType::Vehicle, 1));
-  const int page = std::to_underlying(PAGES.at(static_cast<std::size_t>(m_type)));
+  const int page = magic_enum::enum_integer(PAGES.at(static_cast<std::size_t>(m_type)));
   m_tabs->setCurrentIndex(page);
   showPage(page);
   update();
@@ -424,7 +426,7 @@ void ConditionalForm::update() {
   const bool hide = m_source == nullptr || m_source->hideDisabledValues();
   m_actor.setEnabled(m_type == ConditionType::Actor, hide);
   for (size_t i = 0; i < m_actorObjects.size(); ++i) {
-    m_actorObjects.at(i).setEnabled(m_type == ConditionType::Actor && std::to_underlying(m_actorTest) == static_cast<int>(i) + FIRST_OBJECT, hide);
+    m_actorObjects.at(i).setEnabled(m_type == ConditionType::Actor && magic_enum::enum_integer(m_actorTest) == static_cast<int>(i) + FIRST_OBJECT, hide);
   }
 
   m_name->setEnabled(m_type == ConditionType::Actor && m_actorTest == ActorConditionType::Name);
@@ -460,7 +462,7 @@ void ConditionalForm::store() {
     break;
   case ConditionType::Variable:
     args.at(1) = m_ids.at(1)->value();
-    args.at(2) = m_variable->isChecked() ? std::to_underlying(VariableComparisonSource::Variable) : std::to_underlying(VariableComparisonSource::Constant);
+    args.at(2) = m_variable->isChecked() ? magic_enum::enum_integer(VariableComparisonSource::Variable) : magic_enum::enum_integer(VariableComparisonSource::Constant);
     args.at(3) = m_variable->isChecked() ? m_ids.at(2)->value() : m_threshold->value();
     args.at(4) = m_comparison->currentIndex();
     break;
@@ -474,7 +476,7 @@ void ConditionalForm::store() {
     break;
   case ConditionType::Actor:
     args.at(1) = m_actor.value();
-    args.at(2) = std::to_underlying(m_actorTest);
+    args.at(2) = magic_enum::enum_integer(m_actorTest);
     if (m_actorTest >= ActorConditionType::Name && args.size() < 4) {
       args.push_back(nullptr);
     }
@@ -482,7 +484,7 @@ void ConditionalForm::store() {
     if (m_actorTest == ActorConditionType::Name) {
       args.at(3) = std::string(m_name->text());
     } else if (m_actorTest >= ActorConditionType::Class) {
-      args.at(3) = m_actorObjects.at(static_cast<std::size_t>(std::to_underlying(m_actorTest) - FIRST_OBJECT)).value();
+      args.at(3) = m_actorObjects.at(static_cast<std::size_t>(magic_enum::enum_integer(m_actorTest) - FIRST_OBJECT)).value();
     } else if (args.size() == 4) {
       args.erase(3);
     }
@@ -490,7 +492,7 @@ void ConditionalForm::store() {
     break;
   case ConditionType::Enemy:
     args.at(1) = m_enemy->value() - 1;
-    args.at(2) = m_state->isChecked() ? std::to_underlying(EnemyConditionType::State) : std::to_underlying(EnemyConditionType::Appeared);
+    args.at(2) = m_state->isChecked() ? magic_enum::enum_integer(EnemyConditionType::State) : magic_enum::enum_integer(EnemyConditionType::Appeared);
     if (m_state->isChecked()) {
       if (args.size() < 4) {
         args.push_back(m_enemyState.value());
@@ -504,7 +506,7 @@ void ConditionalForm::store() {
     break;
   case ConditionType::Character:
     args.at(1) = m_character->value();
-    args.at(2) = std::to_underlying(DIRECTIONS.at(static_cast<std::size_t>(m_direction->currentIndex())));
+    args.at(2) = magic_enum::enum_integer(DIRECTIONS.at(static_cast<std::size_t>(m_direction->currentIndex())));
     break;
   case ConditionType::Gold:
     args.at(1) = m_gold->value();

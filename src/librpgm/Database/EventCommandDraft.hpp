@@ -3,6 +3,7 @@
 
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
+#include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <nlohmann/json.hpp> // IWYU pragma: keep
 #include <nlohmann/json_fwd.hpp>
@@ -17,7 +18,7 @@ class EventCommandDraft final {
 
 public:
   // MZ appends Last after the shared MV game data categories.
-  static constexpr int LAST_CATEGORY = std::to_underlying(GameDataType::Other) + 1;
+  static constexpr int LAST_CATEGORY = magic_enum::enum_integer(GameDataType::Other) + 1;
 
   [[nodiscard]] Json& record() {
     return m_record;

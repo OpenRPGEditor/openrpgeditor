@@ -12,6 +12,7 @@
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
+#include <magic_enum/magic_enum.hpp>
 
 #include <algorithm>
 #include <array>
@@ -210,16 +211,16 @@ struct AnimationDetails::Builder {
 
   void scopeField(std::vector<TreeNode>& rows, const Json& timing, FlashScope scope) const {
     const auto& rawScope = field(timing, "flashScope");
-    if (!cells || rawScope != std::to_underlying(scope)) {
+    if (!cells || rawScope != magic_enum::enum_integer(scope)) {
       return;
     }
 
     const auto& duration = field(timing, "flashDuration");
     const bool editable = view->m_writer && duration.is_number_integer() && duration >= 1 && duration <= 200 && validColor(field(timing, "flashColor"));
     if ((scope != FlashScope::None) || editable) {
-      item(rows, tr("Scope"), choice(std::to_underlying(scope), {tr("None"), tr("Target"), tr("Screen"), tr("Hide target")}));
+      item(rows, tr("Scope"), choice(magic_enum::enum_integer(scope), {tr("None"), tr("Target"), tr("Screen"), tr("Hide target")}));
       if (editable) {
-        target(rawScope, "/flashScope", std::to_underlying(FlashScope::None), std::to_underlying(FlashScope::Hide_Target), Mode::Choice);
+        target(rawScope, "/flashScope", magic_enum::enum_integer(FlashScope::None), magic_enum::enum_integer(FlashScope::Hide_Target), Mode::Choice);
       }
     }
   }
@@ -277,7 +278,7 @@ struct AnimationDetails::Builder {
     const auto scopeOf = [&](const Json& timing) {
       return cells ? flashScope(field(timing, "flashScope")) : FlashScope::Target;
     };
-    std::array<std::pair<int, std::size_t>, std::to_underlying(FlashScope::Hide_Target) + 1> latest{};
+    std::array<std::pair<int, std::size_t>, magic_enum::enum_integer(FlashScope::Hide_Target) + 1> latest{};
     for (std::size_t index = 0; (sample == nullptr) && index < timings.size(); ++index) {
       const auto& timing = timings.at(index);
       const int first = start(timing);
@@ -300,7 +301,7 @@ struct AnimationDetails::Builder {
         continue;
       }
 
-      const auto scopeName = choice(std::to_underlying(scope), {tr("None"), tr("Target"), tr("Screen"), tr("Hide target")});
+      const auto scopeName = choice(magic_enum::enum_integer(scope), {tr("None"), tr("Target"), tr("Screen"), tr("Hide target")});
       const auto& color = field(timing, cells ? "flashColor" : "color");
       const bool hasColor = scope != FlashScope::Hide_Target && color.is_array() && color.size() >= 4 && std::ranges::all_of(color.begin(), color.begin() + 4, [](const auto& channel) {
                               return channel.is_number();
@@ -377,7 +378,7 @@ struct AnimationDetails::Builder {
       const auto& mirror = part(cell, 5);
       if (mirror.is_number() || mirror.is_boolean()) {
         item(rows, tr("Mirror"), mirror == true || number(mirror) != 0 ? tr("Yes") : tr("No"));
-        target(mirror, "/5", std::to_underlying(Mirror::No), std::to_underlying(Mirror::Yes), Mode::Toggle);
+        target(mirror, "/5", magic_enum::enum_integer(Mirror::No), magic_enum::enum_integer(Mirror::Yes), Mode::Toggle);
       } else if (sample != nullptr) {
         item(rows, tr("Mirror"), "—");
       }
@@ -386,7 +387,7 @@ struct AnimationDetails::Builder {
       target(part(cell, 6), "/6", 0, 255);
       if (part(cell, 7).is_number()) {
         item(rows, tr("Blend"), choice(number(cell.at(7)), {tr("Normal"), tr("Additive"), tr("Multiply"), tr("Screen")}));
-        target(cell.at(7), "/7", std::to_underlying(Blend::Normal), std::to_underlying(Blend::Screen), Mode::Choice);
+        target(cell.at(7), "/7", magic_enum::enum_integer(Blend::Normal), magic_enum::enum_integer(Blend::Screen), Mode::Choice);
       } else if (sample != nullptr) {
         item(rows, tr("Blend"), "—");
       }
@@ -407,7 +408,7 @@ struct AnimationDetails::Builder {
     item(rows, tr("Frames"), std::to_string(frames.size()));
     if (field(*record, "position").is_number()) {
       item(rows, tr("Position"), choice(number(field(*record, "position")), {tr("Head"), tr("Center"), tr("Feet"), tr("Screen")}));
-      target(field(*record, "position"), "/position", std::to_underlying(Position::Head), std::to_underlying(Position::Screen), Mode::Choice);
+      target(field(*record, "position"), "/position", magic_enum::enum_integer(Position::Head), magic_enum::enum_integer(Position::Screen), Mode::Choice);
     }
 
     for (int index = 1; index <= 2; ++index) {

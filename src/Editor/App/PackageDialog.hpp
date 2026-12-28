@@ -1,5 +1,4 @@
-#ifndef ORE_PACKAGE_DIALOG_HPP
-#define ORE_PACKAGE_DIALOG_HPP
+#pragma once
 
 #include "Editor/App/PackageController.hpp"
 #include "glacier/core/Signal.hpp"
@@ -56,5 +55,3 @@ private:
   glacier::ScopedConnection m_translationChange;
 };
 } // namespace editor
-
-#endif

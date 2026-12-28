@@ -1,5 +1,4 @@
-#ifndef ORE_EDITOR_PROJECT_ERROR_CHECKING_DIALOG_HPP
-#define ORE_EDITOR_PROJECT_ERROR_CHECKING_DIALOG_HPP
+#pragma once
 
 #include "Editor/Project/ErrorCheckingController.hpp"
 #include "Editor/Project/FilenameCheck.hpp"
@@ -63,5 +62,3 @@ private:
   glacier::ScopedConnection m_translation;
 };
 } // namespace editor
-
-#endif

@@ -8,6 +8,7 @@
 #include "glacier/layout/VBoxLayout.hpp"
 #include <array>
 #include <cstddef>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <utility>
@@ -142,7 +143,7 @@ void VariableOperandForm::load(const Json& args, bool named, bool mz) {
   m_minimum->setValue(m_operand == VariableControlOperand::Random ? args.at(4).get<int>() : 0);
   m_maximum->setValue(m_operand == VariableControlOperand::Random ? args.at(5).get<int>() : 0);
   translate(mz || (m_operand == VariableControlOperand::Game_Data && args.at(4) == rpgm::EventCommandDraft::LAST_CATEGORY));
-  m_category->setCurrentIndex(m_operand == VariableControlOperand::Game_Data ? args.at(4).get<int>() : std::to_underlying(GameDataType::Item));
+  m_category->setCurrentIndex(m_operand == VariableControlOperand::Game_Data ? args.at(4).get<int>() : magic_enum::enum_integer(GameDataType::Item));
   m_data->setValue(m_operand == VariableControlOperand::Game_Data ? args.at(5).get<int>() : 1);
   m_property->setValue(m_operand == VariableControlOperand::Game_Data ? args.at(6).get<int>() : 0);
   ore::script::configureGameScript(*m_script, mz);
@@ -165,7 +166,7 @@ void VariableOperandForm::write(Json& args) const {
     return commonFields + 1;
   };
 
-  Json next = Json::array({args.at(0), args.at(1), std::to_underlying(m_operation), std::to_underlying(m_operand)});
+  Json next = Json::array({args.at(0), args.at(1), magic_enum::enum_integer(m_operation), magic_enum::enum_integer(m_operand)});
   switch (m_operand) {
   case VariableControlOperand::Constant:
     next.push_back(m_constant->value());

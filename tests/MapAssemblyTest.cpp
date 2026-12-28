@@ -9,6 +9,7 @@
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Editor/Map/MergeEventSlots.hpp"
 #include "Editor/Project/Project.hpp"
+#include <magic_enum/magic_enum.hpp>
 
 #include <algorithm>
 #include <array>
@@ -276,7 +277,7 @@ void largeDestination() {
 
 void customSlots() {
   const auto animation = [](int target) -> Json {
-    return {{"code", std::to_underlying(EventCode::Show_Animation)}, {"indent", 0}, {"parameters", Json::array({target, 7, false})}};
+    return {{"code", magic_enum::enum_integer(EventCode::Show_Animation)}, {"indent", 0}, {"parameters", Json::array({target, 7, false})}};
   };
 
   auto gate = event(1, 0, 0);

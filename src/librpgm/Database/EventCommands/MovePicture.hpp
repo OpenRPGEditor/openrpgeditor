@@ -1,5 +1,4 @@
-#ifndef RPGM_DATABASE_EVENT_COMMANDS_MOVE_PICTURE_HPP
-#define RPGM_DATABASE_EVENT_COMMANDS_MOVE_PICTURE_HPP
+#pragma once
 
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/CommandReference.hpp"
@@ -51,5 +50,3 @@ struct MovePictureCommand final : IEventCommand {
     }
   }
 };
-
-#endif

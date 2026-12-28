@@ -9,6 +9,7 @@
 #include <array>
 #include <charconv>
 #include <cstddef>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <string_view>
@@ -24,7 +25,7 @@ using Item = std::pair<int, const char*>;
 using Options = std::vector<Item>;
 
 constexpr Item enumOption(auto value, const char* label) {
-  return {std::to_underlying(value), label};
+  return {magic_enum::enum_integer(value), label};
 }
 
 const Options ON_OFF{enumOption(ValueControl::ON, trNoop("ON")), enumOption(ValueControl::OFF, trNoop("OFF"))};
@@ -91,17 +92,17 @@ void EventFieldController::select(size_t row, size_t option) {
     const auto saved = m_operands.find({m_code, condition, index, next});
     if (saved != m_operands.end()) {
       operand = saved->second;
-    } else if (next == std::to_underlying(QuantityChangeSource::Variable) && (operand < 1 || operand > ObjectLimits::UNLIMITED)) {
+    } else if (next == magic_enum::enum_integer(QuantityChangeSource::Variable) && (operand < 1 || operand > ObjectLimits::UNLIMITED)) {
       operand = 1;
     }
   }
 
   value = next;
-  const bool actor = m_code == EventCode::Conditional_Branch && args.at(0) == std::to_underlying(ConditionType::Actor);
+  const bool actor = m_code == EventCode::Conditional_Branch && args.at(0) == magic_enum::enum_integer(ConditionType::Actor);
   if (m_code == EventCode::Conditional_Branch && field.index == 2 &&
-      ((actor && next != std::to_underlying(ActorConditionType::In_The_Party)) ||
-       (args.at(0) == std::to_underlying(ConditionType::Enemy) && next != std::to_underlying(EnemyConditionType::Appeared)))) {
-    const bool name = actor && next == std::to_underlying(ActorConditionType::Name);
+      ((actor && next != magic_enum::enum_integer(ActorConditionType::In_The_Party)) ||
+       (args.at(0) == magic_enum::enum_integer(ConditionType::Enemy) && next != magic_enum::enum_integer(EnemyConditionType::Appeared)))) {
+    const bool name = actor && next == magic_enum::enum_integer(ActorConditionType::Name);
     if (args.size() < 4) {
       args.push_back(name ? Json("") : Json(1));
     } else if (args.at(3).is_string() != name) {
@@ -109,7 +110,7 @@ void EventFieldController::select(size_t row, size_t option) {
     }
   }
 
-  if (m_code == EventCode::Control_Timer && next == std::to_underlying(TimerControl::Start) && m_command.get().at("parameters").size() == 1) {
+  if (m_code == EventCode::Control_Timer && next == magic_enum::enum_integer(TimerControl::Start) && m_command.get().at("parameters").size() == 1) {
     m_command.get().at("parameters").push_back(60);
   }
 
@@ -145,7 +146,7 @@ void EventFieldController::rebuild() {
   };
 
   auto is = [&](size_t index, auto value) {
-    return index < args.size() && args.at(index) == std::to_underlying(value);
+    return index < args.size() && args.at(index) == magic_enum::enum_integer(value);
   };
 
   const auto quantity = [&](size_t index) {
@@ -194,8 +195,8 @@ void EventFieldController::rebuild() {
         if (color.at(index).is_number_integer()) {
           m_fields.push_back({
               .index = offset,
-              .label = index == std::to_underlying(ColorTone::Gray) && m_code == EventCode::Flash_Screen ? trNoop("Intensity") : labels.at(index),
-              .low = index == std::to_underlying(ColorTone::Gray) || m_code == EventCode::Flash_Screen ? 0 : -255,
+              .label = index == magic_enum::enum_integer(ColorTone::Gray) && m_code == EventCode::Flash_Screen ? trNoop("Intensity") : labels.at(index),
+              .low = index == magic_enum::enum_integer(ColorTone::Gray) || m_code == EventCode::Flash_Screen ? 0 : -255,
               .high = 255,
               .options = {},
               .key = {},
@@ -490,7 +491,7 @@ void EventFieldController::rebuild() {
         enumOption(ConditionType::Weapon, trNoop("Weapon")),       enumOption(ConditionType::Armor, trNoop("Armor")),       enumOption(ConditionType::Button, trNoop("Button")),
         enumOption(ConditionType::Script, trNoop("Script")),       enumOption(ConditionType::Vehicle, trNoop("Vehicle")),
     };
-    if (args.empty() || !args.at(0).is_number_integer() || args.at(0) < std::to_underlying(ConditionType::Switch) || args.at(0) > std::to_underlying(ConditionType::Vehicle)) {
+    if (args.empty() || !args.at(0).is_number_integer() || args.at(0) < magic_enum::enum_integer(ConditionType::Switch) || args.at(0) > magic_enum::enum_integer(ConditionType::Vehicle)) {
       break;
     }
 
@@ -554,7 +555,7 @@ void EventFieldController::rebuild() {
                  enumOption(GoldComparisonType::_lt__del_Less_than, trNoop("Less than")),
              });
     } else {
-      reference(1, conditions.at(std::to_underlying(type)).second, type == ConditionType::Item || type == ConditionType::Weapon || type == ConditionType::Armor ? 1 : 0);
+      reference(1, conditions.at(magic_enum::enum_integer(type)).second, type == ConditionType::Item || type == ConditionType::Weapon || type == ConditionType::Armor ? 1 : 0);
       if (type == ConditionType::Weapon || type == ConditionType::Armor) {
         field(2, trNoop("Include equipment"));
       }
@@ -757,11 +758,11 @@ std::string EventFieldController::error() const {
     return trNoop("First variable must not exceed the last.");
   }
 
-  if (m_code == EventCode::Control_Variables && args.size() > 5 && args.at(3) == std::to_underlying(VariableControlOperand::Random) && args.at(4) > args.at(5)) {
+  if (m_code == EventCode::Control_Variables && args.size() > 5 && args.at(3) == magic_enum::enum_integer(VariableControlOperand::Random) && args.at(4) > args.at(5)) {
     return trNoop("Minimum must not exceed maximum.");
   }
 
-  if (m_code == EventCode::Control_Self_Switch || (m_code == EventCode::Conditional_Branch && args.size() > 1 && args.at(0) == std::to_underlying(ConditionType::Self_Switch))) {
+  if (m_code == EventCode::Control_Self_Switch || (m_code == EventCode::Conditional_Branch && args.size() > 1 && args.at(0) == magic_enum::enum_integer(ConditionType::Self_Switch))) {
     const auto& letter = args.at(m_code == EventCode::Control_Self_Switch ? 0 : 1);
     if (letter != "A" && letter != "B" && letter != "C" && letter != "D") {
       return trNoop("Choose self switch A, B, C or D.");

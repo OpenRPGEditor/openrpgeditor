@@ -6,6 +6,7 @@
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include <array>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <utility>
 
@@ -46,8 +47,8 @@ private:
   bool m_ready{}, m_loading{};
   VariableControlOperand m_operand{VariableControlOperand::Constant};
   VariableControlOperation m_operation{VariableControlOperation::_set__del_Set};
-  std::array<glacier::RadioButton*, std::to_underlying(VariableControlOperation::_mod__del_Mod) + 1> m_operations{};
-  std::array<glacier::RadioButton*, std::to_underlying(VariableControlOperand::Script) + 1> m_sources{};
+  std::array<glacier::RadioButton*, magic_enum::enum_integer(VariableControlOperation::_mod__del_Mod) + 1> m_operations{};
+  std::array<glacier::RadioButton*, magic_enum::enum_integer(VariableControlOperand::Script) + 1> m_sources{};
   glacier::SpinBox *m_constant{}, *m_id{}, *m_minimum{}, *m_maximum{}, *m_data{}, *m_property{};
   glacier::PushButton* m_pick{};
   glacier::ComboBox* m_category{};

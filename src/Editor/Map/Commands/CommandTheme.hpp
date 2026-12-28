@@ -1,5 +1,4 @@
-#ifndef ORE_EDITOR_MAP_COMMANDS_COMMAND_THEME_HPP
-#define ORE_EDITOR_MAP_COMMANDS_COMMAND_THEME_HPP
+#pragma once
 
 #include "Database/EventCode.hpp"
 
@@ -56,5 +55,3 @@ private:
   };
 };
 } // namespace editor
-
-#endif

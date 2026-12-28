@@ -1,9 +1,16 @@
 #include "Editor/Map/Commands/VariableOperandForm.hpp"
+#include "Database/EventCommandDraft.hpp"
+#include "Database/Globals.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/Commands/VariableOperandForm.ui.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
+#include <array>
+#include <cstddef>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
+#include <utility>
 
 namespace editor {
 using Json = nlohmann::ordered_json;
@@ -20,14 +27,14 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
     return;
   }
 
-  static constexpr std::array operations{"opSet", "opAdd", "opSub", "opMul", "opDiv", "opMod"};
-  static constexpr std::array sources{"useConstant", "useVariable", "useRandom", "useGameData", "useScript"};
+  constexpr std::array operations{"opSet", "opAdd", "opSub", "opMul", "opDiv", "opMod"};
+  constexpr std::array sources{"useConstant", "useVariable", "useRandom", "useGameData", "useScript"};
   for (size_t i = 0; i < operations.size(); ++i) {
-    form.bind(m_operations[i], operations[i]);
+    form.bind(m_operations.at(i), operations.at(i));
   }
 
   for (size_t i = 0; i < sources.size(); ++i) {
-    form.bind(m_sources[i], sources[i]);
+    form.bind(m_sources.at(i), sources.at(i));
   }
 
   form.bind(m_constant, "constant");
@@ -53,9 +60,9 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
   m_data->setRange(-1, ObjectLimits::UNLIMITED);
   m_property->setRange(0, 9999);
   for (size_t i = 0; i < operations.size(); ++i) {
-    m_operations[i]->toggled.connect([this, i](bool checked) {
+    m_operations.at(i)->toggled.connect([this, i](bool checked) {
       if (checked) {
-        m_operation = i;
+        m_operation = static_cast<VariableControlOperation>(i);
         if (!m_loading) {
           changed.emit();
         }
@@ -64,9 +71,9 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
   }
 
   for (size_t i = 0; i < sources.size(); ++i) {
-    m_sources[i]->toggled.connect([this, i](bool checked) {
+    m_sources.at(i)->toggled.connect([this, i](bool checked) {
       if (checked) {
-        select(i);
+        select(static_cast<VariableControlOperand>(i));
         if (!m_loading) {
           changed.emit();
         }
@@ -92,17 +99,17 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
   m_script->textChanged.connect(notify);
 }
 
-void VariableOperandForm::select(size_t operand) {
+void VariableOperandForm::select(VariableControlOperand operand) {
   m_operand = operand;
-  m_constant->setEnabled(operand == 0);
-  m_id->setEnabled(operand == 1);
-  m_pick->setEnabled(operand == 1);
-  m_minimum->setEnabled(operand == 2);
-  m_maximum->setEnabled(operand == 2);
-  m_category->setEnabled(operand == 3);
-  m_data->setEnabled(operand == 3);
-  m_property->setEnabled(operand == 3);
-  m_script->setEnabled(operand == 4);
+  m_constant->setEnabled(operand == VariableControlOperand::Constant);
+  m_id->setEnabled(operand == VariableControlOperand::Variable);
+  m_pick->setEnabled(operand == VariableControlOperand::Variable);
+  m_minimum->setEnabled(operand == VariableControlOperand::Random);
+  m_maximum->setEnabled(operand == VariableControlOperand::Random);
+  m_category->setEnabled(operand == VariableControlOperand::Game_Data);
+  m_data->setEnabled(operand == VariableControlOperand::Game_Data);
+  m_property->setEnabled(operand == VariableControlOperand::Game_Data);
+  m_script->setEnabled(operand == VariableControlOperand::Script);
 }
 
 void VariableOperandForm::translate(bool mz) {
@@ -111,7 +118,7 @@ void VariableOperandForm::translate(bool mz) {
   const int index = m_category->currentIndex();
   std::vector<std::string> categories{glacier::tr("Item"),  glacier::tr("Weapon"),    glacier::tr("Armor"), glacier::tr("Actor"),
                                       glacier::tr("Enemy"), glacier::tr("Character"), glacier::tr("Party"), glacier::tr("Other")};
-  if (mz || index == 8) {
+  if (mz || index == rpgm::EventCommandDraft::LAST_CATEGORY) {
     categories.push_back(glacier::tr("Last"));
   }
 
@@ -124,55 +131,64 @@ void VariableOperandForm::translate(bool mz) {
 
 void VariableOperandForm::load(const Json& args, bool named, bool mz) {
   m_loading = true;
-  m_operation = args[2].get<int>();
-  select(args[3].get<int>());
-  m_operations[m_operation]->setChecked(true);
-  m_sources[m_operand]->setChecked(true);
+  m_operation = static_cast<VariableControlOperation>(args.at(2).get<int>());
+  select(static_cast<VariableControlOperand>(args.at(3).get<int>()));
+  m_operations.at(static_cast<std::size_t>(m_operation))->setChecked(true);
+  m_sources.at(static_cast<std::size_t>(m_operand))->setChecked(true);
   m_pick->setVisible(named);
   m_id->setVisible(!named);
-  m_constant->setValue(m_operand == 0 ? args[4].get<int>() : 0);
-  m_id->setValue(m_operand == 1 ? args[4].get<int>() : 1);
-  m_minimum->setValue(m_operand == 2 ? args[4].get<int>() : 0);
-  m_maximum->setValue(m_operand == 2 ? args[5].get<int>() : 0);
-  translate(mz || (m_operand == 3 && args[4] == 8));
-  m_category->setCurrentIndex(m_operand == 3 ? args[4].get<int>() : 0);
-  m_data->setValue(m_operand == 3 ? args[5].get<int>() : 1);
-  m_property->setValue(m_operand == 3 ? args[6].get<int>() : 0);
+  m_constant->setValue(m_operand == VariableControlOperand::Constant ? args.at(4).get<int>() : 0);
+  m_id->setValue(m_operand == VariableControlOperand::Variable ? args.at(4).get<int>() : 1);
+  m_minimum->setValue(m_operand == VariableControlOperand::Random ? args.at(4).get<int>() : 0);
+  m_maximum->setValue(m_operand == VariableControlOperand::Random ? args.at(5).get<int>() : 0);
+  translate(mz || (m_operand == VariableControlOperand::Game_Data && args.at(4) == rpgm::EventCommandDraft::LAST_CATEGORY));
+  m_category->setCurrentIndex(m_operand == VariableControlOperand::Game_Data ? args.at(4).get<int>() : std::to_underlying(GameDataType::Item));
+  m_data->setValue(m_operand == VariableControlOperand::Game_Data ? args.at(5).get<int>() : 1);
+  m_property->setValue(m_operand == VariableControlOperand::Game_Data ? args.at(6).get<int>() : 0);
   ore::script::configureGameScript(*m_script, mz);
-  m_script->setText(m_operand == 4 ? args[4].get<std::string>() : std::string{});
+  m_script->setText(m_operand == VariableControlOperand::Script ? args.at(4).get<std::string>() : std::string{});
   m_loading = false;
 }
 
 void VariableOperandForm::write(Json& args) const {
   // Replace only the active operand. Preserve any trailing plugin fields.
-  const auto length = [](int mode) {
-    return mode == 2 ? 6u : mode == 3 ? 7u : 5u;
+  const auto length = [](VariableControlOperand mode) {
+    constexpr size_t commonFields = 4;
+    if (mode == VariableControlOperand::Random) {
+      return commonFields + 2;
+    }
+
+    if (mode == VariableControlOperand::Game_Data) {
+      return commonFields + 3;
+    }
+
+    return commonFields + 1;
   };
 
-  Json next = Json::array({args[0], args[1], m_operation, m_operand});
+  Json next = Json::array({args.at(0), args.at(1), std::to_underlying(m_operation), std::to_underlying(m_operand)});
   switch (m_operand) {
-  case 0:
+  case VariableControlOperand::Constant:
     next.push_back(m_constant->value());
     break;
-  case 1:
+  case VariableControlOperand::Variable:
     next.push_back(m_id->value());
     break;
-  case 2:
+  case VariableControlOperand::Random:
     next.push_back(m_minimum->value());
     next.push_back(m_maximum->value());
     break;
-  case 3:
+  case VariableControlOperand::Game_Data:
     next.push_back(m_category->currentIndex());
     next.push_back(m_data->value());
     next.push_back(m_property->value());
     break;
-  case 4:
+  case VariableControlOperand::Script:
     next.push_back(std::string(m_script->text()));
     break;
   }
 
-  for (size_t i = length(args[3].get<int>()); i < args.size(); ++i) {
-    next.push_back(args[i]);
+  for (size_t i = length(static_cast<VariableControlOperand>(args.at(3).get<int>())); i < args.size(); ++i) {
+    next.push_back(args.at(i));
   }
 
   args = std::move(next);

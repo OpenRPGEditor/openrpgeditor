@@ -2,9 +2,17 @@
 #include "Database/CommandParser.hpp"
 #include "Database/CommandRows.hpp"
 #include "Database/CommandSequence.hpp"
+#include "Database/CommandValidation.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/EventCommandDraft.hpp"
+#include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/EventCommands/MovePicture.hpp"
+#include "Database/Globals.hpp"
+#include "Database/PictureEasing.hpp"
 #include "Database/TrackedVector.hpp"
 #include <memory>
+#include <optional>
 
 #include <cstdlib>
 #include <nlohmann/json.hpp>
@@ -15,6 +23,76 @@
 int main() {
   using Json = nlohmann::ordered_json;
   using Pairs = rpgm::CommandPairs;
+  for (const auto mode : {
+           std::optional<PictureEasing>{},
+           std::optional{PictureEasing::Linear},
+           std::optional{PictureEasing::SlowStart},
+           std::optional{PictureEasing::SlowEnd},
+           std::optional{PictureEasing::SlowStartAndEnd},
+       }) {
+    rpgm::EventCommandDraft draft;
+    auto& command = draft.record();
+    draft.open(Json::object());
+    if (!draft.select(std::to_underlying(EventCode::Move_Picture), mode.has_value())) {
+      return EXIT_FAILURE;
+    }
+
+    auto& values = command.at("parameters");
+    values.at(1) = "";
+    if (mode) {
+      if (values.back() != std::to_underlying(PictureEasing::Linear)) {
+        return EXIT_FAILURE;
+      }
+
+      values.back() = std::to_underlying(*mode);
+    }
+
+    values.push_back("extra");
+    const auto rows = Json::array({Json{{"code", command.at("code")}, {"indent", command.at("indent")}, {"parameters", values}}});
+    const auto parsed = CommandParser{}.parse(rows);
+    auto out = Json::array();
+    CommandParser::serialize(out, parsed);
+    const auto* picture = parsed.empty() ? nullptr : dynamic_cast<const MovePictureCommand*>(parsed.front().get());
+    if (out != rows || picture == nullptr || picture->easing != mode) {
+      return EXIT_FAILURE;
+    }
+  }
+
+  for (const auto& args : ConditionalBranchCommand::defaultParameters()) {
+    if (!validCommandParameters(std::to_underlying(EventCode::Conditional_Branch), args)) {
+      return EXIT_FAILURE;
+    }
+
+    const ConditionalBranchCommand branch(std::nullopt, args);
+    auto restored = Json::array();
+    branch.serializeParameters(restored);
+    if (restored != args) {
+      return EXIT_FAILURE;
+    }
+  }
+
+  const auto timing = Json::array({ConditionType::Timer, 75, TimerComparisonType::_lteq__del_Less_than_or_Equal_to});
+  const ConditionalBranchCommand condition(std::nullopt, timing);
+  if (condition.timer.sec != 75 || condition.timer.comparison != TimerComparisonType::_lteq__del_Less_than_or_Equal_to) {
+    return EXIT_FAILURE;
+  }
+
+  rpgm::EventCommandDraft timer;
+  timer.open(Json::object());
+  if (!timer.select(std::to_underlying(EventCode::Control_Timer), false)) {
+    return EXIT_FAILURE;
+  }
+
+  timer.setTimer(TimerControl::Stop, 0, 0);
+  if (timer.parameters() != Json::array({TimerControl::Stop})) {
+    return EXIT_FAILURE;
+  }
+
+  timer.setTimer(TimerControl::Start, 1, 15);
+  if (timer.parameters() != Json::array({TimerControl::Start, 75}) || !timer.hasValidParameters(1)) {
+    return EXIT_FAILURE;
+  }
+
   const auto source = Json::parse(R"json([
     {"code":101,"indent":0,"parameters":["",0,0,2]},
     {"code":401,"indent":0,"parameters":["First"]},

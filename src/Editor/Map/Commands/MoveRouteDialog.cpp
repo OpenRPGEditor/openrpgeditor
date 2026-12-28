@@ -1,8 +1,9 @@
 #if !ORE_COMPILE_LAYOUTS
-#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "glacier/core/Resource.hpp"
 #endif
 
+#include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
@@ -12,6 +13,7 @@
 #include "Editor/Map/Commands/MovementRoutePreview.hpp"
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Map/EventGraphic.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
@@ -22,6 +24,8 @@
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
+#include <array>
+#include <cstddef>
 #include <utility>
 
 #if ORE_LIVE_LAYOUTS
@@ -34,6 +38,10 @@
 namespace editor {
 namespace {
 using Json = nlohmann::ordered_json;
+
+constexpr int END_CODE = std::to_underlying(EventCode::Event_Dummy);
+constexpr int FIRST_MOVE = std::to_underlying(EventCode::Move_Down);
+constexpr int UNKNOWN_CODE = -1;
 
 // MV and MZ store the command's array index as its code.
 constexpr std::array NAMES{trNoop("End"),
@@ -84,33 +92,35 @@ constexpr std::array NAMES{trNoop("End"),
                            trNoop("Script")};
 constexpr std::array KEYS{"repeat", "skippable", "wait"};
 
+static_assert(NAMES.size() == std::to_underlying(EventCode::Script_del_Movement) + 1);
+
 int codeOf(const Json& command) {
   auto it = command.find("code");
-  return it != command.end() && it->is_number_integer() && *it >= 0 && *it < NAMES.size() ? it->get<int>() : -1;
+  return it != command.end() && it->is_number_integer() && *it >= END_CODE && *it < NAMES.size() ? it->get<int>() : UNKNOWN_CODE;
 }
 
 Json defaults(int code) {
-  switch (code) {
-  case 14:
+  switch (static_cast<EventCode>(code)) {
+  case EventCode::Jump:
     return {0, 0};
-  case 15:
+  case EventCode::Wait_del_Movement:
     return {60};
-  case 27:
-  case 28:
+  case EventCode::Switch_ON:
+  case EventCode::Switch_OFF:
     return {1};
-  case 29:
-    return {4};
-  case 30:
-    return {3};
-  case 41:
+  case EventCode::Speed:
+    return {std::to_underlying(MovementSpeed::Normal)};
+  case EventCode::Frequency:
+    return {std::to_underlying(MovementFrequency::Normal)};
+  case EventCode::Change_Image:
     return {"", 0};
-  case 42:
+  case EventCode::Change_Opacity:
     return {255};
-  case 43:
-    return {0};
-  case 44:
+  case EventCode::Change_Blend_Mode:
+    return {std::to_underlying(Blend::Normal)};
+  case EventCode::Play_SE_del_Movement:
     return Json::array({{{"name", ""}, {"volume", 90}, {"pitch", 100}, {"pan", 0}}});
-  case 45:
+  case EventCode::Script_del_Movement:
     return {""};
   default:
     return Json::array();
@@ -122,7 +132,7 @@ bool validParameters(int code, const Json& args) {
     return false;
   }
 
-  if (code < 0) {
+  if (code == UNKNOWN_CODE) {
     return true;
   }
 
@@ -134,30 +144,30 @@ bool validParameters(int code, const Json& args) {
     return args[index].is_number_integer() && args[index] >= low && args[index] <= high;
   };
 
-  switch (code) {
-  case 14:
+  switch (static_cast<EventCode>(code)) {
+  case EventCode::Jump:
     return number(0, -1000, 1000) && number(1, -1000, 1000);
-  case 15:
+  case EventCode::Wait_del_Movement:
     return number(0, 1, 9999);
-  case 27:
-  case 28:
+  case EventCode::Switch_ON:
+  case EventCode::Switch_OFF:
     return number(0, 1, ObjectLimits::UNLIMITED);
-  case 29:
-    return number(0, 1, 6);
-  case 30:
-    return number(0, 1, 5);
-  case 41:
+  case EventCode::Speed:
+    return number(0, std::to_underlying(MovementSpeed::x8_Slower), std::to_underlying(MovementSpeed::x4_Faster));
+  case EventCode::Frequency:
+    return number(0, std::to_underlying(MovementFrequency::Lowest), std::to_underlying(MovementFrequency::Highest));
+  case EventCode::Change_Image:
     return args[0].is_string() && number(1, 0, 7);
-  case 42:
+  case EventCode::Change_Opacity:
     return number(0, 0, 255);
-  case 43:
-    return number(0, 0, 3);
-  case 44: {
+  case EventCode::Change_Blend_Mode:
+    return number(0, std::to_underlying(Blend::Normal), std::to_underlying(Blend::Screen));
+  case EventCode::Play_SE_del_Movement: {
     const auto& sound = args[0];
     return sound.contains("name") && sound["name"].is_string() && sound.contains("volume") && sound["volume"].is_number() && sound.contains("pitch") && sound["pitch"].is_number() &&
            sound.contains("pan") && sound["pan"].is_number();
   }
-  case 45:
+  case EventCode::Script_del_Movement:
     return args[0].is_string();
   default:
     return true;
@@ -166,18 +176,18 @@ bool validParameters(int code, const Json& args) {
 
 std::string display(const Json& command) {
   const int code = codeOf(command);
-  if (code < 0) {
+  if (code == UNKNOWN_CODE) {
     const auto id = command.find("code");
     return id != command.end() && id->is_number_integer() ? glacier::trFormat("Command {}", id->get<int64_t>()) : glacier::tr("Unknown command");
   }
 
-  auto text = glacier::tr(NAMES[code]);
+  auto text = glacier::tr(NAMES.at(static_cast<size_t>(code)));
   const auto args = command.find("parameters");
   if (args == command.end() || !validParameters(code, *args)) {
     return text;
   }
 
-  if (code == 44) {
+  if (code == std::to_underlying(EventCode::Play_SE_del_Movement)) {
     const auto& name = (*args)[0]["name"].get_ref<const std::string&>();
     return text + "  " + (name.empty() ? glacier::tr("(None)") : name);
   }
@@ -341,12 +351,12 @@ MoveRouteDialog::MoveRouteDialog()
   });
 
   m_insert->clicked.connect([this] {
-    const int code = m_choices->currentRow() + 1;
+    const int code = m_choices->currentRow() + FIRST_MOVE;
     insertCommand(code, firstStep(), {});
   });
 
   m_parameters->textChanged.connect([this](std::string_view text) {
-    if (!m_loading && (m_code == 41 || m_code == 45)) {
+    if (!m_loading && (m_code == std::to_underlying(EventCode::Change_Image) || m_code == std::to_underlying(EventCode::Script_del_Movement))) {
       m_route["list"][m_commands->currentRow()]["parameters"][0] = std::string(text);
       updateRow();
     }
@@ -380,7 +390,7 @@ MoveRouteDialog::MoveRouteDialog()
   });
 
   m_audio->clicked.connect([this] {
-    if (m_code == 44) {
+    if (m_code == std::to_underlying(EventCode::Play_SE_del_Movement)) {
       m_picker.open(AudioCategory::Se, m_route["list"][m_commands->currentRow()]["parameters"][0]);
     }
   });
@@ -450,8 +460,8 @@ void MoveRouteDialog::translate() {
   const int choice = m_choices->currentRow();
   for (auto* list : {m_choices, m_placement}) {
     list->clear();
-    for (size_t i = 1; i < NAMES.size(); ++i) {
-      list->addItem(glacier::tr(NAMES[i]), ResourceManager::instance()->loadEditorTexture(commandIconPath(int(i))));
+    for (size_t i = FIRST_MOVE; i < NAMES.size(); ++i) {
+      list->addItem(glacier::tr(NAMES.at(i)), ResourceManager::instance()->loadEditorTexture(commandIconPath(static_cast<int>(i))));
     }
   }
 
@@ -557,8 +567,8 @@ void MoveRouteDialog::open(const Json& route, std::optional<int> target) {
   m_placement->setVisible(false);
   m_route = route;
   auto& list = m_route["list"];
-  if (list.empty() || codeOf(list.back()) != 0) {
-    list.push_back({{"code", 0}, {"parameters", Json::array()}});
+  if (list.empty() || codeOf(list.back()) != END_CODE) {
+    list.push_back({{"code", END_CODE}, {"parameters", Json::array()}});
   }
 
   m_loading = true;
@@ -596,18 +606,18 @@ void MoveRouteDialog::select(int row) {
   const auto args = command.find("parameters");
   m_code = codeOf(command);
   m_loading = true;
-  const bool editable = m_code > 0 && args != command.end() && validParameters(m_code, *args);
-  if (m_code == 45) {
+  const bool editable = m_code > END_CODE && args != command.end() && validParameters(m_code, *args);
+  if (m_code == std::to_underlying(EventCode::Script_del_Movement)) {
     ore::script::configureGameScript(*m_parameters, m_mz, ore::script::GameScriptContext::Movement);
   } else {
     m_parameters->setLanguage({});
   }
 
-  m_parameters->setVisible(editable && (m_code == 41 || m_code == 45));
+  m_parameters->setVisible(editable && (m_code == std::to_underlying(EventCode::Change_Image) || m_code == std::to_underlying(EventCode::Script_del_Movement)));
   m_parameters->setText(m_parameters->isVisible() ? (*args)[0].get<std::string>() : "");
-  m_character->setVisible(editable && m_code == 41);
+  m_character->setVisible(editable && m_code == std::to_underlying(EventCode::Change_Image));
   updateCharacter();
-  m_audio->setVisible(editable && m_code == 44);
+  m_audio->setVisible(editable && m_code == std::to_underlying(EventCode::Play_SE_del_Movement));
   for (size_t i = 0; i < m_numbers.size(); ++i) {
     m_fields[i]->setVisible(false);
     m_numbers[i]->setVisible(false);
@@ -623,32 +633,34 @@ void MoveRouteDialog::select(int row) {
   };
 
   if (editable) {
-    switch (m_code) {
-    case 14:
+    switch (static_cast<EventCode>(m_code)) {
+    case EventCode::Jump:
       number(0, -1000, 1000);
       number(1, -1000, 1000);
       break;
-    case 15:
+    case EventCode::Wait_del_Movement:
       number(0, 1, 9999);
       break;
-    case 27:
-    case 28:
+    case EventCode::Switch_ON:
+    case EventCode::Switch_OFF:
       number(0, 1, ObjectLimits::UNLIMITED);
       break;
-    case 29:
-      number(0, 1, 6);
+    case EventCode::Speed:
+      number(0, std::to_underlying(MovementSpeed::x8_Slower), std::to_underlying(MovementSpeed::x4_Faster));
       break;
-    case 30:
-      number(0, 1, 5);
+    case EventCode::Frequency:
+      number(0, std::to_underlying(MovementFrequency::Lowest), std::to_underlying(MovementFrequency::Highest));
       break;
-    case 41:
+    case EventCode::Change_Image:
       number(1, 0, 7);
       break;
-    case 42:
+    case EventCode::Change_Opacity:
       number(0, 0, 255);
       break;
-    case 43:
-      number(0, 0, 3);
+    case EventCode::Change_Blend_Mode:
+      number(0, std::to_underlying(Blend::Normal), std::to_underlying(Blend::Screen));
+      break;
+    default:
       break;
     }
   }
@@ -664,38 +676,38 @@ void MoveRouteDialog::updateButtons() {
   m_up->setEnabled(hasSteps && firstStep() > 0);
   m_down->setEnabled(hasSteps && pastStep() < last);
   m_delete->setEnabled(hasSteps);
-  m_parameterLabel->setText(m_code < 0 ? glacier::tr("Unknown command. Its settings will be preserved.") : glacier::tr(NAMES[m_code]));
+  m_parameterLabel->setText(m_code == UNKNOWN_CODE ? glacier::tr("Unknown command. Its settings will be preserved.") : glacier::tr(NAMES.at(static_cast<size_t>(m_code))));
   if (m_audio->isVisible() && row >= 0) {
     const auto& name = m_route["list"][row]["parameters"][0]["name"].get_ref<const std::string&>();
     m_audio->setText(name.empty() ? glacier::tr("(None)") : name);
   }
 
-  if (m_code == 41) {
+  if (m_code == std::to_underlying(EventCode::Change_Image)) {
     m_parameterLabel->setText(glacier::tr("Character sheet"));
   }
 
-  m_labels[1]->setText(m_code == 14 ? glacier::tr("Y offset") : glacier::tr("Index"));
-  switch (m_code) {
-  case 14:
+  m_labels.at(1)->setText(m_code == std::to_underlying(EventCode::Jump) ? glacier::tr("Y offset") : glacier::tr("Index"));
+  switch (static_cast<EventCode>(m_code)) {
+  case EventCode::Jump:
     m_labels[0]->setText(glacier::tr("X offset"));
     break;
-  case 15:
+  case EventCode::Wait_del_Movement:
     m_labels[0]->setText(glacier::tr("Frames"));
     break;
-  case 27:
-  case 28:
+  case EventCode::Switch_ON:
+  case EventCode::Switch_OFF:
     m_labels[0]->setText(glacier::tr("Switch ID"));
     break;
-  case 29:
+  case EventCode::Speed:
     m_labels[0]->setText(glacier::tr("Speed"));
     break;
-  case 30:
+  case EventCode::Frequency:
     m_labels[0]->setText(glacier::tr("Frequency"));
     break;
-  case 42:
+  case EventCode::Change_Opacity:
     m_labels[0]->setText(glacier::tr("Opacity"));
     break;
-  case 43: {
+  case EventCode::Change_Blend_Mode: {
     constexpr std::array blend{trNoop("Normal"), trNoop("Additive"), trNoop("Multiply"), trNoop("Screen")};
     if (m_numbers[0]->isVisible()) {
       m_labels[0]->setText(glacier::tr(blend[m_numbers[0]->value()]));
@@ -703,6 +715,8 @@ void MoveRouteDialog::updateButtons() {
 
     break;
   }
+  default:
+    break;
   }
 }
 
@@ -796,7 +810,7 @@ void MoveRouteDialog::restore(bool redo) {
 }
 
 void MoveRouteDialog::insertCommand(int code, int before, const std::vector<int>& path) {
-  if (code < 1 || code >= int(NAMES.size()) || before < 0 || before >= m_commands->count()) {
+  if (code < FIRST_MOVE || std::cmp_greater_equal(code, NAMES.size()) || before < 0 || before >= m_commands->count()) {
     return;
   }
 
@@ -826,7 +840,7 @@ int MoveRouteDialog::dropRow(glacier::Vec2 point) const {
 
 bool MoveRouteDialog::handlePaletteDrag(const glacier::render::InputEvent& event) {
   using enum glacier::render::InputEventType;
-  if (m_drag.code == 0) {
+  if (m_drag.code == END_CODE) {
     return false;
   }
 
@@ -882,7 +896,7 @@ void MoveRouteDialog::paintPaletteDrag(glacier::render::Renderer& renderer, cons
   constexpr float size = 28.F;
   const glacier::Rect badge{.x = m_pointer.x + offset, .y = m_pointer.y + offset, .width = size, .height = size};
   renderer.drawRect(badge, palette.surface, row >= 0 ? palette.accent : palette.border, 4.F);
-  renderer.drawImage(badge.inset(glacier::Margins::uniform(4.F)), m_choices->cellIcon(m_drag.code - 1, 0));
+  renderer.drawImage(badge.inset(glacier::Margins::uniform(4.F)), m_choices->cellIcon(m_drag.code - FIRST_MOVE, 0));
 }
 
 bool MoveRouteDialog::handlePlacement(const glacier::render::InputEvent& event) {
@@ -932,7 +946,7 @@ void MoveRouteDialog::insertSteps(const Json& steps, int before) {
 
   for (const auto& step : steps) {
     const int code = codeOf(step);
-    if (code <= 0 || (!step.contains("parameters") ? !defaults(code).empty() : !validParameters(code, step["parameters"]))) {
+    if (code <= END_CODE || (!step.contains("parameters") ? !defaults(code).empty() : !validParameters(code, step.at("parameters")))) {
       return;
     }
   }
@@ -1132,7 +1146,7 @@ void MoveRouteDialog::handle(const glacier::render::InputEvent& event, glacier::
       if (event.clicks == 2) {
         m_insert->click();
       } else {
-        m_drag = {.code = m_choices->currentRow() + 1, .origin = point};
+        m_drag = {.code = m_choices->currentRow() + FIRST_MOVE, .origin = point};
       }
     }
   } else if (event.type == KeyEnter && focus.current() == m_target && m_target->isEnabled()) {
@@ -1166,7 +1180,7 @@ void MoveRouteDialog::render(glacier::render::Renderer& renderer, const glacier:
   m_parameterArea->setFixedHeight(optionsHeight);
   const float fieldHeight = glacier::util::clamp(optionsHeight - 26.f, 34.f, 78.f);
   m_character->setFixedSize({fieldHeight, fieldHeight});
-  m_parameters->setFixedHeight(m_code == 41 ? fieldHeight - 34 : fieldHeight);
+  m_parameters->setFixedHeight(m_code == std::to_underlying(EventCode::Change_Image) ? fieldHeight - 34 : fieldHeight);
   m_form->setGeometry(area);
   if (compactPreview) {
     m_preview->setGeometry(m_choiceArea->geometry());
@@ -1196,7 +1210,7 @@ void MoveRouteDialog::render(glacier::render::Renderer& renderer, const glacier:
     };
 
     highlight(m_commands, active);
-    highlight(m_choices, codeOf(m_route["list"][active]) - 1);
+    highlight(m_choices, codeOf(m_route.at("list").at(static_cast<size_t>(active))) - FIRST_MOVE);
   }
 
   m_playbackRow = active;

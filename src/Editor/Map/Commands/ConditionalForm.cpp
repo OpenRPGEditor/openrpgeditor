@@ -1,27 +1,57 @@
 #include "Editor/Map/Commands/ConditionalForm.hpp"
+#include "Database/EventCommands/ConditionalBranch.hpp"
+#include "Database/Globals.hpp"
 #include "Editor/App/FormBindings.hpp"
+#include "Editor/Database/TroopLayout.hpp"
 #include "Editor/Map/Commands/ConditionalForm.ui.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include "glacier/core/Translation.hpp"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
+#include <utility>
 
 namespace editor {
 namespace {
 using Json = nlohmann::ordered_json;
-constexpr std::array PAGES{0, 0, 0, 0, 1, 2, 2, 3, 3, 3, 3, 3, 3, 2};
-constexpr std::array KEYS{"ok", "cancel", "shift", "down", "left", "right", "up", "pageup", "pagedown"};
 
-const std::array<Json, 14> DEFAULTS{Json{0, 1, 0}, Json{1, 1, 0, 0, 0}, Json{2, "A", 0},   Json{3, 60, 0},     Json{4, 1, 0},  Json{5, 0, 0}, Json{6, -1, 2},
-                                    Json{7, 0, 0}, Json{8, 1},          Json{9, 1, false}, Json{10, 1, false}, Json{11, "ok"}, Json{12, ""},  Json{13, 0}};
+enum class Page : std::uint8_t {
+  Data,
+  Actor,
+  Entity,
+  Misc,
+};
+
+constexpr std::array PAGES{
+    Page::Data, Page::Data, Page::Data, Page::Data, Page::Actor, Page::Entity, Page::Entity, Page::Misc, Page::Misc, Page::Misc, Page::Misc, Page::Misc, Page::Misc, Page::Entity,
+};
+constexpr std::array DIRECTIONS{Direction::Down, Direction::Left, Direction::Right, Direction::Up};
+constexpr auto FIRST_OBJECT = std::to_underlying(ActorConditionType::Class);
+constexpr int SECONDS_PER_MINUTE = 60;
+constexpr int MAX_MINUTES = 99;
+constexpr int MAX_SECONDS = ((MAX_MINUTES + 1) * SECONDS_PER_MINUTE) - 1;
+constexpr int MAX_AMOUNT = 99999999;
+
+constexpr std::array KEYS{"ok", "cancel", "shift", "down", "left", "right", "up", "pageup", "pagedown"};
 
 // Preserve extended and unsupported conditions in the general command editor.
 bool supports(const Json& args) {
   auto number = [&](size_t i, int lo, int hi) {
-    return args.is_array() && args.size() > i && args[i].is_number_integer() && args[i] >= lo && args[i] <= hi;
+    return args.is_array() && args.size() > i && args.at(i).is_number_integer() && args.at(i) >= lo && args.at(i) <= hi;
   };
 
-  if (!number(0, 0, 13)) {
+  const auto option = [&](std::size_t slot, auto first, auto last) {
+    return number(slot, std::to_underlying(first), std::to_underlying(last));
+  };
+
+  if (!option(0, ConditionType::Switch, ConditionType::Vehicle)) {
     return false;
   }
 
@@ -29,34 +59,39 @@ bool supports(const Json& args) {
     return number(i, 1, ObjectLimits::UNLIMITED);
   };
 
-  switch (args[0].get<int>()) {
-  case 0:
-    return id(1) && number(2, 0, 1);
-  case 1:
-    return id(1) && number(2, 0, 1) && (args[2] == 0 ? number(3, -99999999, 99999999) : id(3)) && number(4, 0, 5);
-  case 2:
-    return number(2, 0, 1) && (args[1] == "A" || args[1] == "B" || args[1] == "C" || args[1] == "D");
-  case 3:
-    return number(1, 0, 5999) && number(2, 0, 1);
-  case 4:
-    return id(1) && number(2, 0, 6) && (args[2] == 0 || (args[2] == 1 ? args.size() > 3 && args[3].is_string() : id(3)));
-  case 5:
-    return number(1, 0, 7) && number(2, 0, 1) && (args[2] == 0 || id(3));
-  case 6:
-    return number(1, -1, ObjectLimits::UNLIMITED) && number(2, 2, 8) && args.at(2).get<int>() % 2 == 0;
-  case 7:
-    return number(1, 0, 99999999) && number(2, 0, 2);
-  case 8:
+  switch (static_cast<ConditionType>(args.at(0).get<int>())) {
+  case ConditionType::Switch:
+    return id(1) && option(2, ValueControl::ON, ValueControl::OFF);
+  case ConditionType::Variable:
+    return id(1) && option(2, VariableComparisonSource::Constant, VariableComparisonSource::Variable) &&
+           (args.at(2) == std::to_underlying(VariableComparisonSource::Constant) ? number(3, -MAX_AMOUNT, MAX_AMOUNT) : id(3)) &&
+           option(4, VariableComparisonType::_set__del_Equal_To, VariableComparisonType::_not__set__del_Not_Equal_to);
+  case ConditionType::Self_Switch:
+    return option(2, ValueControl::ON, ValueControl::OFF) && (args.at(1) == "A" || args.at(1) == "B" || args.at(1) == "C" || args.at(1) == "D");
+  case ConditionType::Timer:
+    return number(1, 0, MAX_SECONDS) && option(2, TimerComparisonType::_gteq__del_Greater_than_or_Equal_to, TimerComparisonType::_lteq__del_Less_than_or_Equal_to);
+  case ConditionType::Actor:
+    return id(1) && option(2, ActorConditionType::In_The_Party, ActorConditionType::State) &&
+           (args.at(2) == std::to_underlying(ActorConditionType::In_The_Party) || (args.at(2) == std::to_underlying(ActorConditionType::Name) ? args.size() > 3 && args.at(3).is_string() : id(3)));
+  case ConditionType::Enemy:
+    return number(1, 0, TroopLayout::MAX_MEMBERS - 1) && option(2, EnemyConditionType::Appeared, EnemyConditionType::State) &&
+           (args.at(2) == std::to_underlying(EnemyConditionType::Appeared) || id(3));
+  case ConditionType::Character:
+    return number(1, -1, ObjectLimits::UNLIMITED) && option(2, Direction::Down, Direction::Up) && std::ranges::find(DIRECTIONS, static_cast<Direction>(args.at(2).get<int>())) != DIRECTIONS.end();
+  case ConditionType::Gold:
+    return number(1, 0, MAX_AMOUNT) && option(2, GoldComparisonType::_gteq__del_Greater_than_or_Equal_to, GoldComparisonType::_lt__del_Less_than);
+  case ConditionType::Item:
     return id(1);
-  case 9:
-  case 10:
-    return id(1) && args.size() > 2 && args[2].is_boolean();
-  case 11:
-    return args.size() > 1 && args[1].is_string() && std::ranges::find(KEYS, args[1].get_ref<const std::string&>()) != KEYS.end() && (args.size() == 2 || number(2, 0, 2));
-  case 12:
-    return args.size() > 1 && args[1].is_string();
-  case 13:
-    return number(1, 0, 2);
+  case ConditionType::Weapon:
+  case ConditionType::Armor:
+    return id(1) && args.size() > 2 && args.at(2).is_boolean();
+  case ConditionType::Button:
+    return args.size() > 1 && args.at(1).is_string() && std::ranges::find(KEYS, args.at(1).get_ref<const std::string&>()) != KEYS.end() &&
+           (args.size() == 2 || option(2, ConditionalBranchCommand::ButtonState::Pressed, ConditionalBranchCommand::ButtonState::Repeated));
+  case ConditionType::Script:
+    return args.size() > 1 && args.at(1).is_string();
+  case ConditionType::Vehicle:
+    return option(1, VehicleType::Boat, VehicleType::Airship);
   }
 
   return false;
@@ -77,29 +112,29 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
 
   form.bind(m_tabs, "branchTabs");
   for (size_t i = 0; i < m_pages.size(); ++i) {
-    form.bind(m_pages[i], std::format("page{}", i));
+    form.bind(m_pages.at(i), std::format("page{}", i));
   }
 
   for (size_t i = 0; i < m_types.size(); ++i) {
-    form.bind(m_types[i], std::format("condition{}", i));
+    form.bind(m_types.at(i), std::format("condition{}", i));
   }
 
   for (size_t i = 0; i < m_actorTests.size(); ++i) {
-    form.bind(m_actorTests[i], std::format("actorTest{}", i));
+    form.bind(m_actorTests.at(i), std::format("actorTest{}", i));
   }
 
   using Kind = CommandReference::Kind;
-  static constexpr std::array targets{Kind::Class, Kind::Skill, Kind::Weapon, Kind::Armor, Kind::State};
+  constexpr std::array targets{Kind::Class, Kind::Skill, Kind::Weapon, Kind::Armor, Kind::State};
   for (size_t i = 0; i < m_actorObjects.size(); ++i) {
-    m_actorObjects[i].bind(form, std::format("actorObject{}", i + 2), targets[i]);
+    m_actorObjects.at(i).bind(form, std::format("actorObject{}", i + FIRST_OBJECT), targets.at(i));
   }
 
   form.bind(m_names[0], "switchName");
   form.bind(m_names[1], "variableName");
   form.bind(m_names[2], "compareName");
-  form.bind(m_ids[0], "switchId");
-  form.bind(m_ids[1], "leftId");
-  form.bind(m_ids[2], "rightId");
+  form.bind(m_ids.at(0), "switchId");
+  form.bind(m_ids.at(1), "leftId");
+  form.bind(m_ids.at(2), "rightId");
   form.bind(m_constant, "constantTest");
   form.bind(m_variable, "variableTest");
   form.bind(m_appeared, "appeared");
@@ -149,15 +184,15 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
   m_choices = {m_switch, m_self, m_comparison, m_letter, m_timer, m_direction, m_vehicle, m_goldComparison, m_key, m_keyState};
   translate();
   for (size_t i = 0; i < m_types.size(); ++i) {
-    m_types[i]->clicked.connect([this, i] {
-      m_type = int(i);
+    m_types.at(i)->clicked.connect([this, i] {
+      m_type = static_cast<ConditionType>(i);
       store();
     });
   }
 
   for (size_t i = 0; i < m_actorTests.size(); ++i) {
-    m_actorTests[i]->clicked.connect([this, i] {
-      m_actorTest = int(i);
+    m_actorTests.at(i)->clicked.connect([this, i] {
+      m_actorTest = static_cast<ActorConditionType>(i);
       store();
     });
   }
@@ -177,13 +212,13 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
   pair(m_constant, m_variable);
   pair(m_appeared, m_state);
   for (size_t i = 0; i < m_names.size(); ++i) {
-    m_names[i]->clicked.connect([this, i] {
-      if (!m_source) {
+    m_names.at(i)->clicked.connect([this, i] {
+      if (m_source == nullptr) {
         return;
       }
 
-      m_pickerField = int(i);
-      m_source->openControlPicker(m_picker, m_ids[i]->value(), i != 0);
+      m_pickerField = i;
+      m_source->openControlPicker(m_picker, m_ids.at(i)->value(), i != 0);
     });
   }
 
@@ -191,7 +226,7 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
     if (m_picking) {
       m_picking->accept(m_picker.selectedId());
     } else {
-      m_ids[m_pickerField]->setValue(m_picker.selectedId());
+      m_ids.at(m_pickerField)->setValue(m_picker.selectedId());
     }
   });
 
@@ -237,11 +272,11 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
   }
 
   range(m_character, -1, ObjectLimits::UNLIMITED);
-  range(m_enemy, 1, 8);
-  range(m_gold, 0, 99999999);
-  range(m_threshold, -99999999, 99999999);
-  range(m_minutes, 0, 99);
-  range(m_seconds, 0, 59);
+  range(m_enemy, 1, TroopLayout::MAX_MEMBERS);
+  range(m_gold, 0, MAX_AMOUNT);
+  range(m_threshold, -MAX_AMOUNT, MAX_AMOUNT);
+  range(m_minutes, 0, MAX_MINUTES);
+  range(m_seconds, 0, SECONDS_PER_MINUTE - 1);
   m_name->textChanged.connect(notify);
   m_script->textChanged.connect(notify);
   m_weaponEquipped->toggled.connect(notify);
@@ -252,10 +287,10 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
 void ConditionalForm::translate() {
   const bool loading = m_loading;
   m_loading = true;
-  m_tabs->setTabText(0, glacier::tr("Data"));
-  m_tabs->setTabText(1, glacier::tr("Actor"));
-  m_tabs->setTabText(2, glacier::tr("Entity"));
-  m_tabs->setTabText(3, glacier::tr("Misc"));
+  m_tabs->setTabText(std::to_underlying(Page::Data), glacier::tr("Data"));
+  m_tabs->setTabText(std::to_underlying(Page::Actor), glacier::tr("Actor"));
+  m_tabs->setTabText(std::to_underlying(Page::Entity), glacier::tr("Entity"));
+  m_tabs->setTabText(std::to_underlying(Page::Misc), glacier::tr("Misc"));
   auto set = [](glacier::ComboBox* choice, std::vector<std::string> items) {
     int index = choice->currentIndex();
     choice->setItems(std::move(items));
@@ -287,55 +322,60 @@ bool ConditionalForm::load(const Json& args, EventPageExtras* source, bool mz) {
   m_source = source;
   m_mz = mz;
   m_loading = true;
-  m_drafts = DEFAULTS;
-  m_type = args[0].get<int>();
-  m_drafts[m_type] = args;
-  auto n = [&](int type, int slot) {
-    return m_drafts[type][slot].get<int>();
+  m_drafts = ConditionalBranchCommand::defaultParameters();
+  m_type = static_cast<ConditionType>(args.at(0).get<int>());
+  m_drafts.at(static_cast<std::size_t>(m_type)) = args;
+  const auto draft = [&](ConditionType type) -> const Json& {
+    return m_drafts.at(static_cast<std::size_t>(type));
   };
 
-  m_switch->setCurrentIndex(n(0, 2));
-  m_ids[0]->setValue(n(0, 1));
-  m_ids[1]->setValue(n(1, 1));
-  m_ids[2]->setValue(n(1, 2) == 1 ? n(1, 3) : 1);
-  m_threshold->setValue(n(1, 2) == 0 ? n(1, 3) : 0);
-  m_constant->setChecked(n(1, 2) == 0);
-  m_variable->setChecked(n(1, 2) == 1);
-  m_comparison->setCurrentIndex(n(1, 4));
-  m_letter->setCurrentIndex(m_drafts[2][1].get_ref<const std::string&>()[0] - 'A');
-  m_self->setCurrentIndex(n(2, 2));
-  m_timer->setCurrentIndex(n(3, 2));
-  m_minutes->setValue(n(3, 1) / 60);
-  m_seconds->setValue(n(3, 1) % 60);
-  m_actor.load(n(4, 1));
-  m_actorTest = n(4, 2);
-  m_name->setText(m_actorTest == 1 ? m_drafts[4][3].get<std::string>() : std::string{});
+  const auto parameter = [&](ConditionType type, std::size_t slot) {
+    return draft(type).at(slot).get<int>();
+  };
+
+  m_switch->setCurrentIndex(parameter(ConditionType::Switch, 2));
+  m_ids.at(0)->setValue(parameter(ConditionType::Switch, 1));
+  m_ids.at(1)->setValue(parameter(ConditionType::Variable, 1));
+  m_ids.at(2)->setValue(parameter(ConditionType::Variable, 2) == std::to_underlying(VariableComparisonSource::Variable) ? parameter(ConditionType::Variable, 3) : 1);
+  m_threshold->setValue(parameter(ConditionType::Variable, 2) == std::to_underlying(VariableComparisonSource::Constant) ? parameter(ConditionType::Variable, 3) : 0);
+  m_constant->setChecked(parameter(ConditionType::Variable, 2) == std::to_underlying(VariableComparisonSource::Constant));
+  m_variable->setChecked(parameter(ConditionType::Variable, 2) == std::to_underlying(VariableComparisonSource::Variable));
+  m_comparison->setCurrentIndex(parameter(ConditionType::Variable, 4));
+  m_letter->setCurrentIndex(draft(ConditionType::Self_Switch).at(1).get_ref<const std::string&>().front() - 'A');
+  m_self->setCurrentIndex(parameter(ConditionType::Self_Switch, 2));
+  m_timer->setCurrentIndex(parameter(ConditionType::Timer, 2));
+  m_minutes->setValue(parameter(ConditionType::Timer, 1) / SECONDS_PER_MINUTE);
+  m_seconds->setValue(parameter(ConditionType::Timer, 1) % SECONDS_PER_MINUTE);
+  m_actor.load(parameter(ConditionType::Actor, 1));
+  m_actorTest = static_cast<ActorConditionType>(parameter(ConditionType::Actor, 2));
+  m_name->setText(m_actorTest == ActorConditionType::Name ? draft(ConditionType::Actor).at(3).get<std::string>() : std::string{});
   for (size_t i = 0; i < m_actorObjects.size(); ++i) {
-    m_actorObjects[i].load(m_actorTest == int(i) + 2 ? n(4, 3) : 1);
+    m_actorObjects.at(i).load(std::to_underlying(m_actorTest) == static_cast<int>(i) + FIRST_OBJECT ? parameter(ConditionType::Actor, 3) : 1);
   }
 
-  m_enemy->setValue(n(5, 1) + 1);
-  m_appeared->setChecked(n(5, 2) == 0);
-  m_state->setChecked(n(5, 2) == 1);
-  m_enemyState.load(n(5, 2) == 1 ? n(5, 3) : 1);
-  m_character->setValue(n(6, 1));
-  m_direction->setCurrentIndex(n(6, 2) / 2 - 1);
-  m_gold->setValue(n(7, 1));
-  m_goldComparison->setCurrentIndex(n(7, 2));
-  m_item.load(n(8, 1));
-  m_weapon.load(n(9, 1));
-  m_armor.load(n(10, 1));
-  m_weaponEquipped->setChecked(m_drafts[9][2] == true);
-  m_armorEquipped->setChecked(m_drafts[10][2] == true);
-  const auto& key = m_drafts[11][1].get_ref<const std::string&>();
+  m_enemy->setValue(parameter(ConditionType::Enemy, 1) + 1);
+  m_appeared->setChecked(parameter(ConditionType::Enemy, 2) == std::to_underlying(EnemyConditionType::Appeared));
+  m_state->setChecked(parameter(ConditionType::Enemy, 2) == std::to_underlying(EnemyConditionType::State));
+  m_enemyState.load(parameter(ConditionType::Enemy, 2) == std::to_underlying(EnemyConditionType::State) ? parameter(ConditionType::Enemy, 3) : 1);
+  m_character->setValue(parameter(ConditionType::Character, 1));
+  m_direction->setCurrentIndex(static_cast<int>(std::ranges::find(DIRECTIONS, static_cast<Direction>(parameter(ConditionType::Character, 2))) - DIRECTIONS.begin()));
+  m_gold->setValue(parameter(ConditionType::Gold, 1));
+  m_goldComparison->setCurrentIndex(parameter(ConditionType::Gold, 2));
+  m_item.load(parameter(ConditionType::Item, 1));
+  m_weapon.load(parameter(ConditionType::Weapon, 1));
+  m_armor.load(parameter(ConditionType::Armor, 1));
+  m_weaponEquipped->setChecked(draft(ConditionType::Weapon).at(2) == true);
+  m_armorEquipped->setChecked(draft(ConditionType::Armor).at(2) == true);
+  const auto& key = draft(ConditionType::Button).at(1).get_ref<const std::string&>();
   m_key->setCurrentIndex(int(std::ranges::find(KEYS, key) - KEYS.begin()));
-  m_keyState->setCurrentIndex(m_drafts[11].size() > 2 ? n(11, 2) : 0);
-  m_keyState->setVisible(m_mz || m_drafts[11].size() > 2);
+  m_keyState->setCurrentIndex(draft(ConditionType::Button).size() > 2 ? parameter(ConditionType::Button, 2) : std::to_underlying(ConditionalBranchCommand::ButtonState::Pressed));
+  m_keyState->setVisible(m_mz || draft(ConditionType::Button).size() > 2);
   ore::script::configureGameScript(*m_script, mz);
-  m_script->setText(m_drafts[12][1].get<std::string>());
-  m_vehicle->setCurrentIndex(n(13, 1));
-  m_tabs->setCurrentIndex(PAGES[m_type]);
-  showPage(PAGES[m_type]);
+  m_script->setText(draft(ConditionType::Script).at(1).get<std::string>());
+  m_vehicle->setCurrentIndex(parameter(ConditionType::Vehicle, 1));
+  const int page = std::to_underlying(PAGES.at(static_cast<std::size_t>(m_type)));
+  m_tabs->setCurrentIndex(page);
+  showPage(page);
   update();
   m_loading = false;
   return true;
@@ -343,68 +383,68 @@ bool ConditionalForm::load(const Json& args, EventPageExtras* source, bool mz) {
 
 void ConditionalForm::showPage(int page) {
   for (size_t i = 0; i < m_pages.size(); ++i) {
-    m_pages[i]->setVisible(int(i) == page);
+    m_pages.at(i)->setVisible(std::cmp_equal(i, page));
   }
 }
 
 void ConditionalForm::update() {
   for (size_t i = 0; i < m_types.size(); ++i) {
-    m_types[i]->setChecked(m_type == int(i));
+    m_types.at(i)->setChecked(static_cast<std::size_t>(m_type) == i);
   }
 
   for (size_t i = 0; i < m_actorTests.size(); ++i) {
-    m_actorTests[i]->setChecked(m_actorTest == int(i));
-    m_actorTests[i]->setEnabled(m_type == 4);
+    m_actorTests.at(i)->setChecked(static_cast<std::size_t>(m_actorTest) == i);
+    m_actorTests.at(i)->setEnabled(m_type == ConditionType::Actor);
   }
 
   for (size_t i = 0; i < m_ids.size(); ++i) {
-    auto* id = m_ids[i];
-    auto* name = m_names[i];
-    id->setVisible(!m_source);
-    name->setVisible(m_source);
-    if (m_source) {
+    auto* id = m_ids.at(i);
+    auto* name = m_names.at(i);
+    id->setVisible(m_source == nullptr);
+    name->setVisible(m_source != nullptr);
+    if (m_source != nullptr) {
       name->setText(m_source->controlLabel(id->value(), i != 0));
     }
 
-    const bool enabled = i == 0 ? m_type == 0 : m_type == 1 && (i == 1 || m_variable->isChecked());
+    const bool enabled = i == 0 ? m_type == ConditionType::Switch : m_type == ConditionType::Variable && (i == 1 || m_variable->isChecked());
     id->setEnabled(enabled);
     name->setEnabled(enabled);
   }
 
-  m_switch->setEnabled(m_type == 0);
-  m_constant->setEnabled(m_type == 1);
-  m_variable->setEnabled(m_type == 1);
-  m_comparison->setEnabled(m_type == 1);
-  m_threshold->setEnabled(m_type == 1 && m_constant->isChecked());
-  m_letter->setEnabled(m_type == 2);
-  m_self->setEnabled(m_type == 2);
-  m_timer->setEnabled(m_type == 3);
-  m_minutes->setEnabled(m_type == 3);
-  m_seconds->setEnabled(m_type == 3);
-  const bool hide = !m_source || m_source->hideDisabledValues();
-  m_actor.setEnabled(m_type == 4, hide);
+  m_switch->setEnabled(m_type == ConditionType::Switch);
+  m_constant->setEnabled(m_type == ConditionType::Variable);
+  m_variable->setEnabled(m_type == ConditionType::Variable);
+  m_comparison->setEnabled(m_type == ConditionType::Variable);
+  m_threshold->setEnabled(m_type == ConditionType::Variable && m_constant->isChecked());
+  m_letter->setEnabled(m_type == ConditionType::Self_Switch);
+  m_self->setEnabled(m_type == ConditionType::Self_Switch);
+  m_timer->setEnabled(m_type == ConditionType::Timer);
+  m_minutes->setEnabled(m_type == ConditionType::Timer);
+  m_seconds->setEnabled(m_type == ConditionType::Timer);
+  const bool hide = m_source == nullptr || m_source->hideDisabledValues();
+  m_actor.setEnabled(m_type == ConditionType::Actor, hide);
   for (size_t i = 0; i < m_actorObjects.size(); ++i) {
-    m_actorObjects[i].setEnabled(m_type == 4 && m_actorTest == int(i) + 2, hide);
+    m_actorObjects.at(i).setEnabled(m_type == ConditionType::Actor && std::to_underlying(m_actorTest) == static_cast<int>(i) + FIRST_OBJECT, hide);
   }
 
-  m_name->setEnabled(m_type == 4 && m_actorTest == 1);
-  m_enemy->setEnabled(m_type == 5);
-  m_appeared->setEnabled(m_type == 5);
-  m_state->setEnabled(m_type == 5);
-  m_enemyState.setEnabled(m_type == 5 && m_state->isChecked(), hide);
-  m_character->setEnabled(m_type == 6);
-  m_direction->setEnabled(m_type == 6);
-  m_vehicle->setEnabled(m_type == 13);
-  m_gold->setEnabled(m_type == 7);
-  m_goldComparison->setEnabled(m_type == 7);
-  m_item.setEnabled(m_type == 8, hide);
-  m_weapon.setEnabled(m_type == 9, hide);
-  m_weaponEquipped->setEnabled(m_type == 9);
-  m_armor.setEnabled(m_type == 10, hide);
-  m_armorEquipped->setEnabled(m_type == 10);
-  m_key->setEnabled(m_type == 11);
-  m_keyState->setEnabled(m_type == 11);
-  m_script->setEnabled(m_type == 12);
+  m_name->setEnabled(m_type == ConditionType::Actor && m_actorTest == ActorConditionType::Name);
+  m_enemy->setEnabled(m_type == ConditionType::Enemy);
+  m_appeared->setEnabled(m_type == ConditionType::Enemy);
+  m_state->setEnabled(m_type == ConditionType::Enemy);
+  m_enemyState.setEnabled(m_type == ConditionType::Enemy && m_state->isChecked(), hide);
+  m_character->setEnabled(m_type == ConditionType::Character);
+  m_direction->setEnabled(m_type == ConditionType::Character);
+  m_vehicle->setEnabled(m_type == ConditionType::Vehicle);
+  m_gold->setEnabled(m_type == ConditionType::Gold);
+  m_goldComparison->setEnabled(m_type == ConditionType::Gold);
+  m_item.setEnabled(m_type == ConditionType::Item, hide);
+  m_weapon.setEnabled(m_type == ConditionType::Weapon, hide);
+  m_weaponEquipped->setEnabled(m_type == ConditionType::Weapon);
+  m_armor.setEnabled(m_type == ConditionType::Armor, hide);
+  m_armorEquipped->setEnabled(m_type == ConditionType::Armor);
+  m_key->setEnabled(m_type == ConditionType::Button);
+  m_keyState->setEnabled(m_type == ConditionType::Button);
+  m_script->setEnabled(m_type == ConditionType::Script);
 }
 
 void ConditionalForm::store() {
@@ -412,82 +452,94 @@ void ConditionalForm::store() {
     return;
   }
 
-  auto& args = m_drafts[m_type];
+  auto& args = m_drafts.at(static_cast<std::size_t>(m_type));
   switch (m_type) {
-  case 0:
-    args[1] = m_ids[0]->value();
-    args[2] = m_switch->currentIndex();
+  case ConditionType::Switch:
+    args.at(1) = m_ids.at(0)->value();
+    args.at(2) = m_switch->currentIndex();
     break;
-  case 1:
-    args[1] = m_ids[1]->value();
-    args[2] = m_variable->isChecked() ? 1 : 0;
-    args[3] = m_variable->isChecked() ? m_ids[2]->value() : m_threshold->value();
-    args[4] = m_comparison->currentIndex();
+  case ConditionType::Variable:
+    args.at(1) = m_ids.at(1)->value();
+    args.at(2) = m_variable->isChecked() ? std::to_underlying(VariableComparisonSource::Variable) : std::to_underlying(VariableComparisonSource::Constant);
+    args.at(3) = m_variable->isChecked() ? m_ids.at(2)->value() : m_threshold->value();
+    args.at(4) = m_comparison->currentIndex();
     break;
-  case 2:
-    args[1] = std::string(1, char('A' + m_letter->currentIndex()));
-    args[2] = m_self->currentIndex();
+  case ConditionType::Self_Switch:
+    args.at(1) = std::string(1, static_cast<char>('A' + m_letter->currentIndex()));
+    args.at(2) = m_self->currentIndex();
     break;
-  case 3:
-    args[1] = 60 * m_minutes->value() + m_seconds->value();
-    args[2] = m_timer->currentIndex();
+  case ConditionType::Timer:
+    args.at(1) = (SECONDS_PER_MINUTE * m_minutes->value()) + m_seconds->value();
+    args.at(2) = m_timer->currentIndex();
     break;
-  case 4:
-    args[1] = m_actor.value();
-    args[2] = m_actorTest;
-    if (m_actorTest == 1) {
-      args[3] = std::string(m_name->text());
-    } else if (m_actorTest > 1) {
-      args[3] = m_actorObjects[m_actorTest - 2].value();
+  case ConditionType::Actor:
+    args.at(1) = m_actor.value();
+    args.at(2) = std::to_underlying(m_actorTest);
+    if (m_actorTest >= ActorConditionType::Name && args.size() < 4) {
+      args.push_back(nullptr);
+    }
+
+    if (m_actorTest == ActorConditionType::Name) {
+      args.at(3) = std::string(m_name->text());
+    } else if (m_actorTest >= ActorConditionType::Class) {
+      args.at(3) = m_actorObjects.at(static_cast<std::size_t>(std::to_underlying(m_actorTest) - FIRST_OBJECT)).value();
     } else if (args.size() == 4) {
       args.erase(3);
     }
 
     break;
-  case 5:
-    args[1] = m_enemy->value() - 1;
-    args[2] = m_state->isChecked() ? 1 : 0;
+  case ConditionType::Enemy:
+    args.at(1) = m_enemy->value() - 1;
+    args.at(2) = m_state->isChecked() ? std::to_underlying(EnemyConditionType::State) : std::to_underlying(EnemyConditionType::Appeared);
     if (m_state->isChecked()) {
-      args[3] = m_enemyState.value();
+      if (args.size() < 4) {
+        args.push_back(m_enemyState.value());
+      } else {
+        args.at(3) = m_enemyState.value();
+      }
     } else if (args.size() == 4) {
       args.erase(3);
     }
 
     break;
-  case 6:
-    args[1] = m_character->value();
-    args[2] = 2 * (m_direction->currentIndex() + 1);
+  case ConditionType::Character:
+    args.at(1) = m_character->value();
+    args.at(2) = std::to_underlying(DIRECTIONS.at(static_cast<std::size_t>(m_direction->currentIndex())));
     break;
-  case 7:
-    args[1] = m_gold->value();
-    args[2] = m_goldComparison->currentIndex();
+  case ConditionType::Gold:
+    args.at(1) = m_gold->value();
+    args.at(2) = m_goldComparison->currentIndex();
     break;
-  case 8:
-    args[1] = m_item.value();
+  case ConditionType::Item:
+    args.at(1) = m_item.value();
     break;
-  case 9:
-    args[1] = m_weapon.value();
-    args[2] = m_weaponEquipped->isChecked();
+  case ConditionType::Weapon:
+    args.at(1) = m_weapon.value();
+    args.at(2) = m_weaponEquipped->isChecked();
     break;
-  case 10:
-    args[1] = m_armor.value();
-    args[2] = m_armorEquipped->isChecked();
+  case ConditionType::Armor:
+    args.at(1) = m_armor.value();
+    args.at(2) = m_armorEquipped->isChecked();
     break;
-  case 11:
+  case ConditionType::Button:
     if (m_key->currentIndex() >= 0) {
-      args[1] = KEYS[m_key->currentIndex()];
+      args.at(1) = KEYS.at(static_cast<std::size_t>(m_key->currentIndex()));
     }
 
     if (m_keyState->isVisible()) {
-      args[2] = m_keyState->currentIndex();
+      if (args.size() < 3) {
+        args.push_back(m_keyState->currentIndex());
+      } else {
+        args.at(2) = m_keyState->currentIndex();
+      }
     }
 
     break;
-  case 12:
-    args[1] = std::string(m_script->text());
+  case ConditionType::Script:
+    args.at(1) = std::string(m_script->text());
     break;
-  case 13:
-    args[1] = m_vehicle->currentIndex();
+  case ConditionType::Vehicle:
+    args.at(1) = m_vehicle->currentIndex();
     break;
   }
 

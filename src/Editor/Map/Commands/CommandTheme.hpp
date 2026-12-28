@@ -1,4 +1,7 @@
-#pragma once
+#ifndef ORE_EDITOR_MAP_COMMANDS_COMMAND_THEME_HPP
+#define ORE_EDITOR_MAP_COMMANDS_COMMAND_THEME_HPP
+
+#include "Database/EventCode.hpp"
 
 #include "glacier/widgets/core/Widget.hpp"
 
@@ -22,7 +25,9 @@ public:
         continue;
       }
 
-      const bool script = *rgb == 0x8d66c6 && (code == 355 || code == 655 || code == 356 || code == 357 || code == 657);
+      const auto command = static_cast<EventCode>(code);
+      const bool script = *rgb == 0x8d66c6 && (command == EventCode::Script || command == EventCode::Next_Script || command == EventCode::Plugin_Command_del_MV ||
+                                               command == EventCode::Plugin_Command_del_MZ || command == EventCode::Next_PluginMZ_Command);
       const auto color = glacier::Color::fromHex(script ? 0xd7a4ef : entry.ink);
       ink = view.styled(theme, script ? "CommandScripts" : entry.name, {.foreground = color}).foreground;
       break;
@@ -51,3 +56,5 @@ private:
   };
 };
 } // namespace editor
+
+#endif

@@ -1,5 +1,8 @@
 #include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/EventCommands/ConditionalBranch.hpp"
+#include "Database/Globals.hpp"
+#include "Database/PictureEasing.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include <algorithm>
@@ -17,32 +20,20 @@
 namespace editor {
 namespace {
 using Json = nlohmann::ordered_json;
-constexpr int MZ_PLUGIN = std::to_underlying(EventCode::Plugin_Command_del_MZ);
 using Item = std::pair<int, const char*>;
 using Options = std::vector<Item>;
-const std::array<Json, 14> CONDITION_DEFAULTS{
-    {
-        {0, 1, 0},
-        {1, 1, 0, 0, 0},
-        {2, "A", 0},
-        {3, 60, 0},
-        {4, 1, 0},
-        {5, 0, 0},
-        {6, -1, 2},
-        {7, 0, 0},
-        {8, 1},
-        {9, 1, false},
-        {10, 1, false},
-        {11, "ok"},
-        {12, ""},
-        {13, 0},
-    },
-};
 
-const Options ON_OFF{{0, trNoop("ON")}, {1, trNoop("OFF")}};
-const Options CHANGE{{0, trNoop("Increase")}, {1, trNoop("Decrease")}};
-const Options SOURCE{{0, trNoop("Constant")}, {1, trNoop("Variable")}};
-const Options DIRECTIONS{{0, trNoop("Retain")}, {2, trNoop("Down")}, {4, trNoop("Left")}, {6, trNoop("Right")}, {8, trNoop("Up")}};
+constexpr Item enumOption(auto value, const char* label) {
+  return {std::to_underlying(value), label};
+}
+
+const Options ON_OFF{enumOption(ValueControl::ON, trNoop("ON")), enumOption(ValueControl::OFF, trNoop("OFF"))};
+const Options CHANGE{enumOption(QuantityChangeOp::_plu__del_Increase, trNoop("Increase")), enumOption(QuantityChangeOp::_daa__del_Decrease, trNoop("Decrease"))};
+const Options SOURCE{enumOption(QuantityChangeSource::Constant, trNoop("Constant")), enumOption(QuantityChangeSource::Variable, trNoop("Variable"))};
+const Options DIRECTIONS{
+    enumOption(Direction::Retain, trNoop("Retain")), enumOption(Direction::Down, trNoop("Down")), enumOption(Direction::Left, trNoop("Left")),
+    enumOption(Direction::Right, trNoop("Right")),   enumOption(Direction::Up, trNoop("Up")),
+};
 
 } // namespace
 
@@ -53,7 +44,7 @@ void EventFieldController::reset() {
 }
 
 void EventFieldController::load(int code) {
-  m_code = code;
+  m_code = static_cast<EventCode>(code);
   rebuild();
 }
 
@@ -78,16 +69,16 @@ void EventFieldController::select(size_t row, size_t option) {
   }
 
   const int next = field.options.at(option).first;
-  if (m_code == 111 && field.index == 0) {
+  if (m_code == EventCode::Conditional_Branch && field.index == 0) {
     m_conditions[value.get<int>()] = args;
     const auto saved = m_conditions.find(next);
-    args = saved != m_conditions.end() ? saved->second : CONDITION_DEFAULTS.at(next);
+    args = saved != m_conditions.end() ? saved->second : ConditionalBranchCommand::defaultParameters().at(next);
     rebuild();
     return;
   }
 
   // Keep each source's draft independent, including zero coordinates and the entire party.
-  const int condition = m_code == std::to_underlying(EventCode::Conditional_Branch) ? args.at(0).get<int>() : 0;
+  const int condition = m_code == EventCode::Conditional_Branch ? args.at(0).get<int>() : 0;
   const size_t first = field.index + 1;
   const size_t limit = std::min(args.size(), first + field.dependents);
   for (size_t index = first; index < limit; ++index) {
@@ -100,14 +91,17 @@ void EventFieldController::select(size_t row, size_t option) {
     const auto saved = m_operands.find({m_code, condition, index, next});
     if (saved != m_operands.end()) {
       operand = saved->second;
-    } else if (next == 1 && (operand < 1 || operand > ObjectLimits::UNLIMITED)) {
+    } else if (next == std::to_underlying(QuantityChangeSource::Variable) && (operand < 1 || operand > ObjectLimits::UNLIMITED)) {
       operand = 1;
     }
   }
 
   value = next;
-  if (m_code == 111 && field.index == 2 && (args.at(0) == 4 || args.at(0) == 5) && args.at(2) != 0) {
-    const bool name = args.at(0) == 4 && args.at(2) == 1;
+  const bool actor = m_code == EventCode::Conditional_Branch && args.at(0) == std::to_underlying(ConditionType::Actor);
+  if (m_code == EventCode::Conditional_Branch && field.index == 2 &&
+      ((actor && next != std::to_underlying(ActorConditionType::In_The_Party)) ||
+       (args.at(0) == std::to_underlying(ConditionType::Enemy) && next != std::to_underlying(EnemyConditionType::Appeared)))) {
+    const bool name = actor && next == std::to_underlying(ActorConditionType::Name);
     if (args.size() < 4) {
       args.push_back(name ? Json("") : Json(1));
     } else if (args.at(3).is_string() != name) {
@@ -115,7 +109,7 @@ void EventFieldController::select(size_t row, size_t option) {
     }
   }
 
-  if (m_code == 124 && next == 0 && m_command.get().at("parameters").size() == 1) {
+  if (m_code == EventCode::Control_Timer && next == std::to_underlying(TimerControl::Start) && m_command.get().at("parameters").size() == 1) {
     m_command.get().at("parameters").push_back(60);
   }
 
@@ -150,42 +144,45 @@ void EventFieldController::rebuild() {
     field(index, label, 0, 0, std::move(options), dependents);
   };
 
-  auto is = [&](size_t index, int value) {
-    return index < args.size() && args.at(index) == value;
+  auto is = [&](size_t index, auto value) {
+    return index < args.size() && args.at(index) == std::to_underlying(value);
   };
 
   const auto quantity = [&](size_t index) {
     select(index, trNoop("Operation"), CHANGE);
     select(index + 1, trNoop("Amount source"), SOURCE, 1);
-    field(index + 2, is(index + 1, 1) ? trNoop("Variable ID") : trNoop("Amount"), is(index + 1, 1) ? 1 : 0, is(index + 1, 1) ? ObjectLimits::UNLIMITED : 99999999);
+    field(index + 2, is(index + 1, QuantityChangeSource::Variable) ? trNoop("Variable ID") : trNoop("Amount"), is(index + 1, QuantityChangeSource::Variable) ? 1 : 0,
+          is(index + 1, QuantityChangeSource::Variable) ? ObjectLimits::UNLIMITED : 99999999);
   };
 
   switch (m_code) {
   default:
     break;
-  case 127:
-  case 128:
-    reference(0, m_code == 127 ? trNoop("Weapon ID") : trNoop("Armor ID"));
+  case EventCode::Change_Weapons:
+  case EventCode::Change_Armors:
+    reference(0, m_code == EventCode::Change_Weapons ? trNoop("Weapon ID") : trNoop("Armor ID"));
     quantity(1);
     field(4, trNoop("Include equipment"));
     break;
-  case 129:
+  case EventCode::Change_Party_Member:
     reference(0, trNoop("Actor ID"));
-    select(1, trNoop("Operation"), {{0, trNoop("Add")}, {1, trNoop("Remove")}});
+    select(1, trNoop("Operation"), {enumOption(PartyMemberOperation::_plu__del_Add, trNoop("Add")), enumOption(PartyMemberOperation::_daa__del_Remove, trNoop("Remove"))});
     field(2, trNoop("Initialize"));
     break;
-  case 134:
-  case 135:
-  case 136:
-  case 137:
-  case 281:
-    select(0, trNoop("Access"), {{0, trNoop("Enable")}, {1, trNoop("Disable")}});
+  case EventCode::Change_Save_Access:
+  case EventCode::Change_Menu_Access:
+  case EventCode::Change_Encounter:
+  case EventCode::Change_Formation_Access:
+    select(0, trNoop("Access"), {enumOption(AccessMode::Disable, trNoop("Disable")), enumOption(AccessMode::Enable, trNoop("Enable"))});
     break;
-  case 138:
-  case 223:
-  case 224:
-  case 234: {
-    const size_t offset = m_code == 234 ? 1 : 0;
+  case EventCode::Change_Map_Display_Name:
+    select(0, trNoop("Access"), {enumOption(ValueControl::ON, trNoop("Enable")), enumOption(ValueControl::OFF, trNoop("Disable"))});
+    break;
+  case EventCode::Change_Window_Color:
+  case EventCode::Tint_Screen:
+  case EventCode::Flash_Screen:
+  case EventCode::Tint_Picture: {
+    const size_t offset = m_code == EventCode::Tint_Picture ? 1 : 0;
     if (offset != 0) {
       field(0, trNoop("Picture ID"), 1, 100);
     }
@@ -197,8 +194,8 @@ void EventFieldController::rebuild() {
         if (color.at(index).is_number_integer()) {
           m_fields.push_back({
               .index = offset,
-              .label = index == 3 && m_code == 224 ? trNoop("Intensity") : labels.at(index),
-              .low = index == 3 || m_code == 224 ? 0 : -255,
+              .label = index == std::to_underlying(ColorTone::Gray) && m_code == EventCode::Flash_Screen ? trNoop("Intensity") : labels.at(index),
+              .low = index == std::to_underlying(ColorTone::Gray) || m_code == EventCode::Flash_Screen ? 0 : -255,
               .high = 255,
               .options = {},
               .key = {},
@@ -208,181 +205,207 @@ void EventFieldController::rebuild() {
       }
     }
 
-    if (m_code != 138) {
+    if (m_code != EventCode::Change_Window_Color) {
       field(offset + 1, trNoop("Frames"), 1, 999);
       field(offset + 2, trNoop("Wait for completion"));
     }
 
     break;
   }
-  case 202:
-    select(0, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
-    select(1, trNoop("Destination"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}}, 3);
-    reference(2, is(1, 1) ? trNoop("Map variable ID") : trNoop("Map ID"));
-    field(3, is(1, 1) ? trNoop("X variable ID") : trNoop("X"), is(1, 1) ? 1 : 0, is(1, 1) ? ObjectLimits::UNLIMITED : 9999);
-    field(4, is(1, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(1, 1) ? 1 : 0, is(1, 1) ? ObjectLimits::UNLIMITED : 9999);
+  case EventCode::Set_Vehicle_Location:
+    select(0, trNoop("Vehicle"), {enumOption(VehicleType::Boat, trNoop("Boat")), enumOption(VehicleType::Ship, trNoop("Ship")), enumOption(VehicleType::Airship, trNoop("Airship"))});
+    select(1, trNoop("Destination"), {enumOption(TransferMode::Direct, trNoop("Direct")), enumOption(TransferMode::Variable_Designation, trNoop("Variables"))}, 3);
+    reference(2, is(1, TransferMode::Variable_Designation) ? trNoop("Map variable ID") : trNoop("Map ID"));
+    field(3, is(1, TransferMode::Variable_Designation) ? trNoop("X variable ID") : trNoop("X"), is(1, TransferMode::Variable_Designation) ? 1 : 0,
+          is(1, TransferMode::Variable_Designation) ? ObjectLimits::UNLIMITED : 9999);
+    field(4, is(1, TransferMode::Variable_Designation) ? trNoop("Y variable ID") : trNoop("Y"), is(1, TransferMode::Variable_Designation) ? 1 : 0,
+          is(1, TransferMode::Variable_Designation) ? ObjectLimits::UNLIMITED : 9999);
     break;
-  case 203: {
+  case EventCode::Set_Event_Location: {
     reference(0, trNoop("Event ID (0 this event)"), 0);
-    select(1, trNoop("Destination"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}, {2, trNoop("Exchange")}}, 2);
-    const char* const coordinate = is(1, 1) ? trNoop("X variable ID") : trNoop("X");
-    field(2, is(1, 2) ? trNoop("Exchange with event") : coordinate, is(1, 1) ? 1 : 0, is(1, 0) ? 9999 : ObjectLimits::UNLIMITED);
+    select(1, trNoop("Destination"),
+           {
+               enumOption(TransferMode::Direct, trNoop("Direct")),
+               enumOption(TransferMode::Variable_Designation, trNoop("Variables")),
+               enumOption(TransferMode::Exchange_With_Another_Event, trNoop("Exchange")),
+           },
+           2);
+    const char* const coordinate = is(1, TransferMode::Variable_Designation) ? trNoop("X variable ID") : trNoop("X");
+    field(2, is(1, TransferMode::Exchange_With_Another_Event) ? trNoop("Exchange with event") : coordinate, is(1, TransferMode::Variable_Designation) ? 1 : 0,
+          is(1, TransferMode::Direct) ? 9999 : ObjectLimits::UNLIMITED);
 
-    if (!is(1, 2)) {
-      field(3, is(1, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(1, 1) ? 1 : 0, is(1, 1) ? ObjectLimits::UNLIMITED : 9999);
+    if (!is(1, TransferMode::Exchange_With_Another_Event)) {
+      field(3, is(1, TransferMode::Variable_Designation) ? trNoop("Y variable ID") : trNoop("Y"), is(1, TransferMode::Variable_Designation) ? 1 : 0,
+            is(1, TransferMode::Variable_Designation) ? ObjectLimits::UNLIMITED : 9999);
     }
 
     select(4, trNoop("Direction"), DIRECTIONS);
     break;
   }
-  case 204:
-    select(0, trNoop("Direction"), {{2, trNoop("Down")}, {4, trNoop("Left")}, {6, trNoop("Right")}, {8, trNoop("Up")}});
+  case EventCode::Scroll_Map:
+    select(0, trNoop("Direction"),
+           {enumOption(Direction::Down, trNoop("Down")), enumOption(Direction::Left, trNoop("Left")), enumOption(Direction::Right, trNoop("Right")), enumOption(Direction::Up, trNoop("Up"))});
     field(1, trNoop("Distance"), 1, 100);
     field(2, trNoop("Speed"), 1, 6);
     field(3, trNoop("Wait for completion"));
     break;
-  case 211:
-  case 216:
+  case EventCode::Change_Transparency:
+  case EventCode::Change_Player_Followers:
     select(0, trNoop("State"), ON_OFF);
     break;
-  case 212:
-  case 213:
+  case EventCode::Show_Animation:
+  case EventCode::Show_Balloon_Icon:
     reference(0, trNoop("Character ID"), -1);
-    field(1, m_code == 212 ? trNoop("Animation ID") : trNoop("Balloon ID"), 1, m_code == 212 ? ObjectLimits::UNLIMITED : 9999);
+    field(1, m_code == EventCode::Show_Animation ? trNoop("Animation ID") : trNoop("Balloon ID"), 1, m_code == EventCode::Show_Animation ? ObjectLimits::UNLIMITED : 9999);
     field(2, trNoop("Wait for completion"));
     break;
-  case 225:
+  case EventCode::Shake_Screen:
     field(0, trNoop("Power"), 1, 9);
     field(1, trNoop("Speed"), 1, 9);
     field(2, trNoop("Frames"), 1, 999);
     field(3, trNoop("Wait for completion"));
     break;
-  case 231:
-  case 232:
+  case EventCode::Show_Picture:
+  case EventCode::Move_Picture:
     field(0, trNoop("Picture ID"), 1, 100);
-    if (m_code == 231) {
+    if (m_code == EventCode::Show_Picture) {
       field(1, trNoop("Picture name"));
     }
 
-    select(2, trNoop("Origin"), {{0, trNoop("Upper left")}, {1, trNoop("Center")}});
-    select(3, trNoop("Position"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}}, 2);
-    field(4, is(3, 1) ? trNoop("X variable ID") : trNoop("X"), is(3, 1) ? 1 : -9999, is(3, 1) ? ObjectLimits::UNLIMITED : 9999);
-    field(5, is(3, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(3, 1) ? 1 : -9999, is(3, 1) ? ObjectLimits::UNLIMITED : 9999);
+    select(2, trNoop("Origin"), {enumOption(PictureOrigin::Upper_Left, trNoop("Upper left")), enumOption(PictureOrigin::Center, trNoop("Center"))});
+    select(3, trNoop("Position"), {enumOption(PictureDesignationSource::Direct_designation, trNoop("Direct")), enumOption(PictureDesignationSource::Designation_with_variables, trNoop("Variables"))},
+           2);
+    field(4, is(3, PictureDesignationSource::Designation_with_variables) ? trNoop("X variable ID") : trNoop("X"), is(3, PictureDesignationSource::Designation_with_variables) ? 1 : -9999,
+          is(3, PictureDesignationSource::Designation_with_variables) ? ObjectLimits::UNLIMITED : 9999);
+    field(5, is(3, PictureDesignationSource::Designation_with_variables) ? trNoop("Y variable ID") : trNoop("Y"), is(3, PictureDesignationSource::Designation_with_variables) ? 1 : -9999,
+          is(3, PictureDesignationSource::Designation_with_variables) ? ObjectLimits::UNLIMITED : 9999);
     field(6, trNoop("Width (%)"), -2000, 2000);
     field(7, trNoop("Height (%)"), -2000, 2000);
     field(8, trNoop("Opacity"), 0, 255);
-    select(9, trNoop("Blend mode"), {{0, trNoop("Normal")}, {1, trNoop("Additive")}, {2, trNoop("Multiply")}, {3, trNoop("Screen")}});
-    if (m_code == 232) {
+    select(
+        9, trNoop("Blend mode"),
+        {enumOption(Blend::Normal, trNoop("Normal")), enumOption(Blend::Additive, trNoop("Additive")), enumOption(Blend::Multiply, trNoop("Multiply")), enumOption(Blend::Screen, trNoop("Screen"))});
+    if (m_code == EventCode::Move_Picture) {
       field(10, trNoop("Frames"), 1, 999);
       field(11, trNoop("Wait for completion"));
-      select(12, trNoop("Easing"), {{0, trNoop("Linear")}, {1, trNoop("Slow start")}, {2, trNoop("Slow end")}, {3, trNoop("Slow start and end")}});
+      select(12, trNoop("Easing"),
+             {
+                 enumOption(PictureEasing::Linear, trNoop("Linear")),
+                 enumOption(PictureEasing::SlowStart, trNoop("Slow start")),
+                 enumOption(PictureEasing::SlowEnd, trNoop("Slow end")),
+                 enumOption(PictureEasing::SlowStartAndEnd, trNoop("Slow start and end")),
+             });
     }
 
     break;
-  case 233:
-  case 235:
+  case EventCode::Rotate_Picture:
+  case EventCode::Erase_Picture:
     field(0, trNoop("Picture ID"), 1, 100);
-    if (m_code == 233) {
+    if (m_code == EventCode::Rotate_Picture) {
       field(1, trNoop("Speed"), -90, 90);
     }
 
     break;
-  case 236:
+  case EventCode::Set_Weather_Effect:
     field(0, trNoop("Weather (none, rain, storm, snow)"));
     field(1, trNoop("Power"), 0, 9);
     field(2, trNoop("Frames"), 1, 999);
     field(3, trNoop("Wait for completion"));
     break;
-  case 261:
+  case EventCode::Play_Movie:
     field(0, trNoop("Movie name"));
     break;
-  case 282:
+  case EventCode::Change_Tileset:
     reference(0, trNoop("Tileset ID"));
     break;
-  case 283:
+  case EventCode::Change_Battle_Back:
     field(0, trNoop("Floor image"));
     field(1, trNoop("Wall image"));
     break;
-  case 284:
+  case EventCode::Change_Parallax:
     field(0, trNoop("Parallax name"));
     field(1, trNoop("Loop horizontally"));
     field(2, trNoop("Loop vertically"));
     field(3, trNoop("Horizontal speed"), -32, 32);
     field(4, trNoop("Vertical speed"), -32, 32);
     break;
-  case 302:
-    select(0, trNoop("Type"), {{0, trNoop("Item")}, {1, trNoop("Weapon")}, {2, trNoop("Armor")}});
+  case EventCode::Shop_Processing:
+    select(0, trNoop("Type"), {enumOption(ShopType::Item, trNoop("Item")), enumOption(ShopType::Weapon, trNoop("Weapon")), enumOption(ShopType::Armor, trNoop("Armor"))});
     reference(1, trNoop("Product ID"));
-    select(2, trNoop("Price"), {{0, trNoop("Standard")}, {1, trNoop("Custom")}});
-    if (is(2, 1)) {
+    select(2, trNoop("Price"), {enumOption(PriceType::Standard, trNoop("Standard")), enumOption(PriceType::Specific, trNoop("Custom"))});
+    if (is(2, PriceType::Specific)) {
       field(3, trNoop("Amount"), 0, 99999999);
     }
 
     field(4, trNoop("Purchase only"));
     break;
-  case 303:
+  case EventCode::Name_Input_Processing:
     reference(0, trNoop("Actor ID"));
     field(1, trNoop("Maximum characters"), 1, 16);
     break;
-  case 311:
-  case 312:
-  case 313:
-  case 314:
-  case 315:
-  case 316:
-  case 317:
-  case 318:
-  case 326:
-    select(0, trNoop("Actor"), {{0, trNoop("Direct")}, {1, trNoop("Variable")}}, 1);
-    reference(1, is(0, 1) ? trNoop("Variable ID") : trNoop("Actor ID (0 entire party)"), is(0, 1) ? 1 : 0);
-    if (m_code == 313 || m_code == 318) {
-      select(2, trNoop("Operation"), {{0, trNoop("Add")}, {1, trNoop("Remove")}});
-      reference(3, m_code == 313 ? trNoop("State ID") : trNoop("Skill ID"));
-    } else if (m_code == 317) {
+  case EventCode::Change_HP:
+  case EventCode::Change_MP:
+  case EventCode::Change_State:
+  case EventCode::Recover_All:
+  case EventCode::Change_EXP:
+  case EventCode::Change_Level:
+  case EventCode::Change_Parameter:
+  case EventCode::Change_Skill:
+  case EventCode::Change_TP:
+    select(0, trNoop("Actor"), {enumOption(ActorComparisonSource::Fixed, trNoop("Direct")), enumOption(ActorComparisonSource::Variable, trNoop("Variable"))}, 1);
+    reference(1, is(0, ActorComparisonSource::Variable) ? trNoop("Variable ID") : trNoop("Actor ID (0 entire party)"), is(0, ActorComparisonSource::Variable) ? 1 : 0);
+    if (m_code == EventCode::Change_State || m_code == EventCode::Change_Skill) {
+      if (m_code == EventCode::Change_Skill) {
+        select(2, trNoop("Operation"), {enumOption(SkillOperation::_plu__del_Learn, trNoop("Learn")), enumOption(SkillOperation::_daa__del_Forget, trNoop("Forget"))});
+      } else {
+        select(2, trNoop("Operation"), {enumOption(PartyMemberOperation::_plu__del_Add, trNoop("Add")), enumOption(PartyMemberOperation::_daa__del_Remove, trNoop("Remove"))});
+      }
+      reference(3, m_code == EventCode::Change_State ? trNoop("State ID") : trNoop("Skill ID"));
+    } else if (m_code == EventCode::Change_Parameter) {
       select(2, trNoop("Parameter"),
              {
-                 {0, trNoop("Max HP")},
-                 {1, trNoop("Max MP")},
-                 {2, trNoop("Attack")},
-                 {3, trNoop("Defense")},
-                 {4, trNoop("Magic attack")},
-                 {5, trNoop("Magic defense")},
-                 {6, trNoop("Agility")},
-                 {7, trNoop("Luck")},
+                 enumOption(ParameterSource::Max_HP, trNoop("Max HP")),
+                 enumOption(ParameterSource::Max_MP, trNoop("Max MP")),
+                 enumOption(ParameterSource::Attack, trNoop("Attack")),
+                 enumOption(ParameterSource::Defense, trNoop("Defense")),
+                 enumOption(ParameterSource::M_pe_Attack, trNoop("Magic attack")),
+                 enumOption(ParameterSource::M_pe_Defense, trNoop("Magic defense")),
+                 enumOption(ParameterSource::Agility, trNoop("Agility")),
+                 enumOption(ParameterSource::Luck, trNoop("Luck")),
              });
       quantity(3);
-    } else if (m_code != 314) {
+    } else if (m_code != EventCode::Recover_All) {
       quantity(2);
-      if (m_code == 311) {
+      if (m_code == EventCode::Change_HP) {
         field(5, trNoop("Allow knockout"));
       }
 
-      if (m_code == 315 || m_code == 316) {
+      if (m_code == EventCode::Change_EXP || m_code == EventCode::Change_Level) {
         field(5, trNoop("Show level up"));
       }
     }
 
     break;
-  case 319:
+  case EventCode::Change_Equipment:
     reference(0, trNoop("Actor ID"));
     field(1, trNoop("Equipment type"), 1);
     reference(2, trNoop("Equipment ID (0 none)"), 0);
     break;
-  case 320:
-  case 324:
-  case 325: {
+  case EventCode::Change_Name:
+  case EventCode::Change_Nickname:
+  case EventCode::Change_Profile: {
     reference(0, trNoop("Actor ID"));
-    const char* const identity = m_code == 324 ? trNoop("Nickname") : trNoop("Profile");
-    field(1, m_code == 320 ? trNoop("Name") : identity);
+    const char* const identity = m_code == EventCode::Change_Nickname ? trNoop("Nickname") : trNoop("Profile");
+    field(1, m_code == EventCode::Change_Name ? trNoop("Name") : identity);
 
     break;
   }
-  case 321:
+  case EventCode::Change_Class:
     reference(0, trNoop("Actor ID"));
     reference(1, trNoop("Class ID"));
     field(2, trNoop("Keep level"));
     break;
-  case 322:
+  case EventCode::Change_Actor_Images:
     reference(0, trNoop("Actor ID"));
     field(1, trNoop("Character sheet"));
     field(2, trNoop("Character index"), 0, 7);
@@ -390,44 +413,44 @@ void EventFieldController::rebuild() {
     field(4, trNoop("Face index"), 0, 7);
     field(5, trNoop("Battler image"));
     break;
-  case 323:
-    select(0, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
+  case EventCode::Change_Vehicle_Image:
+    select(0, trNoop("Vehicle"), {enumOption(VehicleType::Boat, trNoop("Boat")), enumOption(VehicleType::Ship, trNoop("Ship")), enumOption(VehicleType::Airship, trNoop("Airship"))});
     field(1, trNoop("Character sheet"));
     field(2, trNoop("Character index"), 0, 7);
     break;
-  case 331:
-  case 332:
-  case 333:
-  case 334:
-  case 335:
-  case 336:
-  case 337:
-  case 342:
-    field(0, trNoop("Enemy index"), m_code == 335 || m_code == 336 ? 0 : -1, 7);
-    if (m_code == 331 || m_code == 332 || m_code == 342) {
+  case EventCode::Change_Enemy_HP:
+  case EventCode::Change_Enemy_MP:
+  case EventCode::Change_Enemy_State:
+  case EventCode::Enemy_Recover_All:
+  case EventCode::Enemy_Appear:
+  case EventCode::Enemy_Transform:
+  case EventCode::Show_Battle_Animation:
+  case EventCode::Change_Enemy_TP:
+    field(0, trNoop("Enemy index"), m_code == EventCode::Enemy_Appear || m_code == EventCode::Enemy_Transform ? 0 : -1, 7);
+    if (m_code == EventCode::Change_Enemy_HP || m_code == EventCode::Change_Enemy_MP || m_code == EventCode::Change_Enemy_TP) {
       quantity(1);
     }
 
-    if (m_code == 331) {
+    if (m_code == EventCode::Change_Enemy_HP) {
       field(4, trNoop("Allow knockout"));
     }
 
-    if (m_code == 333) {
-      select(1, trNoop("Operation"), {{0, trNoop("Add")}, {1, trNoop("Remove")}});
+    if (m_code == EventCode::Change_Enemy_State) {
+      select(1, trNoop("Operation"), {enumOption(PartyMemberOperation::_plu__del_Add, trNoop("Add")), enumOption(PartyMemberOperation::_daa__del_Remove, trNoop("Remove"))});
       reference(2, trNoop("State ID"));
     }
 
-    if (m_code == 336) {
+    if (m_code == EventCode::Enemy_Transform) {
       reference(1, trNoop("Enemy ID"));
     }
 
-    if (m_code == 337) {
+    if (m_code == EventCode::Show_Battle_Animation) {
       reference(1, trNoop("Animation ID"));
       field(2, trNoop("All enemies"));
     }
 
     break;
-  case 102:
+  case EventCode::Show_Choices:
     if (!args.empty() && args.at(0).is_array() && std::ranges::all_of(args.at(0), [](const Json& item) {
           return item.is_string();
         })) {
@@ -436,152 +459,204 @@ void EventFieldController::rebuild() {
 
     field(1, trNoop("Cancel choice"), -2, 5);
     field(2, trNoop("Default choice"), -1, 5);
-    select(3, trNoop("Position"), {{0, trNoop("Left")}, {1, trNoop("Middle")}, {2, trNoop("Right")}});
-    select(4, trNoop("Background"), {{0, trNoop("Window")}, {1, trNoop("Dim")}, {2, trNoop("Transparent")}});
+    select(3, trNoop("Position"),
+           {enumOption(ChoiceWindowPosition::Left, trNoop("Left")), enumOption(ChoiceWindowPosition::Middle, trNoop("Middle")), enumOption(ChoiceWindowPosition::Right, trNoop("Right"))});
+    select(4, trNoop("Background"),
+           {enumOption(TextBackground::Window, trNoop("Window")), enumOption(TextBackground::Dim, trNoop("Dim")), enumOption(TextBackground::Transparent, trNoop("Transparent"))});
     break;
-  case 103:
+  case EventCode::Input_Number:
     reference(0, trNoop("Variable ID"));
     field(1, trNoop("Digits"), 1, 8);
     break;
-  case 104:
+  case EventCode::Select_Item:
     reference(0, trNoop("Variable ID"));
-    select(1, trNoop("Item type"), {{1, trNoop("Regular Item")}, {2, trNoop("Key Item")}, {3, trNoop("Hidden Item A")}, {4, trNoop("Hidden Item B")}});
+    select(1, trNoop("Item type"),
+           {
+               enumOption(ItemType::Regular_Item, trNoop("Regular Item")),
+               enumOption(ItemType::Key_Item, trNoop("Key Item")),
+               enumOption(ItemType::Hidden_Item_A, trNoop("Hidden Item A")),
+               enumOption(ItemType::Hidden_Item_B, trNoop("Hidden Item B")),
+           });
     break;
-  case 105:
+  case EventCode::Show_Scrolling_Text:
     field(0, trNoop("Speed"), 1, 8);
     field(1, trNoop("Disable fast-forward"));
     break;
-  case 111: {
-    static constexpr std::array labels{
-        trNoop("Switch"), trNoop("Variable"), trNoop("Self Switch"), trNoop("Timer"), trNoop("Actor"),  trNoop("Enemy"),  trNoop("Character"),
-        trNoop("Gold"),   trNoop("Item"),     trNoop("Weapon"),      trNoop("Armor"), trNoop("Button"), trNoop("Script"), trNoop("Vehicle"),
+  case EventCode::Conditional_Branch: {
+    static const Options conditions{
+        enumOption(ConditionType::Switch, trNoop("Switch")),       enumOption(ConditionType::Variable, trNoop("Variable")), enumOption(ConditionType::Self_Switch, trNoop("Self Switch")),
+        enumOption(ConditionType::Timer, trNoop("Timer")),         enumOption(ConditionType::Actor, trNoop("Actor")),       enumOption(ConditionType::Enemy, trNoop("Enemy")),
+        enumOption(ConditionType::Character, trNoop("Character")), enumOption(ConditionType::Gold, trNoop("Gold")),         enumOption(ConditionType::Item, trNoop("Item")),
+        enumOption(ConditionType::Weapon, trNoop("Weapon")),       enumOption(ConditionType::Armor, trNoop("Armor")),       enumOption(ConditionType::Button, trNoop("Button")),
+        enumOption(ConditionType::Script, trNoop("Script")),       enumOption(ConditionType::Vehicle, trNoop("Vehicle")),
     };
-    if (args.empty() || !args.at(0).is_number_integer() || args.at(0) < 0 || args.at(0) >= labels.size()) {
+    if (args.empty() || !args.at(0).is_number_integer() || args.at(0) < std::to_underlying(ConditionType::Switch) || args.at(0) > std::to_underlying(ConditionType::Vehicle)) {
       break;
     }
 
-    Options conditions;
-    for (size_t index = 0; index < labels.size(); ++index) {
-      conditions.emplace_back(static_cast<int>(index), labels.at(index));
-    }
-
-    select(0, trNoop("Condition"), std::move(conditions));
-    const int type = args.at(0).get<int>();
-    if (type == 0) {
+    select(0, trNoop("Condition"), conditions);
+    const auto type = static_cast<ConditionType>(args.at(0).get<int>());
+    if (type == ConditionType::Switch) {
       reference(1, trNoop("Switch ID"));
       select(2, trNoop("State"), ON_OFF);
-    } else if (type == 1) {
+    } else if (type == ConditionType::Variable) {
       reference(1, trNoop("Variable ID"));
-      select(2, trNoop("Compare with"), SOURCE, 1);
-      field(3, is(2, 1) ? trNoop("Variable ID") : trNoop("Value"), is(2, 1) ? 1 : -99999999, is(2, 1) ? ObjectLimits::UNLIMITED : 99999999);
-      select(4, trNoop("Comparison"), {{0, "="}, {1, "≥"}, {2, "≤"}, {3, ">"}, {4, "<"}, {5, "≠"}});
-    } else if (type == 2) {
+      select(2, trNoop("Compare with"), {enumOption(VariableComparisonSource::Constant, trNoop("Constant")), enumOption(VariableComparisonSource::Variable, trNoop("Variable"))}, 1);
+      field(3, is(2, VariableComparisonSource::Variable) ? trNoop("Variable ID") : trNoop("Value"), is(2, VariableComparisonSource::Variable) ? 1 : -99999999,
+            is(2, VariableComparisonSource::Variable) ? ObjectLimits::UNLIMITED : 99999999);
+      select(4, trNoop("Comparison"),
+             {
+                 enumOption(VariableComparisonType::_set__del_Equal_To, "="),
+                 enumOption(VariableComparisonType::_gteq__del_Greater_than_or_Equal_to, "≥"),
+                 enumOption(VariableComparisonType::_lteq__del_Less_than_or_Equal_to, "≤"),
+                 enumOption(VariableComparisonType::_gt__del_Greater_than, ">"),
+                 enumOption(VariableComparisonType::_lt__del_Less_than, "<"),
+                 enumOption(VariableComparisonType::_not__set__del_Not_Equal_to, "≠"),
+             });
+    } else if (type == ConditionType::Self_Switch) {
       field(1, trNoop("Self switch (A–D)"));
       select(2, trNoop("State"), ON_OFF);
-    } else if (type == 3) {
+    } else if (type == ConditionType::Timer) {
       field(1, trNoop("Seconds"), 0, 5999);
-      select(2, trNoop("Comparison"), {{0, trNoop("At least")}, {1, trNoop("At most")}});
-    } else if (type == 4 || type == 5) {
-      field(1, type == 4 ? trNoop("Actor ID") : trNoop("Enemy index"), type == 4 ? 1 : 0, type == 4 ? ObjectLimits::UNLIMITED : 7);
-      if (type == 4) {
-        select(2, trNoop("Test"), {{0, trNoop("In party")}, {1, trNoop("Name")}, {2, trNoop("Class")}, {3, trNoop("Skill")}, {4, trNoop("Weapon")}, {5, trNoop("Armor")}, {6, trNoop("State")}});
+      select(2, trNoop("Comparison"),
+             {enumOption(TimerComparisonType::_gteq__del_Greater_than_or_Equal_to, trNoop("At least")), enumOption(TimerComparisonType::_lteq__del_Less_than_or_Equal_to, trNoop("At most"))});
+    } else if (type == ConditionType::Actor || type == ConditionType::Enemy) {
+      field(1, type == ConditionType::Actor ? trNoop("Actor ID") : trNoop("Enemy index"), type == ConditionType::Actor ? 1 : 0, type == ConditionType::Actor ? ObjectLimits::UNLIMITED : 7);
+      if (type == ConditionType::Actor) {
+        select(2, trNoop("Test"),
+               {
+                   enumOption(ActorConditionType::In_The_Party, trNoop("In party")),
+                   enumOption(ActorConditionType::Name, trNoop("Name")),
+                   enumOption(ActorConditionType::Class, trNoop("Class")),
+                   enumOption(ActorConditionType::Skill, trNoop("Skill")),
+                   enumOption(ActorConditionType::Weapon, trNoop("Weapon")),
+                   enumOption(ActorConditionType::Armor, trNoop("Armor")),
+                   enumOption(ActorConditionType::State, trNoop("State")),
+               });
       } else {
-        select(2, trNoop("Test"), {{0, trNoop("Appeared")}, {1, trNoop("State")}});
+        select(2, trNoop("Test"), {enumOption(EnemyConditionType::Appeared, trNoop("Appeared")), enumOption(EnemyConditionType::State, trNoop("State"))});
       }
 
-      if (!is(2, 0)) {
-        reference(3, type == 4 && is(2, 1) ? trNoop("Name") : trNoop("Condition ID"));
+      if (type == ConditionType::Actor ? !is(2, ActorConditionType::In_The_Party) : !is(2, EnemyConditionType::Appeared)) {
+        reference(3, type == ConditionType::Actor && is(2, ActorConditionType::Name) ? trNoop("Name") : trNoop("Condition ID"));
       }
-    } else if (type == 13) {
-      select(1, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
-    } else if (type == 6) {
+    } else if (type == ConditionType::Vehicle) {
+      select(1, trNoop("Vehicle"), {enumOption(VehicleType::Boat, trNoop("Boat")), enumOption(VehicleType::Ship, trNoop("Ship")), enumOption(VehicleType::Airship, trNoop("Airship"))});
+    } else if (type == ConditionType::Character) {
       reference(1, trNoop("Character ID"), -1);
       select(2, trNoop("Facing"), DIRECTIONS);
-    } else if (type == 7) {
+    } else if (type == ConditionType::Gold) {
       field(1, trNoop("Gold"), 0, 99999999);
-      select(2, trNoop("Comparison"), {{0, trNoop("At least")}, {1, trNoop("At most")}, {2, trNoop("Less than")}});
+      select(2, trNoop("Comparison"),
+             {
+                 enumOption(GoldComparisonType::_gteq__del_Greater_than_or_Equal_to, trNoop("At least")),
+                 enumOption(GoldComparisonType::_lteq__del_Less_than_or_Equal_to, trNoop("At most")),
+                 enumOption(GoldComparisonType::_lt__del_Less_than, trNoop("Less than")),
+             });
     } else {
-      reference(1, labels.at(type), type == 8 || type == 9 || type == 10 ? 1 : 0);
-      if (type == 9 || type == 10) {
+      reference(1, conditions.at(std::to_underlying(type)).second, type == ConditionType::Item || type == ConditionType::Weapon || type == ConditionType::Armor ? 1 : 0);
+      if (type == ConditionType::Weapon || type == ConditionType::Armor) {
         field(2, trNoop("Include equipment"));
       }
 
-      if (type == 11) {
-        select(2, trNoop("Button state"), {{0, trNoop("Pressed")}, {1, trNoop("Triggered")}, {2, trNoop("Repeated")}});
+      if (type == ConditionType::Button) {
+        select(2, trNoop("Button state"),
+               {
+                   enumOption(ConditionalBranchCommand::ButtonState::Pressed, trNoop("Pressed")),
+                   enumOption(ConditionalBranchCommand::ButtonState::Triggered, trNoop("Triggered")),
+                   enumOption(ConditionalBranchCommand::ButtonState::Repeated, trNoop("Repeated")),
+               });
       }
     }
 
     break;
   }
-  case 117:
+  case EventCode::Common_Event:
     reference(0, trNoop("Common event ID"));
     break;
-  case 122:
+  case EventCode::Control_Variables:
     reference(0, trNoop("First variable"));
     reference(1, trNoop("Last variable"));
-    select(2, trNoop("Operation"), {{0, trNoop("Set")}, {1, trNoop("Add")}, {2, trNoop("Subtract")}, {3, trNoop("Multiply")}, {4, trNoop("Divide")}, {5, trNoop("Modulo")}});
-    if (is(3, 0) || is(3, 1)) {
-      select(3, trNoop("Operand"), SOURCE, 1);
+    select(2, trNoop("Operation"),
+           {
+               enumOption(VariableControlOperation::_set__del_Set, trNoop("Set")),
+               enumOption(VariableControlOperation::_pl__del_Add, trNoop("Add")),
+               enumOption(VariableControlOperation::_da__del_Sub, trNoop("Subtract")),
+               enumOption(VariableControlOperation::_mul__del_Mul, trNoop("Multiply")),
+               enumOption(VariableControlOperation::_div__del_Div, trNoop("Divide")),
+               enumOption(VariableControlOperation::_mod__del_Mod, trNoop("Modulo")),
+           });
+    if (is(3, VariableControlOperand::Constant) || is(3, VariableControlOperand::Variable)) {
+      select(3, trNoop("Operand"), {enumOption(VariableControlOperand::Constant, trNoop("Constant")), enumOption(VariableControlOperand::Variable, trNoop("Variable"))}, 1);
     }
 
-    if (is(3, 2)) {
+    if (is(3, VariableControlOperand::Random)) {
       field(4, trNoop("Minimum"), -99999999, 99999999);
       field(5, trNoop("Maximum"), -99999999, 99999999);
-    } else if (is(3, 3)) {
+    } else if (is(3, VariableControlOperand::Game_Data)) {
       reference(5, trNoop("Data ID"), 0);
       field(6, trNoop("Property"));
     } else {
-      const char* const operand = is(3, 4) ? trNoop("Script") : trNoop("Value");
-      field(4, is(3, 1) ? trNoop("Variable ID") : operand, is(3, 1) ? 1 : -99999999, is(3, 1) ? ObjectLimits::UNLIMITED : 99999999);
+      const char* const operand = is(3, VariableControlOperand::Script) ? trNoop("Script") : trNoop("Value");
+      field(4, is(3, VariableControlOperand::Variable) ? trNoop("Variable ID") : operand, is(3, VariableControlOperand::Variable) ? 1 : -99999999,
+            is(3, VariableControlOperand::Variable) ? ObjectLimits::UNLIMITED : 99999999);
     }
 
     break;
-  case 123:
+  case EventCode::Control_Self_Switch:
     field(0, trNoop("Self switch (A–D)"));
     select(1, trNoop("State"), ON_OFF);
     break;
-  case 124:
-    select(0, trNoop("Timer"), {{0, trNoop("Start")}, {1, trNoop("Stop")}});
-    if (is(0, 0)) {
+  case EventCode::Control_Timer:
+    select(0, trNoop("Timer"), {enumOption(TimerControl::Start, trNoop("Start")), enumOption(TimerControl::Stop, trNoop("Stop"))});
+    if (is(0, TimerControl::Start)) {
       field(1, trNoop("Seconds"), 0, 5999);
     }
 
     break;
-  case 125:
+  case EventCode::Change_Gold:
     quantity(0);
     break;
-  case 126:
+  case EventCode::Change_Items:
     reference(0, trNoop("Item ID"));
     quantity(1);
     break;
-  case 140:
-    select(0, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
+  case EventCode::Change_Vehicle_BGM:
+    select(0, trNoop("Vehicle"), {enumOption(VehicleType::Boat, trNoop("Boat")), enumOption(VehicleType::Ship, trNoop("Ship")), enumOption(VehicleType::Airship, trNoop("Airship"))});
     break;
-  case 201:
-    select(0, trNoop("Destination"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}}, 3);
-    reference(1, is(0, 1) ? trNoop("Map variable ID") : trNoop("Map ID"));
-    field(2, is(0, 1) ? trNoop("X variable ID") : trNoop("X"), is(0, 1) ? 1 : 0, is(0, 1) ? ObjectLimits::UNLIMITED : 9999);
-    field(3, is(0, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(0, 1) ? 1 : 0, is(0, 1) ? ObjectLimits::UNLIMITED : 9999);
+  case EventCode::Transfer_Player:
+    select(0, trNoop("Destination"), {enumOption(TransferMode::Direct, trNoop("Direct")), enumOption(TransferMode::Variable_Designation, trNoop("Variables"))}, 3);
+    reference(1, is(0, TransferMode::Variable_Designation) ? trNoop("Map variable ID") : trNoop("Map ID"));
+    field(2, is(0, TransferMode::Variable_Designation) ? trNoop("X variable ID") : trNoop("X"), is(0, TransferMode::Variable_Designation) ? 1 : 0,
+          is(0, TransferMode::Variable_Designation) ? ObjectLimits::UNLIMITED : 9999);
+    field(3, is(0, TransferMode::Variable_Designation) ? trNoop("Y variable ID") : trNoop("Y"), is(0, TransferMode::Variable_Designation) ? 1 : 0,
+          is(0, TransferMode::Variable_Designation) ? ObjectLimits::UNLIMITED : 9999);
     select(4, trNoop("Direction"), DIRECTIONS);
-    select(5, trNoop("Fade"), {{0, trNoop("Black")}, {1, trNoop("White")}, {2, trNoop("None")}});
+    select(5, trNoop("Fade"), {enumOption(Fade::Black, trNoop("Black")), enumOption(Fade::White, trNoop("White")), enumOption(Fade::None, trNoop("None"))});
     break;
-  case 205:
+  case EventCode::Set_Movement_Route:
     field(0, trNoop("Target (−1 player, 0 this event)"), -1);
     break;
-  case 242:
-  case 246:
+  case EventCode::Fadeout_BGM:
+  case EventCode::Fadeout_BGS:
     field(0, trNoop("Seconds"), 1, 60);
     break;
-  case 301:
-    select(0, trNoop("Encounter"), {{0, trNoop("Direct")}, {1, trNoop("Variable")}, {2, trNoop("Random encounter")}}, 1);
-    if (!is(0, 2)) {
-      reference(1, is(0, 1) ? trNoop("Variable ID") : trNoop("Troop ID"));
+  case EventCode::Battle_Processing:
+    select(0, trNoop("Encounter"),
+           {
+               enumOption(BattleProcessType::Direct_designation, trNoop("Direct")),
+               enumOption(BattleProcessType::Designation_with_variables, trNoop("Variable")),
+               enumOption(BattleProcessType::Same_as_random_encounter, trNoop("Random encounter")),
+           },
+           1);
+    if (!is(0, BattleProcessType::Same_as_random_encounter)) {
+      reference(1, is(0, BattleProcessType::Designation_with_variables) ? trNoop("Variable ID") : trNoop("Troop ID"));
     }
 
     field(2, trNoop("Allow escape"));
     field(3, trNoop("Allow defeat"));
     break;
-  case 357:
+  case EventCode::Plugin_Command_del_MZ:
     field(0, trNoop("Plugin"));
     field(1, trNoop("Command"));
     field(2, trNoop("Display name"));
@@ -666,7 +741,7 @@ std::string EventFieldController::error() const {
     }
   }
 
-  if (m_code == 102 && args.at(0).is_array()) {
+  if (m_code == EventCode::Show_Choices && args.at(0).is_array()) {
     if (args.at(0).empty() || args.at(0).size() > 6) {
       return trNoop("Enter one to six choices.");
     }
@@ -678,26 +753,26 @@ std::string EventFieldController::error() const {
     }
   }
 
-  if (m_code == 122 && args.size() > 1 && args.at(0) > args.at(1)) {
+  if (m_code == EventCode::Control_Variables && args.size() > 1 && args.at(0) > args.at(1)) {
     return trNoop("First variable must not exceed the last.");
   }
 
-  if (m_code == 122 && args.size() > 5 && args.at(3) == 2 && args.at(4) > args.at(5)) {
+  if (m_code == EventCode::Control_Variables && args.size() > 5 && args.at(3) == std::to_underlying(VariableControlOperand::Random) && args.at(4) > args.at(5)) {
     return trNoop("Minimum must not exceed maximum.");
   }
 
-  if (m_code == 123 || (m_code == 111 && args.size() > 1 && args.at(0) == 2)) {
-    const auto& letter = args.at(m_code == 123 ? 0 : 1);
+  if (m_code == EventCode::Control_Self_Switch || (m_code == EventCode::Conditional_Branch && args.size() > 1 && args.at(0) == std::to_underlying(ConditionType::Self_Switch))) {
+    const auto& letter = args.at(m_code == EventCode::Control_Self_Switch ? 0 : 1);
     if (letter != "A" && letter != "B" && letter != "C" && letter != "D") {
       return trNoop("Choose self switch A, B, C or D.");
     }
   }
 
-  if (m_code == 236 && args.at(0) != "none" && args.at(0) != "rain" && args.at(0) != "storm" && args.at(0) != "snow") {
+  if (m_code == EventCode::Set_Weather_Effect && args.at(0) != "none" && args.at(0) != "rain" && args.at(0) != "storm" && args.at(0) != "snow") {
     return trNoop("Choose none, rain, storm or snow.");
   }
 
-  if (m_code == MZ_PLUGIN &&
+  if (m_code == EventCode::Plugin_Command_del_MZ &&
       (args.size() < 2 || !args.at(0).is_string() || !args.at(1).is_string() || args.at(0).get_ref<const std::string&>().empty() || args.at(1).get_ref<const std::string&>().empty())) {
     return trNoop("Enter a plugin and a command name.");
   }

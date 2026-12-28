@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/Globals.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
@@ -6,6 +7,7 @@
 #include "glacier/widgets/input/SpinBox.hpp"
 #include <array>
 #include <nlohmann/json.hpp>
+#include <utility>
 
 namespace editor {
 class VariableOperandForm final : public glacier::Widget {
@@ -40,12 +42,12 @@ public:
   glacier::Signal<> changed;
 
 private:
-  void select(size_t operand);
+  void select(VariableControlOperand operand);
   bool m_ready{}, m_loading{};
-  size_t m_operand{};
-  size_t m_operation{};
-  std::array<glacier::RadioButton*, 6> m_operations{};
-  std::array<glacier::RadioButton*, 5> m_sources{};
+  VariableControlOperand m_operand{VariableControlOperand::Constant};
+  VariableControlOperation m_operation{VariableControlOperation::_set__del_Set};
+  std::array<glacier::RadioButton*, std::to_underlying(VariableControlOperation::_mod__del_Mod) + 1> m_operations{};
+  std::array<glacier::RadioButton*, std::to_underlying(VariableControlOperand::Script) + 1> m_sources{};
   glacier::SpinBox *m_constant{}, *m_id{}, *m_minimum{}, *m_maximum{}, *m_data{}, *m_property{};
   glacier::PushButton* m_pick{};
   glacier::ComboBox* m_category{};

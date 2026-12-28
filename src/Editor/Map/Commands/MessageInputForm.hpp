@@ -1,8 +1,10 @@
 #pragma once
+#include "Database/EventCode.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/Glacier.hpp"
 #include <array>
 #include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 namespace editor {
 class EventPageExtras;
@@ -15,7 +17,7 @@ public:
     return m_ready;
   }
 
-  bool load(int code, const nlohmann::ordered_json& args, EventPageExtras* source);
+  bool load(int id, const nlohmann::ordered_json& args, EventPageExtras* source);
 
   const nlohmann::ordered_json& parameters() const {
     return m_parameters;
@@ -33,7 +35,7 @@ private:
   void updateName();
   void store();
   bool m_ready{}, m_loading{};
-  int m_code{};
+  EventCode m_code{EventCode::Event_Dummy};
   EventPageExtras* m_source{};
   ObjectPicker m_picker;
   nlohmann::ordered_json m_parameters;

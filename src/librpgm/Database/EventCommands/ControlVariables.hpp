@@ -4,9 +4,9 @@
 #include <format>
 
 struct ControlVariables : IEventCommand {
-  ControlVariables() {};
+  ControlVariables() = default;
   explicit ControlVariables(const std::optional<int>& indent, const nlohmann::ordered_json& parameters);
-  ~ControlVariables() override {};
+  ~ControlVariables() override = default;
 
   [[nodiscard]] EventCode code() const override {
     return EventCode::Control_Variables;
@@ -37,17 +37,8 @@ struct ControlVariables : IEventCommand {
   struct {
     GameDataType type = GameDataType::Other;
 
-    union {
-      OtherDataSource otherSource;
-      int value{0};
-    };
-
-    union {
-      ActorDataSource actorSource;
-      EnemyDataSource enemySource;
-      CharacterDataSource characterSource;
-      int rawSource{0};
-    };
+    int value{};
+    int rawSource{};
   } gameData;
 
   std::string script{};

@@ -1,8 +1,23 @@
 #pragma once
 #include "Database/Database.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
+#include <array>
+#include <cstdint>
+#include <nlohmann/json.hpp> // IWYU pragma: keep
+#include <nlohmann/json_fwd.hpp>
+#include <utility>
 
 struct ConditionalBranchCommand final : IEventCommand {
+  enum class ButtonState : std::uint8_t {
+    Pressed,
+    Triggered,
+    Repeated,
+  };
+
+  using Defaults = std::array<nlohmann::ordered_json, std::to_underlying(ConditionType::Vehicle) + 1>;
+  [[nodiscard]] static const Defaults& defaultParameters();
+
   ConditionalBranchCommand() = default;
   explicit ConditionalBranchCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters);
   ~ConditionalBranchCommand() override = default;
@@ -73,10 +88,8 @@ struct ConditionalBranchCommand final : IEventCommand {
     VariableComparisonSource source{};
     VariableComparisonType comparison{};
 
-    union {
-      int constant;
-      int otherId{};
-    };
+    int constant{};
+    int otherId{};
   } variable{};
 
   struct {
@@ -124,7 +137,7 @@ struct ConditionalBranchCommand final : IEventCommand {
     bool includeEquipment{};
   } equip{};
 
-  Button button;
+  Button button{Button::OK};
   std::string selfSw; // A, B, C, D
   std::string name;
   std::string script;

@@ -1,3 +1,5 @@
+add_test(NAME ore_command_enums COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_LIST_DIR}/CommandEnumTest.cmake")
+
 if(ORE_LIVE_LAYOUTS)
   if(CMAKE_CONFIGURATION_TYPES OR CMAKE_BUILD_TYPE MATCHES "^[Dd][Ee][Bb][Uu][Gg]$")
     add_executable(ore_live_layouts_test ${CMAKE_CURRENT_LIST_DIR}/LiveLayoutsTest.cpp Editor/App/LiveLayouts.cpp)

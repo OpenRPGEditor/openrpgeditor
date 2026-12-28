@@ -1,6 +1,34 @@
 #include "Database/EventCommands/ConditionalBranch.hpp"
 
 #include "Database/Database.hpp"
+#include "Database/Globals.hpp"
+#include <cstddef>
+#include <nlohmann/json.hpp>
+#include <string>
+
+const ConditionalBranchCommand::Defaults& ConditionalBranchCommand::defaultParameters() {
+  static const Defaults defaults = [] {
+    Defaults result;
+    ConditionalBranchCommand branch;
+    branch.variable.id = 1;
+    branch.selfSw = "A";
+    branch.selfSwitch.checkIfOn = ValueControl::ON;
+    branch.timer.sec = 60;
+    branch.actor.id = 1;
+    branch.character.id = -1;
+    branch.character.facing = Direction::Down;
+    branch.item.id = 1;
+    branch.equip.equipId = 1;
+    for (std::size_t index = 0; index < result.size(); ++index) {
+      branch.type = static_cast<ConditionType>(index);
+      branch.serializeParameters(result.at(index));
+    }
+
+    return result;
+  }();
+
+  return defaults;
+}
 
 ConditionalBranchCommand::ConditionalBranchCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
@@ -28,8 +56,8 @@ ConditionalBranchCommand::ConditionalBranchCommand(const std::optional<int>& ind
     break;
   }
   case ConditionType::Timer: {
-    parameters.at(1).get_to(timer.comparison);
-    parameters.at(2).get_to(timer.sec);
+    parameters.at(1).get_to(timer.sec);
+    parameters.at(2).get_to(timer.comparison);
     break;
   }
   case ConditionType::Actor: {
@@ -191,8 +219,8 @@ void ConditionalBranchCommand::serializeParameters(nlohmann::ordered_json& out) 
     break;
   }
   case ConditionType::Timer: {
-    out.push_back(timer.comparison);
     out.push_back(timer.sec);
+    out.push_back(timer.comparison);
     break;
   }
   case ConditionType::Actor: {
@@ -201,7 +229,7 @@ void ConditionalBranchCommand::serializeParameters(nlohmann::ordered_json& out) 
     switch (actor.type) {
     case ActorConditionType::Name:
     case ActorConditionType::In_The_Party:
-      if (!name.empty()) {
+      if (actor.type == ActorConditionType::Name || !name.empty()) {
         out.push_back(name);
       }
       break;
@@ -278,7 +306,7 @@ std::string ConditionalBranchCommand::stringRep(const Database& db, const bool c
     if (variable.source == VariableComparisonSource::Variable) {
       other = db.variableNameOrId(variable.otherId);
     } else {
-      other = std::to_string(variable.otherId);
+      other = std::to_string(variable.constant);
     }
     var = var.empty() ? std::format("#{:04}", variable.id) : var;
     return conditionalFormat(std::format("{} {} {}", var, DecodeEnumName(variable.comparison), other), colored);

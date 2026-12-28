@@ -1,11 +1,19 @@
-#pragma once
+#ifndef ORE_EDITOR_MAP_COMMANDS_MOVEMENT_ROUTE_PATH_HPP
+#define ORE_EDITOR_MAP_COMMANDS_MOVEMENT_ROUTE_PATH_HPP
+
+#include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
 
 #include "Editor/Project/Project.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <deque>
+#include <limits>
 #include <optional>
+#include <utility>
 
 namespace editor {
 class MovementRoutePath {
@@ -18,8 +26,8 @@ public:
 
   struct State {
     Point at;
-    int direction{2};
-    int speed{4};
+    int direction{std::to_underlying(Direction::Down)};
+    int speed{std::to_underlying(MovementSpeed::Normal)};
     bool through{};
     bool fixed{};
     bool walking{true};
@@ -76,7 +84,7 @@ public:
 
     if (size_t(row) < m_map->routes.size()) {
       const auto& route = m_map->routes[row];
-      character.speed = std::clamp(route.speed, 1, 6);
+      character.speed = std::clamp(route.speed, std::to_underlying(MovementSpeed::x8_Slower), std::to_underlying(MovementSpeed::x4_Faster));
       character.fixed = route.fixed;
       character.walking = route.walking;
       character.stepping = route.stepping;
@@ -91,8 +99,8 @@ public:
     character.through = page.contains("through") && page["through"] == true;
     character.walking = !page.contains("walkAnime") || page["walkAnime"] == true;
     character.stepping = character.graphic.stepping;
-    if (page.contains("moveSpeed") && page["moveSpeed"].is_number_integer()) {
-      character.speed = std::clamp(page["moveSpeed"].get<int>(), 1, 6);
+    if (page.contains("moveSpeed") && page.at("moveSpeed").is_number_integer()) {
+      character.speed = std::clamp(page.at("moveSpeed").get<int>(), std::to_underlying(MovementSpeed::x8_Slower), std::to_underlying(MovementSpeed::x4_Faster));
     }
 
     known = true;
@@ -142,7 +150,7 @@ public:
 
   [[nodiscard]] bool blocked(Point p) const {
     return std::ranges::any_of(m_map->actors, [&](const auto& actor) {
-      return actor.id != m_eventId && actor.priority == 1 && actor.occupies(p.x, p.y);
+      return actor.id != m_eventId && actor.priority == std::to_underlying(EventPriority::Same_as_characters) && actor.occupies(p.x, p.y);
     });
   }
 
@@ -159,13 +167,13 @@ public:
 
     auto state = start;
     for (const auto& command : route["list"]) {
-      if (!command.contains("code") || !command["code"].is_number_integer()) {
+      if (!command.contains("code") || !command.at("code").is_number_integer()) {
         steps.push_back({state, state, Kind::Unknown, state.at});
         continue;
       }
 
-      const auto code = command["code"].get<int>();
-      if (code == 0) {
+      const auto code = static_cast<EventCode>(command.at("code").get<int>());
+      if (code == EventCode::Event_Dummy) {
         break;
       }
 
@@ -177,12 +185,12 @@ public:
       auto& step = steps.emplace_back();
       step.before = state;
       step.target = state.at;
-      if (code == 14) {
+      if (code == EventCode::Jump) {
         const int dx = arg(0);
         const int dy = arg(1);
         step.target = {state.at.x + dx, state.at.y + dy};
         if (!state.fixed && (dx || dy)) {
-          state.direction = std::abs(dx) > std::abs(dy) ? (dx > 0 ? 6 : 4) : (dy > 0 ? 2 : 8);
+          state.direction = facing(dx, dy);
         }
 
         if (inside(step.target)) {
@@ -192,45 +200,47 @@ public:
         } else {
           step.kind = Kind::Blocked;
         }
-      } else if (code == 15) {
+      } else if (code == EventCode::Wait_del_Movement) {
         step.kind = Kind::Wait;
         step.duration = std::max(1, arg(0));
-      } else if (code == 9 || code == 23 || code == 24 || code == 45 || ((code == 10 || code == 11 || code == 25 || code == 26) && !m_player)) {
+      } else if (code == EventCode::Move_at_Random || code == EventCode::Turn_90_deg_Left_or_Right || code == EventCode::Turn_at_Random || code == EventCode::Script_del_Movement ||
+                 ((code == EventCode::Move_toward_Player || code == EventCode::Move_away_from_Player || code == EventCode::Turn_toward_Player || code == EventCode::Turn_away_from_Player) &&
+                  !m_player)) {
         step.kind = Kind::Unknown;
         step.duration = 12;
-      } else if (code == 20 || code == 21 || code == 25 || code == 26) {
+      } else if (code == EventCode::Turn_90_deg_Right || code == EventCode::Turn_90_deg_Left || code == EventCode::Turn_toward_Player || code == EventCode::Turn_away_from_Player) {
         step.kind = Kind::Turn;
         if (!state.fixed) {
-          if (code == 20 || code == 21) {
-            constexpr int right[]{0, 4, 8, 2, 6};
-            const int d = right[state.direction / 2];
-            state.direction = code == 20 ? d : 10 - d;
+          if (code == EventCode::Turn_90_deg_Right || code == EventCode::Turn_90_deg_Left) {
+            constexpr std::array right{Direction::Retain, Direction::Left, Direction::Up, Direction::Down, Direction::Right};
+            const int direction = std::to_underlying(right.at(state.direction / std::to_underlying(Direction::Down)));
+            state.direction = code == EventCode::Turn_90_deg_Right ? direction : opposite(direction);
           } else {
             const auto dx = m_player->x - state.at.x;
             const auto dy = m_player->y - state.at.y;
             if (dx || dy) {
-              const int d = std::abs(dx) > std::abs(dy) ? (dx > 0 ? 6 : 4) : (dy > 0 ? 2 : 8);
-              state.direction = code == 25 ? d : 10 - d;
+              const int direction = facing(dx, dy);
+              state.direction = code == EventCode::Turn_toward_Player ? direction : opposite(direction);
             }
           }
         }
-      } else if (code == 39 || code == 40) {
-        state.hidden = code == 39;
-      } else if (code == 41 && args != command.end() && args->is_array() && !args->empty() && args->front().is_string()) {
+      } else if (code == EventCode::Transparent_ON || code == EventCode::Transparent_OFF) {
+        state.hidden = code == EventCode::Transparent_ON;
+      } else if (code == EventCode::Change_Image && args != command.end() && args->is_array() && !args->empty() && args->front().is_string()) {
         state.graphic = EventGraphic::loadImage({{"characterName", args->front()}, {"characterIndex", arg(1)}});
       } else {
         // Run one independent command through the same movement rules as
         // the map canvas. The route editor needs the result even on failure.
         EventMotion motion;
-        motion.type = 3;
-        motion.frequency = 5;
+        motion.type = std::to_underlying(MoveType::Custom);
+        motion.frequency = std::to_underlying(MovementFrequency::Highest);
         motion.speed = state.speed;
         motion.fixed = state.fixed;
         motion.direction = state.direction;
         motion.walking = state.walking;
         motion.stepping = state.stepping;
-        motion.route.push_back({code, arg(0)});
-        motion.start({m_eventId, state.at.x, state.at.y, 1, state.through});
+        motion.route.push_back({.code = std::to_underlying(code), .value = arg(0)});
+        motion.start({.id = m_eventId, .x = state.at.x, .y = state.at.y, .priority = std::to_underlying(EventPriority::Same_as_characters), .through = state.through});
         motion.tick(
             [&](int dx, int dy) {
               step.target = {state.at.x + dx, state.at.y + dy};
@@ -244,10 +254,10 @@ public:
         state.fixed = motion.fixed;
         state.walking = motion.walking;
         state.stepping = motion.stepping;
-        if (code >= 1 && code <= 13) {
+        if (code >= EventCode::Move_Down && code <= EventCode::_1_Step_Backward) {
           step.kind = state.at == step.before.at ? Kind::Blocked : Kind::Move;
           step.duration = 256 >> state.speed;
-        } else if (code >= 16 && code <= 22) {
+        } else if (code >= EventCode::Turn_Down && code <= EventCode::Turn_180_deg) {
           step.kind = Kind::Turn;
         }
       }
@@ -264,6 +274,21 @@ public:
     return pathFrom(stateAt(insertAt), target);
   }
 
+  [[nodiscard]] static constexpr Point displacement(EventCode move) {
+    switch (move) {
+    case EventCode::Move_Down:
+      return {.x = 0, .y = 1};
+    case EventCode::Move_Left:
+      return {.x = -1, .y = 0};
+    case EventCode::Move_Right:
+      return {.x = 1, .y = 0};
+    case EventCode::Move_Up:
+      return {.x = 0, .y = -1};
+    default:
+      return {};
+    }
+  }
+
   [[nodiscard]] std::vector<int> pathFrom(const State& state, Point target) const {
     if (!ready() || !inside(target) || !inside(state.at) || state.at == target) {
       return {};
@@ -273,40 +298,44 @@ public:
       return p.y * width() + p.x;
     };
 
-    constexpr int dx[]{0, 0, -1, 1, 0};
-    constexpr int dy[]{0, 1, 0, 0, -1};
+    constexpr std::array moves{EventCode::Move_Down, EventCode::Move_Left, EventCode::Move_Right, EventCode::Move_Up};
+
     // Most drag samples are immediate neighbors. Avoid a map-sized search for them.
-    for (int code = 1; code <= 4; ++code) {
-      if (state.at.x + dx[code] == target.x && state.at.y + dy[code] == target.y && canMove(state.at, dx[code], dy[code], state.through)) {
-        return {code};
+    for (const auto move : moves) {
+      const auto delta = displacement(move);
+      if (state.at.x + delta.x == target.x && state.at.y + delta.y == target.y && canMove(state.at, delta.x, delta.y, state.through)) {
+        return {std::to_underlying(move)};
       }
     }
 
-    std::vector<unsigned char> from(size_t(width()) * height());
-    from[index(state.at)] = 5;
+    std::vector<unsigned char> from(static_cast<std::size_t>(width()) * height());
+    constexpr unsigned char origin = std::numeric_limits<unsigned char>::max();
+    from.at(index(state.at)) = origin;
     std::deque<Point> queue{state.at};
-    while (!queue.empty() && !from[index(target)]) {
-      const auto p = queue.front();
+    while (!queue.empty() && from.at(index(target)) == 0) {
+      const auto point = queue.front();
       queue.pop_front();
-      for (int code = 1; code <= 4; ++code) {
-        const Point next{p.x + dx[code], p.y + dy[code]};
-        if (inside(next) && !from[index(next)] && canMove(p, dx[code], dy[code], state.through)) {
-          from[index(next)] = code;
+      for (const auto move : moves) {
+        const auto delta = displacement(move);
+        const Point next{.x = point.x + delta.x, .y = point.y + delta.y};
+        if (inside(next) && from.at(index(next)) == 0 && canMove(point, delta.x, delta.y, state.through)) {
+          from.at(index(next)) = static_cast<unsigned char>(move);
           queue.push_back(next);
         }
       }
     }
 
-    if (!from[index(target)]) {
+    if (from.at(index(target)) == 0) {
       return {};
     }
 
     std::vector<int> result;
     while (target != state.at) {
-      const int code = from[index(target)];
-      result.push_back(code);
-      target.x -= dx[code];
-      target.y -= dy[code];
+      const auto move = static_cast<EventCode>(from.at(index(target)));
+      result.push_back(std::to_underlying(move));
+      const auto delta = displacement(move);
+      target.x -= delta.x;
+      target.y -= delta.y;
     }
 
     std::ranges::reverse(result);
@@ -319,6 +348,18 @@ public:
   std::vector<Step> steps;
 
 private:
+  static int facing(int dx, int dy) {
+    if (std::abs(dx) > std::abs(dy)) {
+      return std::to_underlying(dx > 0 ? Direction::Right : Direction::Left);
+    }
+
+    return std::to_underlying(dy > 0 ? Direction::Down : Direction::Up);
+  }
+
+  static int opposite(int direction) {
+    return std::to_underlying(Direction::Up) + std::to_underlying(Direction::Down) - direction;
+  }
+
   bool canMove(Point from, int dx, int dy, bool through) const {
     const Point to{from.x + dx, from.y + dy};
     if (!inside(to)) {
@@ -342,3 +383,5 @@ private:
   std::optional<Point> m_player;
 };
 } // namespace editor
+
+#endif

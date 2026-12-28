@@ -1,6 +1,7 @@
 #ifndef ORE_EVENT_FIELD_CONTROLLER_HPP
 #define ORE_EVENT_FIELD_CONTROLLER_HPP
 
+#include "Database/EventCode.hpp"
 #include <cstddef>
 #include <functional>
 #include <string_view>
@@ -48,10 +49,10 @@ public:
 private:
   void rebuild();
   std::reference_wrapper<Json> m_command;
-  int m_code{};
+  EventCode m_code{EventCode::Event_Dummy};
   std::vector<Field> m_fields;
   std::map<int, Json> m_conditions;
-  std::map<std::tuple<int, int, size_t, int>, Json> m_operands;
+  std::map<std::tuple<EventCode, int, size_t, int>, Json> m_operands;
 };
 } // namespace editor
 

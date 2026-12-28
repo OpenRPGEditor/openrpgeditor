@@ -139,6 +139,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Control_Switches:
       ret.emplace_back(new ControlSwitches(indent, parameters));
+      preserveExtensions();
       break;
     case EventCode::Control_Variables:
       ret.emplace_back(new ControlVariables(indent, parameters));
@@ -146,9 +147,11 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Control_Self_Switch:
       ret.emplace_back(new ControlSelfSwitchCommand(indent, parameters));
+      preserveExtensions();
       break;
     case EventCode::Control_Timer:
       ret.emplace_back(new ControlTimerCommand(indent, parameters));
+      preserveExtensions();
       break;
     case EventCode::Change_Gold:
       ret.emplace_back(new ChangeGoldCommand(indent, parameters));
@@ -256,6 +259,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Move_Picture:
       ret.emplace_back(new MovePictureCommand(indent, parameters));
+      preserveExtensions();
       break;
     case EventCode::Rotate_Picture:
       ret.emplace_back(new RotatePictureCommand(indent, parameters));

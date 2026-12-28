@@ -4,18 +4,17 @@
 #endif
 
 #include "Database/Versions.hpp"
+#include "Editor/App/ApplicationLicense.hpp"
 #include "Editor/App/EngineRequirements.hpp"
 #include "Editor/App/SteamResolver.hpp"
 #include "Editor/App/Translation.hpp"
 #include "glacier/core/Application.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
-#include "glacier/widgets/containers/WidgetFactory.hpp"
-#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/Slider.hpp"
-#include "glacier/widgets/views/TableView.hpp"
 
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/App/FirstBoot/FirstBootExtensions.ui.hpp"
@@ -34,7 +33,6 @@
 #include <filesystem>
 #include <optional>
 #include <span>
-#include <sstream>
 #include <string>
 #include <utility>
 
@@ -138,21 +136,6 @@ bool FirstBootWizard::allowsMissingEngines() const {
 }
 
 bool FirstBootWizard::setup() {
-  m_forms.at(std::to_underlying(SetupPage::Welcome)).factory().registerType("LicenseView", [](glacier::Widget& parent, const glacier::WidgetFactory::Properties& properties) {
-    auto* view = parent.emplaceChild<glacier::TableView>();
-    view->setHeaderVisible(false);
-    view->setHeaders({""});
-    std::istringstream stream(properties.text);
-    std::string line;
-    while (std::getline(stream, line)) {
-      view->addRow({line});
-    }
-
-    glacier::WidgetFactory::Control control;
-    control.widget = view;
-    return control;
-  });
-
   glacier::DiagnosticBag diagnostics;
 
   for (size_t index = 0; index < m_forms.size(); ++index) {
@@ -163,6 +146,15 @@ bool FirstBootWizard::setup() {
 #if ORE_LIVE_LAYOUTS
     LiveLayouts::track(m_forms.at(index), std::array{"FirstBootWarning", "FirstBootWelcome", "FirstBootInterface", "FirstBootMakers", "FirstBootProjects", "FirstBootExtensions"}.at(index));
 #endif
+
+    if (index == std::to_underlying(SetupPage::Welcome)) {
+      auto* license = dynamic_cast<glacier::MultiLineLabel*>(m_forms.at(index).widget("license"));
+      if (license == nullptr) {
+        return false;
+      }
+
+      license->setText(applicationLicense());
+    }
 
     addPage(glacier::tr(TITLES.at(index)), &m_forms.at(index), [this, index] {
       if (static_cast<SetupPage>(index) == SetupPage::Makers) {
@@ -406,13 +398,6 @@ void FirstBootWizard::handle(glacier::render::Renderer& renderer, const glacier:
   using enum glacier::render::InputEventType;
   if (event.type == MouseMove || event.type == MouseDown) {
     m_cursor = {event.x, event.y};
-  }
-
-  if (currentIndex() == std::to_underlying(SetupPage::Welcome)) {
-    auto* view = dynamic_cast<glacier::TableView*>(m_forms.at(std::to_underlying(SetupPage::Welcome)).widget("license"));
-    if (view && (view->handleScrollBarEvent(event) || (event.type == MouseWheel && view->handleWheel(event.y, m_cursor)))) {
-      return;
-    }
   }
 
   if (currentIndex() == std::to_underlying(SetupPage::Makers)) {

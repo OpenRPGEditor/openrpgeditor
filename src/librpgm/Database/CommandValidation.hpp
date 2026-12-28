@@ -2,12 +2,12 @@
 
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
+#include "Database/JsonInteger.hpp"
 #include <cstdint>
 #include <magic_enum/magic_enum.hpp>
 
 #include <algorithm>
 #include <initializer_list>
-#include <limits>
 #include <nlohmann/json.hpp>
 
 // Check the fields read by CommandParser and its command constructors before
@@ -18,9 +18,7 @@
     return false;
   }
 
-  const auto integer = [](const Json& value) {
-    return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max();
-  };
+  using rpgm::fitsInt;
 
   enum class Field : std::uint8_t {
     Integer,
@@ -43,7 +41,7 @@
       const auto& value = parameters[index++];
       switch (field) {
       case Integer:
-        if (!integer(value)) {
+        if (!fitsInt(value)) {
           return false;
         }
 
@@ -86,7 +84,7 @@
     }
 
     for (auto key : {"pan", "pitch", "volume"}) {
-      if (value.contains(key) && !integer(value[key])) {
+      if (value.contains(key) && !fitsInt(value.at(key))) {
         return false;
       }
     }
@@ -95,14 +93,14 @@
   };
 
   const auto color = [&](const Json& value, size_t count) {
-    return value.is_array() && value.size() >= count && std::ranges::all_of(value, integer);
+    return value.is_array() && value.size() >= count && std::ranges::all_of(value, fitsInt);
   };
 
   const auto movement = [&](const Json& step) {
     // A movement step has no event block depth. Serializing its optional indent can produce null.
     const auto operation = step.find("code");
     const auto depth = step.find("indent");
-    if (operation == step.end() || !integer(*operation) || (depth != step.end() && !depth->is_null() && !integer(*depth))) {
+    if (operation == step.end() || !fitsInt(*operation) || (depth != step.end() && !depth->is_null() && !fitsInt(*depth))) {
       return false;
     }
 
@@ -175,7 +173,7 @@
     }
 
     for (size_t i = 2; i < 5 && i < parameters.size(); ++i) {
-      if (!integer(parameters[i])) {
+      if (!fitsInt(parameters.at(i))) {
         return false;
       }
     }
@@ -376,7 +374,7 @@
   case EventCode::Change_Enemy_HP:
     return has({Integer, Integer, Integer, Integer, Boolean});
   case EventCode::Get_Location_Info:
-    return has({Integer, Integer, Integer, Integer}) && (parameters.at(2) == magic_enum::enum_integer(LocationSource::Character) || (parameters.size() >= 5 && integer(parameters.at(4))));
+    return has({Integer, Integer, Integer, Integer}) && (parameters.at(2) == magic_enum::enum_integer(LocationSource::Character) || (parameters.size() >= 5 && fitsInt(parameters.at(4))));
   case EventCode::Set_Vehicle_Location:
   case EventCode::Set_Event_Location:
   case EventCode::Change_MP:

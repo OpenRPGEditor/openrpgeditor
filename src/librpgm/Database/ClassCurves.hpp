@@ -1,9 +1,9 @@
 #ifndef RPGM_DATABASE_CLASS_CURVES_HPP
 #define RPGM_DATABASE_CLASS_CURVES_HPP
 
+#include "Database/JsonInteger.hpp"
 #include <array>
 #include <cstddef>
-#include <limits>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 
@@ -20,7 +20,7 @@ inline int number(const Json& row, std::size_t index, int fallback) {
   }
 
   const auto& value = row.at(index);
-  return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max() ? value.get<int>() : fallback;
+  return fitsInt(value) ? value.get<int>() : fallback;
 }
 
 inline Experience experience(const Json& row, Experience defaults = DEFAULT_EXPERIENCE) {

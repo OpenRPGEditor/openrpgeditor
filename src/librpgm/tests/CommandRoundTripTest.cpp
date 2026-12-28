@@ -15,6 +15,7 @@
 #include "Database/Globals.hpp"
 #include "Database/PictureEasing.hpp"
 #include "Database/TrackedVector.hpp"
+#include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <optional>
@@ -53,6 +54,12 @@ bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, Event
 int main() {
   using Json = nlohmann::ordered_json;
   using Pairs = rpgm::CommandPairs;
+
+  const auto showAnimation = magic_enum::enum_integer(EventCode::Show_Animation);
+  const auto overflow = std::numeric_limits<Json::number_unsigned_t>::max();
+  if (!validCommandParameters(showAnimation, Json::array({-1, 2, true})) || validCommandParameters(showAnimation, Json::array({overflow, 2, true}))) {
+    return EXIT_FAILURE;
+  }
 
   auto inventory = Json::array();
   for (const auto code : {EventCode::Change_Items, EventCode::Change_Weapons, EventCode::Change_Armors}) {

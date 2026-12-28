@@ -100,9 +100,7 @@ bool valid(const Json& value, Schema schema) {
   }
 
   case Schema::Locale:
-    return std::ranges::all_of(value, [](const Json& entry) {
-      return entry.is_string();
-    });
+    return rpgm::validLocale(value);
   default:
     return false;
   }

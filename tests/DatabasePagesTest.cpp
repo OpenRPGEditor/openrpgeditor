@@ -8,6 +8,8 @@
 #include "Database/GameConstants.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/LcfMapping.hpp"
+#include "Database/Locales.hpp"
+#include "Database/ProjectExtensions.hpp"
 #include "Database/Templates.hpp"
 #include <array>
 #include <chrono>
@@ -81,6 +83,29 @@ bool checkDocumentation(const fs::path& root) {
   const auto previous = read(collection);
   topics.docs.push_back(topic);
   return !topics.serialize(collection) && read(collection) == previous;
+}
+
+bool checkLocaleFile(const fs::path& root) {
+  const auto path = root / "locale.json";
+  Locales catalog;
+  if (!catalog.serialize(path) || read(path) != Json::object()) {
+    return false;
+  }
+
+  catalog.locales = {{"z/~", "地図"}, {"a", ""}};
+  if (!catalog.serialize(path) || catalog.load(path) != catalog.locales) {
+    return false;
+  }
+
+  catalog.loadMap(path);
+  catalog.locales.clear();
+  catalog.saveCurrentLocale();
+  if (read(path) != Json::object()) {
+    return false;
+  }
+
+  std::ofstream(path) << R"({"first":"text","second":false})";
+  return !rpgm::validLocale(read(path)) && catalog.load(path).empty() && !rpgm::validLocale(nullptr);
 }
 
 bool checkConstantEdits() {
@@ -396,7 +421,7 @@ int main(int argc, char** argv) {
     return 214;
   }
 
-  if (!checkConstantEdits() || !checkExtensionIntegers(root)) {
+  if (!checkLocaleFile(root) || !checkConstantEdits() || !checkExtensionIntegers(root)) {
     return 211;
   }
 

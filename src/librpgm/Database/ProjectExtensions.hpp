@@ -5,6 +5,7 @@
 
 namespace rpgm {
 [[nodiscard]] bool validConstants(const nlohmann::ordered_json& object);
+[[nodiscard]] bool validLocale(const nlohmann::ordered_json& document);
 [[nodiscard]] bool validTemplate(const nlohmann::ordered_json& entry);
 [[nodiscard]] bool validTopic(const nlohmann::ordered_json& topic);
 

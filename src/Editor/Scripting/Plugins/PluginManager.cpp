@@ -2,25 +2,33 @@
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/DungeonGenerator.hpp"
+#include "Editor/Scripting/Plugins/PluginChanges.hpp"
 #include "Editor/Scripting/Plugins/PluginManager.ui.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #include "Editor/Scripting/Plugins/PluginResolver.hpp"
 #include "glacier/core/Resource.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
-#include "Utils/AtomicFile.hpp"
 #include <format>
 
 #include "glacier/core/Types.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <cstddef>
+#include <filesystem>
 #include <fstream>
+#include <ios>
 #include <map>
+#include <nlohmann/json_fwd.hpp>
 #include <ranges>
 #include <set>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
 
 namespace editor {
 namespace {
@@ -30,7 +38,7 @@ constexpr std::array KEYS{"name", "author", "email", "license", "version"};
 
 Json readManifest(const fs::path& path) {
   std::error_code ec;
-  if (fs::is_symlink(path, ec) || !fs::is_regular_file(path, ec) || fs::file_size(path, ec) > 1024 * 1024 || ec) {
+  if (fs::is_symlink(path, ec) || !fs::is_regular_file(path, ec) || fs::file_size(path, ec) > PluginChanges::MAX_MANIFEST_BYTES || ec) {
     return nullptr;
   }
 
@@ -39,27 +47,15 @@ Json readManifest(const fs::path& path) {
     return nullptr;
   }
 
-  auto json = Json::parse(file, nullptr, false);
+  const auto json = Json::parse(file, nullptr, false);
   return json.is_object() ? json : Json(nullptr);
-}
-
-bool writeManifest(const fs::path& directory, const Json& original, const Json& edited) {
-  std::error_code ec;
-  if (fs::is_symlink(directory, ec) || ec) {
-    return false;
-  }
-
-  const auto file = directory / "meta.json";
-  const auto bytes = edited.dump(2, ' ', false, Json::error_handler_t::replace) + '\n';
-  rpgm::AtomicFile output(file);
-  return Json::parse(bytes, nullptr, false) == edited && readManifest(file) == original && output.stage(bytes) && readManifest(file) == original && output.commit();
 }
 
 // Settings keys are ASCII, even for identifiers containing INI punctuation.
 std::string enabledKey(std::string_view identifier) {
   std::string key = "enabled/";
-  for (unsigned char c : identifier) {
-    key += std::format("{:02x}", c);
+  for (const unsigned char byte : identifier) {
+    key += std::format("{:02x}", byte);
   }
 
   return key;
@@ -696,53 +692,33 @@ bool PluginManager::save() {
     return false;
   }
 
-  std::string failure;
-  bool settingsChanged = false;
-  for (auto& item : m_entries) {
+  PluginChanges changes(m_settings);
+  for (const auto& item : m_entries) {
     if (!item.modified()) {
       continue;
     }
 
     if (item.draft != item.original) {
-      std::string error;
-      auto parsed = PluginInfo::parse(item.draft, error);
-      if (!parsed) {
-        failure = error;
+      auto issue = changes.stageManifest(item.directory, item.original, item.draft);
+      if (!issue.empty()) {
+        message(std::move(issue));
+        return false;
       }
-
-      if (!parsed) {
-        continue;
-      }
-
-      auto updated = item.draft;
-      updated["version"] = parsed->version.toString();
-      updated["last-modified"] = std::format("{:%FT%TZ}", std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
-      if (!writeManifest(item.directory, item.original, updated)) {
-        failure = glacier::tr("The manifest changed outside the editor or could not be saved.");
-        continue;
-      }
-
-      item.info = *parsed;
-      item.original = item.draft = std::move(updated);
     }
 
-    if (item.shaders != item.initialShaders && item.installed) {
-      m_settings.settings().setValue(shaderKey(item.info.identifier, item.directory), item.shaders ? "true" : "false");
-      settingsChanged = true;
+    if (item.shaders != item.initialShaders && item.installed && !changes.setPreference(shaderKey(item.info.identifier, item.directory), item.shaders)) {
+      message(glacier::tr("Could not save plugin preferences."));
+      return false;
     }
 
-    if (item.enabled != item.initialEnabled) {
-      m_settings.settings().setValue(enabledKey(item.info.identifier), item.enabled ? "true" : "false");
-      settingsChanged = true;
+    if (item.enabled != item.initialEnabled && !changes.setPreference(enabledKey(item.info.identifier), item.enabled)) {
+      message(glacier::tr("Could not save plugin preferences."));
+      return false;
     }
   }
 
-  if (settingsChanged && !m_settings.save()) {
-    failure = glacier::tr("Could not save plugin preferences.");
-  }
-
-  if (!failure.empty()) {
-    message(failure);
+  if (!changes.commit(m_settings)) {
+    message(glacier::tr("Could not save plugin files. Check for external changes and try again."));
     return false;
   }
 

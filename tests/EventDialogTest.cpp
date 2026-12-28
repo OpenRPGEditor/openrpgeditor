@@ -258,6 +258,42 @@ bool checkRouteActions(const editor::MapState& map, glacier::render::Renderer& r
   return route.isOpen() && route.route() == audio && click("cancel") && !route.isOpen() && route.result() == glacier::DialogCode::Rejected;
 }
 
+bool checkWaitMarkers(const editor::MapState& map, glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  using Json = nlohmann::ordered_json;
+  editor::MovementRoutePreview preview;
+  preview.setMap(&map, 1);
+  preview.setCharacter(10, 10, editor::defaultEventPage());
+  preview.setGeometry({.x = 37, .y = 21, .width = 300, .height = 230});
+  const auto setWaits = [&](int count) {
+    const Json wait{{"code", magic_enum::enum_integer(EventCode::Wait_del_Movement)}, {"parameters", Json::array({1})}};
+    Json steps = Json::array();
+    for (int row = 0; row < count; ++row) {
+      steps.push_back(wait);
+    }
+
+    steps.push_back(Json{{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}});
+    preview.setRoute(Json{{"list", std::move(steps)}}, 0, 0, 0);
+  };
+
+  const auto vertices = [&] {
+    renderer.beginFrame(theme);
+    preview.render(renderer, theme);
+    const auto count = renderer.drawList().vertices.size();
+    renderer.endFrame(false);
+    return count;
+  };
+
+  setWaits(512);
+  vertices();
+  const auto saturated = vertices();
+  setWaits(2048);
+  const auto extended = vertices();
+  preview.setSelection(1024, 1024, 1024);
+  const auto split = vertices();
+  preview.setSelection(0, 0, 0);
+  return saturated > 0 && extended == saturated && split > extended && vertices() == saturated;
+}
+
 bool checkRouteControls(const editor::MapState& map) {
   using enum glacier::render::InputEventType;
   using Json = nlohmann::ordered_json;
@@ -2253,7 +2289,7 @@ int main() {
   }
 
   map.tiles.flags = {0};
-  if (!checkRouteActions(map, renderer, theme, compact) || !checkRouteControls(map) || !checkRouteScroll(map)) {
+  if (!checkWaitMarkers(map, renderer, theme) || !checkRouteActions(map, renderer, theme, compact) || !checkRouteControls(map) || !checkRouteScroll(map)) {
     return 252;
   }
 

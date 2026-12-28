@@ -7,6 +7,7 @@
 
 #include "Database/CommandValidation.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/MovementDraft.hpp"
 #include "Database/MovementParameters.hpp"
 #include "Database/MovementSequence.hpp"
 #include <array>
@@ -87,6 +88,27 @@ bool checkSequence() {
   return sequence.erase(0, 3) && list.size() == 1 && list.back() == stop && sequence.insert(0, steps, maxSwitch) && list == saved;
 }
 
+bool checkDraft() {
+  using Json = nlohmann::ordered_json;
+  rpgm::MovementDraft draft;
+  const Json wait{{"code", magic_enum::enum_integer(EventCode::Wait_del_Movement)}, {"parameters", {30, "plugin"}}};
+  const Json route{{"list", Json::array({wait})}, {"extension", "keep"}};
+  if (!draft.load(route, true) || draft.record().contains("wait") || !draft.record().at("repeat") || draft.steps().size() != 2) {
+    return false;
+  }
+
+  const auto original = draft.revision();
+  if (draft.load(Json::array(), false) || draft.setParameter(-1, 0, 40) || draft.setParameter(0, 0, 30) || draft.setParameter(0, 2, 40) || draft.erase(0, 2) || draft.revision() != original) {
+    return false;
+  }
+
+  if (!draft.setParameter(0, 0, 40) || draft.revision() == original || draft.parameter(0, 1) != "plugin" || draft.record().at("extension") != "keep") {
+    return false;
+  }
+
+  return draft.load(Json::object(), false) && draft.steps().size() == 1 && draft.record().at("wait") == false;
+}
+
 struct Observer {
   int notifications{};
   bool current{};
@@ -146,6 +168,10 @@ int main() {
 
   if (!checkSequence()) {
     return 8;
+  }
+
+  if (!checkDraft()) {
+    return 9;
   }
 
   return 0;

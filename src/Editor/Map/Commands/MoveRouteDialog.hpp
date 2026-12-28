@@ -1,11 +1,12 @@
 #pragma once
 
+#include "Editor/Map/Commands/MoveRouteController.hpp"
 #include "Editor/Picker/AudioPicker.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "glacier/core/Signal.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
-#include <deque>
+#include <cstdint>
 #include <nlohmann/json.hpp>
 #include <optional>
 
@@ -25,11 +26,11 @@ public:
   void open(const nlohmann::ordered_json& route, std::optional<int> target = {});
 
   [[nodiscard]] int target() const {
-    return m_targetId;
+    return m_controller.target;
   }
 
   [[nodiscard]] const nlohmann::ordered_json& route() const {
-    return m_route;
+    return m_controller.draft.record();
   }
 
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
@@ -56,8 +57,7 @@ private:
   std::vector<int> m_targetIds;
   bool m_autonomous{};
   bool m_mz{};
-  int m_targetId{};
-  int m_initialTarget{};
+  std::uint64_t m_previewRevision{};
   int m_eventId{};
   int m_x{-1};
   int m_y{-1};
@@ -95,22 +95,12 @@ private:
   int firstStep() const;
   int pastStep() const;
 
-  struct Revision {
-    nlohmann::ordered_json route;
-    int row{};
-    int anchor{};
-    int target{};
-  };
-
-  std::deque<Revision> m_history;
-  size_t m_revision{};
+  MoveRouteController m_controller;
   int m_anchor{};
   glacier::PushButton* m_undo{};
   glacier::PushButton* m_redo{};
   void updateButtons();
 
-  nlohmann::ordered_json m_route;
-  nlohmann::ordered_json m_baseline;
   glacier::ListWidget* m_commands{};
   glacier::ListWidget* m_choices{};
   glacier::ScriptEditor* m_parameters{};

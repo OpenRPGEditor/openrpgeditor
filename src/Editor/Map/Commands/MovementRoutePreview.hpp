@@ -117,10 +117,14 @@ public:
     resetView();
   }
 
-  void setRoute(const Json& route, int selectedBegin, int selectedEnd, int insertAt) {
+  void setSelection(int selectedBegin, int selectedEnd, int insertAt) {
     m_selected = selectedBegin;
     m_end = selectedEnd;
     m_insert = insertAt;
+  }
+
+  void setRoute(const Json& route, int selectedBegin, int selectedEnd, int insertAt) {
+    setSelection(selectedBegin, selectedEnd, insertAt);
     if (m_route != route) {
       m_route = route;
       rebuild();

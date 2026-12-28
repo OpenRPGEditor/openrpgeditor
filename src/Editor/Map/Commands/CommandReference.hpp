@@ -23,6 +23,8 @@ public:
     Item,
     Weapon,
     Armor,
+    Troop,
+    Tileset,
     State
   };
 

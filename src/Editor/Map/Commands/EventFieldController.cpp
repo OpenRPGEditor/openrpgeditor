@@ -1,6 +1,7 @@
 #include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Database/CommandValidation.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/EventCommands/BattleProcessing.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/ForceAction.hpp"
 #include "Database/EventCommands/SetWeatherEffect.hpp"
@@ -159,6 +160,10 @@ void EventFieldController::select(size_t row, size_t option) {
     const auto saved = m_operands.find({m_code, condition, index, next});
     if (saved != m_operands.end()) {
       operand = saved->second;
+    } else if (m_code == EventCode::Battle_Processing) {
+      if (next != magic_enum::enum_integer(BattleProcessType::Same_as_random_encounter)) {
+        operand = BattleProcessingCommand{}.id;
+      }
     } else if (m_code == EventCode::Shop_Processing) {
       operand = ShopProcessingGoodCommand{}.id;
     } else if (m_code == EventCode::Force_Action) {
@@ -415,7 +420,7 @@ void EventFieldController::rebuild() {
     field(0, trNoop("Movie name"));
     break;
   case EventCode::Change_Tileset:
-    reference(0, trNoop("Tileset ID"));
+    record(0, trNoop("Tileset ID"), Kind::Tileset);
     break;
   case EventCode::Change_Battle_Back:
     field(0, trNoop("Floor image"));
@@ -820,8 +825,12 @@ void EventFieldController::rebuild() {
                enumOption(BattleProcessType::Same_as_random_encounter, trNoop("Random encounter")),
            },
            1);
-    if (!is(0, BattleProcessType::Same_as_random_encounter)) {
-      reference(1, is(0, BattleProcessType::Designation_with_variables) ? trNoop("Variable ID") : trNoop("Troop ID"));
+    if (is(0, BattleProcessType::Designation_with_variables)) {
+      record(1, trNoop("Variable ID"), Kind::Variable);
+    } else if (is(0, BattleProcessType::Direct_designation)) {
+      record(1, trNoop("Troop ID"), Kind::Troop);
+    } else if (!is(0, BattleProcessType::Same_as_random_encounter)) {
+      reference(1, trNoop("Troop ID"));
     }
 
     field(2, trNoop("Allow escape"));

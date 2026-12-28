@@ -130,6 +130,18 @@ void visit(CommandReference::Source source, const Visitor& visitor) {
     }
 
     break;
+  case Kind::Troop:
+    if (db->troops) {
+      records(db->troops->troops());
+    }
+
+    break;
+  case Kind::Tileset:
+    if (db->tilesets) {
+      records(db->tilesets->tilesets());
+    }
+
+    break;
   case Kind::State:
     if (db->states) {
       records(db->states->states());
@@ -160,6 +172,10 @@ std::string title(Kind kind) {
     return glacier::tr("Weapon");
   case Kind::Armor:
     return glacier::tr("Armor");
+  case Kind::Troop:
+    return glacier::tr("Troop");
+  case Kind::Tileset:
+    return glacier::tr("Tileset");
   case Kind::State:
     return glacier::tr("State");
   }

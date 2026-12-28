@@ -6,8 +6,8 @@
 #include "glacier/core/Resource.hpp"
 #endif
 
+#include "Database/Globals.hpp"
 #include "Editor/App/Translation.hpp"
-#include "Editor/App/TranslationKey.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/StartMaps.hpp"
 #include "Editor/Database/SystemController.hpp"
@@ -47,6 +47,7 @@
 #include <cctype>
 #include <format>
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <set>
 #include <utility>
@@ -62,32 +63,6 @@ constexpr std::array START_BUTTONS{"playerStart", "boatStart", "shipStart", "air
 using TypeList = SystemController::TypeList;
 constexpr std::array TERM_SECTIONS{"basic", "params", "commands", "messages"};
 constexpr std::array SYSTEM_SECTIONS{"general", "settings"};
-constexpr std::array SOUND_NAMES{
-    trNoop("Cursor"),
-    trNoop("OK"),
-    trNoop("Cancel"),
-    trNoop("Buzzer"),
-    trNoop("Equip"),
-    trNoop("Save"),
-    trNoop("Load"),
-    trNoop("Battle Start"),
-    trNoop("Escape"),
-    trNoop("Enemy Attack"),
-    trNoop("Enemy Damage"),
-    trNoop("Enemy Collapse"),
-    trNoop("Boss Collapse 1"),
-    trNoop("Boss Collapse 2"),
-    trNoop("Actor Damage"),
-    trNoop("Actor Collapse"),
-    trNoop("Recovery"),
-    trNoop("Miss"),
-    trNoop("Evasion"),
-    trNoop("Magic Evasion"),
-    trNoop("Magic Reflection"),
-    trNoop("Shop"),
-    trNoop("Use Item"),
-    trNoop("Use Skill"),
-};
 
 std::string caption(std::string_view key) {
   std::string name;
@@ -538,8 +513,8 @@ struct SystemRecords::Impl {
         std::string part = caption(key);
         if (value.is_array()) {
           part = std::format("{}", index + 1);
-          if (table.objectName() == "sounds" && index < SOUND_NAMES.size()) {
-            part = glacier::tr(SOUND_NAMES[index]);
+          if (table.objectName() == "sounds" && index < magic_enum::enum_count<SoundType>()) {
+            part = DecodeEnumName(magic_enum::enum_value<SoundType>(index));
           }
         }
 

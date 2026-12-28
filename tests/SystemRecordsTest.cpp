@@ -1,5 +1,7 @@
 #include "Editor/Database/SystemRecords.hpp"
+#include "Database/Audio.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
 #include "Database/ProjectFiles.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/StartMaps.hpp"
@@ -1004,6 +1006,40 @@ void exercise(bool mz) {
   pages.setDirectory(blank / "data");
   open(editor::SystemController::SYSTEM);
   const auto empty = pages.document();
+  const auto checkCue = [&](glacier::TableView& table, int row, const Json::json_pointer& path) {
+    require(empty.at(path) == Json(Audio{}));
+    table.scrollToRow(row);
+    selectRow(table, row);
+    require(editor.handle({.type = KeyEnter}, area));
+    auto* picker = dynamic_cast<editor::AudioPicker*>(editor.activeDialog());
+    require(picker != nullptr && picker->audio().at("name").get_ref<const std::string&>().empty());
+    auto* control = dynamic_cast<glacier::SpinBox*>(picker->findChild("pitch"));
+    require(control != nullptr && control->value() == 100);
+    control->setValue(115);
+    picker->accept();
+    auto expected = empty;
+    expected.at(path).at("pitch") = 115;
+    require(pages.document() == expected && pages.isModified());
+    require(pages.undo() && pages.document() == empty && !pages.isModified());
+    editor.refresh();
+  };
+
+  auto* blankMusic = find.operator()<glacier::TableView>("music");
+  require(blankMusic->rowCount() == static_cast<int>(editor::SystemController::MUSIC_CUES.size()));
+  for (int row = 0; row < blankMusic->rowCount(); ++row) {
+    const auto& cue = editor::SystemController::MUSIC_CUES.at(static_cast<std::size_t>(row));
+    require(blankMusic->cellText(row, 0) == cue.title);
+    checkCue(*blankMusic, row, Json::json_pointer(cue.path));
+  }
+
+  auto* blankSounds = find.operator()<glacier::TableView>("sounds");
+  require(blankSounds->rowCount() == static_cast<int>(magic_enum::enum_count<SoundType>()));
+  for (const auto sound : magic_enum::enum_values<SoundType>()) {
+    const int row = magic_enum::enum_integer(sound);
+    require(blankSounds->cellText(row, 0) == DecodeEnumName(sound));
+    checkCue(*blankSounds, row, Json::json_pointer("/sounds") / static_cast<std::size_t>(row));
+  }
+
   for (const auto* key : commonFlags) {
     require(empty.contains(key));
     checkFlag(key, empty);
@@ -1185,23 +1221,30 @@ void exercise(bool mz) {
   }
 
   ResourceManager::instance()->setBasepath(root.string());
+  // Older blank projects omitted vehicles until a start or image was assigned.
+  auto withoutVehicles = empty;
   for (const auto* key : editor::SystemController::VEHICLES) {
-    require(!empty.contains(key));
+    withoutVehicles.erase(key);
+  }
+
+  require(pages.set("", withoutVehicles) && pages.save() && !pages.isModified());
+  editor.refresh();
+  for (const auto* key : editor::SystemController::VEHICLES) {
     const auto* button = find.operator()<editor::CheckerboardButton>(std::string(key) + "Image");
     require(button->isEnabled());
     click(button->geometry());
     require(editor.activeImage() != nullptr && editor.activeImage()->handle({.type = KeyEnter}));
-    require(!pages.isModified() && pages.document() == empty);
+    require(!pages.isModified() && pages.document() == withoutVehicles);
     const auto* position = find.operator()<editor::EllipsisButton>(std::string(key) + "Start");
     require(position->isEnabled());
     click(position->geometry());
     require(editor.activeStart() != nullptr && editor.handleDialog({.type = KeyEnter}));
-    require(!pages.isModified() && pages.document() == empty);
+    require(!pages.isModified() && pages.document() == withoutVehicles);
     click(position->geometry());
     require(editor.handleDialog({.type = KeyDown}) && editor.handleDialog({.type = KeyEnter}));
     const auto& vehicle = pages.document().at(key);
     require(vehicle.at("startMapId") == 7 && vehicle.at("characterName").is_string() && vehicle.at("characterName").get_ref<const std::string&>().empty() && vehicle.contains("bgm"));
-    require(pages.undo() && !pages.isModified() && pages.document() == empty);
+    require(pages.undo() && !pages.isModified() && pages.document() == withoutVehicles);
     editor.refresh();
   }
 

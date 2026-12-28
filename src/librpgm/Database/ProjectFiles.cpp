@@ -2,13 +2,17 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Utils/AtomicFile.hpp"
 
+#include "Database/Audio.hpp"
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/Globals.hpp"
 #include "Database/Map.hpp"
 #include "Database/PackageManifest.hpp"
 #include "Database/SystemFields.hpp"
+#include "Database/Vehicle.hpp"
 #include "Database/Versions.hpp"
 #include "Utils/Log.hpp"
 
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 
@@ -416,6 +420,15 @@ bool writeBlank(const fs::path& root, const NewProject& project) {
       {"switches", Json::array({""})},
       {"variables", Json::array({""})},
       {"partyMembers", Json::array()},
+      {"titleBgm", Audio{}},
+      {"battleBgm", Audio{}},
+      {"victoryMe", Audio{}},
+      {"defeatMe", Audio{}},
+      {"gameoverMe", Audio{}},
+      {"boat", Vehicle{}},
+      {"ship", Vehicle{}},
+      {"airship", Vehicle{}},
+      {"sounds", std::array<Audio, magic_enum::enum_count<SoundType>()>{}},
       {"terms", rpgm::defaultTerms(project.isMZ)},
   };
   system.update(rpgm::defaultSystemOptions(project.isMZ));

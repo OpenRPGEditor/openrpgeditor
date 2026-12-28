@@ -12,6 +12,7 @@
 #include "Database/EventCommands/ShowPicture.hpp"
 #include "Database/EventCommands/TintScreen.hpp"
 #include "Database/EventCommands/Wait.hpp"
+#include "Database/EventPage.hpp"
 #include "Database/Globals.hpp"
 #include "Database/PictureEasing.hpp"
 #include "Database/TrackedVector.hpp"
@@ -24,9 +25,56 @@
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <print>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace {
+struct PageListener {
+  std::string name;
+
+  void changed([[maybe_unused]] EventPage* page, const std::string& value) {
+    name = value;
+  }
+};
+
+bool checkPageEdits() {
+  PageListener listener;
+  EventPage page;
+  const EventPage original = page;
+  page.nameModified().connect<&PageListener::changed>(&listener);
+  constexpr std::string_view source = "Gate (extension)";
+  page.setName(source.substr(0, 4));
+  page.nameModified().disconnect(&listener);
+  if (listener.name != "Gate" || listener.name != page.name() || original == page || page == original) {
+    return false;
+  }
+
+  page.setName("Second edit");
+  page.restoreOriginal();
+  if (page != original || nlohmann::ordered_json(page).contains("name")) {
+    return false;
+  }
+
+  page.setName("Arrival");
+  page.acceptChanges();
+  const EventPage saved = page;
+  page.setName("Departure");
+  page.restoreOriginal();
+  if (page != saved || page.name() != "Arrival") {
+    return false;
+  }
+
+  page.setWalkAnime(false);
+  const EventPage stopped = page;
+  if (page != stopped || page == saved || saved == page) {
+    return false;
+  }
+
+  page.conditions().setSelfSwitchValid(true);
+  return page != stopped && stopped != page;
+}
+
 bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, EventCode alternate, bool mz) {
   using Json = nlohmann::ordered_json;
   const auto code = magic_enum::enum_integer(initial.code());
@@ -52,6 +100,11 @@ bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, Event
 } // namespace
 
 int main() {
+  if (!checkPageEdits()) {
+    std::println(stderr, "Event page names, cancellation or equality failed");
+    return EXIT_FAILURE;
+  }
+
   using Json = nlohmann::ordered_json;
   using Pairs = rpgm::CommandPairs;
 

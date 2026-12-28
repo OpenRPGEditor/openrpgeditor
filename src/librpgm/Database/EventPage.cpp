@@ -1,14 +1,16 @@
 #include "Database/EventPage.hpp"
 #include "Database/CommandParser.hpp"
 #include "Database/EventCommands/EventDummy.hpp"
+#include "Utils/SignalSlot.hpp"
+#include <string>
 #include <string_view>
 
 using std::string_view_literals::operator""sv;
 
 bool EventCondition::operator==(const EventCondition& other) const {
   return m_actorId == other.m_actorId && m_actorValid == other.m_actorValid && m_itemId == other.m_itemId && m_itemValid == other.m_itemValid && m_selfSwitchCh == other.m_selfSwitchCh &&
-         m_switch1Id == other.m_switch1Id && m_switch1Valid == other.m_switch1Valid && m_switch2Id == other.m_switch2Id && m_switch2Valid == other.m_switch2Valid &&
-         m_variableId == other.m_variableId && m_variableValid == other.m_variableValid && m_variableValue == other.m_variableValue;
+         m_selfSwitchValid == other.m_selfSwitchValid && m_switch1Id == other.m_switch1Id && m_switch1Valid == other.m_switch1Valid && m_switch2Id == other.m_switch2Id &&
+         m_switch2Valid == other.m_switch2Valid && m_variableId == other.m_variableId && m_variableValid == other.m_variableValid && m_variableValue == other.m_variableValue;
 }
 
 int EventCondition::actorId() const {
@@ -923,9 +925,10 @@ void EventPage::setName(std::string_view name) {
   }
 
   MODIFIABLE_SET_OLD_VALUE(name);
-  m_name = name;
+  const std::string storedName(name);
+  m_name = storedName;
   if (!signalsDisabled()) {
-    emit_signal(nameModified(), this, name.data());
+    emit_signal(nameModified(), this, storedName);
   }
 
   setModified();

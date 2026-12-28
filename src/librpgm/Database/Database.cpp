@@ -11,6 +11,8 @@
 #include "Database/Templates.hpp"
 #include <algorithm>
 #include <cstddef>
+#include <filesystem>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
@@ -64,10 +66,30 @@ void syncRecordName(const std::filesystem::path& file, size_t slot, std::string_
     rows[slot].setName(std::string(name));
   };
 
-  if (db.actors && file.filename() == rpgm::files::ACTORS) {
+  const auto catalogue = file.filename();
+  if (db.actors && catalogue == files::ACTORS) {
     sync(db.actors->actorList());
-  } else if (db.items && file.filename() == rpgm::files::ITEMS) {
+  } else if (db.items && catalogue == files::ITEMS) {
     sync(db.items->items());
+  } else if (db.classes && catalogue == files::CLASSES) {
+    sync(db.classes->classes());
+  } else if (db.skills && catalogue == files::SKILLS) {
+    sync(db.skills->skills());
+  } else if (db.weapons && catalogue == files::WEAPONS) {
+    sync(db.weapons->weapons());
+  } else if (db.armors && catalogue == files::ARMORS) {
+    sync(db.armors->armors());
+  } else if (db.enemies && catalogue == files::ENEMIES) {
+    sync(db.enemies->enemies());
+  } else if (db.troops && catalogue == files::TROOPS) {
+    sync(db.troops->troops());
+  } else if (db.states && catalogue == files::STATES) {
+    sync(db.states->states());
+  } else if (db.m_references && std::in_range<int>(slot) && (catalogue == files::ANIMATIONS || catalogue == files::COMMON_EVENTS)) {
+    auto& names = catalogue == files::ANIMATIONS ? db.m_references->animations : db.m_references->commonEvents;
+    if (const auto entry = names.find(static_cast<int>(slot)); entry != names.end()) {
+      entry->second = name;
+    }
   }
 }
 

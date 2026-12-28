@@ -6,13 +6,16 @@
 #include "Database/DatabaseSave.hpp"
 #include "Database/Doc.hpp"
 #include "Database/Docs.hpp"
+#include "Database/EditStamp.hpp"
 #include "Database/GameConstants.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/LcfMapping.hpp"
 #include "Database/Locales.hpp"
 #include "Database/ProjectExtensions.hpp"
 #include "Database/SearchResult.hpp"
+#include "Database/Serializable/FileQueue.hpp"
 #include "Database/Templates.hpp"
+#include "Editor/Database/DatabaseCategory.hpp"
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -407,6 +410,103 @@ bool checkExtensionReload(const fs::path& root) {
   return true;
 }
 
+bool checkCommandNames(const fs::path& root) {
+  using Category = editor::DatabaseCategory;
+
+  struct Catalogue {
+    Category category;
+    std::string_view file;
+    std::string (Database::*name)(int) const;
+  };
+
+  constexpr std::array catalogues{
+      Catalogue{.category = Category::Class, .file = rpgm::files::CLASSES, .name = &Database::className},
+      Catalogue{.category = Category::Skill, .file = rpgm::files::SKILLS, .name = &Database::skillName},
+      Catalogue{.category = Category::Weapon, .file = rpgm::files::WEAPONS, .name = &Database::weaponName},
+      Catalogue{.category = Category::Armor, .file = rpgm::files::ARMORS, .name = &Database::armorName},
+      Catalogue{.category = Category::Enemy, .file = rpgm::files::ENEMIES, .name = &Database::enemyName},
+      Catalogue{.category = Category::Troop, .file = rpgm::files::TROOPS, .name = &Database::troopName},
+      Catalogue{.category = Category::State, .file = rpgm::files::STATES, .name = &Database::stateName},
+      Catalogue{.category = Category::Animation, .file = rpgm::files::ANIMATIONS, .name = &Database::animationName},
+      Catalogue{.category = Category::CommonEvent, .file = rpgm::files::COMMON_EVENTS, .name = &Database::commonEventName},
+  };
+
+  const auto data = root / "data";
+  std::error_code error;
+  if (!fs::create_directories(data, error)) {
+    return false;
+  }
+
+  for (const auto file : rpgm::files::CORE) {
+    std::ofstream(data / file) << (file == rpgm::files::SYSTEM ? "{}" : "[null]");
+  }
+
+  for (const auto& catalogue : catalogues) {
+    auto row = rpgm::blankRecord(catalogue.file, false);
+    row.update(Json{{"id", 2}, {"name", "Saved"}});
+    std::ofstream(data / catalogue.file) << Json::array({nullptr, nullptr, row});
+  }
+
+  Database database(root.string(), "", "", false, Database::Purpose::CommandFormatting);
+  database.documents = std::make_shared<rpgm::DatabaseDocuments>(data);
+  auto& queue = FileQueue::instance();
+  queue.setBasepath(root.string());
+  database.load();
+  queue.wait();
+  if (queue.snapshot().failed != 0) {
+    return false;
+  }
+
+  editor::DatabasePages pages;
+  pages.setDirectory(data);
+  for (const auto& catalogue : catalogues) {
+    const auto label = [&] {
+      return (database.*catalogue.name)(2);
+    };
+
+    const auto stamp = EditStamp::current();
+    if (!pages.select(editor::categoryId(catalogue.category)) || label() != "Saved" || !pages.set("/2/name", "Draft") || label() != "Draft" || EditStamp::current() != stamp) {
+      return false;
+    }
+
+    const auto file = data / catalogue.file;
+    if (database.documents->value(file).at(2).at("name") != "Saved" || !pages.undo() || label() != "Saved" || !pages.undo(true) || label() != "Draft") {
+      return false;
+    }
+
+    auto replacement = pages.document().at(2);
+    replacement.at("name") = "Temporary";
+    if (!pages.save() || database.documents->value(file).at(2).at("name") != "Draft" || !pages.set("/2", std::move(replacement)) || label() != "Temporary") {
+      return false;
+    }
+
+    pages.discard();
+    if (label() != "Draft" || !pages.set("/2/name", "") || !label().empty() || !pages.reload() || label() != "Draft") {
+      return false;
+    }
+  }
+
+  if (!pages.set("/2/name", "Abandoned")) {
+    return false;
+  }
+
+  pages.setDirectory(data);
+  if (database.commonEventName(2) != "Draft" || !pages.select(editor::categoryId(Category::CommonEvent)) || !pages.set("/2/name", "Old session")) {
+    return false;
+  }
+
+  auto latest = pages.document();
+  latest.at(2).at("name") = "Reopened";
+  std::ofstream(data / rpgm::files::COMMON_EVENTS) << latest;
+  Database reopened(root.string(), "", "", false, Database::Purpose::CommandFormatting);
+  reopened.documents = std::make_shared<rpgm::DatabaseDocuments>(data);
+  queue.setBasepath(root.string());
+  reopened.load();
+  queue.wait();
+  pages.discard();
+  return queue.snapshot().failed == 0 && reopened.commonEventName(2) == "Reopened";
+}
+
 bool checkStagedPages(const fs::path& folder) {
   constexpr int armors = 5;
   const auto file = rpgm::files::dataFile(folder, rpgm::files::ARMORS);
@@ -585,6 +685,10 @@ int main(int argc, char** argv) {
   const auto records = root / "records";
   if (!fs::create_directory(records, ec) || !checkMaximum(records)) {
     return 205;
+  }
+
+  if (!checkCommandNames(root / "command-names")) {
+    return 215;
   }
 
   if (!checkStagedPages(records) || !checkExtensionReload(root / "reload") || !checkSystemNames(root / "names")) {

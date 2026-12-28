@@ -26,6 +26,8 @@
 #include "Database/Weapons.hpp"
 #include "Utils/SignalSlot.hpp"
 
+#include <cstddef>
+#include <filesystem>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <string_view>
@@ -791,6 +793,8 @@ struct Database {
   }
 
 private:
+  friend void rpgm::syncRecordName(const std::filesystem::path& file, std::size_t slot, std::string_view name);
+
   static std::string eventLabel(const nlohmann::ordered_json& event);
 
   static std::string referenceName(const rpgm::RecordNames& names, int id) {

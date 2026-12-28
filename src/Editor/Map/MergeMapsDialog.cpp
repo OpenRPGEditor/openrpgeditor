@@ -55,8 +55,6 @@ using glacier::trFormat;
 using glacier::Vec2;
 
 namespace {
-constexpr float ZOOM_FACTOR = 1.5F;
-constexpr float MAX_TILE_SIZE = 24.F;
 constexpr float MIN_HIT_SIZE = 18.F;
 constexpr float MIN_GRID_WIDTH = 10.F;
 constexpr auto ACCEPT = std::to_underlying(glacier::DialogRole::Accept);
@@ -181,7 +179,7 @@ bool MergeMapsDialog::open(const Project& project, MapTreeDocument& document, in
   m_list->clearHover();
   m_list->handleScrollBarEvent({.type = render::InputEventType::FocusLost});
   m_parts.clear();
-  m_zoom.reset();
+  m_canvas.reset();
   m_bounds = {};
   m_list->clear();
   m_document = &document;
@@ -366,7 +364,7 @@ bool MergeMapsDialog::add(int id) {
   const int height = map->at("height").get<int>();
   const auto position = m_bounds.adjacent(id, width, height, {.minimum = m_x->minimum(), .maximum = m_x->maximum()}, {.minimum = m_y->minimum(), .maximum = m_y->maximum()});
 
-  m_zoom.reset();
+  m_canvas.reset();
   MergeTilePreview image(m_tiles, width, height, map->at("data").get<std::vector<int>>());
   m_parts.push_back({.position = position, .width = width, .height = height, .badge = std::format("{:04}", id), .tiles = std::move(image)});
   m_list->addItem(std::format("{}  {}", m_parts.back().badge, m_catalog.at(id)));
@@ -383,7 +381,7 @@ void MergeMapsDialog::remove() {
     return;
   }
 
-  m_zoom.reset();
+  m_canvas.reset();
   m_parts.erase(m_parts.begin() + row);
 
   if (m_parts.empty()) {
@@ -543,6 +541,9 @@ void MergeMapsDialog::placeControls() {
 
   m_form->setGeometry(contentsRect().inset(Margins::uniform(10)));
   m_box.layout(m_buttonRow->geometry(), m_footer);
+  if (!m_drag) {
+    m_canvas.layout(m_preview->geometry(), m_bounds);
+  }
 }
 
 Rect MergeMapsDialog::View::rect(const Part& part) const {
@@ -562,21 +563,11 @@ MergeMapsDialog::View MergeMapsDialog::view() const {
     return m_drag->view;
   }
 
-  if (m_zoom) {
-    return {.origin = m_preview->geometry().pos() + m_zoom->origin, .tile = m_zoom->tile};
-  }
-
-  const auto area = m_preview->geometry();
-  const auto width = static_cast<float>(m_bounds.width);
-  const auto height = static_cast<float>(m_bounds.height);
-  const float tile = util::min(MAX_TILE_SIZE, util::min(area.width / (width + 4), area.height / (height + 4)));
-  const float left = area.x + ((area.width - (width * tile)) / 2) - (static_cast<float>(m_bounds.left) * tile);
-  const float top = area.y + ((area.height - (height * tile)) / 2) - (static_cast<float>(m_bounds.top) * tile);
-  return {.origin = {.x = left, .y = top}, .tile = tile};
+  return {.origin = m_canvas.origin(), .tile = m_canvas.tile()};
 }
 
 int MergeMapsDialog::hit(Vec2 point) const {
-  if (!m_preview->geometry().contains(point)) {
+  if (!m_canvas.view().contains(point)) {
     return -1;
   }
 
@@ -616,7 +607,7 @@ bool MergeMapsDialog::handleDrag(const render::InputEvent& event) {
   using enum render::InputEventType;
 
   if (!m_drag) {
-    if (event.type != MouseDown || event.button != 1 || !m_preview->geometry().contains(m_pointer)) {
+    if (event.type != MouseDown || event.button != 1 || !m_canvas.view().contains(m_pointer)) {
       return false;
     }
 
@@ -681,6 +672,10 @@ void MergeMapsDialog::handle(const render::InputEvent& event, Rect area) {
     m_list->clearHover();
   }
 
+  if (!m_drag && m_canvas.handle(event, m_pointer, m_preview->geometry(), m_bounds, m_tiles.tileSize)) {
+    return;
+  }
+
   if (handleDrag(event) || handleViewScrollBars(event, {m_list})) {
     return;
   }
@@ -712,21 +707,6 @@ void MergeMapsDialog::handle(const render::InputEvent& event, Rect area) {
     } else {
       m_list->setToolTip({});
     }
-  }
-
-  if (event.type == MouseWheel && event.y != 0 && m_preview->geometry().contains(m_pointer) && !m_parts.empty()) {
-    const auto current = view();
-    m_zoom.reset();
-    const auto fit = view();
-    const auto tile = util::min(static_cast<float>(m_tiles.tileSize), current.tile * std::pow(ZOOM_FACTOR, event.y));
-    if (tile > fit.tile && current.tile > 0) {
-      const auto delta = m_pointer - current.origin;
-      const float ratio = tile / current.tile;
-      const Vec2 origin = m_pointer - m_preview->geometry().pos();
-      m_zoom = View{.origin = {.x = origin.x - (delta.x * ratio), .y = origin.y - (delta.y * ratio)}, .tile = tile};
-    }
-
-    return;
   }
 
   if (event.type == MouseWheel && m_list->handleWheel(event.y, m_pointer)) {
@@ -784,7 +764,7 @@ void MergeMapsDialog::handle(const render::InputEvent& event, Rect area) {
 }
 
 void MergeMapsDialog::paintPreview(render::Renderer& renderer, const Theme& theme) {
-  const auto area = m_preview->geometry();
+  const auto area = m_canvas.view();
   const auto frame = view();
 
   if (area.width <= 0 || area.height <= 0 || frame.tile <= 0) {
@@ -899,7 +879,7 @@ void MergeMapsDialog::paintPreview(render::Renderer& renderer, const Theme& them
     const auto& id = part.badge;
     const auto size = renderer.measureText(id);
 
-    if (!m_zoom && !dragging && rect.width >= size.width + 20 && rect.height >= size.height + 16) {
+    if (!m_canvas.zoomed() && !dragging && rect.width >= size.width + 20 && rect.height >= size.height + 16) {
       const Rect badge{.x = rect.x + 5, .y = rect.y + 5, .width = size.width + 10, .height = size.height + 6};
       renderer.drawRectFilled(badge, active ? palette.accent : style.background, 3);
       renderer.drawCenteredText(badge, id, active ? palette.accentText : style.foreground);
@@ -934,6 +914,7 @@ void MergeMapsDialog::render(render::Renderer& renderer, const Theme& theme) {
   renderer.drawRectFilled(renderer.currentClipRect(), Color::fromHex(0, .38F));
   Dialog::render(renderer, theme);
   paintPreview(renderer, theme);
+  m_canvas.render(renderer, theme);
 
   if (m_picker.isOpen()) {
     m_picker.render(renderer, theme);

@@ -1,5 +1,6 @@
 #include "Editor/Map/MapWorkspace.hpp"
 #include "Editor/Database/MapDraftsPriv.hpp"
+#include <cstddef>
 
 #include "Database/DatabaseFiles.hpp"
 #include "Database/MapData.hpp"
@@ -16,10 +17,12 @@
 #include "Editor/Map/MapPropertiesDialog.hpp"
 #include "Editor/Map/MapSampleDialog.hpp"
 #include "Editor/Map/MapShiftDialog.hpp"
+#include "Editor/Map/MapSplit.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Editor/Map/MergeMapsDialog.hpp"
 #include "Editor/Map/RegionDefinitions.hpp"
 #include "Editor/Map/SaveMapPresetDialog.hpp"
+#include "Editor/Map/SplitMapDialog.hpp"
 #include "Editor/Project/Project.hpp"
 #include "glacier/core/Signal.hpp"
 #include "glacier/core/Theme.hpp"
@@ -137,6 +140,10 @@ struct MapWorkspace::Impl {
   MapShiftDialog shift;
   MapDungeonDialog dungeon;
   MergeMapsDialog merge;
+  SplitMapDialog split;
+  std::vector<int> childIds;
+  std::vector<MapTreeDocument::Insertion> children;
+  std::map<int, RegionDefinitions> childRegions;
   int target{};
   int newId{};
   std::optional<MapState> assembled;
@@ -187,6 +194,19 @@ struct MapWorkspace::Impl {
 
     dungeon.accepted.connect([this] {
       generate();
+    });
+
+    split.setValidator([this](const auto& pieces, auto& summary) {
+      return partition(pieces, summary);
+    });
+
+    split.accepted.connect([this] {
+      publishChildren();
+      clearChildren();
+    });
+
+    split.rejected.connect([this] {
+      clearChildren();
     });
 
     merge.setValidator([this](const auto& positions, const auto& name, auto& summary) {
@@ -663,6 +683,89 @@ struct MapWorkspace::Impl {
     return true;
   }
 
+  void clearChildren() {
+    childIds.clear();
+    children.clear();
+    childRegions.clear();
+  }
+
+  void publishChildren() {
+    if (!valid() || children.empty()) {
+      return;
+    }
+
+    if (!tree.insertBatch(target, std::move(children))) {
+      fail(tree.error());
+      return;
+    }
+
+    // Keep drafts belonging to the old redo branch out of reused map IDs.
+    for (const int id : childIds) {
+      parked.erase(id);
+    }
+
+    parked.merge(childRegions);
+    sync(false, true);
+  }
+
+  bool partition(const std::vector<MapSplit::Rect>& pieces, std::string& summary) {
+    clearChildren();
+    const auto* source = currentTarget();
+    if (source == nullptr) {
+      summary = error;
+      return false;
+    }
+
+    childIds = tree.nextIds(pieces.size());
+    if (childIds.size() != pieces.size()) {
+      summary = tr("Not enough free map IDs for these pieces.");
+      return false;
+    }
+
+    std::vector<Json> maps;
+    std::vector<std::string> warnings;
+    if (!MapSplit::compose(*source, target, pieces, childIds, maps, summary, warnings)) {
+      return false;
+    }
+
+    MapAssembly::Regions definitions;
+    if (project.extensionsEnabled) {
+      RegionDefinitions regions;
+      if (!regionsFor(target, regions)) {
+        summary = error;
+        return false;
+      }
+
+      definitions = definedRegions(regions);
+    }
+
+    const auto base = name(target);
+    for (std::size_t index = 0; index < childIds.size(); ++index) {
+      const int id = childIds.at(index);
+      const auto label = trFormat("{} · Part {}", base, index + 1);
+      children.push_back({.id = id, .info = MapOperations::info(id, target, 0, label), .map = std::move(maps.at(index))});
+      if (definitions.empty()) {
+        continue;
+      }
+
+      auto& regions = childRegions[id];
+      if (!tree.prepareRegions(regions, id)) {
+        summary = tree.error();
+        return false;
+      }
+
+      auto draft = regions;
+      combineRegions(draft, definitions, {.mapId = target}, warnings);
+      if (draft.isModified() && !regions.apply(draft)) {
+        summary = tr("Could not copy region definitions.");
+        return false;
+      }
+    }
+
+    summary = warningSummary(warnings);
+    return true;
+  }
+
   bool assemble(const std::vector<MapPlacement>& positions, const std::string& label, std::string& summary) {
     assembled.reset();
     if (!valid()) {
@@ -865,6 +968,13 @@ struct MapWorkspace::Impl {
       break;
     }
 
+    case Action::Split:
+      if (!split.open(tree, id)) {
+        return fail(tr("Could not open this map for splitting."));
+      }
+
+      break;
+
     case Action::Merge:
       if (project.maps.size() < 2 || !merge.open(project, tree, id)) {
         return fail(tr("Select at least two available maps to merge."));
@@ -899,6 +1009,10 @@ struct MapWorkspace::Impl {
 
     if (dungeon.isOpen()) {
       return &dungeon;
+    }
+
+    if (split.isOpen()) {
+      return &split;
     }
 
     return merge.isOpen() ? &merge : nullptr;
@@ -1150,6 +1264,8 @@ void MapWorkspace::layout(glacier::Rect area) {
     m_impl->dungeon.layout(area);
   } else if (m_impl->merge.isOpen()) {
     m_impl->merge.layout(area);
+  } else if (m_impl->split.isOpen()) {
+    m_impl->split.layout(area);
   }
 }
 
@@ -1178,6 +1294,8 @@ bool MapWorkspace::handle(glacier::render::Renderer& renderer, const glacier::re
     m_impl->dungeon.handle(event, area);
   } else if (m_impl->merge.isOpen()) {
     m_impl->merge.handle(event, area);
+  } else if (m_impl->split.isOpen()) {
+    m_impl->split.handle(event, area);
   }
 
   return event.type != Quit && event.type != WindowMoved && event.type != Resize && event.type != DpiChanged && event.type != FocusLost;

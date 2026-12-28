@@ -620,6 +620,10 @@
       "alias": "layouts/MapSampleDialog.json"
     },
     {
+      "path": "../Editor/Map/SplitMapDialog.ui.json",
+      "alias": "layouts/SplitMapDialog.json"
+    },
+    {
       "path": "../Editor/Map/MergeMapsDialog.ui.json",
       "alias": "layouts/MergeMapsDialog.json"
     },

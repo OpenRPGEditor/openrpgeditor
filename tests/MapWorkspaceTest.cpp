@@ -723,6 +723,36 @@ void mergeDefinitions(render::Renderer& renderer) {
   require(readData(fixture.regions / "Regions004.json").at("regions").at("7").at("name") == "River");
 }
 
+void splitChildren(render::Renderer& renderer) {
+  Fixture fixture(renderer);
+  auto& workspace = fixture.workspace;
+  const auto& tree = fixture.tree;
+  auto& canvas = fixture.canvas;
+  const auto before = canvas.source;
+  require(canvas.regions.setName(7, "Forest"));
+  require(workspace.request(Action::Split, 1));
+  fixture.press("cancel");
+  require(!workspace.isOpen() && tree.info(2) == nullptr);
+  require(workspace.request(Action::Split, 1));
+  fixture.press("ok");
+  if (workspace.isOpen()) {
+    fixture.press("ok");
+  }
+
+  require(!workspace.isOpen() && fixture.failures == 0 && canvas.entry.id == 1 && canvas.source == before);
+  require(tree.info(2) != nullptr && tree.info(3) != nullptr && tree.info(2)->at("parentId") == 1 && tree.info(3)->at("parentId") == 1);
+  require(tree.info(2)->at("name") != tree.info(3)->at("name"));
+  require(workspace.undo() && tree.info(2) == nullptr && tree.info(3) == nullptr);
+  require(workspace.redo() && tree.info(2) != nullptr && tree.info(3) != nullptr);
+  require(workspace.select(2) && canvas.regions.name(7) == "Forest");
+  require(workspace.save());
+  require(readData(fixture.data / files::mapName(1)) == before);
+  for (const int id : {2, 3}) {
+    require(MapOperations::valid(readData(fixture.data / files::mapName(id))));
+    require(readData(fixture.regions / std::format("Regions{:03}.json", id)).at("regions").at("7").at("name") == "Forest");
+  }
+}
+
 void mergeAndGenerate(render::Renderer& renderer) {
   Fixture fixture(renderer, true);
   auto& workspace = fixture.workspace;
@@ -789,6 +819,7 @@ int main() {
   clipboardAndTree(renderer);
   shiftAndCreate(renderer);
   reloadAndHistory(renderer);
+  splitChildren(renderer);
   mergeAndGenerate(renderer);
   mergeDefinitions(renderer);
 }

@@ -15,6 +15,7 @@
 #include <memory>
 #include <source_location>
 #include <string>
+#include <vector>
 
 namespace {
 using Drop = editor::MapTreeDocument::Drop;
@@ -221,6 +222,42 @@ void preparedHistory() {
   require(tree.redo(&canvas) && canvas.entry.id == inserted);
   require(tree.erase(inserted, &canvas) && canvas.entry.id == 1);
   require(tree.undo(&canvas) && tree.wouldRemove(inserted, true));
+}
+
+void batchHistory() {
+  Fixture fixture;
+  auto& tree = fixture.tree;
+  editor::MapState canvas;
+  require(tree.load(canvas, 1));
+  require(tree.nextIds(0).empty() && tree.nextIds(2) == std::vector<int>{2, 6});
+  using Insertion = editor::MapTreeDocument::Insertion;
+  const Insertion west{.id = 2, .info = {{"name", "West"}}, .map = contents()};
+  Insertion east{.id = 6, .info = {{"name", "East"}}, .map = contents()};
+  require(!tree.insertBatch(1, {}) && !tree.insertBatch(99, {west, east}));
+  require(!tree.insertBatch(1, {west, west}));
+  auto invalid = east;
+  invalid.map.at("data") = nullptr;
+  require(!tree.insertBatch(1, {west, invalid}));
+  invalid = east;
+  invalid.id = 0;
+  require(!tree.insertBatch(1, {west, invalid}));
+  std::ofstream(fixture.data / "Map006.json") << "reserved";
+  require(!tree.insertBatch(1, {west, east}));
+  require(!tree.canUndo() && !tree.isModified() && tree.info(2) == nullptr && tree.nextIds(2) == std::vector<int>{2, 7});
+
+  editor::RegionDefinitions regions;
+  require(!tree.prepareRegions(regions, 0) && tree.prepareRegions(regions, 7) && regions.writable());
+  east.id = 7;
+  east.map.at("data").at(0) = 88;
+  require(tree.insertBatch(1, {west, east}));
+  require(tree.isModified() && fixture.project.editMapId == 1 && tree.wouldRemove(2, false) && tree.wouldRemove(7, false));
+  require(tree.info(2)->at("parentId") == 1 && tree.info(7)->at("parentId") == 1 && tree.info(2)->at("order") < tree.info(7)->at("order"));
+  require(*tree.map(1) == contents() && *tree.map(2) == west.map && *tree.map(7) == east.map);
+  require(tree.undo(&canvas) && canvas.entry.id == 1 && !tree.canUndo() && !tree.isModified() && tree.info(2) == nullptr && tree.info(7) == nullptr);
+  require(tree.redo(&canvas) && canvas.entry.id == 1 && tree.info(2) != nullptr && tree.info(7) != nullptr);
+  require(tree.save() && !tree.isModified());
+  fixture.reopen();
+  require(fixture.project.editMapId == 1 && *tree.map(1) == contents() && *tree.map(2) == west.map && *tree.map(7) == east.map);
 }
 
 void unavailableHistoryTarget() {
@@ -441,6 +478,7 @@ void canvasEdits() {
 int main() {
   viewState();
   preparedHistory();
+  batchHistory();
   unavailableHistoryTarget();
   reloadEdits();
   parkedRegions();

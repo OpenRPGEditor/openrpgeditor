@@ -332,6 +332,17 @@ int main() {
   drag(48, 0);
   send({.type = MouseUp, .x = center.x + 120, .y = center.y, .button = 1});
   require(dialog.placements().back().x == 7 && dialog.placements().back().eventSlots.at(3) == 42 && ready());
+  const auto frame = control("preview")->geometry();
+  const auto beforePan = dialog.placements();
+  const auto pan = [&](float startX, float startY, float endX, float endY) {
+    send({.type = MouseDown, .x = startX, .y = startY, .button = 1});
+    require(!control("preview")->isPressed());
+    send({.type = MouseMove, .x = endX, .y = endY, .leftButtonHeld = true});
+    send({.type = MouseUp, .x = endX, .y = endY, .button = 1});
+    require(dialog.placements() == beforePan);
+  };
+  pan(center.x, frame.bottom() - 6, center.x + 56, frame.bottom() - 6);
+  pan(frame.right() - 6, center.y, frame.right() - 6, center.y + 42);
   click("ok");
   require(!dialog.isOpen() && dialog.placements().back().eventSlots.at(3) == 42);
   require(document.undo() && document.undo());

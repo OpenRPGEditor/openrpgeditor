@@ -368,6 +368,7 @@ void MapBrowser::showMenu(int row, glacier::Vec2 point) {
   if (id) {
     startGroup();
     command(Action::Merge, tr("Merge Maps…"));
+    command(Action::Split, tr("Split Map…"));
     command(Action::Shift, glacier::tr("Shift…"));
     if (enabled(Action::Dungeon, id)) {
       command(Action::Dungeon, glacier::tr("Generate Dungeon…"));

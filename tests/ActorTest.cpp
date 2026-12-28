@@ -267,6 +267,12 @@ int main(int argc, char** argv) {
     return 35;
   }
 
+  const auto references = data.referenceRows();
+  const Json first{{"id", 1}, {"name", "A"}, {"traits", Json::array()}};
+  if (references.size() != 5 || !references.front().is_null() || references.at(1) != first || !references.at(2).is_null() || !references.at(3).is_null() || references.back().at("id") != 4) {
+    return 60;
+  }
+
   Json overlay = Json::array();
   data.overlay(overlay);
   if (overlay.size() != 5 || !overlay.front().is_null() || !overlay.at(2).is_null() || !overlay.at(3).is_null() || overlay.at(1).at("extra") != 9 || overlay.back().at("id") != 4) {
@@ -274,7 +280,7 @@ int main(int argc, char** argv) {
   }
 
   data.discard();
-  if (data.maximum() != 3 || data.isModified() || data.canUndo() || !data.setMaximum(1) || !data.isModified() || !data.save()) {
+  if (data.referenceRows().size() != 4 || data.maximum() != 3 || data.isModified() || data.canUndo() || !data.setMaximum(1) || !data.isModified() || !data.save()) {
     return 37;
   }
 

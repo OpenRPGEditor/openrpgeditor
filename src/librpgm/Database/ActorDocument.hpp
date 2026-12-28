@@ -85,6 +85,8 @@ public:
   }
 
   bool setMaximum(int count);
+  // Reference searches need the current names and traits, including unsaved edits.
+  [[nodiscard]] nlohmann::ordered_json referenceRows() const;
   void overlay(nlohmann::ordered_json& data) const;
   bool update(size_t row, Record record);
   bool setImage(size_t row, Graphic graphic, std::string name, int index = 0);

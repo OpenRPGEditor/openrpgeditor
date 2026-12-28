@@ -313,6 +313,11 @@ bool checkSystemNames(const fs::path& root) {
     return false;
   }
 
+  const Pages::Names slots{{1, "First"}, {3, "Seven"}, {4, "Duplicate"}, {5, ""}, {6, ""}};
+  if (rpgm::slotNames(imported) != slots || !rpgm::slotNames(Json::object()).empty()) {
+    return false;
+  }
+
   const Pages::Names existing{{1, "old"}};
   for (const auto* key : {"switches", "variables"}) {
     const Json malformed{{key, Json::array({nullptr, "old"})}};

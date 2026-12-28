@@ -485,6 +485,16 @@ int ActorDocument::undo(bool redo) {
   return static_cast<int>(row);
 }
 
+Json ActorDocument::referenceRows() const {
+  auto rows = Json::array();
+  rows.get_ref<Json::array_t&>().resize(static_cast<std::size_t>(maximum()) + 1);
+  for (const auto& actor : records()) {
+    rows.at(actor.index) = {{"id", actor.index}, {"name", actor.name}, {"traits", actor.traits()}};
+  }
+
+  return rows;
+}
+
 void ActorDocument::overlay(Json& data) const {
   if (!m_draft->modified || !data.is_array()) {
     return;

@@ -3,6 +3,7 @@
 #include "Database/Globals.hpp"
 #include "Database/StateRemoval.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/EffectController.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/EnemyDraft.hpp"
@@ -42,7 +43,6 @@ using glacier::tr;
 using glacier::trFormat;
 
 namespace {
-using enum record::Category;
 using record::Picker;
 
 struct ConditionFields {
@@ -78,17 +78,17 @@ bool load(record::Form& form, size_t index) {
 }
 
 int formIndex(int page) {
-  switch (static_cast<record::Category>(page)) {
-  case Skill:
+  switch (page) {
+  case categoryId(DatabaseCategory::Skill):
     return 0;
-  case Weapon:
-  case Armor:
+  case categoryId(DatabaseCategory::Weapon):
+  case categoryId(DatabaseCategory::Armor):
     return 1;
-  case Enemy:
+  case categoryId(DatabaseCategory::Enemy):
     return 2;
-  case State:
+  case categoryId(DatabaseCategory::State):
     return 3;
-  case CommonEvent:
+  case categoryId(DatabaseCategory::CommonEvent):
     return 4;
   default:
     return -1;
@@ -197,7 +197,7 @@ struct RecordEditor::Impl {
   }
 
   void connectMain() {
-    effects = main.get<EffectList>(selected.category == magic_enum::enum_integer(Skill) ? "effects" : "traits");
+    effects = main.get<EffectList>(selected.category == categoryId(DatabaseCategory::Skill) ? "effects" : "traits");
     if (effects) {
       effects->changed.connect([this](record::Json entries) {
         if (!syncing && active == &main && !effectController.apply(selected, std::move(entries))) {
@@ -234,7 +234,7 @@ struct RecordEditor::Impl {
 
     if (auto* preview = main.button("previewCommonEvent")) {
       preview->clicked.connect([this] {
-        if (selected.category == magic_enum::enum_integer(CommonEvent) && active == &main) {
+        if (selected.category == categoryId(DatabaseCategory::CommonEvent) && active == &main) {
           owner.previewRequested.emit(record::field(object(), "list"));
         }
       });
@@ -244,7 +244,7 @@ struct RecordEditor::Impl {
       commands = std::make_unique<record::RecordCommands>(selected, main, *list, owner.commandRequested);
     }
 
-    if (selected.category == magic_enum::enum_integer(Enemy)) {
+    if (selected.category == categoryId(DatabaseCategory::Enemy)) {
       connectEnemies();
     }
 
@@ -334,14 +334,14 @@ struct RecordEditor::Impl {
     }
 
     if (key == "name") {
-      switch (static_cast<record::Category>(selected.category)) {
-      case Skill:
+      switch (selected.category) {
+      case categoryId(DatabaseCategory::Skill):
         choices->renameRecord("skills", selected.path, record::text(object(), key));
         break;
-      case State:
+      case categoryId(DatabaseCategory::State):
         choices->renameRecord("states", selected.path, record::text(object(), key));
         break;
-      case CommonEvent:
+      case categoryId(DatabaseCategory::CommonEvent):
         choices->renameRecord("commonEvents", selected.path, record::text(object(), key));
         break;
       default:
@@ -359,14 +359,14 @@ struct RecordEditor::Impl {
   }
 
   void dependencies() {
-    switch (static_cast<record::Category>(selected.category)) {
-    case Skill:
+    switch (selected.category) {
+    case categoryId(DatabaseCategory::Skill):
       for (auto* key : {"damage/variance", "damage/critical", "damage/formula", "damage/elementId"}) {
         main.layout->widget(key)->setEnabled(value("damage/type") != 0);
       }
 
       break;
-    case CommonEvent: {
+    case categoryId(DatabaseCategory::CommonEvent): {
       const bool automatic = controller.automatic();
 
       auto* button = main.button("switchId");
@@ -382,7 +382,7 @@ struct RecordEditor::Impl {
 
       break;
     }
-    case State: {
+    case categoryId(DatabaseCategory::State): {
       const rpgm::StateRemoval removal(object());
       main.spin("minTurns")->setEnabled(removal.timed());
       main.spin("maxTurns")->setEnabled(removal.timed());
@@ -399,7 +399,7 @@ struct RecordEditor::Impl {
     int low = 0, high = 100;
     if (key.starts_with("params/")) {
       bool hp = key.ends_with('0'), mp = key.ends_with('1');
-      if (selected.category == magic_enum::enum_integer(Enemy)) {
+      if (selected.category == categoryId(DatabaseCategory::Enemy)) {
         low = mp ? 0 : 1;
         high = hp ? 999999 : mp ? 9999 : 999;
       } else {
@@ -581,13 +581,13 @@ struct RecordEditor::Impl {
     show(&main);
     controller.refreshGraphics();
     choices->setProject(selected.pages.file().parent_path());
-    if (page == magic_enum::enum_integer(Weapon) || page == magic_enum::enum_integer(Armor)) {
+    if (page == categoryId(DatabaseCategory::Weapon) || page == categoryId(DatabaseCategory::Armor)) {
       for (auto key : {"weaponTypeRow", "animationRow"}) {
-        main.layout->widget(key)->setVisible(page == magic_enum::enum_integer(Weapon));
+        main.layout->widget(key)->setVisible(page == categoryId(DatabaseCategory::Weapon));
       }
 
       for (auto key : {"armorTypeRow", "equipTypeRow"}) {
-        main.layout->widget(key)->setVisible(page == magic_enum::enum_integer(Armor));
+        main.layout->widget(key)->setVisible(page == categoryId(DatabaseCategory::Armor));
       }
     }
 
@@ -622,7 +622,7 @@ struct RecordEditor::Impl {
     }
 
     if (effects) {
-      const bool traits = page != magic_enum::enum_integer(Skill);
+      const bool traits = page != categoryId(DatabaseCategory::Skill);
       const bool reset = effectController.bind(selected, traits ? "traits" : "effects");
       effects->setEntries(traits, effectController.entries(), reset);
     }
@@ -631,7 +631,7 @@ struct RecordEditor::Impl {
       commands->bind("list");
     }
 
-    if (page == magic_enum::enum_integer(Enemy)) {
+    if (page == categoryId(DatabaseCategory::Enemy)) {
       showEnemy();
     }
 
@@ -970,6 +970,10 @@ RecordEditor::RecordEditor(DatabasePages& pages, std::shared_ptr<EffectChoices> 
 : m(std::make_unique<Impl>(*this, pages, std::move(choices))) {}
 
 RecordEditor::~RecordEditor() = default;
+
+bool RecordEditor::supportsCategory(int category) {
+  return formIndex(category) >= 0;
+}
 
 record::RecordCommands* RecordEditor::commandList() const {
   return m->commands.get();

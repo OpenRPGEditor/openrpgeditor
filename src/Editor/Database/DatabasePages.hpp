@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Editor/Database/DatabaseCategory.hpp"
 #include <cstddef>
 #include <filesystem>
 #include <functional>
@@ -32,22 +33,22 @@ public:
   // An empty draft is authoritative. Only a missing draft falls back to the saved records.
   using DraftNames = std::function<std::optional<Names>(const std::filesystem::path&)>;
   void setDirectory(const std::filesystem::path& data, DraftNames drafts = {});
-  static constexpr int STANDARD_CATEGORIES = 15;
+  static constexpr int STANDARD_CATEGORIES = categoryId(DatabaseCategory::GameConstants);
   [[nodiscard]] bool extensionsEnabled() const;
   bool select(int category);
   // Check staged records without changing the active page or its undo history.
   [[nodiscard]] bool hasReference(int category, int id, int entry);
-  static constexpr int COMMON_EVENTS_CATEGORY = 11;
-  static constexpr int CONSTANTS_CATEGORY = 15;
-  static constexpr int TEMPLATES_CATEGORY = 16;
-  static constexpr int MAPPINGS_CATEGORY = 17;
+  static constexpr int COMMON_EVENTS_CATEGORY = categoryId(DatabaseCategory::CommonEvent);
+  static constexpr int CONSTANTS_CATEGORY = categoryId(DatabaseCategory::GameConstants);
+  static constexpr int TEMPLATES_CATEGORY = categoryId(DatabaseCategory::Templates);
+  static constexpr int MAPPINGS_CATEGORY = categoryId(DatabaseCategory::Mappings);
   [[nodiscard]] const Json* lcfMappings();
   [[nodiscard]] const Json* commonEvents();
   bool replaceCommonEvent(int id, const Json& before, const Json& after);
 
   bool selectMapping(int category);
-  static constexpr int DOCUMENTATION_CATEGORY = 18;
-  static constexpr int LOCALES_CATEGORY = 19;
+  static constexpr int DOCUMENTATION_CATEGORY = categoryId(DatabaseCategory::Documentation);
+  static constexpr int LOCALES_CATEGORY = categoryId(DatabaseCategory::Locales);
   bool selectLocale(std::string_view language, int mapId);
   // Read through the editing cache without moving the active undo stack.
   [[nodiscard]] std::weak_ptr<const Json> watchLocale(std::string_view language, int mapId);

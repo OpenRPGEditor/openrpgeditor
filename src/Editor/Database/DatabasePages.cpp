@@ -9,6 +9,7 @@
 #include "Database/LcfMapping.hpp"
 #include "Database/ProjectExtensions.hpp"
 #include "Database/ReferenceCatalogue.hpp"
+#include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
@@ -44,7 +45,7 @@ enum class Schema {
   Locale
 };
 
-constexpr std::array<std::string_view, 12> FILES{
+constexpr std::array<std::string_view, categoryId(DatabaseCategory::System)> FILES{
     "", rpgm::files::CLASSES,      rpgm::files::SKILLS, "", rpgm::files::WEAPONS, rpgm::files::ARMORS, rpgm::files::ENEMIES, rpgm::files::TROOPS, rpgm::files::STATES, rpgm::files::ANIMATIONS,
     "", rpgm::files::COMMON_EVENTS};
 
@@ -526,21 +527,21 @@ bool DatabasePages::select(int category) {
     return m->fail(tr("Project extensions are disabled."));
   }
 
-  if (category >= 0 && size_t(category) < FILES.size() && !FILES[category].empty()) {
-    return m->open(category, rpgm::files::dataFile(m->directory, FILES[category]), Schema::Records);
+  if (category >= 0 && std::cmp_less(category, FILES.size()) && !FILES.at(static_cast<std::size_t>(category)).empty()) {
+    return m->open(category, rpgm::files::dataFile(m->directory, FILES.at(static_cast<std::size_t>(category))), Schema::Records);
   }
 
   switch (category) {
-  case 12:
-  case 13:
-  case 14:
+  case categoryId(DatabaseCategory::System):
+  case categoryId(DatabaseCategory::Types):
+  case categoryId(DatabaseCategory::Terms):
     return m->open(category, rpgm::files::dataFile(m->directory, rpgm::files::SYSTEM), Schema::System);
   case CONSTANTS_CATEGORY:
     return m->open(category, rpgm::files::dataFile(m->directory, extensionFiles::CONSTANTS), Schema::Constants);
   case TEMPLATES_CATEGORY:
     return m->open(category, rpgm::files::dataFile(m->directory, extensionFiles::TEMPLATES), Schema::Templates);
-  case 17:
-    return selectMapping(12) || selectMapping(17);
+  case MAPPINGS_CATEGORY:
+    return selectMapping(categoryId(DatabaseCategory::System)) || selectMapping(MAPPINGS_CATEGORY);
   case DOCUMENTATION_CATEGORY:
     return m->open(category, m->directory.parent_path() / "oreconfig" / extensionFiles::DOCUMENTATION, Schema::Documentation);
   case LOCALES_CATEGORY:
@@ -555,16 +556,16 @@ bool DatabasePages::selectMapping(int category) {
     return m->fail(tr("Project extensions are disabled."));
   }
 
-  if (category == 17) {
-    return m->open(17, m->directory.parent_path() / "oreconfig" / extensionFiles::MAPPINGS, Schema::Mappings);
+  if (category == MAPPINGS_CATEGORY) {
+    return m->open(MAPPINGS_CATEGORY, m->directory.parent_path() / "oreconfig" / extensionFiles::MAPPINGS, Schema::Mappings);
   }
 
-  if (category == 11) {
-    return m->open(17, rpgm::files::dataFile(m->directory, rpgm::files::COMMON_EVENTS), Schema::Records);
+  if (category == COMMON_EVENTS_CATEGORY) {
+    return m->open(MAPPINGS_CATEGORY, rpgm::files::dataFile(m->directory, rpgm::files::COMMON_EVENTS), Schema::Records);
   }
 
-  if (category == 12) {
-    return m->open(17, rpgm::files::dataFile(m->directory, rpgm::files::SYSTEM), Schema::System);
+  if (category == categoryId(DatabaseCategory::System)) {
+    return m->open(MAPPINGS_CATEGORY, rpgm::files::dataFile(m->directory, rpgm::files::SYSTEM), Schema::System);
   }
 
   return m->fail(tr("Unknown mapping category."));

@@ -1,6 +1,7 @@
 #ifndef ORE_ANIMATION_TIMELINE_CONTROLLER_HPP
 #define ORE_ANIMATION_TIMELINE_CONTROLLER_HPP
 
+#include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordBindingPriv.hpp"
 #include "Editor/Database/RecordSelection.hpp"
@@ -15,7 +16,7 @@ class AnimationTimelineController {
   using Path = Json::json_pointer;
 
 public:
-  static constexpr int CATEGORY = 9;
+  static constexpr int CATEGORY = categoryId(DatabaseCategory::Animation);
 
   enum class Result : std::uint8_t {
     Applied,

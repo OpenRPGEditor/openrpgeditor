@@ -1,5 +1,6 @@
 #include "Editor/Database/TroopEditor.hpp"
 #include "Database/TroopFormation.hpp"
+#include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordCommands.hpp"
 #include "Editor/Database/RecordForm.hpp"
@@ -113,7 +114,7 @@ struct TroopEditor::Impl {
   Impl(TroopEditor& view, DatabasePages& data, ActorNames names)
   : owner(view)
   , actorNames(std::move(names))
-  , selected{data, 7, {}}
+  , selected{.pages = data, .category = categoryId(DatabaseCategory::Troop), .path = {}}
   , main(view)
   , conditions(view) {
     main.layout->factory().registerType<CommandView>("CommandView");

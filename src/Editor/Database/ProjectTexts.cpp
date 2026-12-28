@@ -1,5 +1,6 @@
 #include "Editor/Database/ProjectTexts.hpp"
 #include "Editor/App/FormBindings.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/ProjectDocumentation.ui.hpp"
 #include "Editor/Database/ProjectLocales.ui.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -768,7 +769,7 @@ bool ProjectTexts::matches(std::string_view value) const {
 void ProjectTexts::filter(std::string_view text, bool byName) {
   m_filter = folded(text);
   m_byName = byName;
-  if (isVisible() && m_form && m_pages.category() == (m_form == m_docs ? 18 : 19)) {
+  if (isVisible() && m_form != nullptr && m_pages.category() == (m_form == m_docs ? DatabasePages::DOCUMENTATION_CATEGORY : DatabasePages::LOCALES_CATEGORY)) {
     if (m_form == m_docs) {
       showTopics();
     } else {
@@ -789,22 +790,22 @@ void ProjectTexts::refresh() {
   m_popup = nullptr;
   m_pending = false;
   const int type = m_pages.category();
-  m_docs->setVisible(type == 18);
-  m_locales->setVisible(type == 19);
-  m_form = type == 18 ? m_docs : type == 19 ? m_locales : nullptr;
-  if (!m_form) {
-    return;
-  }
-
+  m_docs->setVisible(type == DatabasePages::DOCUMENTATION_CATEGORY);
+  m_locales->setVisible(type == DatabasePages::LOCALES_CATEGORY);
   if (type == DatabasePages::DOCUMENTATION_CATEGORY) {
+    m_form = m_docs;
     if (!m_documentation.current()) {
       m_editing = false;
     }
 
     showTopics();
-  } else {
+  } else if (type == DatabasePages::LOCALES_CATEGORY) {
+    m_form = m_locales;
     readCatalog();
     selectLanguages(-1);
+  } else {
+    m_form = nullptr;
+    return;
   }
 
   m_form->setGeometry(geometry());

@@ -1,6 +1,7 @@
 #pragma once
 #include "Database/DatabaseFiles.hpp"
 #include "Editor/Database/ActorEditor.hpp"
+#include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Database/MapDraftsPriv.hpp"
@@ -30,6 +31,7 @@
 #include <array>
 #include <filesystem>
 #include <iterator>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
@@ -224,10 +226,10 @@ private:
 
   bool m_ready{};
   TilesetEditor* m_tiles{};
-  static constexpr int ACTORS_CATEGORY = 0;
-  static constexpr int ITEMS_CATEGORY = 3;
-  static constexpr int TROOPS_CATEGORY = 7;
-  static constexpr int TILESETS_CATEGORY = 10;
+  static constexpr int ACTORS_CATEGORY = categoryId(DatabaseCategory::Actor);
+  static constexpr int ITEMS_CATEGORY = categoryId(DatabaseCategory::Item);
+  static constexpr int TROOPS_CATEGORY = categoryId(DatabaseCategory::Troop);
+  static constexpr int TILESETS_CATEGORY = categoryId(DatabaseCategory::Tileset);
 
   void commitRecordInput();
   void activateCategory(int category);
@@ -260,7 +262,7 @@ private:
   DatabasePageEditor* m_databasePage{};
   ImagePicker m_systemImages;
   ActorEditor* m_actors{};
-  std::array<glacier::PushButton*, 20> m_categories{};
+  std::array<glacier::PushButton*, magic_enum::enum_count<DatabaseCategory>()> m_categories{};
   std::array<glacier::PushButton*, 3> m_footer{};
 
   struct PluginTab {

@@ -1,6 +1,7 @@
 #ifndef ORE_ANIMATION_CONTROLLER_HPP
 #define ORE_ANIMATION_CONTROLLER_HPP
 
+#include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordBindingPriv.hpp"
 #include "Editor/Database/RecordSelection.hpp"
@@ -126,7 +127,7 @@ public:
   }
 
 private:
-  static constexpr int ANIMATIONS_CATEGORY = 9;
+  static constexpr int ANIMATIONS_CATEGORY = categoryId(DatabaseCategory::Animation);
 
   Selection m_selected;
   DatabasePages::RecordWatch m_watch;

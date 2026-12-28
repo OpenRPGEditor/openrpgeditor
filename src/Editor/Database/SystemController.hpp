@@ -1,11 +1,11 @@
 #ifndef ORE_SYSTEM_CONTROLLER_HPP
 #define ORE_SYSTEM_CONTROLLER_HPP
 
+#include "Database/AttackMotions.hpp"
 #include "Database/Database.hpp"
 #include "Database/DatabaseField.hpp"
 #include "Database/EventCommands/ChangeWindowColor.hpp"
 #include "Database/Globals.hpp"
-#include "Database/System.hpp"
 #include "Database/WindowTone.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
@@ -625,10 +625,7 @@ public:
     return previous && *previous != size && preset(key, size) && set("/" + std::string(key), size);
   }
 
-  enum class MotionField : std::uint8_t {
-    Type,
-    Image,
-  };
+  using MotionField = rpgm::AttackMotions::Field;
 
   struct MotionRow {
     std::string weapon;
@@ -640,11 +637,11 @@ public:
     DatabasePages::Names choices;
     if (field == MotionField::Type) {
       for (const auto value : magic_enum::enum_values<MotionType>()) {
-        choices.emplace(static_cast<int>(value), DecodeEnumName(value));
+        choices.emplace(magic_enum::enum_integer(value), DecodeEnumName(value));
       }
     } else {
       for (const auto value : magic_enum::enum_values<MotionImage>()) {
-        choices.emplace(static_cast<int>(value), m_mz && value == MotionImage::Cane ? glacier::tr("Staff") : DecodeEnumName(value));
+        choices.emplace(magic_enum::enum_integer(value), m_mz && value == MotionImage::Cane ? glacier::tr("Staff") : DecodeEnumName(value));
       }
     }
 
@@ -653,22 +650,19 @@ public:
 
   [[nodiscard]] std::vector<MotionRow> motionRows() const {
     std::vector<MotionRow> result;
-    const auto* list = find(Path("/attackMotions"));
-    if (category() != SYSTEM || list == nullptr || !list->is_array()) {
+    if (category() != SYSTEM) {
       return result;
     }
 
-    const auto* types = find(Path("/weaponTypes"));
-    const auto count = types != nullptr && types->is_array() ? types->size() : 0;
-    const auto total = glacier::util::max(count, list->size());
-    result.reserve(total);
-    for (std::size_t index = 0; index < total; ++index) {
-      auto name = index == 0 ? glacier::tr("Bare Hands") : glacier::trFormat("Type {}", index);
-      if (index > 0 && index < count && types->at(index).is_string() && !types->at(index).get_ref<const std::string&>().empty()) {
-        name = types->at(index).get<std::string>();
+    const rpgm::AttackMotions motions(document());
+    result.reserve(motions.size());
+    for (std::size_t index = 0; index < motions.size(); ++index) {
+      std::string name(motions.weapon(index));
+      if (name.empty()) {
+        name = index == 0 ? glacier::tr("Bare Hands") : glacier::trFormat("Type {}", index);
       }
 
-      result.push_back({.weapon = std::move(name), .type = motionValue(*list, index, MotionField::Type), .image = motionValue(*list, index, MotionField::Image)});
+      result.push_back({.weapon = std::move(name), .type = motions.value(index, MotionField::Type), .image = motions.value(index, MotionField::Image)});
     }
 
     return result;
@@ -676,19 +670,13 @@ public:
 
   [[nodiscard]] std::optional<int> requestMotion(std::size_t index, MotionField field) {
     cancelPicker();
-    const auto* list = find(Path("/attackMotions"));
-    if (!current() || category() != SYSTEM || list == nullptr || !list->is_array()) {
+    if (!current() || category() != SYSTEM) {
       return std::nullopt;
     }
 
-    const auto* types = find(Path("/weaponTypes"));
-    if (index >= list->size() && (types == nullptr || !types->is_array() || index >= types->size())) {
-      return std::nullopt;
-    }
-
-    const auto value = motionValue(*list, index, field);
+    const auto value = rpgm::AttackMotions(document()).value(index, field);
     if (value) {
-      m_motion = MotionEdit{.index = index, .field = field};
+      m_motion = MotionEdit{.index = index, .field = field, .original = *value};
     }
 
     return value;
@@ -700,30 +688,12 @@ public:
       return false;
     }
 
-    const auto& list = document().at("attackMotions");
-    const auto* key = motionKey(edit->field);
-    if (edit->index < list.size() && list.at(edit->index).contains(key) && list.at(edit->index).at(key) == id) {
+    if (edit->original == id) {
       return true;
     }
 
-    const bool known = edit->field == MotionField::Type ? magic_enum::enum_contains<MotionType>(id) : magic_enum::enum_contains<MotionImage>(id);
-    if (!known) {
-      return false;
-    }
-
-    if (edit->index < list.size() && list.at(edit->index).contains(key)) {
-      return set((Path("/attackMotions") / edit->index / key).to_string(), id);
-    }
-
-    // Weapon types may have been added after this list was saved.
-    auto next = list;
-    const Json defaults = System::Motion{};
-    while (next.size() <= edit->index) {
-      next.push_back(defaults);
-    }
-
-    next.at(edit->index).update({{key, id}});
-    return set("/attackMotions", std::move(next));
+    auto change = rpgm::AttackMotions(document()).change(edit->index, edit->field, id);
+    return change && set(change->path, std::move(change->value));
   }
 
   struct Start {
@@ -951,33 +921,8 @@ private:
   struct MotionEdit {
     std::size_t index;
     MotionField field;
+    int original;
   };
-
-  [[nodiscard]] static const char* motionKey(MotionField field) {
-    return field == MotionField::Type ? "type" : "weaponImageId";
-  }
-
-  [[nodiscard]] static std::optional<int> motionValue(const Json& list, std::size_t index, MotionField field) {
-    if (index >= list.size()) {
-      return 0;
-    }
-
-    const auto& row = list.at(index);
-    if (!row.is_object()) {
-      return std::nullopt;
-    }
-
-    const auto value = row.find(motionKey(field));
-    if (value == row.end()) {
-      return 0;
-    }
-
-    if (!value->is_number_integer() || *value < 0 || *value > std::numeric_limits<int>::max()) {
-      return std::nullopt;
-    }
-
-    return value->get<int>();
-  }
 
   void cancelPicker() {
     cancelAudio();

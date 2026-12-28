@@ -2,6 +2,7 @@
 #define ORE_EVENT_FIELD_CONTROLLER_HPP
 
 #include "Database/EventCode.hpp"
+#include "Editor/Map/Commands/CommandReference.hpp"
 #include <cstddef>
 #include <functional>
 #include <string_view>
@@ -29,6 +30,7 @@ public:
     std::optional<std::string> key;
     std::optional<size_t> component;
     size_t dependents{};
+    std::optional<CommandReference::Kind> record;
   };
 
   explicit EventFieldController(Json& command)

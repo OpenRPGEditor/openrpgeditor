@@ -13,6 +13,7 @@
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Checkerboard.hpp"
+#include "Editor/Map/Commands/CommandReference.hpp"
 #include "Editor/Map/Commands/ConditionalForm.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.ui.hpp"
 #include "Editor/Map/Commands/EventCommandField.ui.hpp"
@@ -372,8 +373,8 @@ EventCommandDialog::EventCommandDialog()
 
     m_letter->hidePopup();
     m_variables->category()->hidePopup();
-    if (m_switchPicker.isOpen()) {
-      m_switchPicker.reject();
+    if (m_objectPicker.isOpen()) {
+      m_objectPicker.reject();
     }
 
     m_pending = nullptr;
@@ -484,27 +485,42 @@ EventCommandDialog::EventCommandDialog()
   m_variables->chooseVariable.connect([this] {
     m_operandPicker = true;
     if (m_switchSource) {
-      m_switchSource->openControlPicker(m_switchPicker, m_variables->variableId(), true);
+      m_switchSource->openControlPicker(m_objectPicker, m_variables->variableId(), true);
     }
   });
 
   m_pickSwitch->clicked.connect([this] {
     m_operandPicker = false;
     if (m_switchSource) {
-      m_switchSource->openControlPicker(m_switchPicker, m_singleId->value(), m_mode == Mode::Variables);
+      m_switchSource->openControlPicker(m_objectPicker, m_singleId->value(), m_mode == Mode::Variables);
     }
   });
 
-  m_switchPicker.accepted.connect([this] {
-    if (m_operandPicker) {
-      m_variables->setVariableId(m_switchPicker.selectedId());
+  m_objectPicker.accepted.connect([this] {
+    if (m_recordRow) {
+      const auto index = *m_recordRow;
+      const auto& field = m_controller.fields().at(index);
+      const int id = m_objectPicker.selectedId();
+      if (field.record && m_controller.fieldEnabled(field) && CommandReference::contains(*field.record, id)) {
+        m_rows.at(index).spin->setValue(id);
+      }
+    } else if (m_operandPicker) {
+      m_variables->setVariableId(m_objectPicker.selectedId());
     } else {
-      m_singleId->setValue(m_switchPicker.selectedId());
+      m_singleId->setValue(m_objectPicker.selectedId());
     }
   });
 
-  m_switchPicker.finished.connect([this](glacier::DialogCode) {
-    updateSwitches();
+  m_objectPicker.finished.connect([this](glacier::DialogCode) {
+    if (m_recordRow) {
+      m_recordRow.reset();
+      if (m_direct) {
+        useForm(false);
+        useForm(true);
+      }
+    } else {
+      updateSwitches();
+    }
   });
 
   m_single->toggled.connect([this](bool) {
@@ -620,6 +636,7 @@ void EventCommandDialog::updateSwitches() {
 bool EventCommandDialog::addFieldRow() {
   FieldRow row;
   row.form = m_fieldRows->emplaceChild<glacier::JsonLayout>();
+  row.form->factory().registerNative<EllipsisButton>();
   row.form->setVisible(false);
   FormBindings form(*row.form, "EventCommandField");
   if (!form.load<glacier::generated::EVENT_COMMAND_FIELD>()) {
@@ -629,6 +646,7 @@ bool EventCommandDialog::addFieldRow() {
   form.bind(row.label, "label");
   form.bind(row.slider, "toneSlider");
   form.bind(row.spin, "integer");
+  form.bind(row.record, "record");
   form.bind(row.combo, "choice");
   form.bind(row.check, "flag");
   form.bind(row.text, "string");
@@ -640,6 +658,18 @@ bool EventCommandDialog::addFieldRow() {
   row.text->setSizePolicy(glacier::SizePolicy::ignored());
   m_fieldRows->layout()->addWidget(row.form);
   const auto i = m_rows.size();
+  row.record->clicked.connect([this, i] {
+    if (!m_direct || i >= m_controller.fields().size() || m_rows.at(i).active != m_rows.at(i).record) {
+      return;
+    }
+
+    const auto& field = m_controller.fields().at(i);
+    if (field.record && m_controller.fieldEnabled(field)) {
+      m_recordRow = i;
+      CommandReference::open(m_objectPicker, *field.record, m_rows.at(i).spin->value(), m_switchSource != nullptr && m_switchSource->groupedObjects());
+    }
+  });
+
   row.slider->setRange(-255, 255);
   row.slider->setIntegralValues(true);
   row.slider->setFormat("%.0f");
@@ -784,6 +814,12 @@ void EventCommandDialog::useForm(bool enabled) {
       row.spin->setRange(field.low, field.high);
       row.spin->setValue(value.get<int>());
       row.active = row.spin;
+      if (field.record) {
+        if (const auto caption = CommandReference::caption(*field.record, row.spin->value())) {
+          row.record->setText(*caption);
+          row.active = row.record;
+        }
+      }
     }
 
     const bool editable = m_controller.fieldEnabled(field);
@@ -1058,6 +1094,10 @@ void EventCommandDialog::open(const Json& command, bool hasElse, std::string dia
   m_loading = false;
   m_elseBranch->setChecked(hasElse);
   useForm(false);
+  if (m_objectPicker.isOpen()) {
+    m_objectPicker.reject();
+  }
+
   if (m_images.isOpen()) {
     m_images.reject();
   }
@@ -1540,7 +1580,7 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
     return;
   }
 
-  if (m_switchPicker.handle(event) || (m_mode == Mode::MessageInput && !m_window.isOpen() && m_input->handle(event)) || (m_mode == Mode::SelfSwitch && m_letter->handlePopupEvent(event)) ||
+  if (m_objectPicker.handle(event) || (m_mode == Mode::MessageInput && !m_window.isOpen() && m_input->handle(event)) || (m_mode == Mode::SelfSwitch && m_letter->handlePopupEvent(event)) ||
       (m_mode == Mode::Conditional && !m_window.isOpen() && m_branch->handle(event)) || (m_mode == Mode::Variables && m_variables->category()->handlePopupEvent(event)) || m_images.handle(event) ||
       (isMessage() && m_message->handlePopup(event))) {
     return;
@@ -1780,6 +1820,8 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
           measure(row.label);
           if (row.slider->isVisible()) {
             width = glacier::util::max(width, labelWidth + row.slider->sizeHint().width + row.spin->sizeHint().width + (2 * gap));
+          } else if (row.active == row.record) {
+            width = glacier::util::max(width, labelWidth + row.record->sizeHint().width + gap);
           } else if (row.active == row.combo) {
             width = glacier::util::max(width, labelWidth + row.combo->sizeHint().width + gap);
           }
@@ -1995,7 +2037,7 @@ void EventCommandDialog::render(glacier::render::Renderer& renderer, const glaci
     m_input->renderPopups(renderer, theme);
   }
 
-  m_switchPicker.render(renderer, theme);
+  m_objectPicker.render(renderer, theme);
   m_images.render(renderer, theme);
   m_picker.render(renderer, theme);
 }

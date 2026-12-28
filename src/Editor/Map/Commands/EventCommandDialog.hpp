@@ -20,6 +20,7 @@
 #include <functional>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -131,14 +132,15 @@ private:
     glacier::JsonLayout* form{};
     glacier::Label* label{};
     glacier::SpinBox* spin{};
+    glacier::PushButton* record{};
     glacier::Slider* slider{};
     glacier::ComboBox* combo{};
     glacier::CheckBox* check{};
     glacier::ScriptEditor* text{};
     glacier::Widget* active{};
 
-    std::array<glacier::Widget*, 4> controls() const {
-      return {spin, combo, check, text};
+    [[nodiscard]] std::array<glacier::Widget*, 5> controls() const {
+      return {spin, record, combo, check, text};
     }
   };
 
@@ -223,7 +225,8 @@ private:
   glacier::Label* m_framesLabel{};
   glacier::SpinBox* m_frames{};
   EventPageExtras* m_switchSource{};
-  ObjectPicker m_switchPicker;
+  ObjectPicker m_objectPicker;
+  std::optional<size_t> m_recordRow;
   glacier::HeaderedGroupBox* m_switchTargets{};
   VariableOperandForm* m_variables{};
   ConditionalForm* m_branch{};

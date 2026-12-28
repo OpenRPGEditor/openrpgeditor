@@ -1,9 +1,14 @@
 #pragma once
 #include "Database/Database.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
+#include <magic_enum/magic_enum.hpp>
 
 inline bool testCommandReferences() {
   using Json = nlohmann::ordered_json;
@@ -91,6 +96,59 @@ inline bool testCommandReferences() {
   open({10, 1, false});
   if (!selectNext("armorIdPicker", "Armor") || form.command()["parameters"] != Json::array({10, 7, false})) {
     return false;
+  }
+
+  const auto command = [&](EventCode code, Json args) {
+    form.open({{"code", magic_enum::enum_integer(code)}, {"parameters", std::move(args)}});
+    form.layout(viewport);
+  };
+
+  for (const bool mz : {false, true}) {
+    form.setMZ(mz);
+    const int custom = magic_enum::enum_integer(PriceType::Specific);
+    const int item = magic_enum::enum_integer(ShopType::Item);
+    command(EventCode::Shop_Processing, {item, 1, custom, 700, true, "extension"});
+    auto* type = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
+    if (type == nullptr) {
+      return false;
+    }
+
+    for (const auto kind : {ShopType::Item, ShopType::Weapon, ShopType::Armor}) {
+      const int index = magic_enum::enum_integer(kind);
+      type->setCurrentIndex(index);
+      form.layout(viewport);
+      if (!selectNext("field1", magic_enum::enum_name(kind)) || form.command().at("parameters") != Json{index, 7, custom, 700, true, "extension"}) {
+        return false;
+      }
+    }
+
+    command(EventCode::Name_Input_Processing, {1, 8});
+    if (!selectNext("field0", "Actor") || form.command().at("parameters") != Json{7, 8}) {
+      return false;
+    }
+
+    command(EventCode::Change_Class, {1, 1, true});
+    if (!selectNext("field0", "Actor") || !selectNext("field1", "Class") || form.command().at("parameters") != Json{7, 7, true}) {
+      return false;
+    }
+
+    command(EventCode::Shop_Processing, {item, 12457, custom, 600, false});
+    auto* missing = button("field1");
+    if (missing == nullptr || !missing->text().contains("12457")) {
+      return false;
+    }
+
+    missing->click();
+    form.handle({.type = KeyEscape}, viewport);
+    if (!form.isOpen() || form.command().at("parameters") != Json{item, 12457, custom, 600, false}) {
+      return false;
+    }
+
+    missing->click();
+    command(EventCode::Shake_Screen, {3, 8, 24, false});
+    if (dynamic_cast<glacier::SpinBox*>(form.findChild("field1")) == nullptr || form.command().at("parameters") != Json{3, 8, 24, false}) {
+      return false;
+    }
   }
 
   // An unresolved pasted reference remains selectable. A stale picker may not write a vanished ID.

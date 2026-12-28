@@ -8,6 +8,7 @@
 #include "Database/Globals.hpp"
 #include "Database/PictureEasing.hpp"
 #include "Editor/App/TranslationKey.hpp"
+#include "Editor/Map/Commands/CommandReference.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include <algorithm>
 #include <array>
@@ -190,7 +191,8 @@ void EventFieldController::rebuild() {
   }
 
   auto& args = m_command.get().at("parameters");
-  auto field = [&](size_t index, const char* label, int low = 0, int high = 9999, Options options = {}, size_t dependents = 0) {
+  using Kind = CommandReference::Kind;
+  auto field = [&](size_t index, const char* label, int low = 0, int high = 9999, Options options = {}, size_t dependents = 0, std::optional<Kind> record = {}) {
     if (index >= args.size()) {
       return;
     }
@@ -200,11 +202,15 @@ void EventFieldController::rebuild() {
       return;
     }
 
-    m_fields.push_back({.index = index, .label = label, .low = low, .high = high, .options = std::move(options), .key = {}, .component = {}, .dependents = dependents});
+    m_fields.push_back({.index = index, .label = label, .low = low, .high = high, .options = std::move(options), .key = {}, .component = {}, .dependents = dependents, .record = record});
   };
 
   const auto reference = [&](size_t index, const char* label, int minimum = 1) {
     field(index, label, minimum, ObjectLimits::UNLIMITED);
+  };
+
+  const auto record = [&](size_t index, const char* label, Kind kind) {
+    field(index, label, 1, ObjectLimits::UNLIMITED, {}, 0, kind);
   };
 
   auto select = [&](size_t index, const char* label, Options options, size_t dependents = 0) {
@@ -227,12 +233,17 @@ void EventFieldController::rebuild() {
     break;
   case EventCode::Change_Weapons:
   case EventCode::Change_Armors:
-    reference(0, m_code == EventCode::Change_Weapons ? trNoop("Weapon ID") : trNoop("Armor ID"));
+    if (m_code == EventCode::Change_Weapons) {
+      record(0, trNoop("Weapon ID"), Kind::Weapon);
+    } else {
+      record(0, trNoop("Armor ID"), Kind::Armor);
+    }
+
     quantity(1);
     field(4, trNoop("Include equipment"));
     break;
   case EventCode::Change_Party_Member:
-    reference(0, trNoop("Actor ID"));
+    record(0, trNoop("Actor ID"), Kind::Actor);
     select(1, trNoop("Operation"), {enumOption(PartyMemberOperation::_plu__del_Add, trNoop("Add")), enumOption(PartyMemberOperation::_daa__del_Remove, trNoop("Remove"))});
     field(2, trNoop("Initialize"));
     break;
@@ -446,7 +457,16 @@ void EventFieldController::rebuild() {
   }
   case EventCode::Shop_Processing:
     select(0, trNoop("Type"), {enumOption(ShopType::Item, trNoop("Item")), enumOption(ShopType::Weapon, trNoop("Weapon")), enumOption(ShopType::Armor, trNoop("Armor"))}, 1);
-    reference(1, trNoop("Product ID"));
+    if (is(0, ShopType::Item)) {
+      record(1, trNoop("Product ID"), Kind::Item);
+    } else if (is(0, ShopType::Weapon)) {
+      record(1, trNoop("Product ID"), Kind::Weapon);
+    } else if (is(0, ShopType::Armor)) {
+      record(1, trNoop("Product ID"), Kind::Armor);
+    } else {
+      reference(1, trNoop("Product ID"));
+    }
+
     select(2, trNoop("Price"), {enumOption(PriceType::Standard, trNoop("Standard")), enumOption(PriceType::Specific, trNoop("Custom"))});
     if (is(2, PriceType::Specific)) {
       field(3, trNoop("Amount"), 0, 99999999);
@@ -455,7 +475,7 @@ void EventFieldController::rebuild() {
     field(4, trNoop("Purchase only"));
     break;
   case EventCode::Name_Input_Processing:
-    reference(0, trNoop("Actor ID"));
+    record(0, trNoop("Actor ID"), Kind::Actor);
     field(1, trNoop("Maximum characters"), 1, 16);
     break;
   case EventCode::Change_HP:
@@ -475,7 +495,7 @@ void EventFieldController::rebuild() {
       } else {
         select(2, trNoop("Operation"), {enumOption(PartyMemberOperation::_plu__del_Add, trNoop("Add")), enumOption(PartyMemberOperation::_daa__del_Remove, trNoop("Remove"))});
       }
-      reference(3, m_code == EventCode::Change_State ? trNoop("State ID") : trNoop("Skill ID"));
+      record(3, m_code == EventCode::Change_State ? trNoop("State ID") : trNoop("Skill ID"), m_code == EventCode::Change_State ? Kind::State : Kind::Skill);
     } else if (m_code == EventCode::Change_Parameter) {
       select(2, trNoop("Parameter"),
              {
@@ -502,26 +522,26 @@ void EventFieldController::rebuild() {
 
     break;
   case EventCode::Change_Equipment:
-    reference(0, trNoop("Actor ID"));
+    record(0, trNoop("Actor ID"), Kind::Actor);
     field(1, trNoop("Equipment type"), 1);
     reference(2, trNoop("Equipment ID (0 none)"), 0);
     break;
   case EventCode::Change_Name:
   case EventCode::Change_Nickname:
   case EventCode::Change_Profile: {
-    reference(0, trNoop("Actor ID"));
+    record(0, trNoop("Actor ID"), Kind::Actor);
     const char* const identity = m_code == EventCode::Change_Nickname ? trNoop("Nickname") : trNoop("Profile");
     field(1, m_code == EventCode::Change_Name ? trNoop("Name") : identity);
 
     break;
   }
   case EventCode::Change_Class:
-    reference(0, trNoop("Actor ID"));
-    reference(1, trNoop("Class ID"));
+    record(0, trNoop("Actor ID"), Kind::Actor);
+    record(1, trNoop("Class ID"), Kind::Class);
     field(2, trNoop("Keep level"));
     break;
   case EventCode::Change_Actor_Images:
-    reference(0, trNoop("Actor ID"));
+    record(0, trNoop("Actor ID"), Kind::Actor);
     field(1, trNoop("Character sheet"));
     field(2, trNoop("Character index"), 0, 7);
     field(3, trNoop("Face sheet"));
@@ -551,7 +571,7 @@ void EventFieldController::rebuild() {
 
     if (m_code == EventCode::Change_Enemy_State) {
       select(1, trNoop("Operation"), {enumOption(PartyMemberOperation::_plu__del_Add, trNoop("Add")), enumOption(PartyMemberOperation::_daa__del_Remove, trNoop("Remove"))});
-      reference(2, trNoop("State ID"));
+      record(2, trNoop("State ID"), Kind::State);
     }
 
     if (m_code == EventCode::Enemy_Transform) {
@@ -573,12 +593,12 @@ void EventFieldController::rebuild() {
 
     select(0, trNoop("Subject"), {enumOption(SubjectComparisonSource::Enemy, trNoop("Enemy")), enumOption(SubjectComparisonSource::Actor, trNoop("Actor"))}, 1);
     if (is(0, SubjectComparisonSource::Actor)) {
-      reference(1, trNoop("Actor ID"));
+      record(1, trNoop("Actor ID"), Kind::Actor);
     } else {
       reference(1, trNoop("Enemy index"), 0);
     }
 
-    reference(2, trNoop("Skill ID"));
+    record(2, trNoop("Skill ID"), Kind::Skill);
     // The engine stores the targeting mode and the explicit index in one parameter.
     const int target = args.at(3).get<int>();
     m_targetMode = std::min<int>(target, magic_enum::enum_integer(Target::Index));
@@ -757,7 +777,7 @@ void EventFieldController::rebuild() {
     quantity(0);
     break;
   case EventCode::Change_Items:
-    reference(0, trNoop("Item ID"));
+    record(0, trNoop("Item ID"), Kind::Item);
     quantity(1);
     break;
   case EventCode::Change_Vehicle_BGM:

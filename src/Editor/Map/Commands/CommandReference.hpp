@@ -1,6 +1,8 @@
 #pragma once
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include <optional>
+#include <string>
 
 namespace editor {
 class FormBindings;
@@ -19,6 +21,10 @@ public:
     Armor,
     State
   };
+
+  [[nodiscard]] static std::optional<std::string> caption(Kind kind, int id);
+  [[nodiscard]] static bool contains(Kind kind, int id);
+  static void open(ObjectPicker& picker, Kind kind, int id, bool grouped);
 
   void bind(FormBindings& form, std::string_view id, Kind kind);
   void load(int id);

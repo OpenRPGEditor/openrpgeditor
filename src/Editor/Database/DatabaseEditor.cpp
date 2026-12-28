@@ -553,6 +553,9 @@ bool DatabaseEditor::showReference(int category, int id, int entry) {
     if (!showCategory(category)) {
       return false;
     }
+  } else if (showingActors() || showingItems()) {
+    // A reference jump bypasses the focus change from clicking a record.
+    commitRecordInput();
   } else if (showingPage() && !m_databasePage->commitProperty()) {
     return false;
   }

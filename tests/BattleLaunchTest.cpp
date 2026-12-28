@@ -867,6 +867,56 @@ void checkActorButtons(editor::DatabaseEditor& panel, glacier::render::Renderer&
   require(actors->maximum() == 1 && actors->document().copy(0) == original && !panel.isModified());
 }
 
+void checkReferenceDrafts(const fs::path& data, glacier::render::Renderer& renderer) {
+  using enum glacier::render::InputEventType;
+  std::error_code error;
+  require(fs::create_directories(data, error) && !error);
+  const auto tiles = data / rpgm::files::TILESETS;
+  std::ofstream(tiles) << R"([null,{"id":1,"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[]}])";
+  std::ofstream(data / rpgm::files::ITEMS) << R"([null,{"id":1,"name":"Herb","price":10,"effects":[]},{"id":2,"name":"Potion","price":50,"effects":[{"code":11,"dataId":0,"value1":0,"value2":50}]}])";
+  std::ofstream(data / rpgm::files::ACTORS)
+      << R"([null,{"id":1,"name":"Hero","classId":1,"initialLevel":1,"maxLevel":99},{"id":2,"name":"Mage","classId":1,"initialLevel":3,"maxLevel":99,"traits":[{"code":11,"dataId":1,"value":1}]}])";
+  rpgm::DatabaseDocuments documents(data);
+  editor::DatabaseEditor panel;
+  require(panel.tilesets().loadTilesets(tiles, {}, documents.open(tiles)));
+  panel.bindDatabase(tiles, nullptr);
+  panel.setGeometry({.x = 0, .y = 0, .width = 1280, .height = 720});
+
+  const auto click = [&](glacier::Rect bounds) {
+    const auto point = glacier::util::rectCenter(bounds);
+    for (const auto action : {MouseMove, MouseDown, MouseUp}) {
+      panel.handle(renderer, {.type = action, .x = point.x, .y = point.y, .button = 1, .clicks = 1, .leftButtonHeld = action == MouseDown});
+    }
+  };
+
+  const auto check = [&](editor::DatabaseCategory category, const char* fieldName, const char* listName, int destination) {
+    const int tab = editor::categoryId(category);
+    require(panel.showCategory(tab));
+    const auto* field = dynamic_cast<const glacier::SpinBox*>(panel.findChild(fieldName));
+    const auto* list = dynamic_cast<const glacier::TableView*>(panel.findChild(listName));
+    require(field != nullptr && list != nullptr && list->selectedRow() == 0);
+    const int original = field->value();
+    click(field->geometry());
+    panel.handle(renderer, {.type = KeySelectAll, .control = true});
+    panel.handle(renderer, {.type = TextInput, .text = "8"});
+    require(field->hasPendingChange());
+    require(!panel.showReference(tab, 2, 1));
+    require(field->hasPendingChange() && field->previewValue() == 8 && list->selectedRow() == 0);
+    require(panel.showReference(tab, 2, 0));
+    require(field->value() == destination && list->selectedRow() == 1 && panel.isModified());
+    click(list->rowRect(0));
+    require(list->selectedRow() == 0 && field->value() == 8 && panel.canUndo());
+    panel.undo();
+    require(!panel.isModified() && field->value() == original);
+    panel.undo(true);
+    require(panel.isModified() && field->value() == 8);
+    panel.undo();
+  };
+
+  check(editor::DatabaseCategory::Actor, "initialLevel", "actorList", 3);
+  check(editor::DatabaseCategory::Item, "price", "items", 50);
+}
+
 void checkFilteredSlots(const fs::path& data) {
   std::error_code error;
   require(fs::create_directories(data, error) && !error);
@@ -1761,6 +1811,7 @@ int main() {
   std::ofstream(data / "Test_System.json") << "{}";
   require(!test.prepare(documents, 8) && test.directory().empty());
   glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null});
+  checkReferenceDrafts(root / "references" / "data", renderer);
   {
     const auto fixture = root / "sheets" / "data";
     require(fs::create_directories(fixture, ec) && !ec);

@@ -1,5 +1,5 @@
 {
-  "type": "GroupBox",
+  "type": "VBox",
   "padding": 9,
   "spacing": 7,
   "children": [
@@ -112,9 +112,8 @@
           "translatable": true
         }
       ],
-      "height": 32
+      "height": 32,
+      "id": "footer"
     }
-  ],
-  "text": "EXP Curve",
-  "translatable": true
+  ]
 }

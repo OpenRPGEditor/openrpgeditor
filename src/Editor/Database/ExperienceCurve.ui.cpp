@@ -6,9 +6,7 @@ namespace glacier::generated {
 const ::glacier::LayoutDefinition EXPERIENCE_CURVE{
   .root = [] {
     ::glacier::LayoutNode root{};
-    root.type = "GroupBox";
-    root.text = "EXP Curve";
-    root.translatable = true;
+    root.type = "VBox";
     root.spacing = 7.0F;
     root.padding = 9.0F;
     root.children.resize(5);
@@ -38,6 +36,7 @@ const ::glacier::LayoutDefinition EXPERIENCE_CURVE{
     node4.height = 28.0F;
     auto& node5 = root.children.at(4);
     node5.type = "HBox";
+    node5.id = "footer";
     node5.height = 32.0F;
     node5.spacing = 5.0F;
     node5.padding = 0.0F;

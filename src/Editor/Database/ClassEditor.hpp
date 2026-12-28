@@ -1,7 +1,13 @@
 #pragma once
 
+#include "glacier/core/Theme.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include <memory>
+
+namespace glacier {
+class Dialog;
+}
 
 namespace editor {
 class DatabasePages;
@@ -14,6 +20,8 @@ public:
   EffectList* effects() const;
   ~ClassEditor() override;
   void refresh();
+  [[nodiscard]] const glacier::Dialog* activeDialog() const;
+  void renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   void setRecord(std::string path);
   void setGeometry(const glacier::Rect& bounds) override;
   bool handle(const glacier::render::InputEvent& event, glacier::Rect viewport);

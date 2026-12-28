@@ -8,6 +8,8 @@
 #include "Database/Globals.hpp"
 #include "Database/Map.hpp"
 #include "Database/Trait.hpp"
+#include "Database/Troop.hpp"
+#include "Database/Troops.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -65,6 +67,7 @@ struct ReferenceSearchData {
   // Include loaded typed maps only if they belong to the selected scope.
   std::set<int> typedMaps;
   std::shared_ptr<CommonEvents> commonEvents;
+  std::shared_ptr<Troops> troops;
 };
 
 class SearchResult {
@@ -74,6 +77,8 @@ public:
     CommonEvent,
     Special,
     MapProperty,
+    TroopMember,
+    TroopPage,
   };
 
   // Negative steps distinguish common event metadata from command rows.
@@ -110,6 +115,11 @@ public:
   // Keep the selected source without retaining unrelated maps and catalogues.
   [[nodiscard]] SearchResult forNavigation() const;
 
+  // Members use the data index. Page conditions have no command step.
+  [[nodiscard]] static SearchResult troopMember(int troopId, int index);
+  [[nodiscard]] static SearchResult troopPage(int troopId, int page, const std::shared_ptr<IEventCommand>& command = {}, int step = -1);
+  [[nodiscard]] const Troop* getTroop() const;
+
   [[nodiscard]] Event* getEvent() const;
   [[nodiscard]] CommonEvent* getCommonEvent() const;
 
@@ -121,7 +131,7 @@ public:
     return m_type;
   }
 
-  // Zero-based effect or trait index within this parent.
+  // Zero-based effect, trait or troop member index within this parent.
   [[nodiscard]] int getDataId() const {
     return m_dataId;
   }

@@ -18,6 +18,10 @@ public:
     return loaded() && m_file == file;
   }
 
+  [[nodiscard]] const std::filesystem::path& file() const {
+    return m_file;
+  }
+
   [[nodiscard]] bool loaded() const {
     return m_draft->input != nullptr;
   }

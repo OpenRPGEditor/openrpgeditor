@@ -2,10 +2,12 @@
 #define ORE_EDITOR_DATABASE_ITEM_CONTROLLER_HPP
 
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Database/ItemDocument.hpp"
 #include "Database/ItemFields.hpp"
 #include "Editor/Database/RecordFilter.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "glacier/core/Translation.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -220,6 +222,10 @@ public:
 
   bool resize(int maximum, int selected) {
     const auto previous = m_document->maximum();
+    if (maximum > previous && maximum > ObjectLimits(m_file.parent_path()).records(rpgm::files::ITEMS)) {
+      return false;
+    }
+
     auto suffix = m_document->resize(maximum, nullptr);
     if (suffix.is_null()) {
       return false;

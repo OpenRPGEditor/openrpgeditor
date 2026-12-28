@@ -6,6 +6,7 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Editor/Database/ActorEquipment.hpp"
 #include "Editor/Database/RecordSelection.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
@@ -311,6 +312,10 @@ public:
 
   bool setMaximum(int count) {
     const int target = row();
+    if (count > m_document.maximum() && count > ObjectLimits(m_directory).records(rpgm::files::ACTORS)) {
+      return false;
+    }
+
     if (!m_document.setMaximum(count)) {
       return false;
     }

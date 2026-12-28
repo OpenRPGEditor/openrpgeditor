@@ -6,6 +6,7 @@
 #include "Editor/Database/TroopController.hpp"
 #include "Editor/Database/TroopLayout.hpp"
 #include "Editor/Map/Commands/CommandMenu.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/Action.hpp"
 #include "glacier/widgets/bars/MenuBar.hpp"
@@ -84,6 +85,7 @@ struct TroopEditor::Impl {
   int member{};
   glacier::Vec2 pointer{}, offset{};
   bool dragging{};
+  int memberLimit{TroopLayout::MAX_MEMBERS};
   ProjectFiles::TroopFormation formation;
   record::TroopController controller{selected};
   record::Json draft;
@@ -364,6 +366,7 @@ struct TroopEditor::Impl {
     controller.load();
     loadProject();
     main.edit("name")->setText(record::text(obj, "name"));
+    memberLimit = ObjectLimits(selected.pages.file().parent_path()).maximum("troopMembers", TroopLayout::MAX_MEMBERS);
     formation.load(obj);
     loadSprites();
     main.spin("x")->setRange(0, screenWidth);
@@ -386,7 +389,7 @@ struct TroopEditor::Impl {
       main.layout->widget(id)->setEnabled(has);
     }
 
-    main.button("addMember")->setEnabled(!controller.enemies().empty() && formation.size() < TroopLayout::MAX_MEMBERS);
+    main.button("addMember")->setEnabled(!controller.enemies().empty() && formation.size() < memberLimit);
     main.spin("index")->setRange(1, glacier::util::max(1, formation.size()));
     main.spin("index")->setValue(member + 1);
     const auto& current = formation.member(member);
@@ -416,7 +419,7 @@ struct TroopEditor::Impl {
 
   void addMember() {
     const auto* enemy = controller.enemyAt(main.table("enemies")->selectedRow());
-    if (enemy == nullptr || formation.size() >= TroopLayout::MAX_MEMBERS) {
+    if (enemy == nullptr || formation.size() >= memberLimit) {
       return;
     }
 

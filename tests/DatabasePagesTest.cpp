@@ -615,6 +615,22 @@ int main(int argc, char** argv) {
     return 201;
   }
 
+  const auto watch = pages.watchField(Json::json_pointer("/1/mix/2"));
+  for (const auto* pointer : {"/", "/01/name", "/1/mix/", "/1/mix/01", "/1/mix/99999999999999999999999", "/1/mix/4", "/1/name/0", "/1/missing/key"}) {
+    if (pages.watchField(Json::json_pointer(pointer)).valid() || pages.set(pointer, true) || pages.canUndo() || pages.isModified() || !watch.valid()) {
+      return 215;
+    }
+  }
+
+  if (pages.watchField(Json::json_pointer("/1/mix/-")).valid() || !pages.set("/1/mix/-", true) || watch.valid() || !pages.undo() || pages.isModified()) {
+    return 208;
+  }
+
+  if (!pages.set("/1/x~1y~0z", Json{{"", 1}, {"99999999999999999999999", 2}}) || !pages.watchField(Json::json_pointer("/1/x~1y~0z/")).valid() ||
+      !pages.watchField(Json::json_pointer("/1/x~1y~0z/99999999999999999999999")).valid() || !pages.undo() || pages.isModified()) {
+    return 209;
+  }
+
   std::ofstream(root / "oreconfig/config.json") << R"({"objectLimits":{"switches":2,"variables":1}})";
   const editor::DatabasePages::Names changed{{1, "Gate"}, {2, "Bridge"}};
   if (pages.setNames(true, variables, changed) || pages.setNames(false, switches, {{1, "Gate"}, {2, "Bridge"}, {3, "Door"}}) || pages.isModified()) {

@@ -5,6 +5,7 @@
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
+#include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Map/Commands/ConditionalForm.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.ui.hpp"
 #include "Editor/Map/Commands/EventCommandDraft.hpp"
@@ -805,8 +806,10 @@ void EventCommandDialog::useForm(bool enabled) {
     row.label->setText(label);
     row.label->setVisible(!value.is_boolean());
     const bool tone = m_draft.type() == EventCode::Change_Window_Color && i < 3;
-    row.slider->setVisible(tone);
-    if (tone) {
+    const bool flash = m_draft.type() == EventCode::Flash_Screen && field.component.has_value();
+    row.slider->setVisible(tone || flash);
+    if (tone || flash) {
+      row.slider->setRange(static_cast<float>(field.low), static_cast<float>(field.high));
       row.slider->setValue(static_cast<float>(value.get<int>()));
     }
 
@@ -1410,7 +1413,8 @@ void EventCommandDialog::translate() {
   }
 
   useForm(false);
-  setTitle(EventCommandDraft::caption(m_draft.code()));
+  const bool flashColor = m_draft.type() == EventCode::Flash_Screen && m_command.contains("parameters") && m_command.at("parameters").size() == 1;
+  setTitle(flashColor ? glacier::tr("Flash Color") : EventCommandDraft::caption(m_draft.code()));
   m_change->setText(glacier::tr("Change Command…"));
   m_heading->setVisible(category(m_draft.code()).has_value() || m_chooseImage->isVisible());
   m_heading->setText(glacier::tr("Audio"));
@@ -1881,8 +1885,9 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
   m_assetRow->setVisible(m_heading->isVisible());
   const bool tone = m_direct && m_draft.type() == EventCode::Change_Window_Color && m_controller.fields().size() >= 3;
   m_directFields->setVisible(m_direct);
-  m_windowPreview->setVisible(tone);
-  if (tone) {
+  const bool flash = m_direct && m_draft.type() == EventCode::Flash_Screen && m_controller.fields().size() >= 4 && m_controller.fields().at(3).component == 3;
+  m_windowPreview->setVisible(tone || flash);
+  if (tone || flash) {
     width = glacier::util::max(width, labelWidth + 430.F);
   }
 
@@ -1964,7 +1969,15 @@ void EventCommandDialog::render(glacier::render::Renderer& renderer, const glaci
   setModifiedTitle(*this, m_draft.modified() || (isScrolling() && dialogue() != m_originalScroll) || (isMessage() && (m_message->edited() || (batchEntry() && m_message->multiplePages()))) ||
                               (m_draft.type() == EventCode::Conditional_Branch && wantsElseBranch() != m_hadElse));
   glacier::Dialog::render(renderer, theme);
-  if (m_windowPreview->isVisible()) {
+  if (m_windowPreview->isVisible() && m_draft.type() == EventCode::Flash_Screen) {
+    const auto bounds = m_windowPreview->geometry();
+    paintCheckerboard(renderer, bounds, bounds);
+    const auto channel = [this](std::size_t index) {
+      return static_cast<float>(m_rows.at(index).spin->value()) / 255.F;
+    };
+
+    renderer.drawRectFilled(bounds, glacier::Color::rgba(channel(0), channel(1), channel(2), channel(3)));
+  } else if (m_windowPreview->isVisible()) {
     const std::array tone{m_rows.at(0).spin->value(), m_rows.at(1).spin->value(), m_rows.at(2).spin->value()};
     if (m_windowImage.isNull() || tone != m_windowTone) {
       if (m_windowImage.isNull()) {

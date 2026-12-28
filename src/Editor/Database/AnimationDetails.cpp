@@ -1,6 +1,8 @@
 #include "Editor/Database/AnimationDetails.hpp"
+#include "Database/Globals.hpp"
 #include "Editor/Database/AnimationActions.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
+#include "Editor/Graphics/FlashScopePriv.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
@@ -206,18 +208,18 @@ struct AnimationDetails::Builder {
     }
   }
 
-  void scopeField(std::vector<TreeNode>& rows, const Json& timing, int scope) const {
+  void scopeField(std::vector<TreeNode>& rows, const Json& timing, FlashScope scope) const {
     const auto& rawScope = field(timing, "flashScope");
-    if (!cells || rawScope != scope) {
+    if (!cells || rawScope != std::to_underlying(scope)) {
       return;
     }
 
     const auto& duration = field(timing, "flashDuration");
     const bool editable = view->m_writer && duration.is_number_integer() && duration >= 1 && duration <= 200 && validColor(field(timing, "flashColor"));
-    if ((scope != 0) || editable) {
-      item(rows, tr("Scope"), choice(scope, {tr("None"), tr("Target"), tr("Screen"), tr("Hide target")}));
+    if ((scope != FlashScope::None) || editable) {
+      item(rows, tr("Scope"), choice(std::to_underlying(scope), {tr("None"), tr("Target"), tr("Screen"), tr("Hide target")}));
       if (editable) {
-        target(rawScope, "/flashScope", 0, 3, Mode::Choice);
+        target(rawScope, "/flashScope", std::to_underlying(FlashScope::None), std::to_underlying(FlashScope::Hide_Target), Mode::Choice);
       }
     }
   }
@@ -238,13 +240,13 @@ struct AnimationDetails::Builder {
       // MV stores a timing once, even if it carries neither a sound nor a
       // flash. An empty stock SE name is a placeholder.
       if (!hasSound(timing)) {
-        const int scope = number(field(timing, "flashScope"));
+        const auto scope = flashScope(field(timing, "flashScope"));
         const bool namedSlot = view->m_writer && field(field(timing, "se"), "name").is_string();
-        if (!cells || scope < 1 || scope > 3 || namedSlot) {
+        if (!cells || scope < FlashScope::Target || scope > FlashScope::Hide_Target || namedSlot) {
           auto& rows = group(cells ? Kind::Timing : Kind::Sound, index, cells ? trFormat("Timing {}", index + 1) : trFormat("Sound {}", index + 1), tr("None"), &timing);
           timingFrame(rows, timing);
           soundName(rows, field(timing, "se"));
-          scopeField(rows, timing, 0);
+          scopeField(rows, timing, FlashScope::None);
         }
 
         continue;
@@ -261,7 +263,7 @@ struct AnimationDetails::Builder {
       target(field(sound, "pitch"), "/se/pitch", 50, 150);
       scalar(rows, tr("Pan"), field(sound, "pan"));
       target(field(sound, "pan"), "/se/pan", -100, 100);
-      scopeField(rows, timing, 0);
+      scopeField(rows, timing, FlashScope::None);
     }
   }
 
@@ -273,14 +275,14 @@ struct AnimationDetails::Builder {
     // A flash supersedes the earlier flash of the same scope. Simultaneous
     // starts are all visible on their first frame, in their original order.
     const auto scopeOf = [&](const Json& timing) {
-      return cells ? number(field(timing, "flashScope")) : 1;
+      return cells ? flashScope(field(timing, "flashScope")) : FlashScope::Target;
     };
-    std::array<std::pair<int, std::size_t>, 4> latest{};
+    std::array<std::pair<int, std::size_t>, std::to_underlying(FlashScope::Hide_Target) + 1> latest{};
     for (std::size_t index = 0; (sample == nullptr) && index < timings.size(); ++index) {
       const auto& timing = timings.at(index);
       const int first = start(timing);
-      const int scope = scopeOf(timing);
-      if (first >= 0 && first <= view->m_frame && scope >= 1 && scope <= 3) {
+      const auto scope = scopeOf(timing);
+      if (first >= 0 && first <= view->m_frame && scope >= FlashScope::Target && scope <= FlashScope::Hide_Target) {
         latest.at(static_cast<std::size_t>(scope)) = std::max(latest.at(static_cast<std::size_t>(scope)), std::pair{first, index});
       }
     }
@@ -292,15 +294,15 @@ struct AnimationDetails::Builder {
       const int first = start(timing);
       const auto& rawDuration = field(timing, cells ? "flashDuration" : "duration");
       const int duration = number(rawDuration);
-      const int scope = scopeOf(timing);
-      if (scope < 1 || scope > 3 || first < 0 || (sample == nullptr && first > view->m_frame) ||
+      const auto scope = scopeOf(timing);
+      if (scope < FlashScope::Target || scope > FlashScope::Hide_Target || first < 0 || (sample == nullptr && first > view->m_frame) ||
           ((sample == nullptr) && first != view->m_frame && (latest.at(static_cast<std::size_t>(scope)).second != index || first + duration <= view->m_frame))) {
         continue;
       }
 
-      const auto scopeName = choice(scope, {tr("None"), tr("Target"), tr("Screen"), tr("Hide target")});
+      const auto scopeName = choice(std::to_underlying(scope), {tr("None"), tr("Target"), tr("Screen"), tr("Hide target")});
       const auto& color = field(timing, cells ? "flashColor" : "color");
-      const bool hasColor = scope != 3 && color.is_array() && color.size() >= 4 && std::ranges::all_of(color.begin(), color.begin() + 4, [](const auto& channel) {
+      const bool hasColor = scope != FlashScope::Hide_Target && color.is_array() && color.size() >= 4 && std::ranges::all_of(color.begin(), color.begin() + 4, [](const auto& channel) {
                               return channel.is_number();
                             });
       const auto rgba = hasColor ? trFormat("RGBA ({}, {}, {}, {})", number(color.at(0)), number(color.at(1)), number(color.at(2)), number(color.at(3))) : std::string{};
@@ -375,7 +377,7 @@ struct AnimationDetails::Builder {
       const auto& mirror = part(cell, 5);
       if (mirror.is_number() || mirror.is_boolean()) {
         item(rows, tr("Mirror"), mirror == true || number(mirror) != 0 ? tr("Yes") : tr("No"));
-        target(mirror, "/5", 0, 1, Mode::Toggle);
+        target(mirror, "/5", std::to_underlying(Mirror::No), std::to_underlying(Mirror::Yes), Mode::Toggle);
       } else if (sample != nullptr) {
         item(rows, tr("Mirror"), "—");
       }
@@ -384,7 +386,7 @@ struct AnimationDetails::Builder {
       target(part(cell, 6), "/6", 0, 255);
       if (part(cell, 7).is_number()) {
         item(rows, tr("Blend"), choice(number(cell.at(7)), {tr("Normal"), tr("Additive"), tr("Multiply"), tr("Screen")}));
-        target(cell.at(7), "/7", 0, 3, Mode::Choice);
+        target(cell.at(7), "/7", std::to_underlying(Blend::Normal), std::to_underlying(Blend::Screen), Mode::Choice);
       } else if (sample != nullptr) {
         item(rows, tr("Blend"), "—");
       }
@@ -405,7 +407,7 @@ struct AnimationDetails::Builder {
     item(rows, tr("Frames"), std::to_string(frames.size()));
     if (field(*record, "position").is_number()) {
       item(rows, tr("Position"), choice(number(field(*record, "position")), {tr("Head"), tr("Center"), tr("Feet"), tr("Screen")}));
-      target(field(*record, "position"), "/position", 0, 3, Mode::Choice);
+      target(field(*record, "position"), "/position", std::to_underlying(Position::Head), std::to_underlying(Position::Screen), Mode::Choice);
     }
 
     for (int index = 1; index <= 2; ++index) {
@@ -510,6 +512,10 @@ void AnimationDetails::setWriter(Writer write) {
   m_writer = std::move(write);
 }
 
+void AnimationDetails::setFlashPicker(FlashPicker picker) {
+  m_flashPicker = std::move(picker);
+}
+
 bool AnimationDetails::editing() const {
   return m_edit.has_value();
 }
@@ -596,6 +602,12 @@ bool AnimationDetails::activate(int row, int direction) {
     }
 
     return apply(*field, next > field->high ? field->low : next);
+  }
+
+  if (field->mode == Mode::Color && m_flashPicker) {
+    setSelectedRow(row);
+    m_flashPicker(field->path, field->original);
+    return true;
   }
 
   m_edit = *field;

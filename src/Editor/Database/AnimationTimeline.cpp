@@ -186,6 +186,23 @@ bool AnimationTimeline::commitProperty() {
   return !editingProperty() || m_details->commitEdit();
 }
 
+void AnimationTimeline::setFlashPicker(FlashPicker picker) {
+  if (m_details == nullptr) {
+    return;
+  }
+
+  if (!picker) {
+    m_details->setFlashPicker({});
+    return;
+  }
+
+  m_details->setFlashPicker([this, picker = std::move(picker)](const std::string& path, const Json& color) {
+    if (isVisible() && detailsVisible() && !m_playing && m_drag == Drag::None) {
+      picker(m_record, path, color);
+    }
+  });
+}
+
 void AnimationTimeline::setPropertyWriter(PropertyWriter write) {
   if (m_details == nullptr) {
     return;

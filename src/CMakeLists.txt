@@ -320,7 +320,7 @@ add_library(ore_animation_actions STATIC
     Editor/Database/AnimationActions.cpp
     Editor/Database/AnimationSampling.cpp)
 target_include_directories(ore_animation_actions PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(ore_animation_actions PUBLIC nlohmann_json::nlohmann_json PRIVATE Glacier::UI)
+target_link_libraries(ore_animation_actions PUBLIC nlohmann_json::nlohmann_json PRIVATE Glacier::UI librpgm)
 
 add_library(ore_database STATIC
     Editor/Database/BattleTest.cpp

@@ -1029,6 +1029,32 @@ void DatabasePageEditor::showTimeline(const Json* record) {
       return active() && finish(controller->edit(snapshot, path, std::move(value)), false);
     });
 
+    m_timeline->setFlashPicker([this, controller, active, finish](const Json& snapshot, const std::string& path, const Json& color) {
+      if (!active() || (m_command && m_command->isOpen())) {
+        return;
+      }
+
+      m_command = std::make_unique<EventCommandDialog>();
+      m_command->setMZ(m_mz);
+      m_command->setChangeCommandVisible(false);
+      m_command->setCommitHandler([controller, active, finish, snapshot, path](const Json& command, rpgm::CommandSequence::Edit) {
+        using enum EventCommandDialog::CommitResult;
+        const Path rgba("/parameters/0");
+        if (!active() || !command.contains(rgba)) {
+          return Stale;
+        }
+
+        const auto result = controller->edit(snapshot, path, command.at(rgba));
+        if (result == Result::Stale) {
+          return Stale;
+        }
+
+        return finish(result, false) ? Applied : Retry;
+      });
+      // Duration and scope belong to the timeline. Only expose the color components.
+      m_command->open({{"code", static_cast<int>(EventCode::Flash_Screen)}, {"indent", 0}, {"parameters", Json::array({color})}});
+    });
+
     m_timeline->setTrackWriter([controller, active, finish](const Json& snapshot, const std::string& path, Json value) {
       return active() && finish(controller->edit(snapshot, path, std::move(value)), true);
     });
@@ -1039,6 +1065,7 @@ void DatabasePageEditor::showTimeline(const Json* record) {
   } else {
     m_timeline->setRecordWriter({});
     m_timeline->setPropertyWriter({});
+    m_timeline->setFlashPicker({});
     m_timeline->setTrackWriter({});
     m_timeline->setPlaying(false);
     m_timeline->setFrame(0);

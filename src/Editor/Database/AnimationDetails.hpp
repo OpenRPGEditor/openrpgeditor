@@ -33,6 +33,8 @@ public:
   using Writer = std::function<bool(const std::string&, nlohmann::ordered_json, int, int)>;
   AnimationDetails();
   void setWriter(Writer write);
+  using FlashPicker = std::function<void(const std::string&, const nlohmann::ordered_json&)>;
+  void setFlashPicker(FlashPicker picker);
   bool editInput(const glacier::render::InputEvent& event, glacier::Vec2 cursor);
   [[nodiscard]] bool editing() const;
 
@@ -141,6 +143,7 @@ private:
   bool apply(const Target& target, nlohmann::ordered_json value);
   void positionInput();
   Writer m_writer;
+  FlashPicker m_flashPicker;
   glacier::LineEdit* m_input{};
   int m_pressedField{-1};
   std::optional<Target> m_edit;

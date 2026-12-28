@@ -1,6 +1,7 @@
 #include "Editor/Database/AnimationTimeline.hpp"
 #include "Editor/Database/AnimationDetails.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
+#include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "glacier/core/LayoutDirection.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -8,6 +9,7 @@
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
 #include <chrono>
@@ -288,8 +290,38 @@ int propertyEditing() {
   CHECK(pages.undo() && !pages.isModified());
   view.refresh();
   timeline->setFrame(0);
-  CHECK(click("Flash 1", "Initial color") && enter("1,2,3,256") && input->isVisible() && !pages.isModified());
-  CHECK(view.handle({.type = KeySelectAll}, {}) && enter("4,3,2,1"));
+  const auto setFlash = [&](int red) {
+    if (!click("Flash 1", "Initial color") || input->isVisible()) {
+      return false;
+    }
+
+    auto* dialog = view.commandEditor();
+    if (dialog == nullptr || !dialog->isOpen()) {
+      return false;
+    }
+
+    dialog->layout({.width = 850, .height = 650});
+    for (int channel = 0; channel < 4; ++channel) {
+      auto* spin = dynamic_cast<glacier::SpinBox*>(dialog->findChild(std::format("field{}", channel)));
+      if (spin == nullptr || !spin->isVisible() || spin->minimum() != 0 || spin->maximum() != 255) {
+        return false;
+      }
+
+      spin->setValue(channel == 0 ? red : 4 - channel);
+    }
+
+    return !pages.isModified();
+  };
+
+  CHECK(setFlash(256));
+  auto* flash = view.commandEditor();
+  CHECK(flash->command().at("parameters").front().front() == 255);
+  flash->reject();
+  CHECK(pages.document() == original && !pages.canUndo());
+  CHECK(setFlash(4));
+  auto* acceptFlash = dynamic_cast<PushButton*>(view.commandEditor()->findChild("ok"));
+  CHECK(acceptFlash != nullptr && acceptFlash->isEnabled());
+  acceptFlash->click();
   expected = original;
   expected.at(1).at("flashTimings").at(0).at("color") = Json::array({4, 3, 2, 1, 99});
   CHECK(pages.document().dump() == expected.dump() && pages.undo());
@@ -488,8 +520,8 @@ int editorIntegration() {
       }
 
       fields->setSelectedRow(row);
-      const auto pos = glacier::util::rectCenter(images->geometry());
-      return view.handle({.type = MouseDown, .x = pos.x, .y = pos.y, .button = 1}, pos);
+      const auto point = glacier::util::rectCenter(images->geometry());
+      return view.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, point) && request.empty() && view.handle({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}, point);
     }
 
     return false;

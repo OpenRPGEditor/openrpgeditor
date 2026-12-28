@@ -1,6 +1,8 @@
 #include "Editor/Database/AnimationActions.hpp"
+#include "Database/Globals.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Graphics/CellAnimation.hpp"
+#include "Editor/Graphics/FlashScopePriv.hpp"
 #include "glacier/core/Translation.hpp"
 
 #include <algorithm>
@@ -135,11 +137,11 @@ std::optional<Action> timing(const Json& entry, int index, bool legacy, Kind kin
   // Empty named MZ entries remain selectable. An MV entry carrying neither
   // component belongs only on the Timing row, including disabled flashes.
   const auto sound = text(field(entry, "se"), "name");
-  const int scope = legacy ? number(field(entry, "flashScope"), 3) : 1;
+  const auto scope = legacy ? flashScope(field(entry, "flashScope")) : FlashScope::Target;
   Action action{.kind = kind, .index = index, .frame = frame, .label = {}};
   switch (kind) {
   case Kind::Timing:
-    if (!legacy || !sound.empty() || scope > 0) {
+    if (!legacy || !sound.empty() || scope > FlashScope::None) {
       return {};
     }
 
@@ -153,7 +155,7 @@ std::optional<Action> timing(const Json& entry, int index, bool legacy, Kind kin
     action.label = sound.empty() ? trFormat("Sound {}", index + 1) : sound;
     break;
   case Kind::Flash:
-    if (scope <= 0) {
+    if (scope <= FlashScope::None) {
       return {};
     }
 
@@ -161,10 +163,10 @@ std::optional<Action> timing(const Json& entry, int index, bool legacy, Kind kin
     action.length = std::max(1, number(field(entry, legacy ? "flashDuration" : "duration"), MAX_FRAME + 1));
     if (!legacy) {
       action.label = trFormat("Flash {}", index + 1);
-    } else if (scope == 3) {
+    } else if (scope == FlashScope::Hide_Target) {
       action.label = tr("Hide target");
     } else {
-      action.label = scope == 2 ? tr("Screen") : tr("Target");
+      action.label = scope == FlashScope::Screen ? tr("Screen") : tr("Target");
     }
     break;
   default:
@@ -457,7 +459,7 @@ std::optional<AnimationActions::Change> AnimationActions::addTiming(const Json& 
   if (cells) {
     entry.emplace("flashColor", Json{255, 255, 255, 255});
     entry.emplace("flashDuration", 2);
-    entry.emplace("flashScope", 0);
+    entry.emplace("flashScope", std::to_underlying(FlashScope::None));
   } else if (kind == Kind::Flash) {
     entry.emplace("duration", 30);
     entry.emplace("color", Json{255, 255, 255, 255});

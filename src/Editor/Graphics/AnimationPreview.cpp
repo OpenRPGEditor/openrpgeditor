@@ -1,6 +1,7 @@
 #include "Editor/Graphics/AnimationPreview.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/Globals.hpp"
 #include "Editor/Database/AnimationActions.hpp"
 #include "Editor/Database/AnimationTimeline.hpp"
 #include "Editor/Graphics/AnimationAudio.hpp"
@@ -8,6 +9,7 @@
 #include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Graphics/CellAnimation.hpp"
 #include "Editor/Graphics/CheckerboardPattern.hpp"
+#include "Editor/Graphics/FlashScopePriv.hpp"
 #include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/Font.hpp"
@@ -88,7 +90,7 @@ std::string assetName(const Json& object, const char* key) {
 struct Flash {
   int frame;
   int duration;
-  int scope;
+  FlashScope scope;
   Color color;
   std::size_t source;
 };
@@ -311,13 +313,13 @@ struct AnimationPreview::State {
       const auto& key = flashTrack.at(index);
       const int frame = number(field(key, "frame"), -1);
       const int duration = number(field(key, cells ? "flashDuration" : "duration"));
-      const int scope = cells ? number(field(key, "flashScope")) : 1;
+      const auto scope = cells ? flashScope(field(key, "flashScope")) : FlashScope::Target;
       const auto& color = field(key, cells ? "flashColor" : "color");
-      if (frame < 0 || duration <= 0 || scope < 1 || scope > 3) {
+      if (frame < 0 || duration <= 0 || scope < FlashScope::Target || scope > FlashScope::Hide_Target) {
         continue;
       }
 
-      if (scope == 3) {
+      if (scope == FlashScope::Hide_Target) {
         flashes.push_back({.frame = frame, .duration = duration, .scope = scope, .color = {}, .source = index});
       } else if (color.is_array() && color.size() >= 4) {
         const auto channel = [&](int indexInColor) {
@@ -407,14 +409,14 @@ struct AnimationPreview::State {
 #endif
   }
 
-  [[nodiscard]] Color flashAt(int frame, int scope, const AnimationPlayback& disabled) const {
+  [[nodiscard]] Color flashAt(int frame, FlashScope scope, const AnimationPlayback& disabled) const {
     for (const auto& flash : std::views::reverse(flashes)) {
       if (flash.scope != scope || frame < flash.frame || disabled.hiddenFlashes.contains(flash.source)) {
         continue;
       }
 
       auto color = flash.color;
-      if (flash.scope == 3) {
+      if (flash.scope == FlashScope::Hide_Target) {
         color.a = frame - flash.frame < flash.duration ? 1.F : 0.F;
       } else {
         color.a *= AnimationActions::flashOpacity(frame - flash.frame, flash.duration, cells);
@@ -433,7 +435,12 @@ struct AnimationPreview::State {
 
     const float displayScale = viewport.width / width;
     if (cachedScale != displayScale || cachedCheck != check || cachedFrame != frame || base != cachedBase || placeholder != cachedTarget) {
-      const CellAnimation::Target target{.image = enemy, .flash = flashAt(frame, 1, disabled), .hidden = flashAt(frame, 3, disabled).a > 0, .placeholder = placeholder};
+      const CellAnimation::Target target{
+          .image = enemy,
+          .flash = flashAt(frame, FlashScope::Target, disabled),
+          .hidden = flashAt(frame, FlashScope::Hide_Target, disabled).a > 0,
+          .placeholder = placeholder,
+      };
       const auto pixels = animation.render(frame, base, false, &target, disabled.hiddenCells, check, displayScale);
       cachedScale = displayScale;
       cachedCheck = check;
@@ -447,7 +454,7 @@ struct AnimationPreview::State {
       renderer.drawImage(viewport, cellFrame);
     }
 
-    if (const auto screen = flashAt(frame, 2, disabled); screen.a > 0) {
+    if (const auto screen = flashAt(frame, FlashScope::Screen, disabled); screen.a > 0) {
       renderer.drawRectFilled(viewport, screen);
     }
   }
@@ -500,7 +507,7 @@ struct AnimationPreview::State {
     const float targetWidth = enemy.isNull() ? 48.F : static_cast<float>(enemy.width());
     const auto center = util::rectCenter(viewport);
     drawEnemy(renderer, {.x = center.x - (scale * targetWidth / 2), .y = center.y - (scale * targetHeight / 2), .width = scale * targetWidth, .height = scale * targetHeight},
-              flashAt(frame, 1, disabled), theme);
+              flashAt(frame, FlashScope::Target, disabled), theme);
     if (disabled.hideEffect) {
       // Keep the measured clock and independent sound/flash tracks alive.
       // Seeking on the next visible tick catches the effect up to the playhead.

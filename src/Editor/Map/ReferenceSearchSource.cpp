@@ -1,14 +1,9 @@
 #include "Editor/Map/ReferenceSearchSource.hpp"
 
-#include "Database/CommandRows.hpp"
-#include "Database/CommonEvent.hpp"
 #include "Database/CommonEvents.hpp"
 #include "Database/Database.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
-#include "Database/DatabaseRecord.hpp"
-#include "Database/EditStamp.hpp"
-#include "Database/Event.hpp"
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
 #include "Database/MapData.hpp"
@@ -20,7 +15,6 @@
 #include <condition_variable>
 #include <cstddef>
 #include <deque>
-#include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -35,57 +29,9 @@
 
 namespace editor {
 namespace {
-const Json& field(const Json& row, std::string_view key) {
-  static const Json missing;
-  const auto it = row.find(key);
-  return it == row.end() ? missing : *it;
-}
-
-int integer(const Json& row, std::string_view key, int fallback = 0) {
-  const auto& value = field(row, key);
-  return rpgm::fitsInt(value) ? value.get<int>() : fallback;
-}
-
-int recordId(SearchType type, const Json& row, std::size_t index) {
-  // ActorDocument identifies imported actors by slot, even when the ID is absent.
-  if (type == SearchType::Actor) {
-    return row.is_object() && std::in_range<int>(index) ? static_cast<int>(index) : 0;
-  }
-
-  return rpgm::catalogueId(row, index);
-}
-
-std::string name(const Json& row) {
-  const auto& value = field(row, "name");
-  return value.is_string() ? value.get<std::string>() : std::string{};
-}
-
-void loadEvent(Event& event, int id, const Json& row, bool namesOnly) {
-  event.setId(id);
-  event.setName(name(row));
-  event.setX(integer(row, "x", -1));
-  event.setY(integer(row, "y", -1));
-  const auto& pages = field(row, "pages");
-  if (!pages.is_array() || namesOnly) {
-    return;
-  }
-
-  for (const auto& source : pages) {
-    auto& page = event.pages().emplace_back();
-    const auto& condition = field(source, "conditions");
-    auto& target = page.conditions();
-    target.setActorValid(field(condition, "actorValid") == true);
-    target.setActorId(integer(condition, "actorId"));
-    target.setItemValid(field(condition, "itemValid") == true);
-    target.setItemId(integer(condition, "itemId"));
-    target.setSwitch1Valid(field(condition, "switch1Valid") == true);
-    target.setSwitch1Id(integer(condition, "switch1Id"));
-    target.setSwitch2Valid(field(condition, "switch2Valid") == true);
-    target.setSwitch2Id(integer(condition, "switch2Id"));
-    target.setVariableValid(field(condition, "variableValid") == true);
-    target.setVariableId(integer(condition, "variableId"));
-    CommandRows::parseList(field(source, "list"), page.list());
-  }
+int dimension(const Json& map, std::string_view key) {
+  const auto value = map.find(key);
+  return value != map.end() && rpgm::fitsInt(*value) ? value->get<int>() : 0;
 }
 
 using Documents = rpgm::DatabaseDocuments;
@@ -183,7 +129,7 @@ struct Payload {
       return {};
     }
 
-    return {.width = integer(source, "width"), .height = integer(source, "height"), .events = owner ? std::shared_ptr<const Json>(owner, &events) : std::make_shared<const Json>(events)};
+    return {.width = dimension(source, "width"), .height = dimension(source, "height"), .events = owner ? std::shared_ptr<const Json>(owner, &events) : std::make_shared<const Json>(events)};
   }
 
   [[nodiscard]] bool same(const Payload& other) const {
@@ -191,22 +137,10 @@ struct Payload {
   }
 };
 
-void loadCommon(CommonEvent& event, int id, const Json& row, bool namesOnly) {
-  event.setId(id);
-  event.setName(name(row));
-  event.setSwitchId(integer(row, "switchId"));
-  if (const auto trigger = magic_enum::enum_cast<CommonEventTriggerType>(integer(row, "trigger"))) {
-    event.setTrigger(*trigger);
-  }
-
-  if (!namesOnly) {
-    CommandRows::parseList(field(row, "list"), event.commands());
-  }
-}
 } // namespace
 
 struct ReferenceSearchSource::State {
-  using Events = std::map<int, Event>;
+  using Events = ReferenceSearchData::Events;
 
   struct Cached {
     Payload input;
@@ -275,7 +209,7 @@ struct ReferenceSearchSource::State {
       }
 
       // Keep unsaved event positions without serializing all six tile layers.
-      return Payload{.width = integer(canvas.source, "width"), .height = integer(canvas.source, "height"), .events = std::make_shared<const Json>(canvas.updatedEvents())};
+      return Payload{.width = dimension(canvas.source, "width"), .height = dimension(canvas.source, "height"), .events = std::make_shared<const Json>(canvas.updatedEvents())};
     }
 
     if (source.m_staged) {
@@ -423,7 +357,7 @@ struct ReferenceSearchSource::State {
 
     const auto index = job.index++;
     const auto& row = input.rows->at(index);
-    const int id = recordId(file.type, row, index);
+    const int id = ReferenceSearchData::recordId(file.type, row, index);
     ReferenceSearchData::indexRecord(*input.records, file.parent, id, row);
   }
 
@@ -496,20 +430,13 @@ struct ReferenceSearchSource::State {
   }
 
   void row(Building& item) {
-    const EditStamp::Loading loading;
     const auto& rows = item.id != 0 ? *item.input.events : *commonInput;
     if (item.row < rows.size()) {
       const auto slot = item.row++;
-      const auto& value = rows.at(slot);
-      if (!value.is_object()) {
-        return;
-      }
-
-      // MapState addresses map events by slot, including sparse arrays.
       if (item.id != 0) {
-        loadEvent((*item.events)[static_cast<int>(slot)], static_cast<int>(slot), value, namesOnly);
-      } else if (const int id = rpgm::catalogueId(value, slot); id > 0) {
-        loadCommon(result->commonEvents->events().at(slot).emplace(), id, value, namesOnly);
+        ReferenceSearchData::indexEvent(*item.events, slot, rows.at(slot), namesOnly);
+      } else {
+        ReferenceSearchData::indexCommon(*result->commonEvents, slot, rows.at(slot), namesOnly);
       }
 
       return;
@@ -586,22 +513,8 @@ void ReferenceSearchSource::addNames(SearchType type, std::map<int, std::string>
       rows = &input->value();
     }
 
-    if (rows != nullptr && key == rpgm::files::SYSTEM) {
-      rows = &field(*rows, type == SearchType::Variable ? "variables" : "switches");
-    }
-
-    if (rows == nullptr || !rows->is_array()) {
-      return;
-    }
-
-    names.clear();
-    for (std::size_t index = 1; index < rows->size(); ++index) {
-      const auto& row = rows->at(index);
-      if (key == rpgm::files::SYSTEM && row.is_string()) {
-        names.emplace(static_cast<int>(index), row.get<std::string>());
-      } else if (const int id = recordId(type, row, index); id > 0) {
-        names.emplace(id, name(row));
-      }
+    if (rows != nullptr) {
+      ReferenceSearchData::indexNames(names, type, *rows);
     }
   }
 }

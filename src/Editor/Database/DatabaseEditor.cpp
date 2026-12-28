@@ -469,6 +469,10 @@ void DatabaseEditor::activateCategory(int category) {
   }
 
   m_items->setVisible(showingItems());
+  if (showingItems()) {
+    m_items->setAnimations(m_databasePage->pages(), m_databasePage->groupedObjects());
+  }
+
   updateFormHover({}, true);
   m_tiles->activate(category == TILESETS_CATEGORY);
 }
@@ -1140,7 +1144,9 @@ void DatabaseEditor::bindDatabase(const std::filesystem::path& file, const nlohm
 
   const bool haveItems = m_items->load(rpgm::files::dataFile(file.parent_path(), rpgm::files::ITEMS), events);
   m_categories[ITEMS_CATEGORY]->setEnabled(haveItems);
-  if (!haveItems && showingItems()) {
+  if (haveItems && showingItems()) {
+    m_items->setAnimations(m_databasePage->pages(), m_databasePage->groupedObjects());
+  } else if (!haveItems && showingItems()) {
     showCategory(TILESETS_CATEGORY);
   }
 
@@ -1177,6 +1183,7 @@ bool DatabaseEditor::reload() {
 
   if (showingItems()) {
     if (m_items->load(rpgm::files::dataFile(m_file.parent_path(), rpgm::files::ITEMS), nullptr, true)) {
+      m_items->setAnimations(m_databasePage->pages(), m_databasePage->groupedObjects());
       m_databasePage->refreshChoices();
       return true;
     }

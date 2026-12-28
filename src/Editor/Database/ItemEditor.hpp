@@ -10,6 +10,7 @@ class DatabaseSave;
 }
 
 namespace editor {
+class DatabasePages;
 class EffectChoices;
 class RecordPanel;
 
@@ -23,6 +24,7 @@ public:
   [[nodiscard]] const nlohmann::ordered_json& items() const;
   [[nodiscard]] bool hasPendingInput() const;
   void commitInput();
+  void setAnimations(const DatabasePages& pages, bool grouped);
   bool save();
   [[nodiscard]] bool stage(rpgm::DatabaseSave& batch);
   void checkpoint();

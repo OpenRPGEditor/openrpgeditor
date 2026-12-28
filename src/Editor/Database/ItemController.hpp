@@ -63,6 +63,14 @@ public:
     return selected;
   }
 
+  [[nodiscard]] int animation() const {
+    return rpgm::ItemFields(document(), slot()).number("animationId");
+  }
+
+  bool setAnimation(int id) {
+    return slot() >= 0 && id >= -1 && id != animation() && update(slot(), "animationId", id);
+  }
+
   [[nodiscard]] std::optional<int> beginIcon(int size) {
     cancelIcon();
     const rpgm::ItemFields fields(document(), slot());

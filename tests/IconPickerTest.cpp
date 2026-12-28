@@ -9,10 +9,12 @@
 #include "Editor/Database/RecordPickers.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
+#include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/core/Application.hpp"
 #include "glacier/core/Image.hpp"
 #include "glacier/core/LayoutDirection.hpp"
 #include "glacier/core/Theme.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
@@ -255,6 +257,9 @@ void exerciseItems(render::Renderer& renderer, const fs::path& data, bool mz) {
   using enum render::InputEventType;
   const auto file = data / rpgm::files::ITEMS;
   std::ofstream(file) << R"([null,{"id":1,"name":"Potion","iconIndex":76,"effects":[]},{"id":2,"name":"Ether","iconIndex":0,"effects":[]}])";
+  std::ofstream(data / rpgm::files::ANIMATIONS) << R"([null,{"id":1,"name":"Spark"},{"id":100001,"name":"Meteor"}])";
+  editor::DatabasePages pages;
+  pages.setDirectory(data);
   editor::ItemEditor items;
   items.setLayoutDirection(LayoutDirection::RightToLeft);
   items.setGeometry({.width = 1040, .height = 680});
@@ -267,6 +272,37 @@ void exerciseItems(render::Renderer& renderer, const fs::path& data, bool mz) {
   const auto dispatch = [&](const render::InputEvent& event) {
     items.handle(renderer, event, {.x = event.x, .y = event.y});
   };
+
+  items.setAnimations(pages, false);
+  auto* animation = dynamic_cast<editor::EllipsisButton*>(items.findChild("animationId"));
+  check(animation != nullptr && animation->text() == glacier::tr("None"));
+  const auto openAnimation = [&] {
+    pointerClick(util::rectCenter(animation->geometry()), dispatch);
+    check(items.editingOverlay());
+  };
+
+  openAnimation();
+  dispatch({.type = KeyDown});
+  dispatch({.type = KeyEscape});
+  check(!items.editingOverlay() && !items.isModified());
+  openAnimation();
+  dispatch({.type = KeyDown});
+  dispatch({.type = KeyEnter});
+  check(animation->text() == "Spark" && items.items().at(1).at("animationId") == 1);
+  openAnimation();
+  dispatch({.type = KeyDown});
+  dispatch({.type = KeyEnter});
+  check(animation->text() == "Meteor" && items.items().at(1).at("animationId") == 100001);
+  items.undo();
+  items.undo();
+  check(!items.isModified() && !items.items().at(1).contains("animationId"));
+  openAnimation();
+  dispatch({.type = KeyUp});
+  dispatch({.type = KeyEnter});
+  check(items.items().at(1).at("animationId") == -1 && animation->text() == glacier::tr("Normal Attack"));
+  items.undo();
+  openAnimation();
+  check(items.selectItem(2) && !items.editingOverlay() && items.selectItem(1) && !items.isModified());
 
   const auto center = util::rectCenter(preview->geometry());
   const auto press = [&] {

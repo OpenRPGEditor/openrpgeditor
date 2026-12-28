@@ -1,5 +1,14 @@
 #include "Editor/Debug/DebugMap.hpp"
+#include "Editor/Debug/DebugMapProperties.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/buttons/AbstractButton.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/views/TableView.hpp"
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
 
 #include <cstdio>
 #include <cstdlib>
@@ -17,6 +26,22 @@ void require(bool result, std::source_location at = std::source_location::curren
 int main() {
   using enum glacier::render::InputEventType;
   using Json = nlohmann::json;
+  editor::debug::DebugMapProperties model;
+  Json nested = 1;
+  for (int depth = 0; depth < 12; ++depth) {
+    nested = Json::array({nested});
+  }
+
+  const Json metadata = {{"__proto__", 7}, {"constructor", 3}, {"prototype", 9}, {"deep", nested}, {"quote\"key", {{"__ref", "seen"}}}};
+  require(model.refresh(5, metadata, -1).row == -1);
+  require(model.rows().size() == 1 && model.rows().front().path == R"($gameMap._events[5]["quote\"key"])");
+  Json wide = Json::array();
+  for (int index = 0; index < 4100; ++index) {
+    wide.push_back(index);
+  }
+
+  require(model.refresh(5, {{"list", wide}}, -1).row == -1);
+  require(model.rows().size() == 4096 && model.rows().back().label == "list[4095]");
   editor::DebugMap map;
   map.setGeometry({20, 40, 700, 540});
   int requested = 0;
@@ -72,7 +97,30 @@ int main() {
     send(MouseUp, center);
   };
 
+  const auto cancel = [&](const char* id) {
+    const auto* button = dynamic_cast<glacier::AbstractButton*>(map.findChild(id));
+    require(button != nullptr && button->isEnabled() && button->isVisible());
+    const auto center = glacier::util::rectCenter(button->geometry());
+    require(send(MouseDown, center) && button->isPressed());
+    send(MouseUp, {.x = -1, .y = -1});
+    require(!button->isPressed());
+    require(send(MouseDown, center));
+    map.handleEvent({.type = FocusLost});
+    send(MouseUp, center);
+    require(!button->isPressed());
+  };
+
   press("actual");
+  for (const auto* id : {"zoomOut", "zoomIn", "fit", "follow"}) {
+    cancel(id);
+    require(map.tileRect(0, 0).width == 48);
+  }
+
+  press("zoomIn");
+  require(map.tileRect(0, 0).width == 60);
+  cancel("actual");
+  require(map.tileRect(0, 0).width == 60);
+  press("zoomOut");
   require(map.tileRect(0, 0).width == 48);
   press("follow");
   const auto player = glacier::util::rectCenter(map.tileRect(38, 20));
@@ -95,25 +143,58 @@ int main() {
   const Json details = {{"__class", "Game_Event"}, {"_nested", Json::array({10, true})}, {"text", "Hello"}};
   map.setSelection(1, details);
   require(properties->rowCount() == 3);
-  properties->setSelectedRow(0);
+  const auto choose = [&](int row) {
+    const auto center = glacier::util::rectCenter(properties->rowRect(row));
+    require(send(MouseDown, center));
+    send(MouseUp, center);
+    require(properties->selectedRow() == row);
+  };
+
+  choose(0);
   require(edit->text() == "10");
-  edit->setText("false");
+  cancel("deselect");
+  require(map.selectedEvent() == 1);
+  const auto replace = [&](const std::string& input) {
+    const auto center = glacier::util::rectCenter(edit->geometry());
+    require(send(MouseDown, center));
+    send(MouseUp, center);
+    require(map.handleEvent({.type = KeySelectAll}));
+    require(map.handleEvent({.type = TextInput, .text = input}));
+    require(edit->text() == input);
+  };
+
+  cancel("applyEvent");
+  require(path.empty());
+  replace("false");
   press("applyEvent");
   require(path.empty());
-  edit->setText("42");
+  replace("42");
+  require(map.handleEvent({.type = KeyUndo}) && edit->text() == "false");
+  require(map.handleEvent({.type = KeyRedo}) && edit->text() == "42");
+  auto reordered = details;
+  reordered.emplace("A", 12);
+  map.setSelection(1, reordered);
+  require(properties->selectedRow() == 1 && edit->text() == "42");
+  const auto* apply = dynamic_cast<glacier::AbstractButton*>(map.findChild("applyEvent"));
+  require(apply != nullptr);
+  const auto target = glacier::util::rectCenter(apply->geometry());
+  require(send(MouseDown, target));
   map.setSelection(1, details);
-  require(edit->text() == "42");
-  press("applyEvent");
+  require(send(MouseUp, target));
   require(path == "$gameMap._events[1][\"_nested\"][0]" && value == 42);
-  properties->setSelectedRow(1);
+  choose(1);
   require(!edit->isEnabled());
   press("applyEvent");
   require(value == false);
-  properties->setSelectedRow(2);
+  choose(2);
   require(edit->text() == "Hello");
-  edit->setText("42");
-  press("applyEvent");
+  replace("42");
+  require(map.handleEvent({.type = KeyEnter}));
   require(value == "42");
+  require(send(MouseDown, target));
+  map.setSelection(1, {{"text", true}});
+  send(MouseUp, target);
+  require(value == "42" && !edit->isEnabled());
   press("deselect");
   require(selected == 0 && !properties->isVisible());
   map.selectEvent(4);

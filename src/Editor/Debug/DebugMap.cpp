@@ -5,12 +5,23 @@
 #endif
 #include "Editor/Debug/DebugValue.hpp"
 
-#include "glacier/core/ClipboardManager.hpp"
+#include "Editor/App/ButtonInput.hpp"
+#include "Editor/Debug/DebugMapProperties.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/buttons/AbstractButton.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
+#include <string>
 
 namespace editor {
 namespace {
@@ -52,10 +63,6 @@ struct Event {
   bool running;
 };
 
-struct Property {
-  std::string path;
-  Json value;
-};
 } // namespace
 
 struct DebugMap::Impl {
@@ -99,7 +106,12 @@ struct DebugMap::Impl {
   glacier::Label* caption{};
   glacier::Widget* selection{};
   glacier::Widget* editRow{};
-  std::vector<Property> properties;
+  debug::DebugMapProperties properties;
+
+  [[nodiscard]] auto buttons() const {
+    return std::array<glacier::AbstractButton*, 7>{minus, plus, fit, actual, follow, close, apply};
+  }
+
   glacier::ScopedConnection language;
 
   const Event* hit() const {
@@ -165,51 +177,34 @@ struct DebugMap::Impl {
       caption->setText(glacier::trFormat("Event {}: {}", event->id, event->name));
     }
 
-    const int row = table->selectedRow();
-    const bool toggle = row >= 0 && row < int(properties.size()) && properties[row].value.is_boolean();
+    const auto* property = properties.at(table->selectedRow());
+    const bool toggle = property != nullptr && property->value.is_boolean();
     apply->setText(toggle ? glacier::tr("Toggle") : glacier::tr("Apply"));
     table->setHeaders({glacier::tr("Name"), glacier::tr("Value")});
   }
 
-  void choose(int row) {
+  void choose(int row, bool sameTarget = false) {
     if (syncing) {
       return;
     }
 
-    const bool valid = row >= 0 && row < static_cast<int>(properties.size());
-    const bool editable = valid && debug::editable(properties[row].value);
-    const bool toggle = editable && properties[row].value.is_boolean();
+    if (!sameTarget) {
+      apply->setPressed(false);
+    }
+
+    const auto* property = properties.at(row);
+    const bool editable = property != nullptr && debug::editable(property->value);
+    const bool toggle = editable && property->value.is_boolean();
     edit->setEnabled(editable && !toggle);
     apply->setEnabled(editable);
     apply->setText(toggle ? glacier::tr("Toggle") : glacier::tr("Apply"));
-    edit->setText(editable ? (properties[row].value.is_string() ? properties[row].value.get<std::string>() : properties[row].value.dump()) : "");
+    if (editable) {
+      edit->setText(property->value.is_string() ? property->value.get<std::string>() : property->value.dump());
+    } else {
+      edit->setText("");
+    }
+
     editing = false;
-  }
-
-  void append(const Json& object, const std::string& path, const std::string& name, int depth) {
-    if (depth > 12 || properties.size() >= 4096) {
-      return;
-    }
-
-    if (!object.is_structured() || object.contains("__type") || object.contains("__ref")) {
-      table->addRow({name, object.dump()});
-      debug::colorize(*table, table->rowCount() - 1, 1, object);
-      properties.push_back({path, object});
-      return;
-    }
-
-    for (const auto& [key, value] : object.items()) {
-      if (key == "__class" || key == "__proto__" || key == "constructor" || key == "prototype") {
-        continue;
-      }
-
-      const auto suffix = object.is_array() ? "[" + key + "]" : "[" + Json(key).dump() + "]";
-      const auto label = object.is_array() ? name + suffix : name.empty() ? key : name + "." + key;
-      append(value, path + suffix, label, depth + 1);
-      if (properties.size() >= 4096) {
-        break;
-      }
-    }
   }
 };
 
@@ -276,13 +271,12 @@ DebugMap::DebugMap(glacier::Widget* parent)
   });
 
   m->apply = button("applyEvent", [this] {
-    const int row = m->table->selectedRow();
-    if (row < 0 || row >= static_cast<int>(m->properties.size())) {
+    const auto* property = m->properties.at(m->table->selectedRow());
+    if (property == nullptr) {
       return;
     }
 
-    const auto& prop = m->properties[row];
-    const auto value = debug::edited(prop.value, m->edit->text());
+    const auto value = debug::edited(property->value, m->edit->text());
     if (value.is_null()) {
       m->caption->setText(glacier::tr("Enter a valid number."));
       return;
@@ -294,7 +288,7 @@ DebugMap::DebugMap(glacier::Widget* parent)
     }
 
     m->editing = false;
-    valueEdited.emit(prop.path, value);
+    valueEdited.emit(property->path, value);
   });
 
   m->table->rowSelected.connect([this](int row) {
@@ -364,6 +358,11 @@ glacier::Rect DebugMap::tileRect(float x, float y) const {
 }
 
 void DebugMap::clear() {
+  for (auto* button : m->buttons()) {
+    button->setPressed(false);
+  }
+
+  m->slider->setPressed(false);
   m->id = m->width = m->height = m->pressedEvent = m->panButton = 0;
   m->events.clear();
   m->pointer = {-1, -1};
@@ -453,6 +452,7 @@ void DebugMap::selectEvent(int id) {
     return;
   }
 
+  m->close->setPressed(false);
   m->selected = id;
   m->table->clearRows();
   m->properties.clear();
@@ -467,21 +467,20 @@ void DebugMap::setSelection(int id, const Json& details) {
     return;
   }
 
-  const int row = m->table->selectedRow();
-  const auto previous = row >= 0 && row < static_cast<int>(m->properties.size()) ? m->properties[row].path : std::string{};
-  const auto type = previous.empty() ? Json::value_t::null : m->properties[row].value.type();
+  const auto selection = m->properties.refresh(id, details, m->table->selectedRow());
   const int first = m->table->firstVisibleRow();
   m->syncing = true;
   m->table->clearRows();
-  m->properties.clear();
-  m->append(details, std::format("$gameMap._events[{}]", id), "", 0);
-  const auto it = std::ranges::find(m->properties, previous, &Property::path);
-  const int next = it == m->properties.end() ? -1 : static_cast<int>(it - m->properties.begin());
-  m->table->setSelectedRow(next);
+  for (const auto& property : m->properties.rows()) {
+    m->table->addRow({property.label, property.value.dump()});
+    debug::colorize(*m->table, m->table->rowCount() - 1, 1, property.value);
+  }
+
+  m->table->setSelectedRow(selection.row);
   m->table->scrollToRow(first);
   m->syncing = false;
-  if (next < 0 || !m->editing || type != m->properties[next].value.type()) {
-    m->choose(next);
+  if (!selection.sameType || !m->editing) {
+    m->choose(selection.row, selection.sameType);
   }
 }
 
@@ -496,7 +495,21 @@ bool DebugMap::handleEvent(const glacier::render::InputEvent& e) {
     return false;
   }
 
+  if (e.type == MouseMove || e.type == MouseDown || e.type == MouseUp) {
+    m->pointer = {.x = e.x, .y = e.y};
+  }
+
   glacier::FocusChain focus(*this);
+  if (e.type == MouseDown && e.button == 1) {
+    focus.handleEvent(e);
+  }
+
+  for (auto* button : m->buttons()) {
+    if (handleButton(*button, e)) {
+      return true;
+    }
+  }
+
   if (m->table->handleScrollBarEvent(e)) {
     return true;
   }
@@ -540,10 +553,6 @@ bool DebugMap::handleEvent(const glacier::render::InputEvent& e) {
     }
 
     return true;
-  }
-
-  if (e.type == MouseMove || e.type == MouseDown || e.type == MouseUp) {
-    m->pointer = {e.x, e.y};
   }
 
   const auto p = m->pointer;
@@ -595,10 +604,6 @@ bool DebugMap::handleEvent(const glacier::render::InputEvent& e) {
   }
 
   if (e.type == MouseDown) {
-    if (e.button == 1) {
-      focus.handleEvent(e);
-    }
-
     if (m->view.contains(p)) {
       m->press = p;
       if (e.button == 2 || e.button == 3) {
@@ -617,9 +622,7 @@ bool DebugMap::handleEvent(const glacier::render::InputEvent& e) {
       return false;
     }
 
-    if (auto* button = dynamic_cast<glacier::AbstractButton*>(item)) {
-      button->click();
-    } else if (item == m->slider) {
+    if (item == m->slider) {
       m->slider->setPressed(true);
       m->slider->setValueFromPoint(p);
     } else if (item == m->table) {
@@ -653,35 +656,12 @@ bool DebugMap::handleEvent(const glacier::render::InputEvent& e) {
   }
 
   if (focus.current() == m->edit) {
-    std::string value(m->edit->text());
-    if (e.type == TextInput) {
-      value += e.text;
-    } else if (e.type == KeyPaste) {
-      value += glacier::ClipboardManager::instance().text().value_or("");
-    } else if (e.type == KeyCopy || e.type == KeyCut) {
-      if (!glacier::ClipboardManager::instance().setText(value) || e.type == KeyCopy) {
-        return true;
-      }
-
-      value.clear();
-    } else if (e.type == KeyDelete) {
-      value.clear();
-    } else if (e.type == KeyBackspace && !value.empty()) {
-      auto i = value.size() - 1;
-      while (i && (value[i] & 0xc0) == 0x80) {
-        --i;
-      }
-
-      value.resize(i);
-    } else if (e.type == KeyEnter) {
+    if (e.type == KeyEnter) {
       m->apply->click();
       return true;
-    } else {
-      return focus.handleEvent(e);
     }
 
-    m->edit->setText(std::move(value));
-    return true;
+    return focus.handleEvent(e);
   }
 
   if (e.control && (e.type == KeyUp || e.type == KeyDown || e.type == KeyHome)) {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Database/CommandSequence.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
 #include <array>
@@ -24,6 +25,7 @@ inline bool testEventCommandForm() {
   using Json = nlohmann::ordered_json;
   constexpr glacier::Rect wide{0, 0, 1024, 768};
   constexpr glacier::Rect compact{0, 0, 440, 245};
+  Json committed;
   editor::EventCommandDialog form;
   form.open({{"code", 138}, {"parameters", Json::array({Json::array({-42, 11, 75, 0})})}});
   form.layout(wide);
@@ -841,5 +843,51 @@ inline bool testEventCommandForm() {
   }
 
   form.handle({.type = KeyEscape}, wide);
-  return !form.isOpen();
+  if (form.isOpen()) {
+    return false;
+  }
+
+  form.setCommitHandler([&committed](const Json& command, rpgm::CommandSequence::Edit) {
+    committed = command;
+    return editor::EventCommandDialog::CommitResult::Applied;
+  });
+
+  const auto checkCommit = [&](EventCode code, const Json& parameters) {
+    const Json command = {{"code", magic_enum::enum_integer(code)}, {"indent", 1}, {"parameters", parameters}};
+    committed.clear();
+    form.open(command);
+    form.layout(wide);
+    if (!ok->isEnabled()) {
+      return false;
+    }
+
+    ok->click();
+    return !form.isOpen() && committed == command;
+  };
+
+  const Json tone = {-48, 15, 36, 128};
+  for (const bool mz : {false, true}) {
+    form.setMZ(mz);
+    for (const auto& parameters : {Json{"none", 0, 0, false}, Json{"rain", 6, 0, true}, Json{"snow", 2, 60, false}}) {
+      if (!checkCommit(EventCode::Set_Weather_Effect, parameters)) {
+        return false;
+      }
+    }
+
+    for (const bool wait : {false, true}) {
+      if (!checkCommit(EventCode::Tint_Screen, {tone, 0, wait}) || !checkCommit(EventCode::Tint_Picture, {1, tone, 0, wait})) {
+        return false;
+      }
+    }
+
+    form.open({{"code", magic_enum::enum_integer(EventCode::Flash_Screen)}, {"parameters", {{255, 255, 255, 170}, 0, false}}});
+    form.layout(wide);
+    if (ok->isEnabled()) {
+      return false;
+    }
+
+    form.reject();
+  }
+
+  return true;
 }

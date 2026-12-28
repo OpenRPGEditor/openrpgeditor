@@ -1,13 +1,16 @@
-#ifndef RPGM_DATABASE_RECORD_HPP
-#define RPGM_DATABASE_RECORD_HPP
+#pragma once
 
 #include "Database/DatabaseDocuments.hpp"
 #include <cstddef>
 #include <filesystem>
 #include <memory>
+#include <string_view>
 #include <utility>
 
 namespace rpgm {
+// One template per expansion. The caller assigns the destination slot.
+[[nodiscard]] DatabaseDocuments::Json blankRecord(std::string_view file, bool mz);
+
 // MV and MZ reference array slots, which may differ from the embedded id.
 // An aliasing pointer keeps the original document alive across replacements.
 [[nodiscard]] inline std::shared_ptr<const DatabaseDocuments::Json> databaseRecord(const std::filesystem::path& file, int slot) {
@@ -34,5 +37,3 @@ namespace rpgm {
   return {std::move(input), &row};
 }
 } // namespace rpgm
-
-#endif

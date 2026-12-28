@@ -1,21 +1,10 @@
 #include "Editor/Database/DatabasePages.hpp"
-#include "Database/Animation.hpp"
-#include "Database/Armor.hpp"
-#include "Database/Class.hpp"
-#include "Database/CommonEvent.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseRecord.hpp"
 #include "Database/DatabaseSave.hpp"
-#include "Database/Enemy.hpp"
-#include "Database/EventCode.hpp"
-#include "Database/Globals.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/ProjectExtensions.hpp"
-#include "Database/Skill.hpp"
-#include "Database/State.hpp"
-#include "Database/Troop.hpp"
-#include "Database/TroopPages.hpp"
-#include "Database/Weapon.hpp"
 #include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
 #include "Editor/Database/ImportMappings.hpp"
@@ -32,7 +21,6 @@
 #include <deque>
 #include <format>
 #include <fstream>
-#include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <memory>
 #include <optional>
@@ -59,93 +47,6 @@ enum class Schema {
 constexpr std::array<std::string_view, 12> FILES{
     "", rpgm::files::CLASSES,      rpgm::files::SKILLS, "", rpgm::files::WEAPONS, rpgm::files::ARMORS, rpgm::files::ENEMIES, rpgm::files::TROOPS, rpgm::files::STATES, rpgm::files::ANIMATIONS,
     "", rpgm::files::COMMON_EVENTS};
-
-// Use the same field encodings as the file serializers. Build one template per
-// expansion, without inheriting plugin fields from a neighbouring record.
-Json blankRecord(std::string_view file, bool mz) {
-  if (file == rpgm::files::CLASSES) {
-    Json row = Class{};
-    row["expParams"] = {30, 20, 30, 30};
-    return row;
-  }
-
-  if (file == rpgm::files::SKILLS) {
-    Json row = Skill{};
-    row["damage"]["formula"] = "0";
-    row["damage"]["variance"] = 20;
-    row["repeats"] = 1;
-    row.at("scope") = magic_enum::enum_integer(Scope::_1_Enemy);
-    row["stypeId"] = 1;
-    row["successRate"] = 100;
-    if (mz) {
-      row["messageType"] = 1;
-    }
-
-    return row;
-  }
-
-  if (file == rpgm::files::WEAPONS) {
-    Json row = Weapon{};
-    row["etypeId"] = 1;
-    return row;
-  }
-
-  if (file == rpgm::files::ARMORS) {
-    Json row = Armor{};
-    row["etypeId"] = 2;
-    return row;
-  }
-
-  if (file == rpgm::files::ENEMIES) {
-    Json row = Enemy{};
-    row["params"] = {100, 0, 10, 10, 10, 10, 10, 10};
-    const Json drop{{"kind", 0}, {"dataId", 1}, {"denominator", 1}};
-    row["dropItems"] = {drop, drop, drop};
-    return row;
-  }
-
-  if (file == rpgm::files::STATES) {
-    Json row = State{};
-    row["chanceByDamage"] = 100;
-    row["maxTurns"] = 1;
-    row["minTurns"] = 1;
-    row["priority"] = 50;
-    row["stepsToRemove"] = 100;
-    if (mz) {
-      row["messageType"] = 1;
-    }
-
-    return row;
-  }
-
-  if (file == rpgm::files::ANIMATIONS) {
-    Animation animation;
-    if (mz) {
-      animation.setEffect(Animation::Effect{});
-    } else {
-      animation.setPosition(Position::Center);
-      animation.setFrames({{}});
-    }
-
-    return animation;
-  }
-
-  if (file == rpgm::files::TROOPS) {
-    Json row = Troop{};
-    row.update(Json{{"pages", Json::array({rpgm::TroopPages::blank()})}});
-    return row;
-  }
-
-  if (file == rpgm::files::COMMON_EVENTS) {
-    const Json end{{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}};
-    Json row = CommonEvent{};
-    row["list"] = Json::array({end});
-    row["switchId"] = 1;
-    return row;
-  }
-
-  return nullptr;
-}
 
 Json emptyPage(Schema schema) {
   auto value = Json::object();
@@ -1018,7 +919,7 @@ bool DatabasePages::setMaximum(int count, bool mz) {
       return m->fail(tr("This exceeds the project’s object limit."));
     }
 
-    auto row = blankRecord(file, mz);
+    auto row = rpgm::blankRecord(file, mz);
     if (row.is_null()) {
       return m->fail(tr("Unknown database category."));
     }

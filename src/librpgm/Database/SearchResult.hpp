@@ -10,8 +10,10 @@
 #include <map>
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <set>
 #include <string>
+#include <variant>
 #include <vector>
 
 // A search may also use private projections of unsaved editor documents.
@@ -60,6 +62,16 @@ public:
   [[nodiscard]] bool isCurrent() const noexcept {
     return m_generation.current() && Database::instance() && (!m_data || m_data->owner.lock().get() == Database::instance());
   }
+
+  struct Property {
+    std::string name;
+    std::variant<EffectCode, TraitCode> code;
+  };
+
+  [[nodiscard]] std::optional<Property> property(int target, SearchType type) const;
+
+  // Keep the selected source without retaining unrelated maps and catalogues.
+  [[nodiscard]] SearchResult forNavigation() const;
 
   [[nodiscard]] Event* getEvent() const;
   [[nodiscard]] CommonEvent* getCommonEvent() const;

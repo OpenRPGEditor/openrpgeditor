@@ -32,6 +32,7 @@
 #include <SDL3/SDL_stdinc.h>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace editor {
@@ -764,7 +765,7 @@ bool ReferenceSearchDialog::finishSearch() {
 // A row holds IDs and presentation text, never a pointer into a map or record
 // vector. Re-resolve the selected slot and its query before offering navigation.
 std::vector<std::string> ReferenceSearchDialog::describe(const SearchResult& result, Kind kind, bool verify) const {
-  auto* db = Database::instance();
+  const auto* db = Database::instance();
   if (!result.isCurrent() || db != m_database) {
     return {};
   }
@@ -853,95 +854,47 @@ std::vector<std::string> ReferenceSearchDialog::describe(const SearchResult& res
     };
   }
 
-  const int slot = result.getDataId();
-  const int id = result.getParentId();
-  const auto parent = result.getParentType();
-  std::vector<std::string> cells;
-  const auto property = [&](std::string title, auto& group, const auto& rows) {
-    const auto fill = [&](const auto& name, auto& values) {
-      if (slot < 0 || static_cast<size_t>(slot) >= values.size() || (verify && !values.at(static_cast<std::size_t>(slot)).hasReference(m_id->value(), m_target))) {
-        return;
-      }
-
-      cells = {label, title, Database::nameAndId(name, id), {}, number(slot), {}, DecodeEnumName(values.at(static_cast<std::size_t>(slot)).code())};
-    };
-
-    if (m_data && m_data->records.contains(parent)) {
-      auto& records = *m_data->records.at(parent);
-      const auto found = records.find(id);
-      if (found == records.end()) {
-        return;
-      }
-
-      auto& record = found->second;
-      if (kind == Kind::Effect) {
-        fill(record.name, record.effects);
-      } else {
-        fill(record.name, record.traits);
-      }
-    } else if (group) {
-      auto& records = rows(*group);
-      const auto found = std::ranges::find_if(records, [&](const auto& record) {
-        return record.id() == id;
-      });
-      if (found == records.end()) {
-        return;
-      }
-
-      if constexpr (requires { found->effects(); }) {
-        fill(found->name(), found->effects());
-      } else {
-        fill(found->name(), found->traits());
-      }
-    }
-  };
-
-  switch (parent) {
-  case SpecialDataParent::Skills:
-    property(tr("Skills"), db->skills, [](auto& value) -> auto& {
-      return value.skills();
-    });
-    break;
-  case SpecialDataParent::Items:
-    property(tr("Items"), db->items, [](auto& value) -> auto& {
-      return value.items();
-    });
-    break;
-  case SpecialDataParent::Actors:
-    property(tr("Actors"), db->actors, [](auto& value) -> auto& {
-      return value.actorList();
-    });
-    break;
-  case SpecialDataParent::Classes:
-    property(tr("Classes"), db->classes, [](auto& value) -> auto& {
-      return value.classes();
-    });
-    break;
-  case SpecialDataParent::Weapon:
-    property(tr("Weapons"), db->weapons, [](auto& value) -> auto& {
-      return value.weapons();
-    });
-    break;
-  case SpecialDataParent::Armor:
-    property(tr("Armors"), db->armors, [](auto& value) -> auto& {
-      return value.armors();
-    });
-    break;
-  case SpecialDataParent::Enemies:
-    property(tr("Enemies"), db->enemies, [](auto& value) -> auto& {
-      return value.enemies();
-    });
-    break;
-  case SpecialDataParent::States:
-    property(tr("States"), db->states, [](auto& value) -> auto& {
-      return value.states();
-    });
-    break;
-  default:
-    break;
+  const auto property = result.property(m_id->value(), m_target);
+  if (!property) {
+    return {};
   }
 
-  return cells;
+  std::string title;
+  switch (result.getParentType()) {
+  case SpecialDataParent::Skills:
+    title = tr("Skills");
+    break;
+  case SpecialDataParent::Items:
+    title = tr("Items");
+    break;
+  case SpecialDataParent::Actors:
+    title = tr("Actors");
+    break;
+  case SpecialDataParent::Classes:
+    title = tr("Classes");
+    break;
+  case SpecialDataParent::Weapon:
+    title = tr("Weapons");
+    break;
+  case SpecialDataParent::Armor:
+    title = tr("Armors");
+    break;
+  case SpecialDataParent::Enemies:
+    title = tr("Enemies");
+    break;
+  case SpecialDataParent::States:
+    title = tr("States");
+    break;
+  case SpecialDataParent::Equip:
+    return {};
+  }
+
+  const auto description = std::visit(
+      [](auto code) {
+        return DecodeEnumName(code);
+      },
+      property->code);
+  return {label, title, Database::nameAndId(property->name, result.getParentId()), {}, number(result.getDataId()), {}, description};
 }
 
 void ReferenceSearchDialog::filter() {
@@ -1024,20 +977,8 @@ void ReferenceSearchDialog::activate() {
     return;
   }
 
-  const auto result = entry.result;
-  const auto snapshot = m_data;
+  const auto result = entry.result.forNavigation();
   accept();
-  // The accepted result may outlive the dialog. Retain only its source.
-  if (snapshot) {
-    snapshot->records.clear();
-    std::erase_if(snapshot->maps, [&](const auto& item) {
-      return item.first != result.getMapId();
-    });
-    if (result.resultSource() != SearchResult::ResultSource::CommonEvent) {
-      snapshot->commonEvents.reset();
-    }
-  }
-
   navigate.emit(result);
 }
 

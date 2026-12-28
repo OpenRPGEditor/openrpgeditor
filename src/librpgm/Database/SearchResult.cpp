@@ -2,15 +2,25 @@
 #include "Database/EditStamp.hpp"
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
+#include "Database/ReferenceCatalogue.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <string>
+#include <utility>
 
 void ReferenceSearchData::indexRecord(Records& records, SpecialDataParent parent, int id, const nlohmann::ordered_json& row) {
-  const bool effects = parent == SpecialDataParent::Skills || parent == SpecialDataParent::Items;
+  const auto* catalogue = rpgm::references::findCatalogue(parent, &rpgm::references::Catalogue::parent);
+  if (catalogue == nullptr) {
+    return;
+  }
+
+  const bool effects = catalogue->effects();
   const auto entries = row.find(effects ? "effects" : "traits");
   if (id <= 0 || entries == row.end() || !entries->is_array() || entries->empty()) {
     return;
@@ -114,6 +124,106 @@ CommonEvent* SearchResult::getCommonEvent() const {
   }
   auto* common = m_data && m_data->commonEvents ? m_data->commonEvents.get() : db->commonEvents ? &*db->commonEvents : nullptr;
   return common ? common->event(m_commonEventId) : nullptr;
+}
+
+SearchResult SearchResult::forNavigation() const {
+  if (!m_data) {
+    return *this;
+  }
+
+  auto result = *this;
+  result.m_data = std::make_shared<ReferenceSearchData>();
+  const auto& source = result.m_data;
+  source->owner = m_data->owner;
+  switch (m_resultSource) {
+  case ResultSource::Event:
+    if (const auto map = m_data->maps.find(m_mapId); map != m_data->maps.end()) {
+      source->maps.insert(*map);
+    }
+
+    break;
+  case ResultSource::CommonEvent:
+    source->commonEvents = m_data->commonEvents;
+    break;
+  case ResultSource::Special:
+    if (const auto group = m_data->records.find(m_type); group != m_data->records.end()) {
+      source->records.insert(*group);
+    }
+
+    break;
+  }
+
+  return result;
+}
+
+std::optional<SearchResult::Property> SearchResult::property(int target, SearchType type) const {
+  if (m_resultSource != ResultSource::Special || !isCurrent() || m_parentId <= 0 || m_dataId < 0) {
+    return {};
+  }
+
+  const auto read = [&](const std::string& name, auto& values) -> std::optional<Property> {
+    const auto slot = static_cast<std::size_t>(m_dataId);
+    if (slot >= values.size()) {
+      return {};
+    }
+
+    auto& value = values.at(slot);
+    if (!value.hasReference(target, type)) {
+      return {};
+    }
+
+    return Property{.name = name, .code = value.code()};
+  };
+
+  if (m_data && m_data->records.contains(m_type)) {
+    const auto& records = m_data->records.at(m_type);
+    const auto* catalogue = rpgm::references::findCatalogue(m_type, &rpgm::references::Catalogue::parent);
+    if (!records || catalogue == nullptr || !records->contains(m_parentId)) {
+      return {};
+    }
+
+    auto& record = records->at(m_parentId);
+    return catalogue->effects() ? read(record.name, record.effects) : read(record.name, record.traits);
+  }
+
+  const auto lookup = [&](auto& rows) -> std::optional<Property> {
+    const auto found = std::ranges::find_if(rows, [&](const auto& record) {
+      return record.id() == m_parentId;
+    });
+    if (found == rows.end()) {
+      return {};
+    }
+
+    if constexpr (requires { found->effects(); }) {
+      return read(found->name(), found->effects());
+    } else {
+      return read(found->name(), found->traits());
+    }
+  };
+
+  auto* db = Database::instance();
+  switch (m_type) {
+  case SpecialDataParent::Skills:
+    return db->skills ? lookup(db->skills->skills()) : std::nullopt;
+  case SpecialDataParent::Items:
+    return db->items ? lookup(db->items->items()) : std::nullopt;
+  case SpecialDataParent::Actors:
+    return db->actors ? lookup(db->actors->actorList()) : std::nullopt;
+  case SpecialDataParent::Classes:
+    return db->classes ? lookup(db->classes->classes()) : std::nullopt;
+  case SpecialDataParent::Weapon:
+    return db->weapons ? lookup(db->weapons->weapons()) : std::nullopt;
+  case SpecialDataParent::Armor:
+    return db->armors ? lookup(db->armors->armors()) : std::nullopt;
+  case SpecialDataParent::Enemies:
+    return db->enemies ? lookup(db->enemies->enemies()) : std::nullopt;
+  case SpecialDataParent::States:
+    return db->states ? lookup(db->states->states()) : std::nullopt;
+  case SpecialDataParent::Equip:
+    return {};
+  }
+
+  return {};
 }
 
 int SearchResult::getTile() const {

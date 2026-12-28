@@ -1,4 +1,5 @@
 #include "Editor/Map/Commands/EventFieldController.hpp"
+#include "Database/CommandValidation.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/Globals.hpp"
@@ -39,12 +40,14 @@ const Options DIRECTIONS{
 } // namespace
 
 void EventFieldController::reset() {
+  m_locations.clear();
   m_conditions.clear();
   m_fields.clear();
   m_operands.clear();
 }
 
-void EventFieldController::load(int code) {
+void EventFieldController::load(int code, bool mz) {
+  m_mz = mz;
   m_code = static_cast<EventCode>(code);
   rebuild();
 }
@@ -74,6 +77,35 @@ void EventFieldController::select(size_t row, size_t option) {
     m_conditions[value.get<int>()] = args;
     const auto saved = m_conditions.find(next);
     args = saved != m_conditions.end() ? saved->second : ConditionalBranchCommand::defaultParameters().at(next);
+    rebuild();
+    return;
+  }
+
+  if (m_code == EventCode::Get_Location_Info && field.index == 2) {
+    // MZ character locations omit Y. Keep any imported padding and extension fields intact.
+    m_locations.insert_or_assign(value.get<int>(), Json(args.begin() + 3, args.end()));
+    value = next;
+    const auto saved = m_locations.find(next);
+    if (saved != m_locations.end()) {
+      args.erase(args.begin() + 3, args.end());
+      args.insert(args.end(), saved->second.begin(), saved->second.end());
+    } else if (next == magic_enum::enum_integer(LocationSource::Character)) {
+      args.at(3) = 0;
+      if (args.size() == 5) {
+        args.erase(4);
+      } else if (args.size() > 5) {
+        args.at(4) = 0;
+      }
+    } else {
+      const int initial = next == magic_enum::enum_integer(LocationSource::Designation_with_variables) ? 1 : 0;
+      args.at(3) = initial;
+      if (args.size() == 4) {
+        args.push_back(initial);
+      } else {
+        args.at(4) = initial;
+      }
+    }
+
     rebuild();
     return;
   }
@@ -330,6 +362,40 @@ void EventFieldController::rebuild() {
     field(3, trNoop("Horizontal speed"), -32, 32);
     field(4, trNoop("Vertical speed"), -32, 32);
     break;
+  case EventCode::Get_Location_Info: {
+    if (!validCommandParameters(magic_enum::enum_integer(m_code), args)) {
+      break;
+    }
+
+    reference(0, trNoop("Variable ID"));
+    select(1, trNoop("Information"),
+           {
+               enumOption(TileType::Terrain_Tag, trNoop("Terrain Tag")),
+               enumOption(TileType::Event_ID, trNoop("Event ID")),
+               enumOption(TileType::Tile_ID_Layer_1, trNoop("Tile ID Layer 1")),
+               enumOption(TileType::Tile_ID_Layer_2, trNoop("Tile ID Layer 2")),
+               enumOption(TileType::Tile_ID_Layer_3, trNoop("Tile ID Layer 3")),
+               enumOption(TileType::Tile_ID_Layer_4, trNoop("Tile ID Layer 4")),
+               enumOption(TileType::Region_ID, trNoop("Region ID")),
+           });
+    Options sources{enumOption(LocationSource::Direct_designation, trNoop("Direct designation")), enumOption(LocationSource::Designation_with_variables, trNoop("Designation with variables"))};
+    if (m_mz) {
+      sources.push_back(enumOption(LocationSource::Character, trNoop("Character")));
+    }
+
+    select(2, trNoop("Location"), std::move(sources));
+    if (is(2, LocationSource::Character)) {
+      reference(3, trNoop("Character ID"), -1);
+    } else if (is(2, LocationSource::Designation_with_variables)) {
+      reference(3, trNoop("X variable ID"));
+      reference(4, trNoop("Y variable ID"));
+    } else {
+      field(3, trNoop("X"));
+      field(4, trNoop("Y"));
+    }
+
+    break;
+  }
   case EventCode::Shop_Processing:
     select(0, trNoop("Type"), {enumOption(ShopType::Item, trNoop("Item")), enumOption(ShopType::Weapon, trNoop("Weapon")), enumOption(ShopType::Armor, trNoop("Armor"))});
     reference(1, trNoop("Product ID"));

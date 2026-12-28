@@ -105,7 +105,11 @@
           "stretch": 1
         },
         {
-          "type": "Spring"
+          "type": "PushButton",
+          "id": "command285",
+          "text": "Get Location Info",
+          "translatable": true,
+          "stretch": 1
         }
       ]
     },

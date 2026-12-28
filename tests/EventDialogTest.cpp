@@ -557,24 +557,10 @@ bool checkCommandPages(editor::EventCommandDialog& dialog, glacier::render::Rend
           Scroll_Map,
       },
       {
-          Open_Menu_Screen,
-          Open_Save_Screen,
-          Change_Menu_Access,
-          Change_Save_Access,
-          Change_Formation_Access,
-          Change_Encounter,
-          Change_Battle_BGM,
-          Change_Vehicle_BGM,
-          Change_Victory_ME,
-          Change_Defeat_ME,
-          Change_Map_Display_Name,
-          Change_Parallax,
-          Change_Actor_Images,
-          Change_Tileset,
-          Change_Battle_Back,
-          Change_Vehicle_Image,
-          Change_Player_Followers,
-          Change_Window_Color,
+          Open_Menu_Screen,    Open_Save_Screen,   Change_Menu_Access, Change_Save_Access,   Change_Formation_Access, Change_Encounter,
+          Change_Battle_BGM,   Change_Vehicle_BGM, Change_Victory_ME,  Change_Defeat_ME,     Change_Map_Display_Name, Change_Parallax,
+          Get_Location_Info, // Last row of the middle column.
+          Change_Actor_Images, Change_Tileset,     Change_Battle_Back, Change_Vehicle_Image, Change_Player_Followers, Change_Window_Color,
       },
 
   };

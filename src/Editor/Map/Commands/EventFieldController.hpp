@@ -35,7 +35,7 @@ public:
   : m_command(command) {}
 
   void reset();
-  void load(int code);
+  void load(int code, bool mz = false);
   void select(size_t row, size_t option);
   bool edit(size_t row, std::string_view text);
   [[nodiscard]] std::string error() const;
@@ -51,6 +51,8 @@ private:
   std::reference_wrapper<Json> m_command;
   EventCode m_code{EventCode::Event_Dummy};
   std::vector<Field> m_fields;
+  bool m_mz{};
+  std::map<int, Json> m_locations;
   std::map<int, Json> m_conditions;
   std::map<std::tuple<EventCode, int, size_t, int>, Json> m_operands;
 };

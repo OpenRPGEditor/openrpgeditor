@@ -1,10 +1,10 @@
-#ifndef RPGM_DATABASE_ITEM_FIELDS_HPP
-#define RPGM_DATABASE_ITEM_FIELDS_HPP
+#pragma once
 
 #include "Database/Globals.hpp"
 #include "Database/ItemDocument.hpp"
 #include <cstddef>
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
@@ -34,7 +34,7 @@ public:
     }
 
     // Older partial records can have a formula without a type.
-    return key == "type" || details.field("type") != std::to_underlying(DamageType::None);
+    return key == "type" || details.field("type") != magic_enum::enum_integer(DamageType::None);
   }
 
   [[nodiscard]] Json withDamageField(const std::string& key, Json value) const {
@@ -86,5 +86,3 @@ private:
   const Json* m_row;
 };
 } // namespace rpgm
-
-#endif

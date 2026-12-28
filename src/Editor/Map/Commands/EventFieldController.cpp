@@ -230,6 +230,27 @@ void EventFieldController::rebuild() {
     return index < args.size() && args.at(index) == magic_enum::enum_integer(value);
   };
 
+  const auto coordinates = [&](size_t index, bool variables) {
+    if (variables) {
+      record(index, trNoop("X variable ID"), Kind::Variable);
+      record(index + 1, trNoop("Y variable ID"), Kind::Variable);
+    } else {
+      field(index, trNoop("X"));
+      field(index + 1, trNoop("Y"));
+    }
+  };
+
+  const auto destination = [&](size_t mode) {
+    const bool variables = is(mode, TransferMode::Variable_Designation);
+    if (variables) {
+      record(mode + 1, trNoop("Map variable ID"), Kind::Variable);
+    } else {
+      reference(mode + 1, trNoop("Map ID"));
+    }
+
+    coordinates(mode + 2, variables);
+  };
+
   const auto quantity = [&](size_t index) {
     select(index, trNoop("Operation"), CHANGE);
     select(index + 1, trNoop("Amount source"), SOURCE, 1);
@@ -305,11 +326,7 @@ void EventFieldController::rebuild() {
   case EventCode::Set_Vehicle_Location:
     select(0, trNoop("Vehicle"), {enumOption(VehicleType::Boat, trNoop("Boat")), enumOption(VehicleType::Ship, trNoop("Ship")), enumOption(VehicleType::Airship, trNoop("Airship"))});
     select(1, trNoop("Destination"), {enumOption(TransferMode::Direct, trNoop("Direct")), enumOption(TransferMode::Variable_Designation, trNoop("Variables"))}, 3);
-    reference(2, is(1, TransferMode::Variable_Designation) ? trNoop("Map variable ID") : trNoop("Map ID"));
-    field(3, is(1, TransferMode::Variable_Designation) ? trNoop("X variable ID") : trNoop("X"), is(1, TransferMode::Variable_Designation) ? 1 : 0,
-          is(1, TransferMode::Variable_Designation) ? ObjectLimits::UNLIMITED : 9999);
-    field(4, is(1, TransferMode::Variable_Designation) ? trNoop("Y variable ID") : trNoop("Y"), is(1, TransferMode::Variable_Designation) ? 1 : 0,
-          is(1, TransferMode::Variable_Designation) ? ObjectLimits::UNLIMITED : 9999);
+    destination(1);
     break;
   case EventCode::Set_Event_Location: {
     reference(0, trNoop("Event ID (0 this event)"), 0);
@@ -320,13 +337,10 @@ void EventFieldController::rebuild() {
                enumOption(TransferMode::Exchange_With_Another_Event, trNoop("Exchange")),
            },
            2);
-    const char* const coordinate = is(1, TransferMode::Variable_Designation) ? trNoop("X variable ID") : trNoop("X");
-    field(2, is(1, TransferMode::Exchange_With_Another_Event) ? trNoop("Exchange with event") : coordinate, is(1, TransferMode::Variable_Designation) ? 1 : 0,
-          is(1, TransferMode::Direct) ? 9999 : ObjectLimits::UNLIMITED);
-
-    if (!is(1, TransferMode::Exchange_With_Another_Event)) {
-      field(3, is(1, TransferMode::Variable_Designation) ? trNoop("Y variable ID") : trNoop("Y"), is(1, TransferMode::Variable_Designation) ? 1 : 0,
-            is(1, TransferMode::Variable_Designation) ? ObjectLimits::UNLIMITED : 9999);
+    if (is(1, TransferMode::Exchange_With_Another_Event)) {
+      reference(2, trNoop("Exchange with event"), 0);
+    } else {
+      coordinates(2, is(1, TransferMode::Variable_Designation));
     }
 
     select(4, trNoop("Direction"), DIRECTIONS);
@@ -443,7 +457,7 @@ void EventFieldController::rebuild() {
       break;
     }
 
-    reference(0, trNoop("Variable ID"));
+    record(0, trNoop("Variable ID"), Kind::Variable);
     select(1, trNoop("Information"),
            {
                enumOption(TileType::Terrain_Tag, trNoop("Terrain Tag")),
@@ -462,12 +476,8 @@ void EventFieldController::rebuild() {
     select(2, trNoop("Location"), std::move(sources));
     if (is(2, LocationSource::Character)) {
       reference(3, trNoop("Character ID"), -1);
-    } else if (is(2, LocationSource::Designation_with_variables)) {
-      reference(3, trNoop("X variable ID"));
-      reference(4, trNoop("Y variable ID"));
     } else {
-      field(3, trNoop("X"));
-      field(4, trNoop("Y"));
+      coordinates(3, is(2, LocationSource::Designation_with_variables));
     }
 
     break;
@@ -807,11 +817,7 @@ void EventFieldController::rebuild() {
     break;
   case EventCode::Transfer_Player:
     select(0, trNoop("Destination"), {enumOption(TransferMode::Direct, trNoop("Direct")), enumOption(TransferMode::Variable_Designation, trNoop("Variables"))}, 3);
-    reference(1, is(0, TransferMode::Variable_Designation) ? trNoop("Map variable ID") : trNoop("Map ID"));
-    field(2, is(0, TransferMode::Variable_Designation) ? trNoop("X variable ID") : trNoop("X"), is(0, TransferMode::Variable_Designation) ? 1 : 0,
-          is(0, TransferMode::Variable_Designation) ? ObjectLimits::UNLIMITED : 9999);
-    field(3, is(0, TransferMode::Variable_Designation) ? trNoop("Y variable ID") : trNoop("Y"), is(0, TransferMode::Variable_Designation) ? 1 : 0,
-          is(0, TransferMode::Variable_Designation) ? ObjectLimits::UNLIMITED : 9999);
+    destination(0);
     select(4, trNoop("Direction"), DIRECTIONS);
     select(5, trNoop("Fade"), {enumOption(Fade::Black, trNoop("Black")), enumOption(Fade::White, trNoop("White")), enumOption(Fade::None, trNoop("None"))});
     break;

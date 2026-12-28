@@ -13,6 +13,7 @@
 #include "glacier/widgets/containers/WidgetFactory.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 
@@ -183,6 +184,9 @@ bool FirstBootWizard::setup() {
 
   m_allowMissing->toggled.connect([this](bool) {
     m_transient = false;
+    if (!m_forms.at(std::to_underlying(SetupPage::Makers)).value("error").empty()) {
+      validateMakers();
+    }
   });
 
   auto* scale = dynamic_cast<glacier::Slider*>(m_forms.at(std::to_underlying(SetupPage::Interface)).widget("scale"));
@@ -216,12 +220,18 @@ bool FirstBootWizard::setup() {
   }
 
   for (const auto* id : {"MV", "MZ", "projects"}) {
-    const auto& form = m_forms.at(std::to_underlying(std::string_view(id) == "projects" ? SetupPage::Projects : SetupPage::Makers));
+    auto& form = m_forms.at(std::to_underlying(std::string_view(id) == "projects" ? SetupPage::Projects : SetupPage::Makers));
     auto* button = dynamic_cast<glacier::PushButton*>(form.widget(std::string("choose") + id));
 
-    if (!button || !form.widget(id)) {
+    auto* field = dynamic_cast<glacier::LineEdit*>(form.widget(id));
+    if (button == nullptr || field == nullptr) {
       return false;
     }
+
+    // Recheck paths on Next so typing never blocks on network folders.
+    field->textChanged.connect([&form](std::string_view) {
+      form.setValue("error", "");
+    });
 
     button->clicked.connect([this, id] {
       m_folder = id;

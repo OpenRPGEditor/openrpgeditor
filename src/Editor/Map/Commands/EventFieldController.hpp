@@ -44,6 +44,7 @@ public:
     return m_fields;
   }
 
+  [[nodiscard]] bool hasSlider(const Field& field) const;
   [[nodiscard]] bool fieldEnabled(const Field& field) const;
   [[nodiscard]] const Json& fieldValue(const Field& field) const;
   [[nodiscard]] Json& parameter(const Field& field) const;

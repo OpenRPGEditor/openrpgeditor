@@ -752,11 +752,9 @@ void EventCommandDialog::useForm(bool enabled) {
     const auto label = field.key ? field.label : glacier::tr(field.label);
     row.label->setText(label);
     row.label->setVisible(!value.is_boolean());
-    const bool tone = m_draft.type() == EventCode::Change_Window_Color && i < 3;
-    const bool flash = m_draft.type() == EventCode::Flash_Screen && field.component.has_value();
-    const bool power = m_draft.type() == EventCode::Set_Weather_Effect && field.index == 1 && value.is_number_integer();
-    row.slider->setVisible(tone || flash || power);
-    if (tone || flash || power) {
+    const bool slider = m_controller.hasSlider(field);
+    row.slider->setVisible(slider);
+    if (slider) {
       row.slider->setRange(static_cast<float>(field.low), static_cast<float>(field.high));
       row.slider->setValue(static_cast<float>(value.get<int>()));
     }

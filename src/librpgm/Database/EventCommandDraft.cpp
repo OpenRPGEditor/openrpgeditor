@@ -21,6 +21,7 @@
 #include "Database/EventCommands/ScrollingText.hpp"
 #include "Database/EventCommands/SetVehicleLocation.hpp"
 #include "Database/EventCommands/SetWeatherEffect.hpp"
+#include "Database/EventCommands/ShakeScreen.hpp"
 #include "Database/EventCommands/ShowAnimation.hpp"
 #include "Database/EventCommands/ShowBalloonIcon.hpp"
 #include "Database/EventCommands/ShowPicture.hpp"
@@ -112,7 +113,7 @@ const std::vector<Command> COMMANDS{
     {.code = EventCode::Gather_Followers, .name = trNoop("Gather Followers"), .defaults = Json::array()},
     {.code = EventCode::Tint_Screen, .name = trNoop("Tint Screen"), .defaults = serializedParameters(TintScreenCommand{})},
     {.code = EventCode::Flash_Screen, .name = trNoop("Flash Screen"), .defaults = {{255, 255, 255, 170}, 60, true}},
-    {.code = EventCode::Shake_Screen, .name = trNoop("Shake Screen"), .defaults = {5, 5, 60, true}},
+    {.code = EventCode::Shake_Screen, .name = trNoop("Shake Screen"), .defaults = serializedParameters(ShakeScreenCommand{})},
     {.code = EventCode::Show_Picture, .name = trNoop("Show Picture"), .defaults = serializedParameters(ShowPictureCommand{})},
     {
         .code = EventCode::Move_Picture,

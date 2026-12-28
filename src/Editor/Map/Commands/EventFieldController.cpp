@@ -808,6 +808,25 @@ void EventFieldController::rebuild() {
   }
 }
 
+bool EventFieldController::hasSlider(const Field& field) const {
+  if (!fieldValue(field).is_number_integer()) {
+    return false;
+  }
+
+  switch (m_code) {
+  case EventCode::Shake_Screen:
+    return field.index < 2;
+  case EventCode::Set_Weather_Effect:
+    return field.index == 1;
+  case EventCode::Change_Window_Color:
+    return field.component && *field.component < magic_enum::enum_integer(ColorTone::Gray);
+  case EventCode::Flash_Screen:
+    return field.component.has_value();
+  default:
+    return false;
+  }
+}
+
 bool EventFieldController::fieldEnabled(const Field& field) const {
   if (m_code != EventCode::Show_Battle_Animation || field.index != 0) {
     return true;

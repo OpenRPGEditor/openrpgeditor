@@ -6,9 +6,11 @@
 #include "Database/Database.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseRecord.hpp"
 #include "Database/EditStamp.hpp"
 #include "Database/Event.hpp"
 #include "Database/Globals.hpp"
+#include "Database/JsonInteger.hpp"
 #include "Database/MapData.hpp"
 #include "Database/SearchResult.hpp"
 #include "Editor/Map/MapOperations.hpp"
@@ -18,7 +20,6 @@
 #include <condition_variable>
 #include <cstddef>
 #include <deque>
-#include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -41,7 +42,7 @@ const Json& field(const Json& row, std::string_view key) {
 
 int integer(const Json& row, std::string_view key, int fallback = 0) {
   const auto& value = field(row, key);
-  return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max() ? value.get<int>() : fallback;
+  return rpgm::fitsInt(value) ? value.get<int>() : fallback;
 }
 
 int recordId(SearchType type, const Json& row, std::size_t index) {
@@ -50,7 +51,7 @@ int recordId(SearchType type, const Json& row, std::size_t index) {
     return row.is_object() && std::in_range<int>(index) ? static_cast<int>(index) : 0;
   }
 
-  return integer(row, "id");
+  return rpgm::catalogueId(row, index);
 }
 
 std::string name(const Json& row) {
@@ -122,27 +123,6 @@ const Catalogue* findCatalogue(auto value, auto member) {
   }
 
   return nullptr;
-}
-
-void loadProperties(const Json& entries, auto& properties) {
-  if (!entries.is_array()) {
-    return;
-  }
-
-  properties.resize(entries.size());
-  for (std::size_t slot = 0; slot < entries.size(); ++slot) {
-    const auto& row = entries.at(slot);
-    const int code = integer(row, "code");
-    const int id = integer(row, "dataId");
-    if (code <= 0 || id <= 0) {
-      continue;
-    }
-
-    // Do not deserialize optional plugin fields or malformed value operands.
-    // Resolving the code and ID uses the same typed matcher as live records.
-    const Json value{{"code", code}, {"dataId", id}};
-    value.get_to(properties.at(slot));
-  }
 }
 
 // A single worker may only read immutable paths. The project cache is owned by
@@ -466,19 +446,7 @@ struct ReferenceSearchSource::State {
     const auto index = job.index++;
     const auto& row = input.rows->at(index);
     const int id = recordId(file.type, row, index);
-    const auto& values = field(row, file.effects() ? "effects" : "traits");
-    if (id <= 0 || !values.is_array() || values.empty()) {
-      return;
-    }
-
-    const EditStamp::Loading loading;
-    auto& record = (*input.records)[id];
-    record.name = name(row);
-    if (file.effects()) {
-      loadProperties(values, record.effects);
-    } else {
-      loadProperties(values, record.traits);
-    }
+    ReferenceSearchData::indexRecord(*input.records, file.parent, id, row);
   }
 
   [[nodiscard]] bool recordsCurrent(const ReferenceSearchSource& source, Parent parent) const {
@@ -562,7 +530,7 @@ struct ReferenceSearchSource::State {
       // MapState addresses map events by slot, including sparse arrays.
       if (item.id != 0) {
         loadEvent((*item.events)[static_cast<int>(slot)], static_cast<int>(slot), value, namesOnly);
-      } else if (const int id = integer(value, "id", static_cast<int>(slot)); id > 0) {
+      } else if (const int id = rpgm::catalogueId(value, slot); id > 0) {
         loadCommon(result->commonEvents->events().at(slot).emplace(), id, value, namesOnly);
       }
 

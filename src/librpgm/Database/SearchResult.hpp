@@ -9,6 +9,7 @@
 
 #include <map>
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 #include <set>
 #include <string>
 #include <vector>
@@ -32,6 +33,8 @@ struct ReferenceSearchData {
   };
 
   using Records = std::map<int, Record>;
+  static void indexRecord(Records& records, SpecialDataParent parent, int id, const nlohmann::ordered_json& row);
+
   std::map<SpecialDataParent, std::shared_ptr<Records>> records;
   std::weak_ptr<Database> owner;
   std::map<int, MapData> maps;

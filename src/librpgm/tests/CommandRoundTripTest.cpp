@@ -9,6 +9,7 @@
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/EventCommands/MovePicture.hpp"
 #include "Database/EventCommands/SetWeatherEffect.hpp"
+#include "Database/EventCommands/ShakeScreen.hpp"
 #include "Database/EventCommands/ShowPicture.hpp"
 #include "Database/EventCommands/TintScreen.hpp"
 #include "Database/EventCommands/Wait.hpp"
@@ -139,6 +140,15 @@ int main() {
     WaitCommand wait;
     wait.duration = 60;
     if (!checkDraft(WaitCommand{}, wait, EventCode::Move_Picture, mz)) {
+      return EXIT_FAILURE;
+    }
+
+    ShakeScreenCommand shake;
+    shake.power = 3;
+    shake.speed = 8;
+    shake.duration = 24;
+    shake.waitForCompletion = false;
+    if (!checkDraft(ShakeScreenCommand{}, shake, EventCode::Set_Weather_Effect, mz)) {
       return EXIT_FAILURE;
     }
 

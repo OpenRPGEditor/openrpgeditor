@@ -76,6 +76,51 @@ inline bool checkBattleAnimation(editor::EventCommandDialog& form, glacier::Rect
   return true;
 }
 
+inline bool checkShakeControls(editor::EventCommandDialog& form, glacier::Rect viewport) {
+  using Json = nlohmann::ordered_json;
+  using enum glacier::render::InputEventType;
+  const auto code = magic_enum::enum_integer(EventCode::Shake_Screen);
+  for (const bool mz : {false, true}) {
+    form.setMZ(mz);
+    form.open({{"code", code}, {"parameters", {3, 8, 24, false, "extension"}}});
+    form.layout(viewport);
+    for (const int row : {0, 1}) {
+      auto* spin = dynamic_cast<glacier::SpinBox*>(form.findChild("field" + std::to_string(row)));
+      if (spin == nullptr || spin->parent() == nullptr) {
+        return false;
+      }
+
+      const auto* slider = dynamic_cast<const glacier::Slider*>(spin->parent()->findChild("toneSlider"));
+      if (slider == nullptr || !slider->isVisible() || slider->value() != static_cast<float>(spin->value()) || slider->geometry().right() > spin->geometry().x) {
+        return false;
+      }
+
+      const auto track = slider->trackRect();
+      const auto point = glacier::util::rectCenter(track);
+      const float end = row == 0 ? track.x : track.right();
+      form.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = true}, viewport);
+      form.handle({.type = MouseMove, .x = end, .y = point.y, .leftButtonHeld = true}, viewport);
+      form.handle({.type = MouseUp, .x = end, .y = point.y, .button = 1}, viewport);
+      if (spin->value() != (row == 0 ? 1 : 9)) {
+        return false;
+      }
+
+      spin->setValue(row == 0 ? 6 : 4);
+      if (slider->value() != static_cast<float>(spin->value())) {
+        return false;
+      }
+    }
+
+    if (form.command().at("parameters") != Json{6, 4, 24, false, "extension"}) {
+      return false;
+    }
+
+    form.reject();
+  }
+
+  return true;
+}
+
 inline bool checkWeatherControls(editor::EventCommandDialog& form, glacier::Rect viewport) {
   using Json = nlohmann::ordered_json;
   using enum glacier::render::InputEventType;
@@ -347,7 +392,7 @@ inline bool testEventCommandForm() {
     }
   }
 
-  if (!checkBattleAnimation(form, wide) || !checkWeatherControls(form, wide)) {
+  if (!checkBattleAnimation(form, wide) || !checkWeatherControls(form, wide) || !checkShakeControls(form, wide)) {
     return false;
   }
 
@@ -1069,6 +1114,10 @@ inline bool testEventCommandForm() {
   const Json tone = {-48, 15, 36, 128};
   for (const bool mz : {false, true}) {
     form.setMZ(mz);
+    if (!checkCommit(EventCode::Shake_Screen, {3, 8, 24, false, "extension"})) {
+      return false;
+    }
+
     const int actorId = magic_enum::enum_integer(SubjectComparisonSource::Actor);
     for (const auto& targetIndex : Json{magic_enum::enum_integer(ForceActionCommand::Target::Last), magic_enum::enum_integer(ForceActionCommand::Target::Random), 0, 14}) {
       if (!checkCommit(EventCode::Force_Action, {actorId, 10342, 8123, targetIndex, "extension"})) {

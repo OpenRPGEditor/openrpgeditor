@@ -1,7 +1,12 @@
 ﻿#include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCommands/Script.hpp"
 #include <cctype>
+#include <cstddef>
+#include <ranges>
+#include <string>
 #include <string_view>
+#include <vector>
 
 IEventCommand::IEventCommand(const std::optional<int>& _indent)
 : m_indent(_indent) {}
@@ -262,26 +267,22 @@ bool consumeScriptToken(std::string_view source, size_t& offset, std::string_vie
   offset = start + token.size();
   return true;
 }
-} // namespace
 
-void CommandReference::script(std::string& script) {
-  if (m_text != nullptr) {
-    text(script, SearchType::Script);
-    return;
-  }
+struct ScriptId {
+  size_t start;
+  size_t length;
+};
 
-  if ((m_type != SearchType::Variable && m_type != SearchType::Switch) || m_id == 0) {
-    return;
-  }
-
-  const bool variable = m_type == SearchType::Variable;
+std::vector<ScriptId> scriptIds(const std::string& script, SearchType type, int id, bool firstOnly) {
+  std::vector<ScriptId> hits;
+  const bool variable = type == SearchType::Variable;
   const std::string_view object = variable ? "$gameVariables" : "$gameSwitches";
-  const auto number = std::to_string(m_id);
+  const auto number = std::to_string(id);
   std::string alias;
 
   if (auto* db = Database::instance(); db != nullptr && db->gameConstants) {
     const auto& ids = variable ? db->gameConstants->variables : db->gameConstants->switches;
-    if (const auto it = ids.find(m_id); it != ids.end() && !it->second.empty()) {
+    if (const auto it = ids.find(id); it != ids.end() && !it->second.empty()) {
       alias = (variable ? "VAR_" : "SW_") + it->second;
     }
   }
@@ -344,15 +345,112 @@ void CommandReference::script(std::string& script) {
       continue;
     }
 
-    m_found = true;
+    hits.push_back({.start = start, .length = end - start});
+    if (firstOnly) {
+      break;
+    }
 
-    if (!m_newId) {
+    i = end;
+  }
+
+  return hits;
+}
+} // namespace
+
+void CommandReference::script(std::string& script) {
+  if (m_text != nullptr) {
+    text(script, SearchType::Script);
+    return;
+  }
+
+  if ((m_type != SearchType::Variable && m_type != SearchType::Switch) || m_id == 0) {
+    return;
+  }
+
+  const auto hits = scriptIds(script, m_type, m_id, !m_newId);
+  m_found |= !hits.empty();
+  if (m_newId && !hits.empty()) {
+    const auto replacement = std::to_string(*m_newId);
+    for (const auto& hit : std::views::reverse(hits)) {
+      script.replace(hit.start, hit.length, replacement);
+    }
+  }
+}
+
+void CommandReference::script(ScriptCommand& command, std::vector<bool>* rows) {
+  if (m_text != nullptr) {
+    script(command.script);
+    children(command.moreScript);
+    return;
+  }
+
+  if ((m_type != SearchType::Variable && m_type != SearchType::Switch) || m_id == 0) {
+    return;
+  }
+
+  if (command.moreScript.empty()) {
+    script(command.script);
+    if (rows != nullptr) {
+      rows->assign(1, m_found);
+    }
+
+    return;
+  }
+
+  // MV and MZ join the rows before evaluation. Keep the offsets of real rows,
+  // including empty ones, so a hit belongs to the row containing the ID.
+  struct Row {
+    size_t start;
+    NextScriptCommand* child;
+  };
+
+  std::string source = command.script;
+  std::vector<Row> lines{{.start = 0, .child = nullptr}};
+  for (const auto& child : command.moreScript) {
+    if (child) {
+      source += '\n';
+      lines.push_back({.start = source.size(), .child = child.get()});
+      source += child->script;
+    }
+  }
+
+  if (rows != nullptr) {
+    rows->assign(lines.size(), false);
+  }
+
+  const auto hits = scriptIds(source, m_type, m_id, rows == nullptr && !m_newId);
+  auto hit = hits.rbegin();
+  const auto replacement = m_newId ? std::to_string(*m_newId) : std::string{};
+
+  // Work backwards so a wider or narrower replacement cannot shift earlier IDs.
+  for (size_t count = lines.size(); count > 0 && hit != hits.rend(); --count) {
+    const auto index = count - 1;
+    const auto& row = lines.at(index);
+    if (hit->start < row.start) {
+      continue;
+    }
+
+    if (m_rowOnly && index != 0) {
       return;
     }
 
-    const auto replacement = std::to_string(*m_newId);
-    script.replace(start, end - start, replacement);
-    i = start + replacement.size();
+    m_found = true;
+    if (rows != nullptr) {
+      rows->at(index) = true;
+    }
+
+    auto& value = row.child == nullptr ? command.script : row.child->script;
+    while (hit != hits.rend() && hit->start >= row.start) {
+      if (m_newId) {
+        value.replace(hit->start - row.start, hit->length, replacement);
+      }
+
+      ++hit;
+    }
+
+    if (m_newId && row.child != nullptr) {
+      row.child->setModified();
+    }
   }
 }
 

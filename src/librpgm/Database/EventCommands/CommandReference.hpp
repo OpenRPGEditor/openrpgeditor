@@ -3,9 +3,11 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 class Audio;
 class IEventCommand;
+struct ScriptCommand;
 
 // One field walk for both discovery and replacement. During replacement only
 // changes actually applied count as hits (a range may contain an ID but cannot
@@ -32,6 +34,7 @@ public:
   void text(std::string& value, SearchType type = SearchType::Text);
   void message(std::string& value);
   void script(std::string& value);
+  void script(ScriptCommand& command, std::vector<bool>* rows = nullptr);
   void audio(Audio& value);
   void goods(ShopType type, int& id);
   void equipment(int actor, int slot, int& id);

@@ -2,6 +2,7 @@
 
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Scripting/Plugins/PIXIShim.hpp"
+#include "Editor/Scripting/Plugins/ShaderDocument.hpp"
 #include "Editor/Scripting/Plugins/ShaderImage.hpp"
 #include "Editor/Scripting/Plugins/ShaderPreview.ui.hpp"
 #include "glacier/core/Image.hpp"
@@ -9,7 +10,6 @@
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
-#include "glacier/render/ImageEffect.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/render/RenderTypes.hpp"
@@ -17,18 +17,14 @@
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/FileDialog.hpp"
-#include "Utils/AtomicFile.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <format>
-#include <fstream>
-#include <ios>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -74,7 +70,7 @@ ShaderPreview::ShaderPreview(glacier::Widget* parent)
   m_code->textChanged.connect([this](std::string_view) {
     if (!m_binding) {
       m_stale = true;
-      m_form.setValue("filename", m_name + (modified() ? " *" : ""));
+      m_form.setValue("filename", m_document.name() + (modified() ? " *" : ""));
       message(tr("Source changed. Apply the filter to update the preview."));
     }
   });
@@ -149,7 +145,7 @@ bool ShaderPreview::applied() const {
 }
 
 bool ShaderPreview::modified() const {
-  return m_ready && m_saved != m_code->text();
+  return m_ready && m_document.source() != m_code->text();
 }
 
 void ShaderPreview::reset() {
@@ -160,10 +156,9 @@ void ShaderPreview::reset() {
   }
 
   m_binding = true;
-  m_saved.assign(bytes->begin(), bytes->end());
-  m_code->setText(m_saved);
-  m_name = "channel.glsl";
-  m_form.setValue("filename", m_name);
+  m_document.reset(std::string(bytes->begin(), bytes->end()));
+  m_code->setText(m_document.source());
+  m_form.setValue("filename", m_document.name());
   m_components.clear();
   m_uniforms = {{"strength", 1.0}};
   m_binding = false;
@@ -193,7 +188,7 @@ void ShaderPreview::choose(Choose choice) {
     options.filters = {glacier::FileDialog::Filter(tr("GLSL fragment shaders"), "glsl;frag;fs")};
     if (choice == Choose::Destination) {
       options.mode = glacier::FileDialog::Mode::SaveFile;
-      options.fileName = m_name;
+      options.fileName = m_document.name();
     }
   }
 
@@ -222,31 +217,39 @@ bool ShaderPreview::loadImage(const fs::path& path) {
   return true;
 }
 
+bool ShaderPreview::report(ShaderDocument::Error error) {
+  using enum ShaderDocument::Error;
+  switch (error) {
+  case None:
+    return true;
+  case Empty:
+    message(tr("The fragment shader is empty."));
+    break;
+  case Binary:
+    message(tr("The fragment shader contains a null byte."));
+    break;
+  case TooLarge:
+    message(trFormat("Choose a fragment shader up to {} KiB.", ShaderDocument::MAX_BYTES / 1024));
+    break;
+  case Read:
+    message(tr("The selected shader could not be read."));
+    break;
+  case Write:
+    message(tr("Choose a new filename. Existing files are kept intact."));
+    break;
+  }
+
+  return false;
+}
+
 bool ShaderPreview::loadShader(const fs::path& path) {
-  std::error_code error;
-  if (!m_ready || !fs::is_regular_file(path, error)) {
-    message(tr("The selected shader could not be read."));
-    return false;
-  }
-
-  const auto size = fs::file_size(path, error);
-  if (error || size > render::ImageEffect::MAX_SOURCE_BYTES) {
-    message(trFormat("Choose a fragment shader up to {} KiB.", render::ImageEffect::MAX_SOURCE_BYTES / 1024));
-    return false;
-  }
-
-  std::ifstream file(path, std::ios::binary);
-  std::string text(static_cast<std::size_t>(size), '\0');
-  if (text.empty() || !file.read(text.data(), static_cast<std::streamsize>(text.size())) || file.peek() != std::char_traits<char>::eof() || file.bad() || text.contains('\0')) {
-    message(tr("The selected shader could not be read."));
+  if (!m_ready || !report(m_document.open(path))) {
     return false;
   }
 
   m_directory = path.parent_path();
-  m_saved = std::move(text);
-  m_code->setText(m_saved);
-  m_name = path.filename().string();
-  m_form.setValue("filename", m_name);
+  m_code->setText(m_document.source());
+  m_form.setValue("filename", m_document.name());
   m_components.clear();
   m_uniforms = Json::object();
   m_pending = true;
@@ -254,16 +257,13 @@ bool ShaderPreview::loadShader(const fs::path& path) {
 }
 
 bool ShaderPreview::save(const fs::path& path) {
-  if (!rpgm::writeFileAtomic(path, m_code->text(), rpgm::AtomicFile::Mode::Create)) {
-    message(tr("Choose a new filename. Existing files are kept intact."));
+  if (!report(m_document.save(path, m_code->text()))) {
     return false;
   }
 
   m_directory = path.parent_path();
-  m_saved = m_code->text();
-  m_name = path.filename().string();
-  m_form.setValue("filename", m_name);
-  message(trFormat("Saved {}", m_name));
+  m_form.setValue("filename", m_document.name());
+  message(trFormat("Saved {}", m_document.name()));
   return true;
 }
 
@@ -281,7 +281,7 @@ void ShaderPreview::action(std::string_view id) {
     choose(Choose::Shader);
   } else if (id == "image") {
     choose(Choose::Image);
-  } else if (id == "save") {
+  } else if (id == "save" && report(ShaderDocument::validate(m_code->text()))) {
     choose(Choose::Destination);
   }
 }

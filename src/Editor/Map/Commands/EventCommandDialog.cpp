@@ -127,6 +127,9 @@ void EventCommandDialog::selectField(int row) {
   if (row >= 0 && static_cast<size_t>(row) < m_controller.fields().size()) {
     const auto& field = m_controller.fields().at(row);
     const auto& value = m_controller.fieldValue(field);
+    const bool editable = m_controller.fieldEnabled(field);
+    m_body->setEnabled(editable);
+    m_bodyLabel->setEnabled(editable);
     m_bodyLabel->setVisible(true);
     auto label = field.key ? field.label : glacier::tr(field.label);
     if (value.is_number_integer() && field.options.empty()) {
@@ -421,7 +424,7 @@ EventCommandDialog::EventCommandDialog()
   });
 
   m_body->textChanged.connect([this](std::string_view text) {
-    if (!m_loading) {
+    if (!m_loading && m_body->isEnabled()) {
       edit(text);
     }
   });
@@ -649,6 +652,10 @@ bool EventCommandDialog::addFieldRow() {
       return;
     }
 
+    if (!m_controller.fieldEnabled(m_controller.fields().at(i))) {
+      return;
+    }
+
     if (m_rows.at(i).slider->isVisible()) {
       m_rows.at(i).slider->setValue(static_cast<float>(value));
     }
@@ -780,11 +787,14 @@ void EventCommandDialog::useForm(bool enabled) {
       row.active = row.spin;
     }
 
+    const bool editable = m_controller.fieldEnabled(field);
+    row.active->setEnabled(editable);
+    row.label->setEnabled(editable);
     row.label->setBuddy(row.active);
     row.active->setObjectName("field" + std::to_string(i));
     for (auto* widget : row.controls()) {
       widget->setVisible(widget == row.active);
-      widget->setFocused(widget == row.active && focused && int(i) == m_table->selectedRow());
+      widget->setFocused(widget == row.active && editable && focused && static_cast<int>(i) == m_table->selectedRow());
     }
   }
 
@@ -1225,6 +1235,8 @@ void EventCommandDialog::populate() {
     m_message->load(args, m_mz);
   }
 
+  m_body->setEnabled(true);
+  m_bodyLabel->setEnabled(true);
   m_body->setVisible(m_mode == Mode::Text);
   m_bodyLabel->setVisible(false);
   m_body->setLineNumbersVisible(isScript());

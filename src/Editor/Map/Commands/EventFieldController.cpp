@@ -506,7 +506,6 @@ void EventFieldController::rebuild() {
   case EventCode::Enemy_Recover_All:
   case EventCode::Enemy_Appear:
   case EventCode::Enemy_Transform:
-  case EventCode::Show_Battle_Animation:
   case EventCode::Change_Enemy_TP:
     field(0, trNoop("Enemy index"), m_code == EventCode::Enemy_Appear || m_code == EventCode::Enemy_Transform ? 0 : -1, 7);
     if (m_code == EventCode::Change_Enemy_HP || m_code == EventCode::Change_Enemy_MP || m_code == EventCode::Change_Enemy_TP) {
@@ -526,12 +525,14 @@ void EventFieldController::rebuild() {
       reference(1, trNoop("Enemy ID"));
     }
 
-    if (m_code == EventCode::Show_Battle_Animation) {
-      reference(1, trNoop("Animation ID"));
-      field(2, trNoop("All enemies"));
-    }
-
     break;
+  case EventCode::Show_Battle_Animation: {
+    constexpr int entireTroop = -1;
+    reference(0, trNoop("Enemy index"), entireTroop);
+    reference(1, trNoop("Animation ID"));
+    field(2, trNoop("All enemies"));
+    break;
+  }
   case EventCode::Force_Action: {
     if (!validCommandParameters(magic_enum::enum_integer(m_code), args)) {
       break;
@@ -777,6 +778,15 @@ void EventFieldController::rebuild() {
   }
 }
 
+bool EventFieldController::fieldEnabled(const Field& field) const {
+  if (m_code != EventCode::Show_Battle_Animation || field.index != 0) {
+    return true;
+  }
+
+  const auto& args = m_command.get().at("parameters");
+  return args.size() < 3 || args.at(2) != true;
+}
+
 const Json& EventFieldController::fieldValue(const Field& field) const {
   if (m_code == EventCode::Force_Action && field.index == 3 && !field.options.empty()) {
     return m_targetMode;
@@ -800,6 +810,10 @@ bool EventFieldController::edit(size_t row, std::string_view text) {
   }
 
   const auto& field = m_fields.at(row);
+  if (!fieldEnabled(field)) {
+    return false;
+  }
+
   auto& value = parameter(field);
   if (value.is_string()) {
     value = std::string(text);
@@ -839,7 +853,7 @@ std::string EventFieldController::error() const {
   const auto& args = m_command.get().at("parameters");
   for (const auto& field : m_fields) {
     const auto& value = fieldValue(field);
-    if (!value.is_number_integer()) {
+    if (!fieldEnabled(field) || !value.is_number_integer()) {
       continue;
     }
 

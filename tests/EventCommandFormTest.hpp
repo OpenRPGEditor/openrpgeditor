@@ -9,19 +9,69 @@
 #include <format>
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <string_view>
 
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+
+inline bool checkBattleAnimation(editor::EventCommandDialog& form, glacier::Rect viewport) {
+  using Json = nlohmann::ordered_json;
+  using enum glacier::render::InputEventType;
+  const auto code = magic_enum::enum_integer(EventCode::Show_Battle_Animation);
+  for (const bool mz : {false, true}) {
+    form.setMZ(mz);
+    form.open({{"code", code}, {"parameters", {4, 2, false, "extension"}}});
+    form.layout(viewport);
+    auto* enemy = dynamic_cast<glacier::SpinBox*>(form.findChild("field0"));
+    auto* animation = dynamic_cast<glacier::SpinBox*>(form.findChild("field1"));
+    auto* all = dynamic_cast<glacier::CheckBox*>(form.findChild("field2"));
+    if (enemy == nullptr || animation == nullptr || all == nullptr || !enemy->isEnabled()) {
+      return false;
+    }
+
+    const auto increment = [&] {
+      const auto point = glacier::util::rectCenter(enemy->plusButtonRect());
+      form.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = true}, viewport);
+      form.handle({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}, viewport);
+    };
+
+    all->setChecked(true);
+    form.layout(viewport);
+    increment();
+    animation->setValue(9);
+    if (enemy->isEnabled() || !animation->isEnabled() || form.command().at("parameters") != Json{4, 9, true, "extension"}) {
+      return false;
+    }
+
+    all->setChecked(false);
+    form.layout(viewport);
+    increment();
+    if (!enemy->isEnabled() || form.command().at("parameters") != Json{5, 9, false, "extension"}) {
+      return false;
+    }
+
+    enemy->setValue(12);
+    if (form.command().at("parameters").front() != 12) {
+      return false;
+    }
+
+    form.reject();
+  }
+
+  return true;
+}
 
 inline bool testEventCommandForm() {
   using Json = nlohmann::ordered_json;
@@ -242,6 +292,10 @@ inline bool testEventCommandForm() {
     if (form.command().at("parameters") != Json{actor, 10342, 8123, 14, "extension"}) {
       return false;
     }
+  }
+
+  if (!checkBattleAnimation(form, wide)) {
+    return false;
   }
 
   const int location = magic_enum::enum_integer(EventCode::Get_Location_Info);

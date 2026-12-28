@@ -300,6 +300,12 @@ std::string_view DatabaseEditor::name() const {
 }
 
 void DatabaseEditor::refreshRecords() {
+  // Setting the filter from code can rebuild the form before focus leaves the edited field.
+  if (showingPage() && !m_databasePage->commitProperty()) {
+    return;
+  }
+
+  commitRecordInput();
   m_databasePage->filter(m_filterGroup->isChecked() ? m_filter->text() : std::string_view{}, m_byHeader->isChecked());
   m_items->filter(m_filterGroup->isChecked() ? m_filter->text() : std::string_view{}, m_byHeader->isChecked());
   m_actors->filter(m_filterGroup->isChecked() ? m_filter->text() : std::string_view{}, m_byHeader->isChecked());

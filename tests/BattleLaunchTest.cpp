@@ -139,6 +139,11 @@ void checkAdvancedDraft(editor::DatabaseEditor& editor, const editor::DatabasePa
     require(value->isFocused() && value->text() == "invalid" && fields->selectedRow() == name + 1);
   }
 
+  auto* filter = dynamic_cast<glacier::LineEdit*>(editor.findChild("databaseFilter"));
+  require(filter != nullptr && filter->text().empty());
+  filter->setText("Spark");
+  require(value->text() == "invalid" && fields->selectedRow() == name + 1);
+  filter->setText("");
   require(!editor.save(db) && read(file) == expected && value->text() == "invalid");
   require(!editor.showCategory(9) && editor.currentCategory() == 2 && editor.isModified());
   editor.handle(renderer, {.type = KeyEscape});
@@ -911,6 +916,17 @@ void checkObjectLimits(editor::DatabaseEditor& panel, glacier::render::Renderer&
   panel.undo();
 }
 
+void checkFilteredNumber(editor::DatabaseEditor& panel, const glacier::SpinBox& field, const std::string& query, int expected) {
+  auto* filter = dynamic_cast<glacier::LineEdit*>(panel.findChild("databaseFilter"));
+  require(filter != nullptr && filter->text().empty() && field.hasPendingChange());
+  const int original = field.value();
+  filter->setText(query);
+  require(!field.hasPendingChange() && field.value() == expected && panel.isModified() && panel.canUndo());
+  filter->setText("");
+  panel.undo();
+  require(!panel.isModified() && field.value() == original);
+}
+
 void checkSkillDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& file) {
   using enum glacier::render::InputEventType;
   require(panel.showCategory(2));
@@ -932,6 +948,8 @@ void checkSkillDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& r
     panel.handle(renderer, {.type = TextInput, .text = value});
   };
 
+  typeCost("412");
+  checkFilteredNumber(panel, *cost, "Heal", 412);
   typeCost("004");
   require(!panel.isModified());
   typeCost("412");
@@ -995,6 +1013,8 @@ void checkItemDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& re
     ++saves;
   });
 
+  typePrice("412");
+  checkFilteredNumber(panel, *price, "Herb", 412);
   typePrice("010");
   require(!panel.isModified());
   typePrice("412");
@@ -1058,7 +1078,13 @@ void checkItemDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& re
     require(!panel.isModified() && field->value() == original && read(actors) == hero);
   }
 
-  click(panel.findChild("initialLevel"));
+  const auto* level = dynamic_cast<const glacier::SpinBox*>(panel.findChild("initialLevel"));
+  require(level != nullptr);
+  click(level);
+  panel.handle(renderer, {.type = KeySelectAll, .control = true});
+  panel.handle(renderer, {.type = TextInput, .text = "6"});
+  checkFilteredNumber(panel, *level, "Hero", 6);
+  click(level);
   panel.handle(renderer, {.type = KeySelectAll, .control = true});
   panel.handle(renderer, {.type = TextInput, .text = "6"});
   panel.handle(renderer, {.type = KeySave, .control = true});

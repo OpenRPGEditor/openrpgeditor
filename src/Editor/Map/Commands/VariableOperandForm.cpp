@@ -1,6 +1,7 @@
 #include "Editor/Map/Commands/VariableOperandForm.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/Commands/VariableOperandForm.ui.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
 
@@ -48,8 +49,8 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
     spin->setRange(-99999999, 99999999);
   }
 
-  m_id->setRange(1, 9999);
-  m_data->setRange(-1, 9999);
+  m_id->setRange(1, ObjectLimits::UNLIMITED);
+  m_data->setRange(-1, ObjectLimits::UNLIMITED);
   m_property->setRange(0, 9999);
   for (size_t i = 0; i < operations.size(); ++i) {
     m_operations[i]->toggled.connect([this, i](bool checked) {

@@ -62,7 +62,7 @@ int main() {
   const auto config = base / "settings";
   const auto folder = config / "presets/maps";
   editor::MapPresetStore store(config);
-  auto map = editor::MapOperations::create(13, 10, 7);
+  auto map = editor::MapOperations::create(13, 10, 10001);
   map["displayName"] = "Forest";
   map["foreign"] = {{"retained", true}};
   const auto png = screenshot();
@@ -117,7 +117,7 @@ int main() {
   CHECK(!save.isOpen() && save.result() == glacier::DialogCode::Accepted);
   const auto first = store.entries();
   CHECK(first.size() == 1 && first[0].name == "森の道" && first[0].description == "Along the river" && first[0].mz);
-  CHECK(first[0].width == 13 && first[0].height == 10 && first[0].tilesetId == 7);
+  CHECK(first.front().width == 13 && first.front().height == 10 && first.front().tilesetId == 10001);
   const auto loaded = store.load(first.front());
   CHECK(loaded && loaded->map == map && loaded->preview.width() == 2 && loaded->preview.height() == 1);
   const auto location = folder / first.front().id;

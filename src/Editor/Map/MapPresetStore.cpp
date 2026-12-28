@@ -1,10 +1,12 @@
 #include "Editor/Map/MapPresetStore.hpp"
 #include "Editor/Map/MapOperations.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "glacier/core/SettingsManager.hpp"
 #include <algorithm>
 #include <chrono>
 #include <fstream>
 #include <png.h>
+#include <string_view>
 
 namespace editor {
 namespace {
@@ -68,8 +70,10 @@ std::optional<MapPresetStore::Entry> metadata(const fs::path& folder, const std:
     }
   }
 
-  for (auto key : {"width", "height", "tilesetId"}) {
-    if (!json.contains(key) || !json[key].is_number_integer() || json[key] < 1 || json[key] > 9999) {
+  for (const std::string_view key : {"width", "height", "tilesetId"}) {
+    const auto value = json.find(key);
+    const int maximum = key == "tilesetId" ? ObjectLimits::UNLIMITED : 9999;
+    if (value == json.end() || !value->is_number_integer() || *value < 1 || *value > maximum) {
       return {};
     }
   }

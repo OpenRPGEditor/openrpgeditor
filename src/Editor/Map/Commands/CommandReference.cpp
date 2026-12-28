@@ -2,6 +2,7 @@
 #include "Database/Database.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 
 namespace editor {
@@ -84,7 +85,7 @@ std::string title(Kind kind) {
 
 template <class Record>
 bool valid(const Record& record) {
-  return record.isValid() && record.id() > 0 && record.id() <= 9999;
+  return record.isValid() && record.id() > 0 && record.id() <= ObjectLimits::UNLIMITED;
 }
 } // namespace
 
@@ -96,7 +97,7 @@ void CommandReference::bind(FormBindings& form, std::string_view id, Kind kind) 
     return;
   }
 
-  m_id->setRange(1, 9999);
+  m_id->setRange(1, ObjectLimits::UNLIMITED);
   m_button->clicked.connect([this] {
     requested.emit();
   });

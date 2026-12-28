@@ -3,6 +3,7 @@
 #include "Editor/App/Translation.hpp"
 #include "Editor/Map/Commands/MessageInputForm.ui.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 
 namespace editor {
@@ -19,7 +20,7 @@ bool supports(int code, const Json& args) {
   };
 
   if (code == 103 || code == 104) {
-    return number(0, 1, 9999) && number(1, 1, code == 103 ? 8 : 4);
+    return number(0, 1, ObjectLimits::UNLIMITED) && number(1, 1, code == 103 ? 8 : 4);
   }
 
   return code == 102 && args[0].is_array() && args[0].size() <= 6 &&
@@ -66,7 +67,7 @@ MessageInputForm::MessageInputForm(glacier::Widget* parent)
 
   m_ready = true;
   m_menus = {m_background, m_position, m_default, m_cancel, m_itemType};
-  m_id->setRange(1, 9999);
+  m_id->setRange(1, ObjectLimits::UNLIMITED);
   m_digits->setRange(1, 8);
   translate();
   auto notify = [this](auto) {

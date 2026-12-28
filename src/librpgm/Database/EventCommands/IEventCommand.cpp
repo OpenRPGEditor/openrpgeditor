@@ -18,7 +18,7 @@ void IEventCommand::serialize(nlohmann::ordered_json& out, const bool doIndent, 
   if (doParameters) {
     out["parameters"] = nlohmann::ordered_json::array();
     serializeParameters(out["parameters"]);
-    if (m_extensions) {
+    if (m_extensions && m_extensions->contains("parameters")) {
       for (const auto& value : m_extensions->at("parameters")) {
         out["parameters"].push_back(value);
       }

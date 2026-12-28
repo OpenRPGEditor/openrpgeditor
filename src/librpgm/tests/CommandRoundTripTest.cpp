@@ -40,6 +40,38 @@ struct PageListener {
   }
 };
 
+bool checkCommandMetadata() {
+  using Json = nlohmann::ordered_json;
+  for (const bool mz : {false, true}) {
+    for (const auto type : magic_enum::enum_values<EventCode>()) {
+      const auto code = magic_enum::enum_integer(type);
+      rpgm::EventCommandDraft draft;
+      draft.open(Json::object());
+      if (!draft.select(code, mz) || CommandRows::continuationOwner(type)) {
+        continue;
+      }
+
+      auto& row = draft.record();
+      row.emplace("extension", Json{{"command", code}, {"mz", mz}});
+      TrackedVector<std::shared_ptr<IEventCommand>> commands;
+      CommandRows::parseList(Json::array({row}), commands);
+      auto saved = Json::array();
+      CommandParser::serialize(saved, commands);
+      if (saved.empty() || !saved.front().contains("extension") || saved.front().at("extension") != row.at("extension")) {
+        std::println(stderr, "Lost metadata on {}", magic_enum::enum_name(type));
+        return false;
+      }
+    }
+  }
+
+  const auto route = Json::array({{{"code", magic_enum::enum_integer(EventCode::Move_Down)}, {"extension", "step"}}});
+  auto saved = Json::array();
+  CommandParser::serialize(saved, CommandParser{}.parse(route), true);
+  auto expected = route;
+  expected.front().emplace("indent", nullptr);
+  return saved == expected;
+}
+
 bool checkChoiceExtensions() {
   using Json = nlohmann::ordered_json;
   constexpr int cancelBranch = -2;
@@ -158,6 +190,10 @@ bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, Event
 } // namespace
 
 int main() {
+  if (!checkCommandMetadata()) {
+    return EXIT_FAILURE;
+  }
+
   if (!checkChoiceExtensions()) {
     std::println(stderr, "Choice and number input extensions changed during editing");
     return EXIT_FAILURE;
@@ -382,6 +418,18 @@ int main() {
   ])json",
                                   nullptr, false);
   if (source.is_discarded()) {
+    return EXIT_FAILURE;
+  }
+
+  auto annotated = source;
+  for (auto& row : annotated) {
+    row.emplace("extension", Json{{"value", row.at("parameters")}});
+  }
+
+  auto restored = Json::array();
+  CommandParser::serialize(restored, CommandParser{}.parse(annotated));
+  if (restored != annotated) {
+    std::println(stderr, "Command metadata changed on an attached row");
     return EXIT_FAILURE;
   }
 

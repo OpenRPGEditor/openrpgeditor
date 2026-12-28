@@ -1,5 +1,6 @@
 #include "Editor/App/NoticeDialog.hpp"
-#include "Editor/App/ApplicationLicense.hpp"
+#include "Editor/App/AboutDisclaimer.ui.hpp"
+#include "Editor/App/AboutLicense.ui.hpp"
 #include "Editor/App/ButtonInput.hpp"
 #include "Editor/App/EditorExit.hpp"
 #include "Editor/App/FormBindings.hpp"
@@ -24,6 +25,26 @@
 #include <utility>
 
 namespace editor {
+namespace {
+glacier::MultiLineLabel* addDocument(glacier::TabWidget& tabs, bool (FormBindings::*load)(), std::string_view formName, std::string_view field, std::string title) {
+  auto* page = tabs.emplaceChild<glacier::JsonLayout>();
+  FormBindings fields(*page, formName);
+  glacier::MultiLineLabel* label = nullptr;
+  if ((fields.*load)()) {
+    fields.bind(label, field);
+  }
+
+  if (label == nullptr || label->text().empty()) {
+    page->setVisible(false);
+    label = tabs.emplaceChild<glacier::MultiLineLabel>(glacier::tr("This document is unavailable. Check the editor resources."));
+    tabs.addTab(label, std::move(title));
+  } else {
+    tabs.addTab(page, std::move(title));
+  }
+
+  return label;
+}
+} // namespace
 
 NoticeDialog::NoticeDialog()
 : Dialog("OpenRPGEditor") {
@@ -45,16 +66,6 @@ NoticeDialog::NoticeDialog()
   if (!fields.valid()) {
     fallback();
   }
-
-  m_disclaimer = m_documents->emplaceChild<glacier::MultiLineLabel>();
-  m_license = m_documents->emplaceChild<glacier::MultiLineLabel>();
-  for (auto* page : {m_disclaimer, m_license}) {
-    page->setWordWrap(true);
-    page->setScrollable(true);
-  }
-
-  m_documents->addTab(m_disclaimer, glacier::tr("Disclaimer"));
-  m_documents->addTab(m_license, glacier::tr("License"));
 
   m_ok->clicked.connect([this] {
     const auto confirm = std::move(m_confirm);
@@ -114,10 +125,11 @@ void NoticeDialog::show(std::string title, std::string summary, std::string deta
   m_discard->setVisible(false);
   m_documents->setVisible(false);
   m_documents->setFocused(false);
-  for (auto* page : {m_disclaimer, m_license}) {
-    page->setFocused(false);
-    page->setHovered(false);
-    page->setText({});
+  if (m_documents->count() > 0) {
+    for (auto* page : {m_disclaimer, m_license}) {
+      page->setFocused(false);
+      page->setHovered(false);
+    }
   }
 
   m_confirm = std::move(confirm);
@@ -147,8 +159,17 @@ void NoticeDialog::show(std::string title, std::string summary, std::string deta
 
 void NoticeDialog::showAbout(glacier::Image icon) {
   show(glacier::tr("About OpenRPGEditor"), glacier::tr("OpenRPGEditor"), glacier::tr("A map and database editor for RPG Maker MV and MZ built with GlacierUI."), {}, std::move(icon));
-  m_disclaimer->setText(applicationDisclaimer());
-  m_license->setText(applicationLicense());
+  if (m_documents->count() == 0) {
+    m_disclaimer = addDocument(*m_documents, &FormBindings::load<glacier::generated::ABOUT_DISCLAIMER>, "AboutDisclaimer", "disclaimer", glacier::tr("Disclaimer"));
+    m_license = addDocument(*m_documents, &FormBindings::load<glacier::generated::ABOUT_LICENSE>, "AboutLicense", "license", glacier::tr("License"));
+  } else {
+    for (auto* page : {m_disclaimer, m_license}) {
+      page->setFocused(true);
+      page->handleEvent({.type = glacier::render::InputEventType::KeyHome});
+      page->setFocused(false);
+    }
+  }
+
   m_documents->setCurrentIndex(0);
   m_documents->setVisible(true);
   m_documents->setFocused(true);

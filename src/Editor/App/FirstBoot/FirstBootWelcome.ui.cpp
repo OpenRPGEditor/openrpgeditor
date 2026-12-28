@@ -17,6 +17,8 @@ const ::glacier::LayoutDefinition FIRST_BOOT_WELCOME{
     auto& node2 = root.children.at(1);
     node2.type = "MultiLineLabel";
     node2.id = "license";
+    node2.text = ":/assets/LICENSE";
+    node2.textFromFile = true;
     node2.scrollable = true;
     node2.height = 254.0F;
     return root;

@@ -263,6 +263,14 @@
       "alias": "layouts/NWJSVersionManager.json"
     },
     {
+      "path": "../Editor/App/AboutDisclaimer.ui.json",
+      "alias": "layouts/AboutDisclaimer.json"
+    },
+    {
+      "path": "../Editor/App/AboutLicense.ui.json",
+      "alias": "layouts/AboutLicense.json"
+    },
+    {
       "path": "../Editor/App/Notice.ui.json",
       "alias": "layouts/Notice.json"
     },

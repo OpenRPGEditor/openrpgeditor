@@ -8,6 +8,7 @@
 #include "Database/System.hpp"
 #include "Database/WindowTone.hpp"
 #include "Editor/App/TranslationKey.hpp"
+#include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/StartMaps.hpp"
 #include "Editor/Project/AudioCategory.hpp"
@@ -38,9 +39,9 @@ class SystemController {
   using Path = Json::json_pointer;
 
 public:
-  static constexpr int SYSTEM = 12;
-  static constexpr int TYPES = 13;
-  static constexpr int TERMS = 14;
+  static constexpr int SYSTEM = categoryId(DatabaseCategory::System);
+  static constexpr int TYPES = categoryId(DatabaseCategory::Types);
+  static constexpr int TERMS = categoryId(DatabaseCategory::Terms);
 
   enum class Result : std::uint8_t {
     Applied,

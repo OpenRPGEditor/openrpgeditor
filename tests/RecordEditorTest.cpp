@@ -1,6 +1,7 @@
 #include "Editor/Database/RecordEditor.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
+#include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabaseCommandController.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
@@ -52,6 +53,17 @@ void require(bool passed, std::source_location line = std::source_location::curr
 } // namespace
 
 int main(int argc, char* const* argv) {
+  using editor::DatabaseCategory;
+  for (const auto category : magic_enum::enum_values<DatabaseCategory>()) {
+    const bool supported = category == DatabaseCategory::Skill || category == DatabaseCategory::Weapon || category == DatabaseCategory::Armor || category == DatabaseCategory::Enemy ||
+                           category == DatabaseCategory::State || category == DatabaseCategory::CommonEvent;
+    require(editor::RecordEditor::supportsCategory(editor::categoryId(category)) == supported);
+  }
+
+  require(!editor::RecordEditor::supportsCategory(-1));
+  // A plugin tab must never narrow to a built-in record category.
+  require(!editor::RecordEditor::supportsCategory(256 + editor::categoryId(DatabaseCategory::Skill)));
+
   using enum glacier::render::InputEventType;
   {
     constexpr auto minimum = std::numeric_limits<int>::min();

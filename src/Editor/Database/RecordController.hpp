@@ -6,6 +6,7 @@
 #include "Database/DatabaseGeneration.hpp"
 #include "Database/Globals.hpp"
 #include "Database/StateRemoval.hpp"
+#include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/IconSheet.hpp"
 #include "Editor/Database/RecordBindingPriv.hpp"
 #include "Editor/Database/RecordSelection.hpp"
@@ -22,14 +23,7 @@
 #include <utility>
 
 namespace editor::record {
-enum class Category : std::int8_t {
-  Skill = 2,
-  Weapon = 4,
-  Armor = 5,
-  Enemy = 6,
-  State = 8,
-  CommonEvent = 11,
-};
+using Category = DatabaseCategory;
 
 enum class Picker : std::uint8_t {
   None,

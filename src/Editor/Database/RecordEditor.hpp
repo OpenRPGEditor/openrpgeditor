@@ -17,6 +17,7 @@ class RecordEditor final : public glacier::Widget {
 public:
   explicit RecordEditor(DatabasePages& pages, std::shared_ptr<EffectChoices> choices = {});
   ~RecordEditor() override;
+  [[nodiscard]] static bool supportsCategory(int category);
   void setRecord(std::string path);
   void refresh();
   [[nodiscard]] bool hasPendingInput() const;

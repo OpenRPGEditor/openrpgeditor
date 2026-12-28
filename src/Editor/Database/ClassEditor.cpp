@@ -2,6 +2,7 @@
 #include "Database/ClassCurves.hpp"
 #include "Database/ClassLearnings.hpp"
 #include "Editor/Database/ClassController.hpp"
+#include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/EffectController.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordForm.hpp"
@@ -69,7 +70,7 @@ struct ClassEditor::Impl {
   glacier::ScopedConnection translation;
 
   Impl(ClassEditor& owner, DatabasePages& pages, std::shared_ptr<EffectChoices> data)
-  : selected{pages, 1, {}}
+  : selected{.pages = pages, .category = categoryId(DatabaseCategory::Class), .path = {}}
   , main(owner)
   , parameter(dialog)
   , experience(dialog)
@@ -598,7 +599,7 @@ void ClassEditor::setGeometry(const glacier::Rect& bounds) {
 bool ClassEditor::handle(const glacier::render::InputEvent& event, glacier::Rect viewport) {
   using enum glacier::render::InputEventType;
   auto* form = m->active;
-  if (!isVisible() || form == nullptr || m->selected.pages.category() != 1) {
+  if (!isVisible() || form == nullptr || m->selected.pages.category() != categoryId(DatabaseCategory::Class)) {
     return false;
   }
 
@@ -680,7 +681,7 @@ bool ClassEditor::handle(const glacier::render::InputEvent& event, glacier::Rect
 }
 
 void ClassEditor::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
-  if (!isVisible() || !m->active || m->selected.pages.category() != 1) {
+  if (!isVisible() || m->active == nullptr || m->selected.pages.category() != categoryId(DatabaseCategory::Class)) {
     return;
   }
 

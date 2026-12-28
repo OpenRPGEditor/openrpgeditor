@@ -5,10 +5,12 @@
 #include "Database/CommandSequence.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/EventCode.hpp"
+#include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabaseCommandController.hpp"
 #include "Editor/Database/DatabaseFieldController.hpp"
 #include "Editor/Database/DatabaseFieldTree.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordCommands.hpp"
 #include "Editor/Map/Commands/CommandMenu.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -44,7 +46,6 @@
 #include "glacier/widgets/buttons/AbstractButton.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
-#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -60,14 +61,16 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <iterator>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 
 namespace editor {
 namespace {
 constexpr int ANIMATIONS_CATEGORY = AnimationTimelineController::CATEGORY;
-constexpr int COMMON_EVENTS_CATEGORY = 11;
+constexpr int COMMON_EVENTS_CATEGORY = DatabasePages::COMMON_EVENTS_CATEGORY;
 
 using Json = nlohmann::ordered_json;
 
@@ -421,10 +424,11 @@ void DatabasePageEditor::choosePanel() {
   m_showPanel = {};
   m_panel = nullptr;
   const int page = m_open ? m_pages.category() : -1;
-  const bool system = page >= 12 && page <= 14;
-  const bool texts = page == 18 || page == 19;
-  const bool record = page == 2 || page == 4 || page == 5 || page == 6 || page == 8 || page == COMMON_EVENTS_CATEGORY;
-  m_advanced->setVisible(page == ANIMATIONS_CATEGORY || page == 17 || page == 16 || record || page == 7 || page == 1 || system || page == 15 || texts);
+  const bool system = page >= categoryId(DatabaseCategory::System) && page <= categoryId(DatabaseCategory::Terms);
+  const bool texts = page == categoryId(DatabaseCategory::Documentation) || page == categoryId(DatabaseCategory::Locales);
+  const bool record = RecordEditor::supportsCategory(page);
+  m_advanced->setVisible(page == ANIMATIONS_CATEGORY || page == categoryId(DatabaseCategory::Mappings) || page == categoryId(DatabaseCategory::Templates) || record ||
+                         page == categoryId(DatabaseCategory::Troop) || page == categoryId(DatabaseCategory::Class) || system || page == categoryId(DatabaseCategory::GameConstants) || texts);
   if (!m_advanced->isChecked()) {
     if (page == ANIMATIONS_CATEGORY && m_pages.document().is_array()) {
       if (m_animations == nullptr) {
@@ -441,7 +445,7 @@ void DatabasePageEditor::choosePanel() {
       }
     }
 
-    if (page == 15) {
+    if (page == categoryId(DatabaseCategory::GameConstants)) {
       if (!m_constants) {
         m_constants = emplaceChild<GameConstants>(m_pages);
       }
@@ -457,7 +461,7 @@ void DatabasePageEditor::choosePanel() {
       usePanel(m_texts);
     }
 
-    if (page == 1) {
+    if (page == categoryId(DatabaseCategory::Class)) {
       if (!m_classes) {
         m_classes = emplaceChild<ClassEditor>(m_pages, m_effects->choices());
       }
@@ -478,7 +482,7 @@ void DatabasePageEditor::choosePanel() {
       usePanel(m_recordsPanel);
     }
 
-    if (page == 17) {
+    if (page == categoryId(DatabaseCategory::Mappings)) {
       if (!m_mappings) {
         m_mappings = emplaceChild<MappingEditor>(m_pages);
         m_mappings->fileChanged.connect([this] {
@@ -489,7 +493,7 @@ void DatabasePageEditor::choosePanel() {
       usePanel(m_mappings);
     }
 
-    if (page == 16) {
+    if (page == categoryId(DatabaseCategory::Templates)) {
       if (!m_templates) {
         m_templates = emplaceChild<TemplateEditor>(m_pages);
         m_templates->commandRequested.connect([this](std::string path, int row, bool insert) {
@@ -500,7 +504,7 @@ void DatabasePageEditor::choosePanel() {
       usePanel(m_templates);
     }
 
-    if (page == 7) {
+    if (page == categoryId(DatabaseCategory::Troop)) {
       if (!m_troops) {
         m_troops = emplaceChild<TroopEditor>(m_pages, m_actorNames);
         m_troops->imagePairRequested.connect([this](std::string a, std::string b, std::string first, std::string second) {
@@ -621,12 +625,25 @@ void DatabasePageEditor::refresh() {
       trNoop("Troops"), trNoop("States"),         trNoop("Animations"), trNoop("Tilesets"), trNoop("Common Events"), trNoop("System"),  trNoop("Types"),
       trNoop("Terms"),  trNoop("Game Constants"), trNoop("Templates"),  trNoop("Mappings"), trNoop("Documentation"), trNoop("Locales"),
   };
-  m_column->setTitle(type >= 0 && type < std::ssize(titles) ? glacier::tr(*(titles.begin() + type)) : glacier::tr("Records"));
+  static_assert(titles.size() == magic_enum::enum_count<DatabaseCategory>());
+  m_column->setTitle(type >= 0 && type < std::ssize(titles) ? glacier::tr(titles.at(static_cast<std::size_t>(type))) : glacier::tr("Records"));
 
-  const bool create = type == 16 || type == 18 || type == 19;
-  m_records->setDummyRow(create ? glacier::TableView::DummyRowMode::Click : glacier::TableView::DummyRowMode::Disabled, type == 16   ? glacier::tr("+ New template")
-                                                                                                                        : type == 18 ? glacier::tr("+ New topic")
-                                                                                                                                     : glacier::tr("+ Add translation key"));
+  using RowMode = glacier::TableView::DummyRowMode;
+  switch (type) {
+  case DatabasePages::TEMPLATES_CATEGORY:
+    m_records->setDummyRow(RowMode::Click, glacier::tr("+ New template"));
+    break;
+  case DatabasePages::DOCUMENTATION_CATEGORY:
+    m_records->setDummyRow(RowMode::Click, glacier::tr("+ New topic"));
+    break;
+  case DatabasePages::LOCALES_CATEGORY:
+    m_records->setDummyRow(RowMode::Click, glacier::tr("+ Add translation key"));
+    break;
+  default:
+    m_records->setDummyRow(RowMode::Disabled);
+    break;
+  }
+
   m_fields->setHeaders({glacier::tr("Property"), glacier::tr("Value")});
   if (data.is_array()) {
     m_rows.loadArray(data, [this](std::string label) {
@@ -640,7 +657,7 @@ void DatabasePageEditor::refresh() {
     };
 
     const auto category = m_pages.category();
-    const auto path = category == 14 && data.contains("terms") ? Path("/terms") : Path{};
+    const auto path = category == categoryId(DatabaseCategory::Terms) && data.contains("terms") ? Path("/terms") : Path{};
     add(path, glacier::tr("All settings"));
     for (const auto& section : databaseSections(category, m_mz, false)) {
       for (const auto& key : section.keys) {
@@ -930,8 +947,8 @@ bool DatabasePageEditor::handleEffects(glacier::render::Renderer& renderer, cons
 
 void DatabasePageEditor::showEffects(const Json* record) {
   m_effectKey.clear();
-  if (record && m_pages.category() >= 1 && m_pages.category() <= 8) {
-    const auto key = m_pages.category() == 2 ? "effects" : "traits";
+  if (record != nullptr && m_pages.category() >= categoryId(DatabaseCategory::Class) && m_pages.category() <= categoryId(DatabaseCategory::State)) {
+    const auto* key = m_pages.category() == categoryId(DatabaseCategory::Skill) ? "effects" : "traits";
     if (record->contains(key) && (*record)[key].is_array()) {
       m_effectKey = key;
       m_effects->setProject(m_pages.file().parent_path());
@@ -1170,8 +1187,8 @@ void DatabasePageEditor::showFields(const DatabaseFieldTree::Row& selected) {
       }
     }
 
-    if (category != 13 && (category != 17 || m_pages.file().filename() != rpgm::files::SYSTEM)) {
-      if (category == 12) {
+    if (category != categoryId(DatabaseCategory::Types) && (category != categoryId(DatabaseCategory::Mappings) || m_pages.file().filename() != rpgm::files::SYSTEM)) {
+      if (category == categoryId(DatabaseCategory::System)) {
         used.insert({"terms", "elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes", "switches", "variables"});
       }
 

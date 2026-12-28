@@ -3,11 +3,13 @@
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/ChangeEquipment.hpp"
 #include "Database/Globals.hpp"
+#include "Database/PictureEasing.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include <cstddef>
@@ -153,7 +155,9 @@ inline bool testCommandReferences() {
     const auto pickVariables = [&](EventCode code, Json args, std::initializer_list<std::size_t> indices) {
       command(code, args);
       for (const auto index : indices) {
-        const auto* picker = button(std::format("field{}", index));
+        // Move Picture reserves the image name operand without displaying it.
+        const auto row = code == EventCode::Move_Picture ? index - 1 : index;
+        const auto* picker = button(std::format("field{}", row));
         if (!picker || !picker->isVisible() || !picker->text().contains("Leader")) {
           return false;
         }
@@ -186,6 +190,44 @@ inline bool testCommandReferences() {
     }
 
     if (mz && !pickVariables(EventCode::Get_Location_Info, {1, region, magic_enum::enum_integer(LocationSource::Character), -1, 0}, {0})) {
+      return false;
+    }
+
+    const int position = magic_enum::enum_integer(PictureDesignationSource::Designation_with_variables);
+    const int origin = magic_enum::enum_integer(PictureOrigin::Center);
+    const int blend = magic_enum::enum_integer(Blend::Additive);
+    Json move = {2, 0, origin, position, 1, 1, 125, 100, 200, blend, 60, true};
+    if (mz) {
+      move.push_back(magic_enum::enum_integer(PictureEasing::SlowStartAndEnd));
+    }
+
+    if (!pickVariables(EventCode::Move_Picture, move, {4, 5}) || !pickVariables(EventCode::Show_Picture, {2, "Lantern", origin, position, 1, 1, 100, 100, 255, blend}, {4, 5})) {
+      return false;
+    }
+
+    auto* image = dynamic_cast<glacier::PushButton*>(form.findChild("chooseImage"));
+    if (image == nullptr || !image->isVisible()) {
+      return false;
+    }
+
+    image->click();
+    form.handle({.type = KeyHome}, viewport);
+    form.handle({.type = KeyEscape}, viewport);
+    if (!form.isOpen() || form.command().at("parameters") != Json{2, "Lantern", origin, position, 2, 2, 100, 100, 255, blend}) {
+      return false;
+    }
+
+    image->click();
+    form.handle({.type = KeyHome}, viewport);
+    form.handle({.type = KeyEnter}, viewport);
+    if (form.command().at("parameters") != Json{2, "", origin, position, 2, 2, 100, 100, 255, blend}) {
+      return false;
+    }
+
+    command(EventCode::Show_Picture, {2, "Lantern", origin, magic_enum::enum_integer(PictureDesignationSource::Direct_designation), -50, -30, 100, 100, 255, blend});
+    const auto* horizontal = dynamic_cast<glacier::SpinBox*>(form.findChild("field4"));
+    const auto* vertical = dynamic_cast<glacier::SpinBox*>(form.findChild("field5"));
+    if (horizontal == nullptr || vertical == nullptr || horizontal->value() != -50 || vertical->value() != -30) {
       return false;
     }
 

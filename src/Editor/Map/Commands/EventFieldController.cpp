@@ -230,13 +230,13 @@ void EventFieldController::rebuild() {
     return index < args.size() && args.at(index) == magic_enum::enum_integer(value);
   };
 
-  const auto coordinates = [&](size_t index, bool variables) {
+  const auto coordinates = [&](size_t index, bool variables, int minimum = 0) {
     if (variables) {
       record(index, trNoop("X variable ID"), Kind::Variable);
       record(index + 1, trNoop("Y variable ID"), Kind::Variable);
     } else {
-      field(index, trNoop("X"));
-      field(index + 1, trNoop("Y"));
+      field(index, trNoop("X"), minimum);
+      field(index + 1, trNoop("Y"), minimum);
     }
   };
 
@@ -384,10 +384,7 @@ void EventFieldController::rebuild() {
     select(2, trNoop("Origin"), {enumOption(PictureOrigin::Upper_Left, trNoop("Upper left")), enumOption(PictureOrigin::Center, trNoop("Center"))});
     select(3, trNoop("Position"), {enumOption(PictureDesignationSource::Direct_designation, trNoop("Direct")), enumOption(PictureDesignationSource::Designation_with_variables, trNoop("Variables"))},
            2);
-    field(4, is(3, PictureDesignationSource::Designation_with_variables) ? trNoop("X variable ID") : trNoop("X"), is(3, PictureDesignationSource::Designation_with_variables) ? 1 : -9999,
-          is(3, PictureDesignationSource::Designation_with_variables) ? ObjectLimits::UNLIMITED : 9999);
-    field(5, is(3, PictureDesignationSource::Designation_with_variables) ? trNoop("Y variable ID") : trNoop("Y"), is(3, PictureDesignationSource::Designation_with_variables) ? 1 : -9999,
-          is(3, PictureDesignationSource::Designation_with_variables) ? ObjectLimits::UNLIMITED : 9999);
+    coordinates(4, is(3, PictureDesignationSource::Designation_with_variables), -9999);
     field(6, trNoop("Width (%)"), -2000, 2000);
     field(7, trNoop("Height (%)"), -2000, 2000);
     field(8, trNoop("Opacity"), 0, 255);

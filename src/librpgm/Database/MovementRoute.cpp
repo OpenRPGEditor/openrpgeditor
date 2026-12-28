@@ -1,13 +1,19 @@
 #include "Database/MovementRoute.hpp"
 #include "Database/CommandParser.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
 #include "Database/IModifiable.hpp"
+#include "Database/JsonInteger.hpp"
+#include "Database/MovementParameters.hpp"
 #include "Database/TrackedVector.hpp"
 #include "Utils/SignalSlot.hpp"
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <utility>
@@ -182,3 +188,109 @@ void from_json(const nlohmann::ordered_json& json, MovementRoute& route) {
   route.m_skippable = json.value("skippable", route.m_skippable);
   route.m_wait = json.value("wait", route.m_wait);
 }
+
+namespace rpgm {
+MovementParameters MovementParameters::forCode(EventCode code) {
+  using magic_enum::enum_integer;
+  static constexpr std::array jump{Field{.kind = Kind::Integer, .minimum = -1000, .maximum = 1000}, Field{.kind = Kind::Integer, .minimum = -1000, .maximum = 1000}};
+  static constexpr std::array wait{Field{.kind = Kind::Integer, .minimum = 1, .maximum = 9999, .initial = 60}};
+  static constexpr std::array switchId{Field{.kind = Kind::SwitchId, .minimum = 1, .initial = 1}};
+  static constexpr std::array speed{
+      Field{.kind = Kind::Integer, .minimum = enum_integer(MovementSpeed::x8_Slower), .maximum = enum_integer(MovementSpeed::x4_Faster), .initial = enum_integer(MovementSpeed::Normal)},
+  };
+  static constexpr std::array frequency{
+      Field{.kind = Kind::Integer, .minimum = enum_integer(MovementFrequency::Lowest), .maximum = enum_integer(MovementFrequency::Highest), .initial = enum_integer(MovementFrequency::Normal)},
+  };
+  static constexpr std::array image{Field{.kind = Kind::Text}, Field{.kind = Kind::Integer, .minimum = 0, .maximum = 7}};
+  static constexpr std::array opacity{Field{.kind = Kind::Integer, .minimum = 0, .maximum = 255, .initial = 255}};
+  static constexpr std::array blend{Field{.kind = Kind::Integer, .minimum = enum_integer(Blend::Normal), .maximum = enum_integer(Blend::Screen), .initial = enum_integer(Blend::Normal)}};
+  static constexpr std::array sound{Field{.kind = Kind::Sound}};
+  static constexpr std::array script{Field{.kind = Kind::Text}};
+
+  switch (code) {
+  case EventCode::Jump:
+    return {jump};
+  case EventCode::Wait_del_Movement:
+    return {wait};
+  case EventCode::Switch_ON:
+  case EventCode::Switch_OFF:
+    return {switchId};
+  case EventCode::Speed:
+    return {speed};
+  case EventCode::Frequency:
+    return {frequency};
+  case EventCode::Change_Image:
+    return {image};
+  case EventCode::Change_Opacity:
+    return {opacity};
+  case EventCode::Change_Blend_Mode:
+    return {blend};
+  case EventCode::Play_SE_del_Movement:
+    return {sound};
+  case EventCode::Script_del_Movement:
+    return {script};
+  default:
+    return {};
+  }
+}
+
+nlohmann::ordered_json MovementParameters::defaults() const {
+  auto parameters = nlohmann::ordered_json::array();
+  for (const auto& field : fields) {
+    switch (field.kind) {
+    case Kind::Text:
+      parameters.emplace_back("");
+      break;
+    case Kind::Sound:
+      parameters.push_back({{"name", ""}, {"volume", 90}, {"pitch", 100}, {"pan", 0}});
+      break;
+    case Kind::Integer:
+    case Kind::SwitchId:
+      parameters.emplace_back(field.initial);
+      break;
+    }
+  }
+
+  return parameters;
+}
+
+bool MovementParameters::editable(const nlohmann::ordered_json& parameters, int maxSwitch) const {
+  if (!parameters.is_array() || parameters.size() < fields.size()) {
+    return false;
+  }
+
+  std::size_t index = 0;
+  for (const auto& field : fields) {
+    const auto& value = parameters.at(index++);
+    switch (field.kind) {
+    case Kind::Integer:
+    case Kind::SwitchId:
+      if (!fitsInt(value) || value.get<int>() < field.minimum || value.get<int>() > field.upperBound(maxSwitch)) {
+        return false;
+      }
+
+      break;
+    case Kind::Text:
+      if (!value.is_string()) {
+        return false;
+      }
+
+      break;
+    case Kind::Sound:
+      if (!value.contains("name") || !value.at("name").is_string()) {
+        return false;
+      }
+
+      for (const auto* key : {"volume", "pitch", "pan"}) {
+        if (!value.contains(key) || !value.at(key).is_number()) {
+          return false;
+        }
+      }
+
+      break;
+    }
+  }
+
+  return true;
+}
+} // namespace rpgm

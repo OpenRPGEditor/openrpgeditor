@@ -5,10 +5,53 @@
 #include "Database/EventCommands/MovementRoute/Wait.hpp"
 #include "Database/TrackedVector.hpp"
 
+#include "Database/CommandValidation.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/MovementParameters.hpp"
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 namespace {
+bool checkParameters() {
+  using Json = nlohmann::ordered_json;
+  using rpgm::MovementParameters;
+  constexpr int maxSwitch = 3000;
+  for (int id = magic_enum::enum_integer(EventCode::Move_Down); id <= magic_enum::enum_integer(EventCode::Script_del_Movement); ++id) {
+    const auto code = magic_enum::enum_cast<EventCode>(id);
+    if (!code) {
+      return false;
+    }
+
+    const auto spec = MovementParameters::forCode(*code);
+    auto values = spec.defaults();
+    if (!spec.editable(values, maxSwitch) || !validCommandParameters(id, values)) {
+      return false;
+    }
+
+    values.emplace_back("plugin");
+    if (!spec.editable(values, maxSwitch) || !validCommandParameters(id, values)) {
+      return false;
+    }
+
+    if (!spec.fields.empty() && (spec.editable(Json::array(), maxSwitch) || validCommandParameters(id, Json::array()))) {
+      return false;
+    }
+  }
+
+  const auto jump = MovementParameters::forCode(EventCode::Jump);
+  const auto toggle = MovementParameters::forCode(EventCode::Switch_ON);
+  const auto wait = MovementParameters::forCode(EventCode::Wait_del_Movement);
+  const auto sound = MovementParameters::forCode(EventCode::Play_SE_del_Movement);
+  const auto audio = Json::array({{{"name", "Bell"}}});
+  return jump.defaults() == Json::array({0, 0}) && jump.editable({-1000, 1000}, maxSwitch) && !jump.editable({0, 1001}, maxSwitch) && toggle.editable({maxSwitch}, maxSwitch) &&
+         !toggle.editable({maxSwitch + 1}, maxSwitch) && wait.defaults() == Json::array({60}) && !wait.editable({0}, maxSwitch) &&
+         validCommandParameters(magic_enum::enum_integer(EventCode::Wait_del_Movement), Json::array({0})) && !sound.editable(audio, maxSwitch) &&
+         validCommandParameters(magic_enum::enum_integer(EventCode::Play_SE_del_Movement), audio);
+}
+
 struct Observer {
   int notifications{};
   bool current{};
@@ -60,6 +103,10 @@ int main() {
 
   if (partial.addCommand(second, -3) != 1 || partial.list().front() != second) {
     return 6;
+  }
+
+  if (!checkParameters()) {
+    return 7;
   }
 
   return 0;

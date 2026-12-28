@@ -32,8 +32,14 @@ const Json& field(const Json& object, std::string_view key) {
 }
 
 int number(const Json& value, int fallback = -1) {
-  if (value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max()) {
-    return value.get<int>();
+  if (value.is_number_unsigned()) {
+    const auto raw = value.get<Json::number_unsigned_t>();
+    return std::in_range<int>(raw) ? static_cast<int>(raw) : fallback;
+  }
+
+  if (value.is_number_integer()) {
+    const auto raw = value.get<Json::number_integer_t>();
+    return std::in_range<int>(raw) ? static_cast<int>(raw) : fallback;
   }
 
   if (value.is_string()) {

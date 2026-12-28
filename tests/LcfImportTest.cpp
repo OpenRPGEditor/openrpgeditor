@@ -1,6 +1,10 @@
 #include "Editor/Project/Import/LcfImport.hpp"
 
+#include "Database/EventCode.hpp"
+
 #include <cstdio>
+#include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <print>
 #include <utility>
 
@@ -116,6 +120,25 @@ bool checkPages() {
   return true;
 }
 
+bool checkCharacterTargets() {
+  const Request request{.mode = Mode::Page, .sourceMap = 4, .sourceId = 5, .targetMap = 1, .targetId = 2};
+  const auto animation = [](const Json& target) {
+    return command(magic_enum::enum_integer(EventCode::Show_Animation), {target, 2, true});
+  };
+
+  const auto overflow = animation(std::numeric_limits<Json::number_unsigned_t>::max());
+  const auto end = command(magic_enum::enum_integer(EventCode::Event_Dummy));
+  const auto list = Json::array({animation(-1), animation(0), animation("5"), overflow, end});
+  const auto source = Json::array({{{"id", request.sourceId}, {"pages", Json::array({page(list)})}}});
+  const auto change = LcfImport::prepare(request, source, destination(), mappings());
+  CHECK(change);
+
+  const auto note = command(magic_enum::enum_integer(EventCode::Comment), {"LCF " + overflow.dump()});
+  const auto& result = change.after.at(request.targetId).at("pages").back().at("list");
+  CHECK(result == Json::array({animation(-1), animation(0), animation(request.targetId), note, end}));
+  return true;
+}
+
 bool checkCommon() {
   const auto target = Json::array({nullptr, {{"id", 1}, {"name", "Old"}, {"plugin", 42}, {"list", Json::array({command(0)})}}});
   Json source = {
@@ -161,5 +184,5 @@ bool checkCommon() {
 } // namespace
 
 int main() {
-  return checkEvents() && checkPages() && checkCommon() ? 0 : 1;
+  return checkEvents() && checkPages() && checkCharacterTargets() && checkCommon() ? 0 : 1;
 }

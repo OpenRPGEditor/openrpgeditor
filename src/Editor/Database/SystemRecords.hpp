@@ -4,6 +4,7 @@
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include <array>
 #include <functional>
 #include <map>
@@ -21,6 +22,7 @@ public:
   explicit SystemRecords(DatabasePages& pages, std::function<std::map<int, std::string>()> actors = {});
   ~SystemRecords() override;
   void refresh();
+  [[nodiscard]] glacier::LineEdit* propertyInput() const;
   [[nodiscard]] bool hasPendingProperty() const;
   [[nodiscard]] bool commitProperty();
   void setStartMaps(StartMaps maps, bool grouped);

@@ -1,5 +1,6 @@
 #pragma once
 #include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 
 #include <filesystem>
 #include <memory>
@@ -22,6 +23,7 @@ public:
   ~ItemEditor() override;
   bool load(const std::filesystem::path& file, const nlohmann::ordered_json* events = nullptr, bool reload = false);
   [[nodiscard]] const nlohmann::ordered_json& items() const;
+  [[nodiscard]] glacier::LineEdit* propertyInput() const;
   [[nodiscard]] bool hasPendingInput() const;
   void commitInput();
   void setAnimations(const DatabasePages& pages, bool grouped);

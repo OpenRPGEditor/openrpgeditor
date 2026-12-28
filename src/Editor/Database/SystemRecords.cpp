@@ -1246,6 +1246,7 @@ struct SystemRecords::Impl {
       const bool member = SystemController::isMember(selected);
       get<glacier::Label>("selection")->setText(member ? glacier::trFormat("ID {}", display(*value)) : std::string(table.cellText(row, 0)));
       auto* edit = get<glacier::LineEdit>("value");
+      edit->clearHistory();
       edit->setReadOnly(member);
       edit->setText(member ? std::string(table.cellText(row, 0)) : display(*value));
       edit->setEnabled(member || !value->is_boolean());
@@ -1538,6 +1539,25 @@ void SystemRecords::refresh() {
   m->refresh();
 }
 
+glacier::LineEdit* SystemRecords::propertyInput() const {
+  if (m->category != SystemController::SYSTEM || m->selected.empty() || !m->initialText) {
+    return nullptr;
+  }
+
+  if (m->form->widget("audio")->isVisible()) {
+    for (const auto* key : SystemController::AUDIO_KEYS) {
+      auto* field = m->get<glacier::SpinBox>(key)->activeEditor();
+      if (field != nullptr && (field->canUndo() || field->canRedo())) {
+        return field;
+      }
+    }
+  }
+
+  auto* field = m->get<glacier::LineEdit>("value");
+  const bool history = field->isFocused() && (field->canUndo() || field->canRedo());
+  return history || field->text() != *m->initialText ? field : nullptr;
+}
+
 bool SystemRecords::hasPendingProperty() const {
   if (m->category != SystemController::SYSTEM || m->selected.empty() || !m->initialText) {
     return false;
@@ -1605,6 +1625,15 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
 
   if ((event.type == MouseDown || event.type == MouseWheel) && !viewport.contains(m->pointer)) {
     return false;
+  }
+
+  if (event.type == KeyEscape && m->initialText && m->category == SystemController::SYSTEM && !m->selected.empty()) {
+    auto* field = m->get<glacier::LineEdit>("value");
+    if (field->isFocused()) {
+      field->setText(*m->initialText);
+      field->clearHistory();
+      return true;
+    }
   }
 
   if (event.type == KeyEscape && !m->pendingType.empty()) {

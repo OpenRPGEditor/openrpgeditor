@@ -989,6 +989,14 @@ void DatabasePageEditor::showEffects(bool selected) {
 }
 
 glacier::LineEdit* DatabasePageEditor::propertyInput() const {
+  if (m_recordsPanel != nullptr && m_panel == m_recordsPanel) {
+    return m_recordsPanel->propertyInput();
+  }
+
+  if (m_system != nullptr && m_panel == m_system) {
+    return m_system->propertyInput();
+  }
+
   if (m_timeline != nullptr && m_timeline->isVisible() && m_timeline->editingProperty()) {
     return m_timeline->propertyInput();
   }

@@ -953,13 +953,34 @@ void checkObjectLimits(editor::DatabaseEditor& panel, glacier::render::Renderer&
   panel.undo();
 }
 
-void checkFilteredNumber(editor::DatabaseEditor& panel, const glacier::SpinBox& field, const std::string& query, int expected) {
+void checkFilteredNumber(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const glacier::SpinBox& field, const std::string& query, int expected) {
   auto* filter = dynamic_cast<glacier::LineEdit*>(panel.findChild("databaseFilter"));
   require(filter != nullptr && filter->text().empty() && field.hasPendingChange());
+  using enum glacier::render::InputEventType;
   const int original = field.value();
+  require(panel.canUndo() && !panel.canRedo());
+  panel.undo();
+  require(!panel.isModified() && field.previewValue() == original && panel.canRedo());
+  panel.undo(true);
+  require(panel.isModified() && field.previewValue() == expected);
+
   filter->setText(query);
   require(!field.hasPendingChange() && field.value() == expected && panel.isModified() && panel.canUndo());
   filter->setText("");
+  filter->setFocused(true);
+  require(filter->handleEvent({.type = TextInput, .text = query}));
+  panel.undo();
+  require(filter->text().empty() && field.value() == expected && panel.canRedo());
+  panel.undo(true);
+  require(filter->text() == query && field.value() == expected);
+  filter->setFocused(false);
+  filter->setText("");
+
+  // Floating docks dispatch shortcuts directly to the editor.
+  panel.handle(renderer, {.type = KeyUndo, .control = true});
+  require(!panel.isModified() && field.value() == original);
+  panel.handle(renderer, {.type = KeyRedo, .control = true});
+  require(panel.isModified() && field.value() == expected);
   panel.undo();
   require(!panel.isModified() && field.value() == original);
 }
@@ -981,9 +1002,40 @@ void checkSystemDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& 
   panel.handle(renderer, {.type = KeySelectAll, .control = true});
   panel.handle(renderer, {.type = TextInput, .text = "117"});
   require(pitch->hasPendingChange() && panel.isModified() && read(systemFile) == expected);
+  require(panel.canUndo() && !panel.canRedo());
+  panel.undo();
+  require(!panel.isModified() && pitch->previewValue() == 100 && panel.canRedo());
+  panel.undo(true);
+  require(panel.isModified() && pitch->previewValue() == 117);
   require(panel.save(file));
   expected.at("titleBgm").at("pitch") = 117;
   require(!panel.isModified() && read(systemFile) == expected);
+  const auto* form = pitch->parentWidget();
+  while (form != nullptr && form->findChild("value") == nullptr) {
+    form = form->parentWidget();
+  }
+
+  require(form != nullptr);
+  const auto* name = dynamic_cast<const glacier::LineEdit*>(form->findChild("value"));
+  require(name != nullptr && name->text() == "Theme");
+  const auto center = glacier::util::rectCenter(name->geometry());
+  for (const auto action : {MouseMove, MouseDown, MouseUp}) {
+    panel.handle(renderer, {.type = action, .x = center.x, .y = center.y, .button = 1, .clicks = 1, .leftButtonHeld = action == MouseDown});
+  }
+
+  panel.handle(renderer, {.type = KeySelectAll, .control = true});
+  panel.handle(renderer, {.type = TextInput, .text = "Opening"});
+  require(panel.isModified() && panel.canUndo() && name->text() == "Opening");
+  panel.undo();
+  require(!panel.isModified() && name->text() == "Theme" && panel.canRedo());
+  panel.undo(true);
+  require(name->text() == "Opening");
+  panel.handle(renderer, {.type = KeyEscape});
+  require(!panel.isModified() && name->text() == "Theme" && !name->canRedo());
+  panel.undo();
+  require(panel.isModified() && pitch->value() == 100);
+  panel.undo(true);
+  require(!panel.isModified() && pitch->value() == 117 && read(systemFile) == expected);
   require(panel.showCategory(previous));
 }
 
@@ -1009,7 +1061,7 @@ void checkSkillDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& r
   };
 
   typeCost("412");
-  checkFilteredNumber(panel, *cost, "Heal", 412);
+  checkFilteredNumber(panel, renderer, *cost, "Heal", 412);
   typeCost("004");
   require(!panel.isModified());
   typeCost("412");
@@ -1074,7 +1126,7 @@ void checkItemDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& re
   });
 
   typePrice("412");
-  checkFilteredNumber(panel, *price, "Herb", 412);
+  checkFilteredNumber(panel, renderer, *price, "Herb", 412);
   typePrice("010");
   require(!panel.isModified());
   typePrice("412");
@@ -1143,7 +1195,7 @@ void checkItemDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& re
   click(level);
   panel.handle(renderer, {.type = KeySelectAll, .control = true});
   panel.handle(renderer, {.type = TextInput, .text = "6"});
-  checkFilteredNumber(panel, *level, "Hero", 6);
+  checkFilteredNumber(panel, renderer, *level, "Hero", 6);
   click(level);
   panel.handle(renderer, {.type = KeySelectAll, .control = true});
   panel.handle(renderer, {.type = TextInput, .text = "6"});

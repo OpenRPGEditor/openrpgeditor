@@ -1,6 +1,7 @@
 #pragma once
 #include "Editor/Database/IconSheet.hpp"
 #include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
 
@@ -20,6 +21,7 @@ public:
   [[nodiscard]] static bool supportsCategory(int category);
   void setRecord(std::string path);
   void refresh();
+  [[nodiscard]] glacier::LineEdit* propertyInput() const;
   [[nodiscard]] bool hasPendingInput() const;
   void commitInput();
   [[nodiscard]] bool selectStep(int step);

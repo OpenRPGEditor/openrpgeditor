@@ -222,6 +222,7 @@ public:
   [[nodiscard]] std::string_view name() const;
 
 private:
+  [[nodiscard]] glacier::LineEdit* historyInput() const;
   [[nodiscard]] bool canRestore(bool redo) const;
 
   bool m_ready{};

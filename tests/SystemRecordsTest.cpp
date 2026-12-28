@@ -856,7 +856,19 @@ void exercise(bool mz) {
     require(pages.document()["advanced"]["fontSize"] == 32);
   }
 
-  open(13);
+  open(editor::SystemController::TYPES);
+  controller.refresh();
+  const auto beforeTypes = pages.document();
+  for (const auto* key : {"partyMembers", "sounds", "menuCommands", "magicSkills", "attackMotions"}) {
+    require(controller.resizeType(key, 0, true) == editor::SystemController::ResizeResult::Rejected);
+  }
+
+  for (const auto* path : {"/elements/0", "/elements/01", "/elements/3", "/elements/1/0", "/partyMembers/1", "/terms/basic/1", "/gameTitle", ""}) {
+    require(!controller.setTypeName(Json::json_pointer(path), "Invalid"));
+  }
+
+  require(pages.document() == beforeTypes);
+
   for (const std::string key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"}) {
     const auto path = "/" + key;
     const auto original = pages.document().at(key);
@@ -865,7 +877,12 @@ void exercise(bool mz) {
     editor.refresh();
     auto* limit = find.operator()<glacier::SpinBox>(key + "Max");
     const auto* resize = find.operator()<glacier::PushButton>(key + "Resize");
-    const auto* list = find.operator()<glacier::TableView>(key);
+    auto* list = find.operator()<glacier::TableView>(key);
+    selectRow(*list, 2);
+    type(key + "Name", "!");
+    require(pages.document().at(key).at(3) == "Last!" && list->cellText(2, 0) == "03  Last!");
+    require(pages.undo() && pages.document().at(key) == entries);
+    editor.refresh();
     limit->setValue(1);
     click(resize->geometry());
     require(pages.document().at(key) == entries && resize->text() == "Confirm removal");
@@ -987,6 +1004,25 @@ void exercise(bool mz) {
   pages.setDirectory(blank / "data");
   open(editor::SystemController::SYSTEM);
   const auto empty = pages.document();
+  open(editor::SystemController::TYPES);
+  require(pages.document() == empty && !pages.isModified());
+  for (const std::string key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"}) {
+    auto* limit = find.operator()<glacier::SpinBox>(key + "Max");
+    const auto* resize = find.operator()<glacier::PushButton>(key + "Resize");
+    auto* list = find.operator()<glacier::TableView>(key);
+    require(!empty.contains(key) && limit->isEnabled() && resize->isEnabled() && list->rowCount() == 0);
+    limit->setValue(2);
+    click(resize->geometry());
+    require(list->rowCount() == 2 && pages.document().at(key) == Json::array({"", "", ""}));
+    selectRow(*list, 1);
+    type(key + "Name", "Test");
+    require(pages.document().at(key) == Json::array({"", "", "Test"}));
+    require(pages.undo() && pages.undo() && pages.document() == empty && !pages.isModified());
+    editor.refresh();
+  }
+
+  require(!pages.set("/elements", nullptr) && pages.document() == empty && !pages.isModified());
+  open(editor::SystemController::SYSTEM);
   const auto* currency = find.operator()<glacier::LineEdit>("currencyUnit");
   require(currency->isEnabled() && currency->text().empty() && !empty.contains("currencyUnit"));
   type("currencyUnit", "Gold");
@@ -1084,9 +1120,15 @@ void exercise(bool mz) {
   type("currencyUnit", "Gold");
   controller.refresh();
   require(controller.requestVehicle(0).has_value() && controller.acceptVehicle("Vehicle", 2));
+  open(editor::SystemController::TYPES);
+  find.operator()<glacier::SpinBox>("elementsMax")->setValue(1);
+  click(find.operator()<glacier::PushButton>("elementsResize")->geometry());
+  type("elementsName", "Fire");
   require(pages.save());
   const auto result = Json::parse(std::ifstream(blank / "data/System.json"), nullptr, false);
   require(result.at("currencyUnit") == "Gold");
+  require(result.at("elements") == Json::array({"", "Fire"}));
+  require(!result.contains("weaponTypes") && !result.contains("armorTypes") && !result.contains("skillTypes") && !result.contains("equipTypes"));
   require(result.at("boat").at("characterIndex") == 2 && result.at("boat").at("startMapId") == 0);
   require(!result.contains("ship") && !result.contains("airship"));
 }

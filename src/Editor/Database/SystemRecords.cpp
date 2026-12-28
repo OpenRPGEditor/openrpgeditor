@@ -32,6 +32,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/SystemRecord.ui.hpp"
@@ -58,7 +59,7 @@ using MotionField = SystemController::MotionField;
 using BattleMode = SystemController::BattleMode;
 constexpr std::array BATTLE_MODES{std::pair{"turnBased", BattleMode::TurnBased}, std::pair{"activeTpb", BattleMode::Active}, std::pair{"waitTpb", BattleMode::Wait}};
 constexpr std::array START_BUTTONS{"playerStart", "boatStart", "shipStart", "airshipStart"};
-constexpr std::array TYPE_KEYS{"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"};
+using TypeList = SystemController::TypeList;
 constexpr std::array TERM_SECTIONS{"basic", "params", "commands", "messages"};
 constexpr std::array SYSTEM_SECTIONS{"general", "settings"};
 constexpr std::array SOUND_NAMES{
@@ -227,7 +228,7 @@ struct SystemRecords::Impl {
     }
 
     if (category == SystemController::TYPES) {
-      for (auto key : TYPE_KEYS) {
+      for (const auto* key : TypeList::KEYS) {
         bindType(key);
       }
     } else {
@@ -377,15 +378,6 @@ struct SystemRecords::Impl {
     return true;
   }
 
-  bool write(std::string_view path, Json value) {
-    if (controller.set(path, std::move(value))) {
-      return true;
-    }
-
-    refresh();
-    return false;
-  }
-
   void bindFields(glacier::Widget& parent) {
     for (auto& child : parent.children()) {
       auto* widget = dynamic_cast<glacier::Widget*>(child.get());
@@ -452,15 +444,18 @@ struct SystemRecords::Impl {
 
     input->textChanged.connect([this, table](std::string_view text) {
       const int row = table->selectedRow();
-      if (updating || row < 0 || row >= int(rows[table].size())) {
+      if (updating || row < 0 || std::cmp_greater_equal(row, rows.at(table).size())) {
         return;
       }
 
       cancelResize();
-      const auto& path = rows[table][row];
-      if (write(path.to_string(), std::string(text))) {
-        table->setCellText(row, 0, std::format("{:0>2}  {}", path.back(), text));
+      const auto& path = rows.at(table).at(static_cast<std::size_t>(row));
+      if (!controller.setTypeName(path, text)) {
+        refresh();
+        return;
       }
+
+      table->setCellText(row, 0, std::format("{:0>2}  {}", path.back(), text));
     });
 
     maximum->valueChanged.connect([this](int) {
@@ -487,47 +482,44 @@ struct SystemRecords::Impl {
   }
 
   void showType(glacier::TableView& table, glacier::LineEdit& input, int row) {
-    const auto& paths = rows[&table];
-    const auto* value = row >= 0 && row < int(paths.size()) ? find(paths[row]) : nullptr;
-    input.setEnabled(value && value->is_string());
+    const auto& paths = rows.at(&table);
+    const auto* name = row >= 0 && std::cmp_less(row, paths.size()) ? controller.typeName(paths.at(static_cast<std::size_t>(row))) : nullptr;
+    input.setEnabled(name != nullptr);
     const bool loading = std::exchange(updating, true);
-    input.setText(value && value->is_string() ? value->get<std::string>() : "");
+    input.setText(name != nullptr ? *name : "");
     updating = loading;
   }
 
   void types() {
-    for (std::string key : TYPE_KEYS) {
+    for (const std::string key : TypeList::KEYS) {
       auto* table = get<glacier::TableView>(key);
-      auto& paths = rows[table];
+      auto& paths = rows.at(table);
       const auto row = table->selectedRow();
-      const auto old = row >= 0 && row < int(paths.size()) ? paths[row] : Path{};
+      const auto old = row >= 0 && std::cmp_less(row, paths.size()) ? paths.at(static_cast<std::size_t>(row)) : Path{};
       table->clearRows();
       paths.clear();
-      const auto* list = find(Path{} / key);
-      const bool valid = list && list->is_array();
+      const auto list = controller.types(key);
       int selectedRow = 0;
-      if (valid) {
-        for (size_t i = 1; i < list->size(); ++i) {
-          const auto& value = (*list)[i];
-          const auto name = value.is_string() ? value.get<std::string>() : "";
-          if (!matches(name, std::to_string(i))) {
-            continue;
-          }
-
-          paths.push_back(Path{} / key / i);
-          if (paths.back() == old) {
-            selectedRow = table->rowCount();
-          }
-
-          table->addRow({std::format("{:02}  {}", i, name)});
+      for (std::size_t id = 1; id <= list.maximum(); ++id) {
+        const auto* value = list.name(id);
+        const std::string_view name = value != nullptr ? std::string_view(*value) : std::string_view{};
+        if (!matches(name, std::to_string(id))) {
+          continue;
         }
+
+        paths.push_back(Path{} / key / id);
+        if (paths.back() == old) {
+          selectedRow = table->rowCount();
+        }
+
+        table->addRow({std::format("{:02}  {}", id, name)});
       }
 
       auto* maximum = get<glacier::SpinBox>(key + "Max");
-      maximum->setEnabled(valid);
-      maximum->setRange(key == "equipTypes" ? 1 : 0, std::numeric_limits<int>::max());
-      maximum->setValue(valid ? int(list->size()) - 1 : 0);
-      get<glacier::PushButton>(key + "Resize")->setEnabled(valid);
+      maximum->setEnabled(list.available());
+      maximum->setRange(list.minimum(), std::numeric_limits<int>::max());
+      maximum->setValue(static_cast<int>(list.maximum()));
+      get<glacier::PushButton>(key + "Resize")->setEnabled(list.available());
       table->setSelectedRow(paths.empty() ? -1 : selectedRow);
       showType(*table, *get<glacier::LineEdit>(key + "Name"), table->selectedRow());
     }
@@ -1131,8 +1123,8 @@ struct SystemRecords::Impl {
         continue;
       }
 
-      if (key == "terms" || key == "variables" || key == "switches" || std::ranges::find(TYPE_KEYS, key) != TYPE_KEYS.end() || key == "gameTitle" || key == "currencyUnit" || key == "menuCommands" ||
-          key == "itemCategories" || (form->widget(key) && value.is_boolean())) {
+      if (key == "terms" || key == "variables" || key == "switches" || std::ranges::contains(TypeList::KEYS, key) || key == "gameTitle" || key == "currencyUnit" || key == "menuCommands" ||
+          key == "itemCategories" || (form->widget(key) != nullptr && value.is_boolean())) {
         continue;
       }
 
@@ -1647,7 +1639,7 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
   }
 
   if (event.type == MouseWheel && m->category == SystemController::TYPES) {
-    for (auto key : TYPE_KEYS) {
+    for (const auto* key : TypeList::KEYS) {
       if (m->get<glacier::SpinBox>(std::string(key) + "Max")->handleWheel(event.y, m->pointer)) {
         return true;
       }

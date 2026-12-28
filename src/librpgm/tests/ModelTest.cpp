@@ -66,6 +66,32 @@ bool checkAttackMotions() {
   return extended->value.at(0) == original.at(0) && extended->value.at(1) == original.at(1);
 }
 
+bool checkSystemTypes() {
+  using Json = nlohmann::ordered_json;
+  const auto system = Json::parse(R"({"partyMembers":[1,2],"elements":[null,"Fire","",null],"armorTypes":false,"equipTypes":["","Weapon"],"skillTypes":["",42]})", nullptr, false);
+  for (const auto* key : {"partyMembers", "armorTypes", "other"}) {
+    const rpgm::SystemTypeList invalid(system, key);
+    if (invalid.available() || invalid.resized(0) || invalid.name(1) != nullptr) {
+      return false;
+    }
+  }
+
+  const rpgm::SystemTypeList weapons(system, "weaponTypes");
+  if (!weapons.available() || weapons.maximum() != 0 || weapons.resized(2) != Json::array({"", "", ""}) || system.contains("weaponTypes")) {
+    return false;
+  }
+
+  const rpgm::SystemTypeList elements(system, "elements");
+  if (elements.name(0) != nullptr || elements.name(3) != nullptr || elements.name(4) != nullptr || elements.removesData(1) || !elements.removesData(0)) {
+    return false;
+  }
+
+  const rpgm::SystemTypeList skills(system, "skillTypes");
+  const rpgm::SystemTypeList equipment(system, "equipTypes");
+  return skills.name(1) == nullptr && skills.removesData(0) && !equipment.resized(0) && !elements.resized(-1) && elements.resized(1) == Json::array({nullptr, "Fire"}) &&
+         elements.resized(4) == Json::array({nullptr, "Fire", "", nullptr, ""}) && elements.maximum() == 3;
+}
+
 bool checkSystemFields() {
   using Json = nlohmann::ordered_json;
   const auto blank = Json::object();
@@ -197,7 +223,7 @@ bool checkSignals() {
 } // namespace
 
 int main() {
-  if (!checkSignals() || !checkEncounter() || !checkAttackMotions() || !checkSystemFields() || !checkWindowTone() || !checkSystemImages() || !checkSystemPositions()) {
+  if (!checkSignals() || !checkEncounter() || !checkAttackMotions() || !checkSystemTypes() || !checkSystemFields() || !checkWindowTone() || !checkSystemImages() || !checkSystemPositions()) {
     return EXIT_FAILURE;
   }
 

@@ -98,26 +98,40 @@ public:
     Applied,
   };
 
+  using TypeList = rpgm::SystemTypeList;
+
+  [[nodiscard]] TypeList types(std::string_view key) const {
+    return {document(), key};
+  }
+
+  [[nodiscard]] const std::string* typeName(const Path& path) const {
+    const auto parent = path.parent_pointer();
+    if (category() != TYPES || parent.empty() || !parent.parent_pointer().empty()) {
+      return nullptr;
+    }
+
+    const auto list = types(parent.back());
+    const auto id = rpgm::fieldIndex(path.back(), list.maximum() + 1);
+    return id ? list.name(*id) : nullptr;
+  }
+
+  [[nodiscard]] bool setTypeName(const Path& path, std::string_view text) {
+    const auto* previous = typeName(path);
+    return current() && previous != nullptr && (*previous == text || set(path.to_string(), std::string(text)));
+  }
+
   [[nodiscard]] ResizeResult resizeType(const std::string& key, int maximum, bool confirmed) {
-    const auto* values = find(Path{} / key);
-    if (!current() || m_category != TYPES || values == nullptr || !values->is_array() || maximum < (key == "equipTypes" ? 1 : 0)) {
+    const auto list = types(key);
+    if (!current() || m_category != TYPES || !list.available() || maximum < list.minimum()) {
       return ResizeResult::Rejected;
     }
 
-    // Slot zero belongs to the engine. The displayed maximum is the last ID.
-    const auto size = static_cast<std::size_t>(maximum) + 1;
-    const auto& entries = values->get_ref<const Json::array_t&>();
-    const auto hasData = [](const Json& entry) {
-      return !entry.is_null() && (!entry.is_string() || !entry.get_ref<const std::string&>().empty());
-    };
-
-    if (!confirmed && size < entries.size() && std::ranges::any_of(std::span{entries}.subspan(size), hasData)) {
+    if (!confirmed && list.removesData(static_cast<std::size_t>(maximum))) {
       return ResizeResult::Confirm;
     }
 
-    auto next = *values;
-    next.get_ref<Json::array_t&>().resize(size, "");
-    return set("/" + key, std::move(next)) ? ResizeResult::Applied : ResizeResult::Rejected;
+    auto next = list.resized(maximum);
+    return next && set("/" + key, std::move(*next)) ? ResizeResult::Applied : ResizeResult::Rejected;
   }
 
   struct MessageTerm {

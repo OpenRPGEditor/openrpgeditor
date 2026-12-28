@@ -3,12 +3,14 @@
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Scripting/Plugins/PluginEditor.ui.hpp"
-#include "Editor/Scripting/Plugins/PluginPaths.hpp"
+#include "Editor/Scripting/Plugins/PluginProjectStore.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
@@ -16,24 +18,18 @@
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/views/TableView.hpp"
-#include "Utils/AtomicFile.hpp"
-#include <algorithm>
 #include <cstddef>
 #include <filesystem>
-#include <format>
-#include <fstream>
-#include <memory>
-#include <nlohmann/json.hpp>
 #include <optional>
-#include <set>
 #include <string_view>
+#include <system_error>
 #include <utility>
+#include <vector>
 
 namespace editor {
 
 namespace {
 namespace fs = std::filesystem;
-using Json = nlohmann::ordered_json;
 constexpr auto STARTER = R"(// The designer supplies layout.json after buildUi runs.
 void buildUi() {
   ui::label("result", "Ready");
@@ -52,89 +48,6 @@ constexpr auto INITIAL_LAYOUT = R"([
 ]
 )";
 
-bool readText(const fs::path& file, std::string& text) {
-  std::error_code ec;
-  if (!fs::is_regular_file(file, ec) || fs::file_size(file, ec) > 16 * 1024 * 1024 || ec) {
-    return false;
-  }
-
-  std::ifstream stream(file, std::ios::binary);
-  if (!stream) {
-    return false;
-  }
-
-  text.assign(std::istreambuf_iterator<char>(stream), {});
-  return !stream.bad();
-}
-
-struct Change {
-  fs::path path;
-  std::string_view contents;
-  std::optional<std::string_view> original;
-};
-
-// Prepare every script and layout before publishing any of them. Each
-// replacement leaves the old path readable right up to the rename.
-bool writeFiles(const std::vector<Change>& changes) {
-  using File = rpgm::AtomicFile;
-  std::vector<std::unique_ptr<File>> staged;
-  std::error_code ec;
-  const auto unchanged = [&](const Change& file) {
-    if (!file.original) {
-      return fs::symlink_status(file.path, ec).type() == fs::file_type::not_found;
-    }
-
-    std::string current;
-    return readText(file.path, current) && current == *file.original;
-  };
-
-  for (const auto& file : changes) {
-    auto output = std::make_unique<File>(file.path);
-    if (!unchanged(file) || !output->stage(file.contents) || !unchanged(file)) {
-      return false;
-    }
-
-    staged.push_back(std::move(output));
-  }
-
-  size_t committed = 0;
-  for (const auto& file : changes) {
-    if (!staged[committed]->commit(file.original ? File::Mode::Replace : File::Mode::Create)) {
-      break;
-    }
-
-    ++committed;
-  }
-
-  if (committed == changes.size()) {
-    return true;
-  }
-
-  // Roll back completed files only if nobody changed them in the meantime.
-  while (committed) {
-    const auto& file = changes[--committed];
-    std::string current;
-    if (!readText(file.path, current) || current != file.contents) {
-      continue;
-    }
-
-    if (file.original) {
-      File restore(file.path);
-      if (restore.stage(*file.original) && readText(file.path, current) && current == file.contents) {
-        (void)restore.commit();
-      }
-    } else {
-      fs::remove(file.path, ec);
-    }
-  }
-
-  return false;
-}
-
-std::string field(const Json& object, const char* key, std::string fallback = {}) {
-  const auto it = object.find(key);
-  return it != object.end() && it->is_string() ? it->get<std::string>() : fallback;
-}
 } // namespace
 
 PluginEditor::PluginEditor(ore::script::PluginUi::RegisterBindings bindings)
@@ -221,54 +134,6 @@ bool PluginEditor::loadForm() {
   return true;
 }
 
-bool PluginEditor::describe(const Path& file, Project& project) {
-  std::error_code ec;
-  auto path = fs::absolute(file, ec).lexically_normal();
-  if (ec) {
-    return false;
-  }
-
-  if (fs::is_directory(path, ec)) {
-    path /= "meta.json";
-  }
-
-  if (path.extension() == ".as") {
-    project.name = path.stem().string();
-    project.file = path;
-    project.layout = path;
-    project.layout.replace_extension(".json");
-    return true;
-  }
-
-  if (path.filename() != "meta.json") {
-    return false;
-  }
-
-  std::string text;
-  if (!readText(path, text)) {
-    return false;
-  }
-
-  const auto meta = Json::parse(text, nullptr, false);
-  if (!meta.is_object()) {
-    return false;
-  }
-
-  const auto root = path.parent_path();
-  const auto main = field(meta, "main-script", "main");
-  if (main.empty() || Path(main).has_parent_path() || main == "." || main == "..") {
-    return false;
-  }
-
-  project.name = field(meta, "name", root.filename().string());
-  project.version = field(meta, "version");
-  project.identifier = field(meta, "identifier");
-  project.author = field(meta, "author");
-  project.file = root / "src" / (main + ".as");
-  project.layout = root / "layout.json";
-  return !fs::is_symlink(project.file.parent_path(), ec) && !fs::is_symlink(project.file, ec);
-}
-
 void PluginEditor::discover(const Path& projectPlugins, const Path& userPlugins) {
   m_projectRoot = projectPlugins;
   m_userRoot = userPlugins;
@@ -276,42 +141,8 @@ void PluginEditor::discover(const Path& projectPlugins, const Path& userPlugins)
 }
 
 void PluginEditor::refresh() {
-  m_projects.clear();
   m_list->clearRows();
-  std::set<Path> scanned;
-  for (const auto& root : ore::script::PluginPaths::search(m_projectRoot, m_userRoot)) {
-    if (root.empty()) {
-      continue;
-    }
-
-    std::error_code ec;
-    for (fs::directory_iterator it(root, ec); !ec && it != fs::directory_iterator{}; it.increment(ec)) {
-      if (!it->is_directory(ec) || (it->is_symlink(ec) && !ore::script::PluginPaths::installed(root))) {
-        continue;
-      }
-
-      std::error_code error;
-      const auto folder = fs::canonical(it->path(), error);
-      if (error || !scanned.insert(folder).second || fs::is_symlink(folder / "meta.json", error)) {
-        continue;
-      }
-
-      Project project;
-      if (describe(it->path(), project) && std::ranges::none_of(m_projects, [&](const auto& item) {
-            return item.file == project.file;
-          })) {
-        m_projects.push_back(std::move(project));
-      }
-    }
-  }
-
-  if (!m_current.file.empty() && std::ranges::none_of(m_projects, [this](const auto& item) {
-        return item.file == m_current.file;
-      })) {
-    m_projects.push_back(m_current);
-  }
-
-  std::ranges::sort(m_projects, {}, &Project::name);
+  m_projects = PluginProjectStore::discover(m_projectRoot, m_userRoot, m_current);
   for (const auto& project : m_projects) {
     m_list->addRow({project.name});
     if (project.file == m_current.file) {
@@ -325,6 +156,10 @@ void PluginEditor::refresh() {
 }
 
 bool PluginEditor::create(const Path& directory) {
+  if (!m_current.file.empty() && pluginModified()) {
+    return fail(glacier::tr("Save or revert your changes before switching plugins."));
+  }
+
   if (directory.empty()) {
     return false;
   }
@@ -335,22 +170,14 @@ bool PluginEditor::create(const Path& directory) {
     return fail(glacier::tr("Choose a new plugin folder name."));
   }
 
-  const auto name = root.filename().string();
-  std::string identifier = "local.";
-  for (unsigned char c : name) {
-    identifier += ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) ? char(c) : '_';
-  }
-
-  const auto metadata = Json{{"name", name}, {"identifier", identifier}, {"version", "1.0.0"}, {"main-script", "main"}, {"type", "plugin"}, {"compiled", false}}.dump(2) + "\n";
-  if (!fs::create_directories(root / "src", ec) || !writeFiles({
-                                                       {.path = root / "meta.json", .contents = metadata, .original = std::nullopt},
-                                                       {.path = root / "src" / "main.as", .contents = m_current.file.empty() ? m_script->text() : STARTER, .original = std::nullopt},
-                                                       {.path = root / "layout.json", .contents = m_current.file.empty() ? m_design->source() : INITIAL_LAYOUT, .original = std::nullopt},
-                                                   })) {
+  Project project;
+  const std::string_view script = m_current.file.empty() ? m_script->text() : std::string_view(STARTER);
+  const std::string_view layout = m_current.file.empty() ? m_design->source() : std::string_view(INITIAL_LAYOUT);
+  if (!PluginProjectStore::create(root, script, layout, project)) {
     return fail(glacier::tr("Could not create the plugin files."));
   }
 
-  return read({root / "src" / "main.as", root / "layout.json", name, "1.0.0", identifier, {}});
+  return read(std::move(project));
 }
 
 bool PluginEditor::open(const Path& file, const Path& layout) {
@@ -359,7 +186,7 @@ bool PluginEditor::open(const Path& file, const Path& layout) {
   }
 
   Project project;
-  if (!describe(file, project)) {
+  if (!PluginProjectStore::describe(file, project)) {
     return fail(glacier::tr("Select a plugin folder, meta.json or AngelScript file."));
   }
 
@@ -372,14 +199,14 @@ bool PluginEditor::open(const Path& file, const Path& layout) {
 
 bool PluginEditor::read(Project project) {
   std::string source;
-  if (!readText(project.file, source)) {
+  if (!PluginProjectStore::readText(project.file, source)) {
     return fail(glacier::trFormat("Cannot read {}", project.file.string()));
   }
 
   std::error_code ec;
   std::string layout;
   const bool external = fs::exists(project.layout, ec);
-  if (ec || project.layout == project.file || (external && (!readText(project.layout, layout) || fs::equivalent(project.layout, project.file, ec) || ec))) {
+  if (ec || project.layout == project.file || (external && (!PluginProjectStore::readText(project.layout, layout) || fs::equivalent(project.layout, project.file, ec) || ec))) {
     return fail(glacier::trFormat("Cannot read {}", project.layout.string()));
   }
 
@@ -427,7 +254,7 @@ bool PluginEditor::save() {
     return fail(glacier::tr("Create a project to save this script."));
   }
 
-  std::vector<Change> files;
+  std::vector<PluginProjectStore::Change> files;
   if (m_script->text() != m_savedScript) {
     files.push_back({.path = m_current.file, .contents = m_script->text(), .original = m_savedScript});
   }
@@ -442,12 +269,12 @@ bool PluginEditor::save() {
 
   for (const auto& file : files) {
     std::string original;
-    if (file.original && (!readText(file.path, original) || original != *file.original)) {
+    if (file.original && (!PluginProjectStore::readText(file.path, original) || original != *file.original)) {
       return fail(glacier::trFormat("{} changed on disk. Reopen before saving.", file.path.string()));
     }
   }
 
-  if (!writeFiles(files)) {
+  if (!PluginProjectStore::writeFiles(files)) {
     return fail(glacier::tr("Could not save the plugin."));
   }
 
@@ -482,7 +309,7 @@ void PluginEditor::showMessages() {
 bool PluginEditor::loadInto(const Path& manifest, ore::script::PluginUi& runtime, glacier::DiagnosticBag& diagnostics, ore::script::PluginUi::ShaderBackend shaders) const {
   Project project;
   std::string script;
-  if (!describe(manifest, project) || !readText(project.file, script)) {
+  if (!PluginProjectStore::describe(manifest, project) || !PluginProjectStore::readText(project.file, script)) {
     diagnostics.error("{}", glacier::trFormat("Cannot load plugin from {}", manifest.string()));
     return false;
   }
@@ -490,7 +317,7 @@ bool PluginEditor::loadInto(const Path& manifest, ore::script::PluginUi& runtime
   std::error_code error;
   std::string layout;
   const bool external = fs::exists(project.layout, error);
-  if (error || (external && (fs::is_symlink(project.layout, error) || error || !readText(project.layout, layout)))) {
+  if (error || (external && (fs::is_symlink(project.layout, error) || error || !PluginProjectStore::readText(project.layout, layout)))) {
     diagnostics.error("{}", glacier::trFormat("Cannot read {}", project.layout.string()));
     return false;
   }
@@ -593,7 +420,7 @@ void PluginEditor::action(std::string_view id) {
   }
 
   m_creating = id != "open";
-  auto directory = m_projectRoot.empty() ? m_userRoot : m_projectRoot;
+  const auto directory = m_projectRoot.empty() ? m_userRoot : m_projectRoot;
   if (m_creating) {
     std::error_code ec;
     if (!directory.empty()) {
@@ -601,12 +428,14 @@ void PluginEditor::action(std::string_view id) {
     }
   }
 
-  m_dialog.open({.mode = m_creating ? glacier::FileDialog::Mode::SaveFile : glacier::FileDialog::Mode::OpenFile,
-                 .title = m_creating ? glacier::tr("Name a new plugin folder") : glacier::tr("Open a plugin manifest or script"),
-                 .directory = directory,
-                 .fileName = m_creating ? "MyPlugin" : "",
-                 .filters = m_creating ? std::vector<glacier::FileDialog::Filter>{} : std::vector<glacier::FileDialog::Filter>{{glacier::tr("Plugin files"), "as;json"}},
-                 .useNative = false});
+  m_dialog.open({
+      .mode = m_creating ? glacier::FileDialog::Mode::SaveFile : glacier::FileDialog::Mode::OpenFile,
+      .title = m_creating ? glacier::tr("Name a new plugin folder") : glacier::tr("Open a plugin manifest or script"),
+      .directory = directory,
+      .fileName = m_creating ? "MyPlugin" : "",
+      .filters = m_creating ? std::vector<glacier::FileDialog::Filter>{} : std::vector<glacier::FileDialog::Filter>{{glacier::tr("Plugin files"), "as;json"}},
+      .useNative = false,
+  });
 }
 
 void PluginEditor::setGeometry(const glacier::Rect& area) {
@@ -681,7 +510,7 @@ bool PluginEditor::handleEvent(const glacier::render::InputEvent& event) {
 
   if (event.type == MouseDown && event.button == 1) {
     const int row = m_list->isVisible() ? m_list->rowAt(point) : -1;
-    if (row >= 0 && row < int(m_projects.size())) {
+    if (row >= 0 && row < projectCount()) {
       if (pluginModified()) {
         return fail(glacier::tr("Save or revert your changes before switching plugins."));
       }

@@ -189,7 +189,12 @@ if(ORE_COMPILE_LAYOUTS)
 endif()
 add_test(NAME plugin_manager COMMAND ore_plugin_manager_test)
 
-add_executable(ore_plugin_editor_test ${CMAKE_CURRENT_LIST_DIR}/PluginEditorTest.cpp Editor/Scripting/Plugins/PluginEditor.cpp Editor/Scripting/Plugins/ShaderPreview.cpp)
+add_executable(ore_plugin_editor_test
+    ${CMAKE_CURRENT_LIST_DIR}/PluginEditorTest.cpp
+    Editor/Scripting/Plugins/PluginEditor.cpp
+    Editor/Scripting/Plugins/PluginProjectStore.cpp
+    Editor/Scripting/Plugins/ShaderPreview.cpp
+)
 target_link_libraries(ore_plugin_editor_test PRIVATE librpgm ore_plugin_ui ore_pixi)
 glacier_add_resources(ore_plugin_editor_test assets/editor.grc)
 if(ORE_COMPILE_LAYOUTS)

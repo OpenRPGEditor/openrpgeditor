@@ -1,7 +1,13 @@
 ﻿#pragma once
 
-#include <cstddef>
 #include <utility>
+
+// A host header may define rpgmutils::signal<Signature> or alias its own template.
+// Match the connection, fire, copy and move semantics documented below.
+#ifdef RPGM_SIGNAL_HEADER
+#include RPGM_SIGNAL_HEADER // IWYU pragma: export
+#else
+#include <cstddef>
 #include <vector>
 
 namespace rpgmutils {
@@ -157,6 +163,7 @@ private:
 };
 
 } // namespace rpgmutils
+#endif
 
 template <typename Signal, typename... Args>
 void emit_signal(Signal& signal, Args&&... args) {

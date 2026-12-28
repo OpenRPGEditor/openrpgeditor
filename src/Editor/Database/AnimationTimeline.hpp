@@ -98,6 +98,8 @@ public:
   // through its document history. Designer previews remain read-only.
   using PropertyWriter = std::function<bool(const nlohmann::ordered_json&, const std::string&, nlohmann::ordered_json)>;
   void setPropertyWriter(PropertyWriter write);
+  using FlashPicker = std::function<void(const nlohmann::ordered_json&, const std::string&, const nlohmann::ordered_json&)>;
+  void setFlashPicker(FlashPicker picker);
   // Validate and persist a lane before changing the timeline or notifying observers.
   void setTrackWriter(PropertyWriter write);
   [[nodiscard]] glacier::LineEdit* propertyInput() const;

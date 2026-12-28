@@ -15,6 +15,7 @@
 #include "Editor/Database/TilesetController.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Database/TilesetViewport.hpp"
+#include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
@@ -39,6 +40,7 @@
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
+#include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
@@ -171,6 +173,48 @@ void checkTimelineSave(editor::DatabaseEditor& editor, editor::DatabasePageEdito
   auto* const toggle = dynamic_cast<glacier::PushButton*>(page.findChild("toggleFrameDetails"));
   require(timeline != nullptr && panel != nullptr && toggle != nullptr);
   toggle->click();
+  const auto openColor = [&] {
+    int row = 0;
+    while (row < panel->rowCount() && panel->rowLabel(row) != "Initial color") {
+      ++row;
+    }
+
+    require(row < panel->rowCount() && timeline->scrollToProperty(row));
+    const auto point = glacier::util::rectCenter(panel->fieldBounds(row));
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      editor.handle(renderer, {.type = type, .x = point.x, .y = point.y, .button = 1});
+    }
+
+    auto* dialog = page.commandEditor();
+    require(dialog != nullptr && dialog->isOpen() && editor.editingOverlay());
+    dialog->layout({.width = 1024, .height = 768});
+    auto* slider = dynamic_cast<glacier::Slider*>(dialog->findChild("toneSlider"));
+    auto* red = dynamic_cast<glacier::SpinBox*>(dialog->findChild("field0"));
+    auto* intensity = dynamic_cast<glacier::SpinBox*>(dialog->findChild("field3"));
+    const auto* preview = dynamic_cast<const glacier::Widget*>(dialog->findChild("windowPreview"));
+    require(slider != nullptr && red != nullptr && intensity != nullptr && preview != nullptr && preview->isVisible() && slider->isVisible());
+    require(red->value() == 1 && intensity->value() == 4);
+    slider->setValue(220);
+    require(red->value() == 220);
+    red->setValue(194);
+    require(slider->value() == 194.F);
+    intensity->setValue(150);
+    require(page.pages().document() == expected);
+    return dialog;
+  };
+
+  openColor();
+  editor.handle(renderer, {.type = KeyEscape});
+  require(!editor.editingOverlay() && !editor.isModified() && page.pages().document() == expected);
+  auto* ok = dynamic_cast<glacier::PushButton*>(openColor()->findChild("ok"));
+  require(ok != nullptr && ok->isEnabled());
+  ok->click();
+  auto changed = expected;
+  changed.at(1).at("flashTimings").front().at("color") = nlohmann::ordered_json::array({194, 2, 3, 150, 97});
+  require(!editor.editingOverlay() && editor.isModified() && page.pages().document() == changed && read(file) == expected);
+  editor.undo();
+  require(!editor.isModified() && page.pages().document() == expected);
+
   const auto edit = [&](std::string value) {
     const bool modified = editor.isModified();
     int row = 0;
@@ -1528,7 +1572,7 @@ int main() {
   std::ofstream(data / rpgm::files::TILESETS) << R"([null,{"id":1,"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[]},null])";
   std::ofstream(data / "Skills.json") << R"([null,{"id":1,"name":"Heal","mpCost":4,"effects":[{"code":11,"dataId":0,"value1":1,"value2":0}]},null,{"id":3,"name":"Spark","effects":[]}])";
   std::ofstream(data / "CommonEvents.json") << R"([null,{"id":1,"name":"Opening","list":[{"code":0,"indent":0,"parameters":[]}]}])";
-  std::ofstream(data / "Animations.json") << R"([null,{"id":1,"name":"Spark","flashTimings":[{"frame":0,"duration":3,"color":[1,2,3,4],"custom":123}],"soundTimings":[]}])";
+  std::ofstream(data / "Animations.json") << R"([null,{"id":1,"name":"Spark","flashTimings":[{"frame":0,"duration":3,"color":[1,2,3,4,97],"custom":123}],"soundTimings":[]}])";
   std::ofstream(data / "Enemies.json") << R"([null,{"id":1,"name":"Bat"}])";
   std::ofstream(data / "Actors.json") << R"([null,{"id":1,"name":"Hero"}])";
   std::ofstream(data / "Test_System.json") << "{}";

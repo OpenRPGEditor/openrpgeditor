@@ -190,6 +190,21 @@ void syncRecordName(const std::filesystem::path& file, std::size_t slot, std::op
     notifyName(type, id);
   };
 
+  const auto syncIndex = [&](RecordNames& names, SearchType type) {
+    if (name) {
+      const auto entry = names.find(id);
+      if (entry != names.end() && entry->second == *name) {
+        return;
+      }
+
+      names.insert_or_assign(id, *name);
+    } else if (names.erase(id) == 0) {
+      return;
+    }
+
+    notifyName(type, id);
+  };
+
   const auto catalogue = file.filename();
   if (db.actors && catalogue == files::ACTORS) {
     sync(db.actors->actorList(), SearchType::Actor);
@@ -209,20 +224,12 @@ void syncRecordName(const std::filesystem::path& file, std::size_t slot, std::op
     sync(db.troops->troops(), SearchType::Troop);
   } else if (db.states && catalogue == files::STATES) {
     sync(db.states->states(), SearchType::State);
-  } else if (db.m_references && (catalogue == files::ANIMATIONS || catalogue == files::COMMON_EVENTS)) {
-    auto& names = catalogue == files::ANIMATIONS ? db.m_references->animations : db.m_references->commonEvents;
-    if (name) {
-      const auto entry = names.find(id);
-      if (entry != names.end() && entry->second == *name) {
-        return;
-      }
-
-      names.insert_or_assign(id, *name);
-    } else if (names.erase(id) == 0) {
-      return;
-    }
-
-    notifyName(catalogue == files::ANIMATIONS ? SearchType::Animation : SearchType::CommonEvent, id);
+  } else if (db.m_references && catalogue == files::ANIMATIONS) {
+    syncIndex(db.m_references->animations, SearchType::Animation);
+  } else if (db.m_references && catalogue == files::COMMON_EVENTS) {
+    syncIndex(db.m_references->commonEvents, SearchType::CommonEvent);
+  } else if (db.m_references && catalogue == files::TILESETS) {
+    syncIndex(db.m_references->tilesets, SearchType::Tileset);
   }
 }
 

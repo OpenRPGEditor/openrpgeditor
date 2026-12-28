@@ -1,10 +1,13 @@
 #pragma once
 
+#include "Utils/SignalSlot.hpp"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -15,6 +18,8 @@ class TilesetDocument {
 public:
   struct Record {
     bool operator==(const Record&) const = default;
+
+    [[nodiscard]] int referenceId() const;
 
     std::string name;
     std::string note;
@@ -47,6 +52,9 @@ public:
   }
 
   void checkpoint(Snapshot saved);
+
+  // An absent ID means the set of records may have changed.
+  rpgmutils::signal<void(std::optional<int>)> namesChanged;
 
   bool load(const nlohmann::ordered_json& data);
   void overlay(nlohmann::ordered_json& data) const;

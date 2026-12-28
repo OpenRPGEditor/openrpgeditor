@@ -3,13 +3,34 @@
 
 #include "Database/Event.hpp"
 #include "Database/EventPage.hpp"
+#include "Database/JsonInteger.hpp"
+#include "Utils/SignalSlot.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <utility>
 #include <vector>
+
+void Map::Encounter::load(const nlohmann::ordered_json& entry, int fallbackWeight) {
+  const auto troop = entry.find("troopId");
+  const auto weight = entry.find("weight");
+  m_troopId = troop != entry.end() && rpgm::fitsInt(*troop) ? troop->get<int>() : 0;
+  m_weight = weight != entry.end() && rpgm::fitsInt(*weight) ? weight->get<int>() : fallbackWeight;
+  m_regionSet.clear();
+  const auto regions = entry.find("regionSet");
+  if (regions != entry.end() && regions->is_array()) {
+    m_regionSet.reserve(regions->size());
+    for (const auto& region : *regions) {
+      m_regionSet.push_back(rpgm::fitsInt(region) ? region.get<int>() : 0);
+    }
+  }
+
+  markSaved();
+}
 
 int Map::Encounter::troopId() const {
   return m_troopId;
@@ -65,19 +86,25 @@ void Map::Encounter::setRegionSet(const std::vector<int>& regionSet) {
   setModified();
 }
 
-void Map::Encounter::setRegion(int idx, int region) {
-  if (idx >= m_regionSet.size()) {
-    m_regionSet.resize(idx + 1);
-  }
-
-  if (region == m_regionSet[idx]) {
+void Map::Encounter::setRegion(int index, int region) {
+  if (index < 0) {
     return;
   }
 
+  const auto slot = static_cast<std::size_t>(index);
+  if (slot < m_regionSet.size() && m_regionSet.at(slot) == region) {
+    return;
+  }
+
+  // Growing the list changes encounter eligibility even when the new ID is zero.
   MODIFIABLE_SET_OLD_VALUE(regionSet);
-  m_regionSet[idx] = region;
+  if (slot >= m_regionSet.size()) {
+    m_regionSet.resize(slot + 1);
+  }
+
+  m_regionSet.at(slot) = region;
   if (!signalsDisabled()) {
-    emit_signal(regionModified(), this, idx, region);
+    emit_signal(regionModified(), this, index, region);
   }
 
   setModified();
@@ -1254,7 +1281,5 @@ void to_json(nlohmann::ordered_json& json, const Map::Encounter& encounter) {
 }
 
 void from_json(const nlohmann::ordered_json& json, Map::Encounter& encounter) {
-  encounter.m_regionSet = json.value("regionSet", encounter.m_regionSet);
-  encounter.m_troopId = json.value("troopId", encounter.m_troopId);
-  encounter.m_weight = json.value("weight", encounter.m_weight);
+  encounter.load(json, 0);
 }

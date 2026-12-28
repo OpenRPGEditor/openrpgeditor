@@ -5,6 +5,7 @@
 #include "Database/CommandSequence.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Map.hpp"
 #include "Utils/SignalSlot.hpp"
 #include "Utils/Translation.hpp"
 #include <magic_enum/magic_enum.hpp>
@@ -12,8 +13,10 @@
 #include <nlohmann/json_fwd.hpp>
 
 #include <cstdlib>
+#include <limits>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace {
 struct VolumeListener {
@@ -27,6 +30,46 @@ struct VolumeListener {
     ++calls;
   }
 };
+
+bool checkEncounter() {
+  using Json = nlohmann::ordered_json;
+  Map::Encounter encounter;
+  encounter.setRegion(1, 7);
+  encounter.restoreOriginal();
+  if (!encounter.regionSet().empty() || encounter.isModified()) {
+    return false;
+  }
+
+  encounter.setRegion(0, 0);
+  if (!encounter.hasPendingChanges() || encounter.regionSet() != std::vector{0}) {
+    return false;
+  }
+
+  encounter.markSaved();
+  encounter.setRegion(-1, 3);
+  encounter.setRegion(0, 0);
+  if (encounter.isModified()) {
+    return false;
+  }
+
+  encounter.setRegion(2, 4);
+  encounter.setRegion(0, 1);
+  encounter.restoreOriginal();
+  if (encounter.regionSet() != std::vector{0}) {
+    return false;
+  }
+
+  const auto large = std::numeric_limits<Json::number_unsigned_t>::max();
+  from_json({{"troopId", large}, {"weight", large}, {"regionSet", {0, large, 7}}}, encounter);
+  if (encounter.troopId() != 0 || encounter.weight() != 0 || encounter.regionSet() != std::vector{0, 0, 7}) {
+    return false;
+  }
+
+  encounter.setWeight(9);
+  from_json({{"troopId", 2}}, encounter);
+  encounter.restoreOriginal();
+  return !encounter.isModified() && encounter.troopId() == 2 && encounter.weight() == 0 && encounter.regionSet().empty();
+}
 
 bool checkSignals() {
   VolumeListener listener;
@@ -49,7 +92,7 @@ bool checkSignals() {
 } // namespace
 
 int main() {
-  if (!checkSignals()) {
+  if (!checkSignals() || !checkEncounter()) {
     return EXIT_FAILURE;
   }
 

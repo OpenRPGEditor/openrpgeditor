@@ -1,4 +1,5 @@
-#pragma once
+#ifndef ORE_EDITOR_PROJECT_GIT_GIT_MODEL_HPP
+#define ORE_EDITOR_PROJECT_GIT_GIT_MODEL_HPP
 
 #include "Editor/Project/Git/GitRepository.hpp"
 #include <atomic>
@@ -12,6 +13,7 @@ struct Completion {
   Operation operation;
   Failure failure;
   std::string detail;
+  bool headChanged{};
 
   [[nodiscard]] bool showing() const {
     return operation == Operation::Diff || operation == Operation::History;
@@ -66,3 +68,5 @@ private:
   std::jthread m_reader;
 };
 } // namespace editor::git
+
+#endif

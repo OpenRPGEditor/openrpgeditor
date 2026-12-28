@@ -1,5 +1,6 @@
 #pragma once
 #include "Database/CommonEvent.hpp"
+#include "Database/CommonEvents.hpp"
 #include "Database/Database.hpp"
 #include "Database/DatabaseGeneration.hpp"
 #include "Database/Effect.hpp"
@@ -7,6 +8,7 @@
 #include "Database/Globals.hpp"
 #include "Database/Trait.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <magic_enum/magic_enum.hpp>
 #include <map>
@@ -21,11 +23,13 @@
 // A search may also use private projections of unsaved editor documents.
 // They contain only event data and never replace the project's editable maps.
 struct ReferenceSearchData {
+  using Events = std::map<int, Event>;
+
   struct MapData {
     std::string name;
     int width{}, height{};
     // A second query can share a parsed map while the input is unchanged.
-    std::shared_ptr<std::map<int, Event>> events;
+    std::shared_ptr<Events> events;
   };
 
   // A record snapshot contains only the fields required for reference search.
@@ -38,6 +42,11 @@ struct ReferenceSearchData {
 
   using Records = std::map<int, Record>;
   [[nodiscard]] static bool sameInput(const nlohmann::ordered_json& left, const nlohmann::ordered_json& right);
+  // The caller can index one slot at a time and yield between rows.
+  static void indexEvent(Events& events, std::size_t slot, const nlohmann::ordered_json& row, bool namesOnly);
+  static void indexCommon(CommonEvents& common, std::size_t slot, const nlohmann::ordered_json& row, bool namesOnly);
+  static void indexNames(std::map<int, std::string>& names, SearchType type, const nlohmann::ordered_json& data);
+  [[nodiscard]] static int recordId(SearchType type, const nlohmann::ordered_json& row, std::size_t slot);
   static void indexRecord(Records& records, SpecialDataParent parent, int id, const nlohmann::ordered_json& row);
 
   std::map<SpecialDataParent, std::shared_ptr<Records>> records;

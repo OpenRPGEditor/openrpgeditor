@@ -1,7 +1,12 @@
 #include "Database/SearchResult.hpp"
+#include "Database/CommandRows.hpp"
+#include "Database/CommonEvent.hpp"
+#include "Database/CommonEvents.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseRecord.hpp"
 #include "Database/EditStamp.hpp"
+#include "Database/Event.hpp"
+#include "Database/EventPage.hpp"
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
 #include "Database/ReferenceCatalogue.hpp"
@@ -10,6 +15,7 @@
 #include <cstdint>
 #include <limits>
 #include <magic_enum/magic_enum.hpp>
+#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
@@ -18,6 +24,121 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+namespace {
+using Json = nlohmann::ordered_json;
+
+const Json& field(const Json& row, std::string_view key) {
+  static const Json missing;
+  const auto it = row.find(key);
+  return it == row.end() ? missing : *it;
+}
+
+int integer(const Json& row, std::string_view key, int fallback = 0) {
+  const auto& value = field(row, key);
+  return rpgm::fitsInt(value) ? value.get<int>() : fallback;
+}
+
+std::string name(const Json& row) {
+  const auto& value = field(row, "name");
+  return value.is_string() ? value.get<std::string>() : std::string{};
+}
+} // namespace
+
+int ReferenceSearchData::recordId(SearchType type, const nlohmann::ordered_json& row, std::size_t slot) {
+  // ActorDocument identifies imported actors by slot, even when the ID is absent.
+  if (type == SearchType::Actor) {
+    return row.is_object() && std::in_range<int>(slot) ? static_cast<int>(slot) : 0;
+  }
+
+  return rpgm::catalogueId(row, slot);
+}
+
+void ReferenceSearchData::indexNames(std::map<int, std::string>& names, SearchType type, const nlohmann::ordered_json& data) {
+  const bool system = type == SearchType::Switch || type == SearchType::ConditionSwitchOFF || type == SearchType::Variable;
+  const auto& rows = system ? field(data, type == SearchType::Variable ? "variables" : "switches") : data;
+  if (!rows.is_array()) {
+    return;
+  }
+
+  names.clear();
+  for (std::size_t slot = 1; slot < rows.size() && std::in_range<int>(slot); ++slot) {
+    const auto& row = rows.at(slot);
+    if (system && row.is_string()) {
+      names.emplace(static_cast<int>(slot), row.get<std::string>());
+    } else if (const int id = recordId(type, row, slot); id > 0) {
+      names.emplace(id, name(row));
+    }
+  }
+}
+
+void ReferenceSearchData::indexEvent(Events& events, std::size_t slot, const nlohmann::ordered_json& row, bool namesOnly) {
+  if (slot == 0 || !std::in_range<int>(slot)) {
+    return;
+  }
+
+  // Map events are addressed by their array slot, even if the saved ID differs.
+  const EditStamp::Loading loading;
+  const int id = static_cast<int>(slot);
+  if (!row.is_object()) {
+    events.erase(id);
+    return;
+  }
+
+  auto& event = events[id];
+  event.pages().clear();
+  event.setId(id);
+  event.setName(name(row));
+  event.setX(integer(row, "x", -1));
+  event.setY(integer(row, "y", -1));
+  const auto& pages = field(row, "pages");
+  if (!pages.is_array() || namesOnly) {
+    return;
+  }
+
+  for (const auto& source : pages) {
+    auto& page = event.pages().emplace_back();
+    const auto& condition = field(source, "conditions");
+    auto& target = page.conditions();
+    target.setActorValid(field(condition, "actorValid") == true);
+    target.setActorId(integer(condition, "actorId"));
+    target.setItemValid(field(condition, "itemValid") == true);
+    target.setItemId(integer(condition, "itemId"));
+    target.setSwitch1Valid(field(condition, "switch1Valid") == true);
+    target.setSwitch1Id(integer(condition, "switch1Id"));
+    target.setSwitch2Valid(field(condition, "switch2Valid") == true);
+    target.setSwitch2Id(integer(condition, "switch2Id"));
+    target.setVariableValid(field(condition, "variableValid") == true);
+    target.setVariableId(integer(condition, "variableId"));
+    CommandRows::parseList(field(source, "list"), page.list());
+  }
+}
+
+void ReferenceSearchData::indexCommon(CommonEvents& common, std::size_t slot, const nlohmann::ordered_json& row, bool namesOnly) {
+  if (slot == 0 || slot >= common.events().size()) {
+    return;
+  }
+
+  auto& item = common.events().at(slot);
+  const int id = rpgm::catalogueId(row, slot);
+  if (id <= 0) {
+    item.reset();
+    return;
+  }
+
+  const EditStamp::Loading loading;
+  auto& event = item.emplace();
+  event.setId(id);
+  event.setName(name(row));
+  event.setSwitchId(integer(row, "switchId"));
+  if (const auto trigger = magic_enum::enum_cast<CommonEventTriggerType>(integer(row, "trigger"))) {
+    event.setTrigger(*trigger);
+  }
+
+  if (!namesOnly) {
+    CommandRows::parseList(field(row, "list"), event.commands());
+  }
+}
 
 bool rpgm::references::hasEntry(const nlohmann::ordered_json& rows, std::string_view file, int id, int entry) {
   if (id <= 0 || !rows.is_array() || std::cmp_greater_equal(id, rows.size())) {
@@ -52,7 +173,6 @@ bool rpgm::references::hasEntry(const nlohmann::ordered_json& rows, std::string_
 }
 
 bool ReferenceSearchData::sameInput(const nlohmann::ordered_json& left, const nlohmann::ordered_json& right) {
-  using Json = nlohmann::ordered_json;
   if (&left == &right) {
     return true;
   }
@@ -123,8 +243,7 @@ void ReferenceSearchData::indexRecord(Records& records, SpecialDataParent parent
 
   const EditStamp::Loading loading;
   auto& record = records[id];
-  const auto name = row.find("name");
-  record.name = name != row.end() && name->is_string() ? name->get<std::string>() : std::string{};
+  record.name = name(row);
 
   const auto read = [&entries](auto& properties) {
     properties.resize(entries->size());

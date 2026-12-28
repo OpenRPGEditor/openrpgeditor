@@ -2,9 +2,12 @@
 #include "Database/CommandParser.hpp"
 #include "Database/CommandRows.hpp"
 #include "Database/CommonEvent.hpp"
+#include "Database/CommonEvents.hpp"
 #include "Database/Database.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/EditStamp.hpp"
 #include "Database/Event.hpp"
+#include "Database/EventCode.hpp"
 #include "Database/EventCommands/ChangeEquipment.hpp"
 #include "Database/EventCommands/ChangeHP.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
@@ -30,11 +33,14 @@
 #include "Database/SearchResult.hpp"
 #include "Database/Serializable/FileQueue.hpp"
 #include "Database/TrackedVector.hpp"
+#include <magic_enum/magic_enum.hpp>
+#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <print>
+#include <string>
 #include <unordered_map>
 
 namespace {
@@ -45,6 +51,49 @@ void check(bool ok, const char* message) {
     std::println("{}", message);
     ++failures;
   }
+}
+
+void eventEntries() {
+  using Json = nlohmann::ordered_json;
+  using Index = ReferenceSearchData;
+  const auto stamp = EditStamp::current();
+  const Json end = {{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}};
+  const auto list = Json::array({nullptr, end});
+  const Json conditions = {{"actorValid", true}, {"actorId", 3}, {"switch2Valid", true}, {"switch2Id", 7}, {"variableValid", false}, {"variableId", 5}};
+  const Json page = {{"conditions", conditions}, {"list", list}};
+  const Json row = {{"id", 9}, {"name", "Gate"}, {"x", 5}, {"y", 6}, {"pages", Json::array({nullptr, page})}};
+  Index::Events events;
+  Index::indexEvent(events, 3, row, true);
+  check(events.size() == 1 && events.contains(3) && events.at(3).id() == 3 && events.at(3).pages().empty(), "Name search uses map slots and skips page decoding");
+  Index::indexEvent(events, 3, row, false);
+  const auto& event = events.at(3);
+  check(event.name() == "Gate" && event.x() == 5 && event.y() == 6 && event.pageCount() == 2, "Keep coordinates and missing page slots");
+  check(event.isConditionalReference(7, SearchType::Switch).contains(1) && event.isConditionalReference(3, SearchType::Actor).contains(1) &&
+            event.isConditionalReference(5, SearchType::Variable).empty(),
+        "Only enabled page conditions are searchable");
+
+  CommonEvents common;
+  common.events().resize(4);
+  const Json bell = {{"name", "Bell"}, {"switchId", 7}, {"trigger", magic_enum::enum_integer(CommonEventTriggerType::Parallel)}, {"list", list}};
+  Index::indexCommon(common, 3, bell, true);
+  check(common.event(3) != nullptr && common.event(3)->name() == "Bell" && common.event(3)->commands().empty(), "Missing common event ID falls back to its slot");
+  Index::indexCommon(common, 3, bell, false);
+  auto* trigger = common.event(3);
+  check(trigger != nullptr && trigger->hasReference(7, SearchType::Switch), "Index the parallel common event trigger");
+  if (trigger != nullptr) {
+    const auto& commands = trigger->commands();
+    check(commands.size() == 2 && !commands.front() && commands.back(), "Keep the missing command slot before the end marker");
+  }
+
+  Index::indexCommon(common, 3, nullptr, false);
+  Index::indexEvent(events, 3, nullptr, false);
+  check(events.empty() && common.event(3) == nullptr && EditStamp::current() == stamp, "Removing an indexed row leaves the project clean");
+
+  std::map<int, std::string> names;
+  Index::indexNames(names, SearchType::Actor, Json::array({nullptr, row}));
+  check(names.size() == 1 && names.at(1) == "Gate", "Imported actors use slots");
+  Index::indexNames(names, SearchType::ConditionSwitchOFF, Json{{"switches", Json::array({"", "Door"})}});
+  check(names.size() == 1 && names.at(1) == "Door", "Switch names come from the System list");
 }
 
 void recordEntries() {
@@ -507,6 +556,7 @@ void reopenProject() {
 } // namespace
 
 int main() {
+  eventEntries();
   recordEntries();
   reopenProject();
   commands();

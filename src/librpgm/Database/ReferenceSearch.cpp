@@ -5,10 +5,12 @@
 #include "Database/Database.hpp"
 #include "Database/Event.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/EventCommands/CommandReference.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/ControlVariables.hpp"
 #include "Database/EventCommands/GetLocationInfo.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/EventCommands/Script.hpp"
 #include "Database/Globals.hpp"
 #include "Database/SearchResult.hpp"
 #include "Database/Troop.hpp"
@@ -55,20 +57,51 @@ void visitLoadedEvents(const ReferenceSearchData* data, const auto& visit) {
   }
 }
 
+struct RowContext {
+  const IEventCommand* previous{};
+  ScriptCommand* script{};
+  size_t index{};
+  std::vector<bool> hits;
+
+  bool matches(IEventCommand& command, int id, SearchType type) {
+    if (script == nullptr || (type != SearchType::Variable && type != SearchType::Switch)) {
+      return ReferenceSearch::matchesTarget(command, previous, id, type);
+    }
+
+    // One scan per group, even when several continuation rows match.
+    if (hits.empty()) {
+      CommandReference(type, id).script(*script, &hits);
+    }
+
+    return index < hits.size() && hits.at(index);
+  }
+};
+
 void visitCommandRows(const auto& commands, const auto& visit) {
-  const IEventCommand* previous = nullptr;
+  RowContext context;
   int expected = 0;
   CommandParser::visitRows(commands, [&](const auto& command, int step) {
-    visit(command, step, step == expected ? previous : nullptr);
+    if (step != expected) {
+      context.previous = nullptr;
+    }
 
-    previous = command.get();
+    if (context.previous != nullptr && context.script != nullptr && command->code() == EventCode::Next_Script) {
+      ++context.index;
+    } else {
+      context.script = command->code() == EventCode::Script ? dynamic_cast<ScriptCommand*>(command.get()) : nullptr;
+      context.index = 0;
+      context.hits.clear();
+    }
+
+    visit(command, step, context);
+    context.previous = command.get();
     expected = step + 1;
   });
 }
 
 void visitMatchingCommands(const auto& commands, const auto& matches, const auto& visit) {
-  visitCommandRows(commands, [&](const auto& command, int step, const IEventCommand* previous) {
-    if (matches(*command, previous)) {
+  visitCommandRows(commands, [&](const auto& command, int step, RowContext& context) {
+    if (matches(*command, context)) {
       visit(command, step);
     }
   });
@@ -78,9 +111,9 @@ bool matchesCommand(const SearchResult& result, const auto& matches) {
   const auto selected = result.getCommand();
   const auto check = [&](const auto& list) {
     bool found = false;
-    visitCommandRows(list, [&](const auto& row, int step, const IEventCommand* previous) {
+    visitCommandRows(list, [&](const auto& row, int step, RowContext& context) {
       if (step == result.getStep() && row == selected) {
-        found = matches(*row, previous);
+        found = matches(*row, context);
       }
     });
 
@@ -269,8 +302,8 @@ bool ReferenceSearch::matchesTarget(IEventCommand& row, const IEventCommand* pre
 
 bool ReferenceSearch::matches(const SearchResult& result, int id, SearchType type) {
   if (result.getCommand()) {
-    return matchesCommand(result, [&](IEventCommand& command, const IEventCommand* previous) {
-      return matchesTarget(command, previous, id, type);
+    return matchesCommand(result, [&](IEventCommand& command, RowContext& context) {
+      return context.matches(command, id, type);
     });
   }
 
@@ -304,7 +337,7 @@ bool ReferenceSearch::matches(const SearchResult& result, int id, SearchType typ
 
 bool ReferenceSearch::matches(const SearchResult& result, const std::string& text, SearchType type) {
   if (result.getCommand()) {
-    return matchesCommand(result, [&](IEventCommand& command, const IEventCommand*) {
+    return matchesCommand(result, [&](IEventCommand& command, const RowContext&) {
       return command.hasRowReference(text, type);
     });
   }
@@ -370,8 +403,8 @@ void ReferenceSearch::findAllReferences(int targetId, SearchType type) {
   attach(m_results);
   searchAllListsByTarget(targetId, type);
   searchAllCommonByTarget(targetId, type);
-  findTroops(m_data.get(), m_troops, targetId, type, [&](auto& command, const IEventCommand* previous) {
-    return matchesTarget(command, previous, targetId, type);
+  findTroops(m_data.get(), m_troops, targetId, type, [&](auto& command, RowContext& context) {
+    return context.matches(command, targetId, type);
   });
   attach(m_troops);
   searchAllEffectsByTarget(targetId, type);
@@ -391,21 +424,21 @@ void ReferenceSearch::findAllReferences(const std::string& text, SearchType type
   attach(m_results);
   searchAllListsByText(text, type);
   searchAllCommonByText(text, type);
-  findTroops(m_data.get(), m_troops, 0, type, [&](auto& command, const IEventCommand*) {
+  findTroops(m_data.get(), m_troops, 0, type, [&](auto& command, const RowContext&) {
     return command.hasRowReference(text, type);
   });
   attach(m_troops);
 }
 
 void ReferenceSearch::searchAllListsByTarget(int id, SearchType type) {
-  findCommands(m_data.get(), m_list, [&](auto& command, const IEventCommand* previous) {
-    return matchesTarget(command, previous, id, type);
+  findCommands(m_data.get(), m_list, [&](auto& command, RowContext& context) {
+    return context.matches(command, id, type);
   });
   attach(m_list);
 }
 
 void ReferenceSearch::searchAllListsByText(const std::string& text, SearchType type) {
-  findCommands(m_data.get(), m_list, [&](auto& command, const IEventCommand*) {
+  findCommands(m_data.get(), m_list, [&](auto& command, const RowContext&) {
     return command.hasRowReference(text, type);
   });
   attach(m_list);
@@ -417,8 +450,8 @@ void ReferenceSearch::searchAllCommonByTarget(int id, SearchType type) {
       [&](auto& object) {
         return object.hasReference(id, type);
       },
-      [&](auto& command, const IEventCommand* previous) {
-        return matchesTarget(command, previous, id, type);
+      [&](auto& command, RowContext& context) {
+        return context.matches(command, id, type);
       },
       SearchResult::CommonField::Trigger);
   attach(m_common);
@@ -430,7 +463,7 @@ void ReferenceSearch::searchAllCommonByText(const std::string& text, SearchType 
       [&](auto& object) {
         return object.hasStringReference(text, type);
       },
-      [&](auto& command, const IEventCommand*) {
+      [&](auto& command, const RowContext&) {
         return command.hasRowReference(text, type);
       },
       SearchResult::CommonField::Name);

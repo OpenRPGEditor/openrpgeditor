@@ -69,7 +69,6 @@ struct ScriptCommand final : IEventCommand {
   std::vector<std::shared_ptr<NextScriptCommand>> moreScript;
 
   void visitReferences(CommandReference& ref) override {
-    ref.script(script);
-    ref.children(moreScript);
+    ref.script(*this);
   }
 };

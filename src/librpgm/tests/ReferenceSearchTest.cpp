@@ -211,6 +211,31 @@ void scriptReferences() {
   check(!command.hasReference(7, SearchType::Variable) && !command.setReference(7, 12, SearchType::Variable) && command.script == original, "Leave member access, expressions and strings untouched");
 }
 
+void continuationReferences() {
+  ScriptCommand command;
+  command.script = "/*";
+  const auto ignored = std::make_shared<NextScriptCommand>();
+  ignored->script = "$gameVariables.value(7);";
+  const auto active = std::make_shared<NextScriptCommand>();
+  active->script = "*/ $gameVariables.value(9)";
+  command.moreScript = {ignored, active};
+  check(!command.hasReference(7, SearchType::Variable), "Do not count a commented continuation");
+  check(!command.setReference(7, 12, SearchType::Variable) && ignored->script == "$gameVariables.value(7);", "Do not edit a commented continuation");
+  check(command.hasReference(9, SearchType::Variable), "Resume after a block comment closes");
+  check(command.hasStringReference("value(7)", SearchType::Script), "Text search still includes comments");
+
+  command.script = "$gameVariables.value(9); /*";
+  active->script = "*/ $gameVariables.value(9); $gameVariables.value(9)";
+  check(command.setReference(9, 123, SearchType::Variable) && command.script == "$gameVariables.value(123); /*" && active->script == "*/ $gameVariables.value(123); $gameVariables.value(123)" &&
+            active->isModified() && !ignored->isModified(),
+        "Replace only live references and mark their original rows");
+
+  command.script = "$gameSwitches.setValue(";
+  active->script = " 17, true)";
+  command.moreScript = {nullptr, active};
+  check(!command.hasRowReference(17, SearchType::Switch) && command.setReference(17, 2, SearchType::Switch) && active->script == " 2, true)", "Find the ID in a split call without changing its owner");
+}
+
 void locations() {
   const std::unordered_map<int, int> swap{{-1, 3}, {0, 4}, {1, 2}, {2, 1}, {3, -1}, {4, 0}, {5, 5}};
   SetEventLocationCommand move;
@@ -548,6 +573,18 @@ void troopReferences() {
   check(rows.size() == 1 && rows.front().getStep() == 1 && ReferenceSearch::matches(rows.front(), "guard", SearchType::Text), "Resolve attached battle text line");
   search.findAllReferences(7, SearchType::Variable);
   check(rows.size() == 1 && rows.front().getStep() == 2 && rows.front().getCommand() == script && ReferenceSearch::matches(rows.front(), 7, SearchType::Variable), "Battle command after continuation");
+  script->script = "/*";
+  const auto ignored = std::make_shared<NextScriptCommand>();
+  ignored->script = "$gameVariables.value(7)";
+  const auto active = std::make_shared<NextScriptCommand>();
+  active->script = "*/ $gameVariables.value(7)";
+  script->moreScript = {ignored, active};
+  search.findAllReferences(7, SearchType::Variable);
+  check(rows.size() == 1 && rows.front().getCommand() == active && rows.front().getStep() == 4 && ReferenceSearch::matches(rows.front(), 7, SearchType::Variable),
+        "Navigate to the live continuation after a block comment");
+  script->script = "`";
+  check(rows.size() == 1 && !ReferenceSearch::matches(rows.front(), 7, SearchType::Variable), "Recheck the parent when a continuation becomes quoted");
+  script->script = "/*";
   troop.pages().pop_back();
   check(rows.size() == 1 && !ReferenceSearch::matches(rows.front(), 7, SearchType::Variable), "Reject removed battle page");
   search.clear();
@@ -774,6 +811,7 @@ int main() {
   reopenProject();
   commands();
   scriptReferences();
+  continuationReferences();
   locations();
   characterLocations();
   locationRoundtrip();

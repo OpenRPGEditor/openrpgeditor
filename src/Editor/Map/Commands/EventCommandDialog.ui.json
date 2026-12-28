@@ -128,8 +128,23 @@
       "id": "assetRow"
     },
     {
-      "type": "Widget",
-      "id": "fieldRows"
+      "type": "HBox",
+      "id": "directFields",
+      "spacing": 12,
+      "padding": 0,
+      "children": [
+        {
+          "type": "Widget",
+          "id": "fieldRows",
+          "stretch": 1
+        },
+        {
+          "type": "Widget",
+          "id": "windowPreview",
+          "width": 96,
+          "height": 96
+        }
+      ]
     },
     {
       "type": "TableView",

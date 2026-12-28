@@ -1,3 +1,4 @@
+#include "Editor/Widgets/WindowSkinPriv.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/containers/GroupBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
@@ -112,36 +113,6 @@ std::string display(const Json& value) {
   return value.dump(-1, ' ', false, Json::error_handler_t::replace);
 }
 
-// Window.png places the background above its repeating pattern on the left.
-glacier::Image windowPreview(const glacier::Image& sheet, const SystemController::Tone& tone) {
-  constexpr std::size_t side = 96;
-  const auto pixels = sheet.rgba8();
-  const auto stride = static_cast<std::size_t>(sheet.width()) * 4;
-  const bool valid = sheet.width() >= side && sheet.height() >= side * 2 && pixels.size() >= stride * side * 2;
-  const auto sample = [pixels](std::size_t offset) {
-    return pixels.subspan(offset, 1).front();
-  };
-
-  std::vector<std::uint8_t> data;
-  data.reserve(side * side * 4);
-  for (std::size_t row = 0; row < side; ++row) {
-    for (std::size_t col = 0; col < side; ++col) {
-      const auto back = (row * stride) + (col * 4);
-      const auto front = back + (side * stride);
-      const int alpha = valid ? sample(front + 3) : 0;
-      const int base = valid ? sample(back + 3) * (255 - alpha) / 255 : 255;
-      for (std::size_t channel = 0; channel < tone.size(); ++channel) {
-        const int color = valid ? ((sample(front + channel) * alpha) + (sample(back + channel) * base)) / glacier::util::max(1, alpha + base) : 128;
-        data.push_back(static_cast<std::uint8_t>(glacier::util::clamp(color + tone.at(channel), 0, 255)));
-      }
-
-      data.push_back(static_cast<std::uint8_t>(alpha + base));
-    }
-  }
-
-  return glacier::Image::fromRGBA8(side, side, data);
-}
-
 bool visible(const glacier::Widget* widget) {
   for (auto* current = widget; current; current = current->parentWidget()) {
     if (!current->isVisible()) {
@@ -173,6 +144,7 @@ struct SystemRecords::Impl {
   bool grouped{};
   glacier::Image windowSheet;
   std::optional<SystemController::Tone> previewTone;
+  bool previewMZ{};
   glacier::JsonLayout* form{};
   glacier::TabWidget* tabs{};
   int category{-1};
@@ -270,7 +242,7 @@ struct SystemRecords::Impl {
           grid->setColumnStretch(0, 0);
         }
 
-        for (const auto* id : {"boatImageLabel", "shipImageLabel", "airshipImageLabel", "windowColorLabel"}) {
+        for (const auto* id : {"boatImageLabel", "shipImageLabel", "airshipImageLabel"}) {
           auto* label = form->widget(id);
           if (label == nullptr) {
             return false;
@@ -310,6 +282,10 @@ struct SystemRecords::Impl {
         get<glacier::PushButton>("apply")->clicked.connect([this] {
           apply();
         });
+
+        auto* party = get<glacier::TableView>("partyMembers");
+        constexpr int lastStartingMember = 3;
+        party->setMinimumSize({.height = party->rowRect(lastStartingMember).bottom() - party->geometry().y});
 
         for (const auto* id : {"partyMembers", "magicSkills"}) {
           get<glacier::TableView>(id)->dummyRowActivated.connect([this] {
@@ -646,7 +622,7 @@ struct SystemRecords::Impl {
       const glacier::Rect standing{.x = static_cast<float>(((index % 4) * 3) + 1) / columns, .y = static_cast<float>(top) / sheetRows, .width = 1.F / columns, .height = 1.F / sheetRows};
       const auto sheet =
           ResourceManager::validSheetName(image->name) ? ResourceManager::instance()->loadCharacterImage(image->name).withFilter(glacier::render::TextureFilter::Nearest) : glacier::Image{};
-      button->setImage(sheet, standing);
+      button->setImage(sheet, standing, std::numeric_limits<float>::max());
       button->setToolTip(sheet.isNull() ? glacier::trFormat("Missing image: {}", image->name) : glacier::trFormat("{} · Character {}", image->name, index + 1));
     }
   }
@@ -806,8 +782,10 @@ struct SystemRecords::Impl {
     }
 
     const auto sheet = ResourceManager::instance()->loadSystemImage("Window");
-    if (tone != previewTone || sheet != windowSheet || color->image().isNull()) {
-      color->setImage(windowPreview(sheet, *tone));
+    const bool mz = controller.isMZ();
+    if (tone != previewTone || sheet != windowSheet || previewMZ != mz || color->image().isNull()) {
+      color->setImage(windowPreview(sheet, *tone, mz));
+      previewMZ = mz;
       previewTone = tone;
       windowSheet = sheet;
     }
@@ -943,8 +921,34 @@ struct SystemRecords::Impl {
     return available ? grid : nullptr;
   }
 
-  void layoutPage(const glacier::Rect& bounds) const {
+  void arrangeForm(const glacier::Rect& bounds) const {
     form->setGeometry(bounds);
+    if (category != SystemController::SYSTEM || tabs->currentIndex() != 0) {
+      return;
+    }
+
+    // Keep all three targets square even when translated labels need different widths.
+    float side = bounds.height;
+    for (std::size_t slot = 0; slot < SystemController::VEHICLES.size(); ++slot) {
+      const auto* button = vehicleButton(slot);
+      const auto column = button->parentWidget()->geometry();
+      side = glacier::util::min(side, glacier::util::min(column.width, column.bottom() - button->geometry().y));
+    }
+
+    side = glacier::util::floor(side);
+    if (side <= 0 || vehicleButton(0)->maximumSize().width == side) {
+      return;
+    }
+
+    for (std::size_t slot = 0; slot < SystemController::VEHICLES.size(); ++slot) {
+      vehicleButton(slot)->setMaximumSize({.width = side, .height = side});
+    }
+
+    form->setGeometry(bounds);
+  }
+
+  void layoutPage(const glacier::Rect& bounds) const {
+    arrangeForm(bounds);
     if (category != SystemController::SYSTEM || tabs->currentIndex() != 0) {
       return;
     }
@@ -986,7 +990,7 @@ struct SystemRecords::Impl {
         grid->addWidget(entry.widget, position / columns, position % columns);
       }
 
-      form->setGeometry(bounds);
+      arrangeForm(bounds);
       break;
     }
   }
@@ -1139,8 +1143,7 @@ struct SystemRecords::Impl {
             continue;
           }
 
-          const auto* group = field.starts_with("start") ? "advanced" : "vehicles";
-          append(*get<glacier::TableView>(group), path / field, item, caption(key) + " · " + caption(field));
+          append(*get<glacier::TableView>("advanced"), path / field, item, caption(key) + " · " + caption(field));
         }
 
         continue;
@@ -1151,7 +1154,7 @@ struct SystemRecords::Impl {
         continue;
       }
 
-      if (key == "partyMembers" || key == "magicSkills" || SystemController::musicCategory(path)) {
+      if (key == "partyMembers" || key == "magicSkills" || key == "windowTone" || SystemController::musicCategory(path)) {
         continue;
       }
 
@@ -1163,8 +1166,6 @@ struct SystemRecords::Impl {
         target = "screens";
       } else if (key.starts_with("test")) {
         target = "test";
-      } else if (key == "windowTone") {
-        target = "vehicles";
       } else if (key == "versionId" || key == "editMapId" || key == "locale") {
         target = "editor";
       }
@@ -1209,7 +1210,7 @@ struct SystemRecords::Impl {
         button->setText(std::string(table.cellText(row, image ? 2 : 1)));
       }
 
-      form->setGeometry(owner.geometry());
+      arrangeForm(owner.geometry());
     } else if (category == SystemController::TERMS) {
       auto* edit = get<glacier::LineEdit>("messageText");
       edit->setEnabled(value->is_string());
@@ -1226,7 +1227,7 @@ struct SystemRecords::Impl {
         }
       }
 
-      form->setGeometry(owner.geometry());
+      arrangeForm(owner.geometry());
       const bool member = SystemController::isMember(selected);
       get<glacier::Label>("selection")->setText(member ? glacier::trFormat("ID {}", display(*value)) : std::string(table.cellText(row, 0)));
       auto* edit = get<glacier::LineEdit>("value");

@@ -12,6 +12,8 @@
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 
 inline bool testEventCommandForm() {
@@ -19,8 +21,33 @@ inline bool testEventCommandForm() {
   constexpr glacier::Rect wide{0, 0, 1024, 768};
   constexpr glacier::Rect compact{0, 0, 440, 245};
   editor::EventCommandDialog form;
+  form.open({{"code", 138}, {"parameters", Json::array({Json::array({-42, 11, 75, 0})})}});
+  form.layout(wide);
+  auto* red = dynamic_cast<glacier::SpinBox*>(form.findChild("field0"));
+  auto* slider = dynamic_cast<glacier::Slider*>(form.findChild("toneSlider"));
+  const auto* tonePreview = dynamic_cast<const glacier::Widget*>(form.findChild("windowPreview"));
+  if (red == nullptr || slider == nullptr || tonePreview == nullptr || !tonePreview->isVisible() || !slider->isVisible() || slider->value() != -42.F || tonePreview->geometry().width != 96.F ||
+      tonePreview->geometry().height != 96.F || red->geometry().right() > tonePreview->geometry().x) {
+    return false;
+  }
+
+  slider->setValue(137);
+  if (red->value() != 137 || form.command().at("parameters").front() != Json::array({137, 11, 75, 0})) {
+    return false;
+  }
+
+  red->setValue(-255);
+  if (slider->value() != -255.F) {
+    return false;
+  }
+
+  form.reject();
   form.open({{"code", 311}, {"parameters", {0, 1, 0, 0, 9, false}}, {"extension", 7}});
   form.layout(wide);
+  if (tonePreview->isVisible() || slider->isVisible()) {
+    return false;
+  }
+
   auto* source = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
   auto* amount = dynamic_cast<glacier::SpinBox*>(form.findChild("field4"));
   auto* knockout = dynamic_cast<glacier::CheckBox*>(form.findChild("field5"));

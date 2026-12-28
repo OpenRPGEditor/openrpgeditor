@@ -10,8 +10,10 @@
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Scripting/Plugins/CommandRegistration.hpp"
+#include "glacier/core/Image.hpp"
 #include "glacier/widgets/buttons/AbstractButton.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/input/Slider.hpp"
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -129,6 +131,7 @@ private:
     glacier::JsonLayout* form{};
     glacier::Label* label{};
     glacier::SpinBox* spin{};
+    glacier::Slider* slider{};
     glacier::ComboBox* combo{};
     glacier::CheckBox* check{};
     glacier::ScriptEditor* text{};
@@ -206,6 +209,12 @@ private:
   bool m_fast{};
 
   glacier::Widget* m_fieldRows{};
+  glacier::Widget* m_directFields{};
+  glacier::Widget* m_windowPreview{};
+  glacier::Slider* m_dragSlider{};
+  glacier::Image m_windowSheet;
+  glacier::Image m_windowImage;
+  std::array<int, 3> m_windowTone{};
   glacier::Widget* m_waitRow{};
   glacier::PushButton* m_change{};
   glacier::Label* m_heading{};

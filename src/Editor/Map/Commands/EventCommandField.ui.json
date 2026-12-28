@@ -8,6 +8,11 @@
       "id": "label"
     },
     {
+      "type": "Slider",
+      "id": "toneSlider",
+      "stretch": 3
+    },
+    {
       "type": "SpinBox",
       "id": "integer",
       "stretch": 1

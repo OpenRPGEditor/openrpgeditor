@@ -36,6 +36,11 @@ public:
 
   void setHideDisabledValues(bool hide);
   void setPage(nlohmann::ordered_json* page);
+
+  [[nodiscard]] const ObjectPicker::Objects& variableNames() const {
+    return m_objects.at(1);
+  }
+
   void openControlPicker(ObjectPicker& picker, int selected, bool variable);
   [[nodiscard]] std::string controlLabel(int id, bool variable) const;
   bool handle(const glacier::render::InputEvent& event);

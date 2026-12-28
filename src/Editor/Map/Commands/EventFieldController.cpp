@@ -66,6 +66,10 @@ void EventFieldController::select(size_t row, size_t option) {
 
   auto& args = m_command.get().at("parameters");
   const auto& field = m_fields.at(row);
+  if (!fieldEnabled(field)) {
+    return;
+  }
+
   auto& value = parameter(field);
   if (value.is_boolean()) {
     if (option <= 1) {
@@ -224,8 +228,11 @@ void EventFieldController::rebuild() {
   const auto quantity = [&](size_t index) {
     select(index, trNoop("Operation"), CHANGE);
     select(index + 1, trNoop("Amount source"), SOURCE, 1);
-    field(index + 2, is(index + 1, QuantityChangeSource::Variable) ? trNoop("Variable ID") : trNoop("Amount"), is(index + 1, QuantityChangeSource::Variable) ? 1 : 0,
-          is(index + 1, QuantityChangeSource::Variable) ? ObjectLimits::UNLIMITED : 99999999);
+    if (is(index + 1, QuantityChangeSource::Variable)) {
+      record(index + 2, trNoop("Variable ID"), Kind::Variable);
+    } else {
+      field(index + 2, trNoop("Amount"), 0, 99999999);
+    }
   };
 
   switch (m_code) {
@@ -488,7 +495,12 @@ void EventFieldController::rebuild() {
   case EventCode::Change_Skill:
   case EventCode::Change_TP:
     select(0, trNoop("Actor"), {enumOption(ActorComparisonSource::Fixed, trNoop("Direct")), enumOption(ActorComparisonSource::Variable, trNoop("Variable"))}, 1);
-    reference(1, is(0, ActorComparisonSource::Variable) ? trNoop("Variable ID") : trNoop("Actor ID (0 entire party)"), is(0, ActorComparisonSource::Variable) ? 1 : 0);
+    if (is(0, ActorComparisonSource::Variable)) {
+      record(1, trNoop("Variable ID"), Kind::Variable);
+    } else {
+      field(1, trNoop("Actor ID (0 entire party)"), 0, ObjectLimits::UNLIMITED, {}, 0, Kind::PartyTarget);
+    }
+
     if (m_code == EventCode::Change_State || m_code == EventCode::Change_Skill) {
       if (m_code == EventCode::Change_Skill) {
         select(2, trNoop("Operation"), {enumOption(SkillOperation::_plu__del_Learn, trNoop("Learn")), enumOption(SkillOperation::_daa__del_Forget, trNoop("Forget"))});
@@ -851,12 +863,20 @@ bool EventFieldController::hasSlider(const Field& field) const {
 }
 
 bool EventFieldController::fieldEnabled(const Field& field) const {
-  if (m_code != EventCode::Show_Battle_Animation || field.index != 0) {
-    return true;
+  const auto& args = m_command.get().at("parameters");
+  if (m_code == EventCode::Show_Battle_Animation && field.index == 0) {
+    return args.size() < 3 || args.at(2) != true;
   }
 
-  const auto& args = m_command.get().at("parameters");
-  return args.size() < 3 || args.at(2) != true;
+  if (m_code == EventCode::Change_HP && field.index == 5) {
+    return args.at(2) == magic_enum::enum_integer(QuantityChangeOp::_daa__del_Decrease);
+  }
+
+  if (m_code == EventCode::Change_Enemy_HP && field.index == 4) {
+    return args.at(1) == magic_enum::enum_integer(QuantityChangeOp::_daa__del_Decrease);
+  }
+
+  return true;
 }
 
 const Json& EventFieldController::fieldValue(const Field& field) const {

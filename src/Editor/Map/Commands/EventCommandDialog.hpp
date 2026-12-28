@@ -146,6 +146,7 @@ private:
 
   bool loadForm();
   bool addFieldRow();
+  [[nodiscard]] bool usesVariableNames(const EventFieldController::Field& field) const;
   void updateSwitches();
   void useForm(bool enabled);
   void changeOption(int row, int option);

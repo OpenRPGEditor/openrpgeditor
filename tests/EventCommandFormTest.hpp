@@ -255,8 +255,25 @@ inline bool testEventCommandForm() {
     return false;
   }
 
+  const int increase = magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase);
+  const int decrease = magic_enum::enum_integer(QuantityChangeOp::_daa__del_Decrease);
+  auto* operation = dynamic_cast<glacier::ComboBox*>(form.findChild("field2"));
+  if (operation == nullptr || knockout->isEnabled()) {
+    return false;
+  }
+
   amount->setValue(42);
+  operation->setCurrentIndex(decrease);
+  if (!knockout->isEnabled()) {
+    return false;
+  }
+
   knockout->click();
+  operation->setCurrentIndex(increase);
+  if (knockout->isEnabled() || !knockout->isChecked()) {
+    return false;
+  }
+
   source->setCurrentIndex(1);
   const Json changed = {{"code", 311}, {"parameters", {1, 1, 0, 0, 42, true}}, {"extension", 7}};
   if (form.command() != changed) {
@@ -431,6 +448,23 @@ inline bool testEventCommandForm() {
     target->setCurrentIndex(2);
     subject->setCurrentIndex(actor);
     if (form.command().at("parameters") != Json{actor, 10342, 8123, 14, "extension"}) {
+      return false;
+    }
+  }
+
+  for (const bool mz : {false, true}) {
+    form.setMZ(mz);
+    Json enemy = {{"code", magic_enum::enum_integer(EventCode::Change_Enemy_HP)}, {"parameters", {-1, increase, 0, 5, true}}};
+    editor::EventFieldController enemyFields(enemy);
+    enemyFields.load(magic_enum::enum_integer(EventCode::Change_Enemy_HP), mz);
+    enemyFields.select(4, 0);
+    if (enemyFields.fieldEnabled(enemyFields.fields().at(4)) || enemy.at("parameters").at(4) != true) {
+      return false;
+    }
+
+    enemyFields.select(1, decrease);
+    enemyFields.select(4, 0);
+    if (!enemyFields.fieldEnabled(enemyFields.fields().at(4)) || enemy.at("parameters").at(4) != false) {
       return false;
     }
   }

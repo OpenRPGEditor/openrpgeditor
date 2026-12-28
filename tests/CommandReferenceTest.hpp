@@ -4,6 +4,7 @@
 #include "Database/Globals.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
@@ -103,8 +104,65 @@ inline bool testCommandReferences() {
     form.layout(viewport);
   };
 
+  project.system.emplace().setVariables({"", "Original", "Stored"});
+  extras.refreshObjects([](bool, auto& names) -> editor::ObjectPicker::Commit {
+    names = {{1, "Leader"}, {2, "Reserve"}};
+    return {};
+  });
+
   for (const bool mz : {false, true}) {
     form.setMZ(mz);
+    const int fixed = magic_enum::enum_integer(ActorComparisonSource::Fixed);
+    const int variable = magic_enum::enum_integer(ActorComparisonSource::Variable);
+    command(EventCode::Change_HP, {fixed, 0, 0, 0, 9, false, "extension"});
+    auto* source = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
+    auto* target = button("field1");
+    if (source == nullptr || target == nullptr || !target->text().contains("Entire Party")) {
+      return false;
+    }
+
+    const auto choose = [&](glacier::render::InputEventType key) {
+      target->click();
+      form.handle({.type = key}, viewport);
+      form.handle({.type = KeyEnter}, viewport);
+      form.layout(viewport);
+    };
+
+    choose(KeyDown);
+    if (!target->text().contains("Actor1") || form.command().at("parameters").at(1) != 1) {
+      return false;
+    }
+
+    choose(KeyUp);
+    source->setCurrentIndex(variable);
+    form.layout(viewport);
+    choose(KeyDown);
+    if (!target->text().contains("Reserve") || form.command().at("parameters") != Json{variable, 2, 0, 0, 9, false, "extension"}) {
+      return false;
+    }
+
+    source->setCurrentIndex(fixed);
+    if (!target->text().contains("Entire Party") || form.command().at("parameters").at(1) != 0) {
+      return false;
+    }
+
+    source->setCurrentIndex(variable);
+    if (!target->text().contains("Reserve") || form.command().at("parameters").at(1) != 2) {
+      return false;
+    }
+
+    form.setSwitchSource(nullptr);
+    command(EventCode::Change_HP, {variable, 1, 0, 0, 9, false});
+    if (!target->text().contains("Original")) {
+      return false;
+    }
+
+    choose(KeyDown);
+    if (!target->text().contains("Stored") || form.command().at("parameters").at(1) != 2) {
+      return false;
+    }
+
+    form.setSwitchSource(&extras);
     const int custom = magic_enum::enum_integer(PriceType::Specific);
     const int item = magic_enum::enum_integer(ShopType::Item);
     command(EventCode::Shop_Processing, {item, 1, custom, 700, true, "extension"});

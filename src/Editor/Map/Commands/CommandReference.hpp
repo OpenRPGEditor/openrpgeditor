@@ -14,6 +14,8 @@ class CommandReference {
 public:
   enum class Kind {
     Actor,
+    PartyTarget,
+    Variable,
     Class,
     Skill,
     Item,

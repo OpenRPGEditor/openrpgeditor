@@ -129,9 +129,12 @@ DatabaseEditor::DatabaseEditor()
 
   m_limitPicker.accepted.connect([this] {
     const int count = m_limitPicker.maximum();
+    // Record the field edit before resizing repopulates the selected row.
     if (showingActors()) {
+      m_actors->commitInput();
       m_actors->setMaximum(count);
     } else if (showingItems()) {
+      m_items->commitInput();
       m_items->setMaximum(count);
     } else if (showingPage()) {
       m_databasePage->setMaximum(count);

@@ -867,7 +867,7 @@ void checkActorButtons(editor::DatabaseEditor& panel, glacier::render::Renderer&
   require(actors->maximum() == 1 && actors->document().copy(0) == original && !panel.isModified());
 }
 
-void checkReferenceDrafts(const fs::path& data, glacier::render::Renderer& renderer) {
+void checkRecordDrafts(const fs::path& data, glacier::render::Renderer& renderer) {
   using enum glacier::render::InputEventType;
   std::error_code error;
   require(fs::create_directories(data, error) && !error);
@@ -911,6 +911,37 @@ void checkReferenceDrafts(const fs::path& data, glacier::render::Renderer& rende
     panel.undo(true);
     require(panel.isModified() && field->value() == 8);
     panel.undo();
+
+    const auto* maximum = dynamic_cast<const glacier::PushButton*>(panel.findChild(std::string(listName) + "Maximum"));
+    require(maximum != nullptr && list->rowCount() == 2);
+    click(field->geometry());
+    panel.handle(renderer, {.type = KeySelectAll, .control = true});
+    panel.handle(renderer, {.type = TextInput, .text = "8"});
+    require(field->hasPendingChange());
+    click(maximum->geometry());
+    require(panel.editingOverlay());
+    panel.handle(renderer, {.type = KeyEscape});
+    require(!panel.editingOverlay() && field->hasPendingChange() && field->previewValue() == 8 && list->rowCount() == 2);
+
+    click(maximum->geometry());
+    require(panel.editingOverlay());
+    panel.handle(renderer, {.type = TextInput, .text = "3"});
+    panel.handle(renderer, {.type = KeyEnter});
+    require(!panel.editingOverlay() && !field->hasPendingChange() && field->value() == 8 && list->rowCount() == 3);
+    panel.undo();
+    require(list->rowCount() == 2 && panel.isModified());
+    click(list->rowRect(0));
+    require(list->selectedRow() == 0 && field->value() == 8);
+    panel.undo();
+    require(field->value() == original && !panel.isModified());
+    panel.undo(true);
+    panel.undo(true);
+    require(list->rowCount() == 3 && panel.isModified());
+    click(list->rowRect(0));
+    require(list->selectedRow() == 0 && field->value() == 8);
+    panel.undo();
+    panel.undo();
+    require(!panel.isModified());
   };
 
   check(editor::DatabaseCategory::Actor, "initialLevel", "actorList", 3);
@@ -1811,7 +1842,7 @@ int main() {
   std::ofstream(data / "Test_System.json") << "{}";
   require(!test.prepare(documents, 8) && test.directory().empty());
   glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null});
-  checkReferenceDrafts(root / "references" / "data", renderer);
+  checkRecordDrafts(root / "references" / "data", renderer);
   {
     const auto fixture = root / "sheets" / "data";
     require(fs::create_directories(fixture, ec) && !ec);

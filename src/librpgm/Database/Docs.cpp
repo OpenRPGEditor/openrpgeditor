@@ -1,10 +1,15 @@
 #include "Database/Docs.hpp"
 
-#include "Database/Database.hpp"
+#include "Database/IModifiable.hpp"
+#include "Database/ProjectExtensions.hpp"
+#include "Utils/AtomicFile.hpp"
 
 #include <algorithm>
-#include <format>
+#include <filesystem>
 #include <fstream>
+#include <functional>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 void to_json(nlohmann::ordered_json& j, const Docs& doc) {
   j = {
@@ -17,40 +22,32 @@ void from_json(const nlohmann::ordered_json& j, Docs& doc) {
 }
 
 Docs Docs::load(const std::filesystem::path& path) {
-  if (std::ifstream file(path); file.is_open()) {
-    nlohmann::ordered_json data = nlohmann::ordered_json::parse(file, nullptr, false);
-    if (!data.is_object()) {
-      return {};
-    }
-
-    if (data.contains("docs") && (!data["docs"].is_array() || !std::ranges::all_of(data["docs"], [](const auto& item) {
-          return item.is_object();
-        }))) {
-      return {};
-    }
-
-    Docs ret;
-    data.get_to(ret);
-    return ret;
+  std::ifstream file(path);
+  if (!file) {
+    return {};
   }
 
-  return {};
+  const auto data = nlohmann::ordered_json::parse(file, nullptr, false);
+  const auto topics = data.find("docs");
+  if (topics == data.end() || !topics->is_array() || !std::ranges::all_of(*topics, rpgm::validTopic)) {
+    return {};
+  }
+
+  return data.get<Docs>();
 }
 
 bool Docs::serialize(const std::filesystem::path& path) {
-  std::ofstream file(path);
-  if (file.is_open()) {
-    const nlohmann::ordered_json data = *this;
-    file << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
-    if (!file.flush()) {
-      return false;
-    }
-
-    markSaved();
-    return true;
+  const nlohmann::ordered_json data = *this;
+  if (!std::ranges::all_of(data.at("docs"), rpgm::validTopic)) {
+    return false;
   }
 
-  return false;
+  if (!rpgm::writeFileAtomic(path, data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace))) {
+    return false;
+  }
+
+  markSaved();
+  return true;
 }
 
 void Docs::forEachChild(const std::function<void(IModifiable&)>& visit) {

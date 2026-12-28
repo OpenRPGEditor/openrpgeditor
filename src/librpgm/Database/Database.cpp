@@ -1,6 +1,7 @@
 #include "Database/Database.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseGeneration.hpp"
+#include "Database/Docs.hpp"
 #include "Database/EditStamp.hpp"
 #include "Database/GameConstants.hpp"
 #include "Database/ProjectExtensions.hpp"
@@ -114,18 +115,6 @@ Database::~Database() {
 
 namespace {
 using ExtensionJson = nlohmann::ordered_json;
-
-bool validTopic(const ExtensionJson& topic) {
-  for (auto key : {"names", "texts"}) {
-    if (!topic.contains(key) || !topic[key].is_array() || !std::ranges::all_of(topic[key], [](const ExtensionJson& text) {
-          return text.is_string();
-        })) {
-      return false;
-    }
-  }
-
-  return topic["names"].size() == topic["texts"].size();
-}
 
 template <class T>
 std::optional<T> readExtension(const std::filesystem::path& path, const char* key, bool (*valid)(const ExtensionJson&)) {
@@ -324,7 +313,7 @@ void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann:
   }
 
   emit_signal(templatesLoaded());
-  docs = readExtension<Docs>(basePath / "oreconfig/Documentation.json", "docs", validTopic);
+  docs = readExtension<Docs>(basePath / "oreconfig/Documentation.json", "docs", rpgm::validTopic);
   if (!docs) {
     RPGM_WARN("Invalid documentation");
   }

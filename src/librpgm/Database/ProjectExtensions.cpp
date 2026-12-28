@@ -78,4 +78,18 @@ bool validTemplate(const Json& entry) {
   const auto parameters = entry.find("parameters");
   return parameters == entry.end() || (parameters->is_array() && std::ranges::all_of(*parameters, fitsInt));
 }
+
+bool validTopic(const Json& topic) {
+  const auto names = topic.find("names");
+  const auto texts = topic.find("texts");
+  if (names == topic.end() || texts == topic.end() || !names->is_array() || !texts->is_array() || names->size() != texts->size()) {
+    return false;
+  }
+
+  const auto isString = [](const Json& value) {
+    return value.is_string();
+  };
+
+  return std::ranges::all_of(*names, isString) && std::ranges::all_of(*texts, isString);
+}
 } // namespace rpgm

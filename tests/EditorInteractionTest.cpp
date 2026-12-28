@@ -203,11 +203,26 @@ int main() {
     }
   }
 
+  const auto cycle = [&](bool back = false) {
+    send({.type = KeyTab, .shift = back, .control = true});
+    frame(package);
+    return tabs->currentIndex();
+  };
+
+  CHECK(cycle() == 2 && cycle() == 3 && cycle() == 0 && cycle(true) == 3 && cycle(true) == 2 && cycle(true) == 1);
+  for (const auto* key : {"resizable", "frame", "fullscreen", "always_on_top", "toolbar"}) {
+    const auto* flag = child<glacier::CheckBox>(*tabs->page(1), key);
+    CHECK(flag != nullptr);
+    const bool original = flag->isChecked();
+    click(send, flag->geometry());
+    CHECK(flag->isChecked() != original);
+  }
+
   auto* width = child<glacier::LineEdit>(*tabs->page(1), "width");
   CHECK(width);
   click(send, width->geometry());
   send({.type = TextInput, .text = "x"});
-  CHECK(width->text() == "816x");
+  CHECK(width->text() == "816x" && cycle() == 1 && width->text() == "816x");
   click(send, tabs->tabRect(3));
   CHECK(tabs->currentIndex() == 1);
   send({.type = KeyBackspace});
@@ -220,6 +235,7 @@ int main() {
   CHECK(raw);
   const std::string draft(raw->text());
   raw->setText("{");
+  CHECK(cycle() == 3 && raw->text() == "{");
   click(send, tabs->tabRect(0));
   CHECK(tabs->currentIndex() == 3 && raw->text() == "{" && packageStatus->text() != "package.json");
   raw->setText(draft);
@@ -249,6 +265,24 @@ int main() {
   CHECK(!package.isOpen());
   const auto result = nlohmann::ordered_json::parse(std::ifstream(dir / "package.json"), nullptr, false);
   CHECK(result.is_object() && result.at("window").at("width") == 818 && result.at("extra") == 42 && result.at("name") == "demo" && result.at("nodejs") == false);
+
+  const auto& window = result.at("window");
+  CHECK(window.at("resizable") == false && window.at("frame") == false);
+  CHECK(window.at("fullscreen") == true && window.at("always_on_top") == true && window.at("toolbar") == true);
+
+  // Broken window metadata must never be indexed or erased by the structured pages.
+  const auto malformed = nlohmann::ordered_json{{"name", "demo"}, {"main", "index.html"}, {"window", "invalid"}, {"extra", 42}};
+  const auto file = dir / "package.json";
+  std::ofstream(file) << malformed;
+  CHECK(package.open(dir, 1));
+  frame(package);
+  CHECK(tabs->currentIndex() == 3 && cycle() == 3);
+  click(send, packageApply->geometry());
+  CHECK(package.isOpen() && nlohmann::ordered_json::parse(std::ifstream(file), nullptr, false) == malformed);
+  raw->setText(result.dump());
+  CHECK(cycle() == 0);
+  click(send, save->geometry());
+  CHECK(!package.isOpen() && nlohmann::ordered_json::parse(std::ifstream(file), nullptr, false) == result);
 
   editor::SettingsDialog settings;
   editor::Preferences prefs;

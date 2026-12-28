@@ -1,6 +1,7 @@
-#pragma once
+#ifndef ORE_PACKAGE_DIALOG_HPP
+#define ORE_PACKAGE_DIALOG_HPP
 
-#include "Database/PackageManifest.hpp"
+#include "Editor/App/PackageController.hpp"
 #include "glacier/core/Signal.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
@@ -15,7 +16,6 @@
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include <array>
 #include <filesystem>
-#include <nlohmann/json_fwd.hpp>
 #include <string>
 
 namespace editor {
@@ -29,7 +29,7 @@ public:
   }
 
   const std::string& error() const {
-    return m_model.error();
+    return m_controller.error();
   }
 
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
@@ -41,10 +41,9 @@ private:
   bool modified() const;
   void switchPage(int page);
   void save(bool close);
-  ProjectFiles::PackageManifest m_model;
-  nlohmann::ordered_json m_draft;
-  std::string m_savedJson;
-  bool m_extraChanges{};
+  static constexpr int JSON_PAGE = 3;
+  [[nodiscard]] PackageController::Values values() const;
+  PackageController m_controller;
   glacier::JsonLayout* m_frame{};
   glacier::TabWidget* m_tabs{};
   std::array<glacier::JsonLayout, 3> m_forms;
@@ -57,3 +56,5 @@ private:
   glacier::ScopedConnection m_translationChange;
 };
 } // namespace editor
+
+#endif

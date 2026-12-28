@@ -1,5 +1,8 @@
-#include "Editor/Database/TemplateEditor.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/Template.hpp"
+#include "Database/TemplateCommands.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
@@ -12,12 +15,20 @@
 #include "glacier/render/RenderTypes.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
+#include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <fstream>
+#include <filesystem>
+#include <format>
+#include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <source_location>
+#include <string_view>
+#include <system_error>
 
 namespace {
 namespace fs = std::filesystem;
@@ -29,9 +40,30 @@ void require(bool passed, std::source_location loc = std::source_location::curre
     std::exit(EXIT_FAILURE);
   }
 }
+
+void checkTemplateCommands() {
+  using Type = Template::TemplateType;
+  const Json empty = Json::array();
+  const Json end = {{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", empty}};
+  const auto rows = Json::array({end});
+  Json source = {{"pages", Json::array({Json{{"list", empty}}, Json{{"list", rows}, {"extra", true}}})}, {"extension", "keep"}};
+  rpgm::TemplateCommands payload(Type::Event, source.dump());
+  require(payload.pageCount() == 2 && payload.list(0) == rows && payload.list(-1).is_null() && payload.list(2).is_null());
+  auto invalid = rows;
+  invalid.front().at("code") = static_cast<unsigned long long>(std::numeric_limits<int>::max()) + 1;
+  require(!payload.replace(1, invalid) && !payload.replace(2, rows));
+  source.at("pages").back().at("list") = empty;
+  require(payload.replace(1, empty) == source.dump());
+  source.at("pages").front().at("list") = rows;
+  require(payload.replace(0, rows) == source.dump());
+  rpgm::TemplateCommands malformed(Type::Command, invalid.dump());
+  require(malformed.list(0).is_null() && !malformed.replace(0, rows));
+}
 } // namespace
 
 int main() {
+  checkTemplateCommands();
+
   using enum glacier::render::InputEventType;
   const glacier::Application app("Project templates");
   glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null, .initialWidth = 960, .initialHeight = 665});
@@ -43,9 +75,9 @@ int main() {
   editor::DatabasePageEditor host;
   auto& pages = host.pages();
   pages.setDirectory(data);
-  require(!pages.select(16) && fs::create_directory(root / "oreconfig", ec));
+  require(!pages.select(editor::DatabasePages::TEMPLATES_CATEGORY) && fs::create_directory(root / "oreconfig", ec));
   host.setGeometry({0, 0, 960, 665});
-  host.open(16);
+  host.open(editor::DatabasePages::TEMPLATES_CATEGORY);
   require(!pages.isModified() && !fs::exists(data / "Templates.json") && pages.document()["templates"].empty());
   auto find = [&]<class T>(std::string_view id) {
     auto* control = dynamic_cast<T*>(host.findChild(id));
@@ -148,7 +180,7 @@ int main() {
   list->setFocused(true);
   host.handle({.type = glacier::render::InputEventType::KeyEnter}, {});
   require(host.editingEffects());
-  host.open(16);
+  host.open(editor::DatabasePages::TEMPLATES_CATEGORY);
   require(!host.editingEffects());
   templates->setCurrentIndex(0);
   click(remove->geometry());

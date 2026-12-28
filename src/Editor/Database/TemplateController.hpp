@@ -1,12 +1,14 @@
 #pragma once
 
-#include "Database/EventCode.hpp"
 #include "Database/Template.hpp"
 #include "Database/TemplateColor.hpp"
+#include "Database/TemplateCommands.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <format>
+#include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <optional>
@@ -20,13 +22,17 @@ public:
   using Type = Template::TemplateType;
   using Json = record::Json;
 
-  static constexpr int CATEGORY = 16;
+  static constexpr int CATEGORY = DatabasePages::TEMPLATES_CATEGORY;
 
   explicit TemplateController(record::Selection& selected)
   : m_selected(&selected) {}
 
   [[nodiscard]] static Json newTemplate(std::size_t count, std::string_view name) {
-    return {{"id", count + 1}, {"name", name}, {"note", ""}, {"type", magic_enum::enum_integer(Type::Command)}, {"commands", ""}, {"parameters", Json::array()}};
+    if (count >= std::numeric_limits<int>::max()) {
+      return nullptr;
+    }
+
+    return Template(static_cast<int>(count + 1), name, "", Type::Command, "", {});
   }
 
   [[nodiscard]] const Json& records() const {
@@ -114,49 +120,27 @@ public:
     m_path = m_selected->path;
     m_list = nullptr;
     m_source.clear();
-    m_payload = nullptr;
+    m_commands = {};
     if (!item.is_object() || (m_type != Type::Event && m_type != Type::Command)) {
       return;
     }
 
     m_source = record::text(item, "commands");
-    m_payload = m_source.empty() ? Json::array() : Json::parse(m_source, nullptr, false);
+    m_commands = rpgm::TemplateCommands(m_type, m_source);
   }
 
   [[nodiscard]] int pageCount() const {
-    const auto& pages = record::field(m_payload, "pages");
-    return m_type == Type::Event && pages.is_array() ? static_cast<int>(pages.size()) : 0;
+    return m_commands.pageCount();
   }
 
   bool selectPage(int page) {
-    m_list = nullptr;
-    m_key = "commands";
-    const auto* list = &m_payload;
-    if (m_type == Type::Event) {
-      if (page < 0 || page >= pageCount()) {
-        return false;
-      }
-
-      const auto& entry = m_payload.at("pages").at(static_cast<std::size_t>(page));
-      if (!entry.contains("list")) {
-        return false;
-      }
-
-      list = &entry.at("list");
-      m_page = static_cast<std::size_t>(page);
-      m_key = std::format("commands/pages/{}/list", page);
-    }
-
-    if (!valid(*list)) {
+    m_list = m_commands.list(page);
+    if (!m_list.is_array()) {
       return false;
     }
 
-    // Keep an empty page editable without inserting placeholders into other pages.
-    m_list = *list;
-    if (m_list.empty()) {
-      m_list.push_back({{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}});
-    }
-
+    m_page = page;
+    m_key = m_type == Type::Event ? std::format("commands/pages/{}/list", page) : "commands";
     return true;
   }
 
@@ -179,20 +163,22 @@ public:
   }
 
   bool update(std::string_view path, const Json& commands) {
-    if (!matches(path) || !valid(commands)) {
+    if (!matches(path)) {
       return false;
     }
 
-    auto& target = m_type == Type::Event ? m_payload.at("pages").at(m_page).at("list") : m_payload;
-    auto previous = std::exchange(target, commands);
-    auto next = m_payload.dump();
-    if (!m_selected->set("commands", next)) {
-      target = std::move(previous);
+    auto next = m_commands.replace(m_page, commands);
+    if (!next) {
+      return false;
+    }
+
+    if (!m_selected->set("commands", *next)) {
+      m_commands = rpgm::TemplateCommands(m_type, m_source);
       return false;
     }
 
     m_list = commands;
-    m_source = std::move(next);
+    m_source = std::move(*next);
     return true;
   }
 
@@ -208,13 +194,7 @@ private:
   }
 
   static Type typeOf(const Json& item) {
-    return static_cast<Type>(record::integer(item, "type"));
-  }
-
-  static bool valid(const Json& list) {
-    return list.is_array() && std::ranges::all_of(list, [](const Json& command) {
-             return record::field(command, "code").is_number_integer() && record::field(command, "parameters").is_array();
-           });
+    return magic_enum::enum_cast<Type>(record::integer(item, "type")).value_or(Type::Command);
   }
 
   record::Selection* m_selected;
@@ -224,8 +204,8 @@ private:
   std::string m_path;
   std::string m_key;
   std::string m_source;
-  Json m_payload;
-  std::size_t m_page{};
+  rpgm::TemplateCommands m_commands;
+  int m_page{};
   Json m_list;
 };
 } // namespace editor

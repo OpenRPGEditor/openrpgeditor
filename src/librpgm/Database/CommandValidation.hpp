@@ -252,7 +252,7 @@
     }
   }
   case EventCode::Control_Timer:
-    return has({Integer}) && (parameters[0] == 1 || (parameters[0] == 0 && has({Integer, Integer})));
+    return has({Integer}) && (parameters.at(0) == std::to_underlying(TimerControl::Stop) || (parameters.at(0) == std::to_underlying(TimerControl::Start) && has({Integer, Integer})));
   case EventCode::Change_Battle_BGM:
   case EventCode::Change_Victory_ME:
   case EventCode::Change_Defeat_ME:

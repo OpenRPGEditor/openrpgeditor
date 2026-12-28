@@ -1,10 +1,22 @@
 #include "Database/EventCommands/MovePicture.hpp"
 #include "Database/Database.hpp"
+#include "Database/PictureEasing.hpp"
+#include <cstddef>
+#include <format>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
+#include <utility>
+
+namespace {
+constexpr std::size_t EASING_INDEX = 12;
+} // namespace
 
 MovePictureCommand::MovePictureCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
   parameters.at(0).get_to(picture);
-  // param[1] is not used
+  reserved = parameters.at(1);
   parameters.at(2).get_to(origin);
   parameters.at(3).get_to(pictureLocation);
   parameters.at(4).get_to(x);
@@ -15,11 +27,19 @@ MovePictureCommand::MovePictureCommand(const std::optional<int>& indent, const n
   parameters.at(9).get_to(blendMode);
   parameters.at(10).get_to(duration);
   parameters.at(11).get_to(waitForCompletion);
+
+  // MV ends at waitForCompletion. Leave unfamiliar trailing values to CommandParser.
+  if (parameters.size() > EASING_INDEX) {
+    const auto& value = parameters.at(EASING_INDEX);
+    if (value.is_number_integer() && value >= std::to_underlying(PictureEasing::Linear) && value <= std::to_underlying(PictureEasing::SlowStartAndEnd)) {
+      easing = value.get<PictureEasing>();
+    }
+  }
 }
 
 void MovePictureCommand::serializeParameters(nlohmann::ordered_json& out) const {
   out.push_back(picture);
-  out.push_back(0); // param[1] is not used
+  out.push_back(reserved);
   out.push_back(origin);
   out.push_back(pictureLocation);
   out.push_back(x);
@@ -30,6 +50,10 @@ void MovePictureCommand::serializeParameters(nlohmann::ordered_json& out) const 
   out.push_back(blendMode);
   out.push_back(duration);
   out.push_back(waitForCompletion);
+
+  if (easing) {
+    out.push_back(std::to_underlying(*easing));
+  }
 }
 
 std::string MovePictureCommand::stringRep(const Database& db, const bool colored) const {

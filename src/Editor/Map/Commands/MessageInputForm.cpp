@@ -1,34 +1,49 @@
 #include "Editor/Map/Commands/MessageInputForm.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Map/Commands/MessageInputForm.ui.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include <algorithm>
+#include <cstddef>
+#include <format>
+#include <nlohmann/json_fwd.hpp>
+#include <utility>
 
 namespace editor {
 namespace {
 using Json = nlohmann::ordered_json;
 
-bool supports(int code, const Json& args) {
+constexpr int MAX_DIGITS = 8;
+constexpr int BRANCH_CANCEL = -2;
+constexpr int NO_DEFAULT = -1;
+constexpr int DEFAULT_POSITION = std::to_underlying(ChoiceWindowPosition::Right);
+constexpr int DEFAULT_BACKGROUND = std::to_underlying(TextBackground::Window);
+constexpr int FIRST_ITEM = std::to_underlying(ItemType::Regular_Item);
+
+bool supports(EventCode code, const Json& args, int capacity) {
   if (!args.is_array() || args.size() < 2) {
     return false;
   }
 
   auto number = [&](size_t i, int low, int high) {
-    return i >= args.size() || (args[i].is_number_integer() && args[i] >= low && args[i] <= high);
+    return i >= args.size() || (args.at(i).is_number_integer() && args.at(i) >= low && args.at(i) <= high);
   };
 
-  if (code == 103 || code == 104) {
-    return number(0, 1, ObjectLimits::UNLIMITED) && number(1, 1, code == 103 ? 8 : 4);
+  if (code == EventCode::Input_Number || code == EventCode::Select_Item) {
+    return number(0, 1, ObjectLimits::UNLIMITED) && (code == EventCode::Input_Number ? number(1, 1, MAX_DIGITS) : number(1, FIRST_ITEM, std::to_underlying(ItemType::Hidden_Item_B)));
   }
 
-  return code == 102 && args[0].is_array() && args[0].size() <= 6 &&
-         std::ranges::all_of(args[0],
+  return code == EventCode::Show_Choices && args.at(0).is_array() && std::cmp_less_equal(args.at(0).size(), capacity) &&
+         std::ranges::all_of(args.at(0),
                              [](const Json& value) {
                                return value.is_string();
                              }) &&
-         number(1, -2, 5) && number(2, -1, 5) && number(3, 0, 2) && number(4, 0, 2);
+         number(1, BRANCH_CANCEL, capacity - 1) && number(2, NO_DEFAULT, capacity - 1) && number(3, std::to_underlying(ChoiceWindowPosition::Left), std::to_underlying(ChoiceWindowPosition::Right)) &&
+         number(4, std::to_underlying(TextBackground::Window), std::to_underlying(TextBackground::Transparent));
 }
 } // namespace
 
@@ -50,7 +65,7 @@ MessageInputForm::MessageInputForm(glacier::Widget* parent)
   form.bind(m_digitsGroup, "digitsGroup");
   form.bind(m_itemGroup, "itemGroup");
   for (size_t i = 0; i < m_choices.size(); ++i) {
-    form.bind(m_choices[i], std::format("choice{}", i));
+    form.bind(m_choices.at(i), std::format("choice{}", i));
   }
 
   form.bind(m_background, "choiceBackground");
@@ -68,7 +83,7 @@ MessageInputForm::MessageInputForm(glacier::Widget* parent)
   m_ready = true;
   m_menus = {m_background, m_position, m_default, m_cancel, m_itemType};
   m_id->setRange(1, ObjectLimits::UNLIMITED);
-  m_digits->setRange(1, 8);
+  m_digits->setRange(1, MAX_DIGITS);
   translate();
   auto notify = [this](auto) {
     store();
@@ -122,8 +137,9 @@ void MessageInputForm::translate() {
   m_loading = previous;
 }
 
-bool MessageInputForm::load(int code, const Json& args, EventPageExtras* source) {
-  if (!supports(code, args)) {
+bool MessageInputForm::load(int id, const Json& args, EventPageExtras* source) {
+  const auto code = static_cast<EventCode>(id);
+  if (!supports(code, args, static_cast<int>(m_choices.size()))) {
     return false;
   }
 
@@ -131,29 +147,29 @@ bool MessageInputForm::load(int code, const Json& args, EventPageExtras* source)
   m_code = code;
   m_source = source;
   m_parameters = args;
-  m_group->setVisible(code == 102);
-  m_options->setVisible(code == 102);
-  m_result->setVisible(code != 102);
-  m_digitsGroup->setVisible(code == 103);
-  m_itemGroup->setVisible(code == 104);
-  if (code == 102) {
+  m_group->setVisible(code == EventCode::Show_Choices);
+  m_options->setVisible(code == EventCode::Show_Choices);
+  m_result->setVisible(code != EventCode::Show_Choices);
+  m_digitsGroup->setVisible(code == EventCode::Input_Number);
+  m_itemGroup->setVisible(code == EventCode::Select_Item);
+  if (code == EventCode::Show_Choices) {
     for (size_t i = 0; i < m_choices.size(); ++i) {
-      m_choices[i]->setText(i < args[0].size() ? args[0][i].get<std::string>() : std::string{});
+      m_choices.at(i)->setText(i < args.at(0).size() ? args.at(0).at(i).get<std::string>() : std::string{});
     }
 
-    m_cancel->setCurrentIndex(args[1].get<int>() + 2);
-    m_default->setCurrentIndex(args.size() > 2 ? args[2].get<int>() + 1 : 1);
-    m_position->setCurrentIndex(args.size() > 3 ? args[3].get<int>() : 2);
-    m_background->setCurrentIndex(args.size() > 4 ? args[4].get<int>() : 0);
+    m_cancel->setCurrentIndex(args.at(1).get<int>() - BRANCH_CANCEL);
+    m_default->setCurrentIndex((args.size() > 2 ? args.at(2).get<int>() : 0) - NO_DEFAULT);
+    m_position->setCurrentIndex(args.size() > 3 ? args.at(3).get<int>() : DEFAULT_POSITION);
+    m_background->setCurrentIndex(args.size() > 4 ? args.at(4).get<int>() : DEFAULT_BACKGROUND);
   } else {
-    m_id->setValue(args[0].get<int>());
+    m_id->setValue(args.at(0).get<int>());
     m_id->setVisible(!m_source);
     m_pick->setVisible(m_source != nullptr);
     updateName();
-    if (code == 103) {
-      m_digits->setValue(args[1].get<int>());
+    if (code == EventCode::Input_Number) {
+      m_digits->setValue(args.at(1).get<int>());
     } else {
-      m_itemType->setCurrentIndex(args[1].get<int>() - 1);
+      m_itemType->setCurrentIndex(args.at(1).get<int>() - FIRST_ITEM);
     }
   }
 
@@ -168,7 +184,7 @@ void MessageInputForm::updateName() {
 }
 
 void MessageInputForm::focusCurrent() {
-  if (m_code == 102) {
+  if (m_code == EventCode::Show_Choices) {
     m_choices[0]->setFocused(true);
   } else if (m_source) {
     m_pick->setFocused(true);
@@ -182,7 +198,7 @@ void MessageInputForm::store() {
     return;
   }
 
-  if (m_code == 102) {
+  if (m_code == EventCode::Show_Choices) {
     // Slot numbers identify branch bodies. Keep gaps visible and require them to be filled before accepting.
     Json labels = Json::array();
     for (auto* choice : m_choices) {
@@ -194,23 +210,25 @@ void MessageInputForm::store() {
     }
 
     m_parameters[0] = std::move(labels);
-    m_parameters[1] = m_cancel->currentIndex() - 2;
+    m_parameters.at(1) = m_cancel->currentIndex() + BRANCH_CANCEL;
     // librpgm may have omitted the trailing default settings.
-    const int position = m_position->currentIndex(), background = m_background->currentIndex(), preferred = m_default->currentIndex() - 1;
-    if (m_parameters.size() > 2 || preferred != 0 || position != 2 || background != 0) {
+    const int position = m_position->currentIndex();
+    const int background = m_background->currentIndex();
+    const int preferred = m_default->currentIndex() + NO_DEFAULT;
+    if (m_parameters.size() > 2 || preferred != 0 || position != DEFAULT_POSITION || background != DEFAULT_BACKGROUND) {
       m_parameters[2] = preferred;
     }
 
-    if (m_parameters.size() > 3 || position != 2 || background != 0) {
+    if (m_parameters.size() > 3 || position != DEFAULT_POSITION || background != DEFAULT_BACKGROUND) {
       m_parameters[3] = position;
     }
 
-    if (m_parameters.size() > 4 || background != 0) {
+    if (m_parameters.size() > 4 || background != DEFAULT_BACKGROUND) {
       m_parameters[4] = background;
     }
   } else {
     m_parameters[0] = m_id->value();
-    m_parameters[1] = m_code == 103 ? m_digits->value() : m_itemType->currentIndex() + 1;
+    m_parameters.at(1) = m_code == EventCode::Input_Number ? m_digits->value() : m_itemType->currentIndex() + FIRST_ITEM;
     updateName();
   }
 
@@ -218,7 +236,7 @@ void MessageInputForm::store() {
 }
 
 std::string_view MessageInputForm::error() const {
-  if (m_code != 102) {
+  if (m_code != EventCode::Show_Choices) {
     return {};
   }
 
@@ -230,7 +248,7 @@ std::string_view MessageInputForm::error() const {
   }
 
   const int count = int(labels.size());
-  if (m_default->currentIndex() - 1 >= count || m_cancel->currentIndex() - 2 >= count) {
+  if (m_default->currentIndex() + NO_DEFAULT >= count || m_cancel->currentIndex() + BRANCH_CANCEL >= count) {
     return trNoop("Select a default and cancel option that match the choices.");
   }
 
@@ -259,7 +277,7 @@ bool MessageInputForm::handle(const glacier::render::InputEvent& event) {
   }
 
   using enum glacier::render::InputEventType;
-  if (m_code == 102 && (event.type == TextInput || event.type == KeyBackspace)) {
+  if (m_code == EventCode::Show_Choices && (event.type == TextInput || event.type == KeyBackspace)) {
     return m_form->handleEvent(event);
   }
 

@@ -1,9 +1,12 @@
 #pragma once
+#include "Database/Globals.hpp"
 #include "Editor/Map/Commands/CommandReference.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/Glacier.hpp"
 #include <array>
+#include <cstddef>
 #include <nlohmann/json.hpp>
+#include <utility>
 
 namespace editor {
 class EventPageExtras;
@@ -19,13 +22,13 @@ public:
   bool load(const nlohmann::ordered_json& args, EventPageExtras* source, bool mz);
 
   const nlohmann::ordered_json& parameters() const {
-    return m_drafts[m_type];
+    return m_drafts.at(static_cast<std::size_t>(m_type));
   }
 
   void translate();
 
   void focusCurrent() {
-    m_types[m_type]->setFocused(true);
+    m_types.at(static_cast<std::size_t>(m_type))->setFocused(true);
   }
 
   bool handle(const glacier::render::InputEvent& event);
@@ -42,15 +45,17 @@ private:
   bool m_ready{}, m_loading{}, m_mz{};
   glacier::TabWidget* m_tabs{};
   std::array<glacier::Widget*, 4> m_pages{};
-  std::array<glacier::RadioButton*, 14> m_types{};
-  std::array<nlohmann::ordered_json, 14> m_drafts;
-  int m_type{}, m_actorTest{}, m_pickerField{};
+  std::array<glacier::RadioButton*, std::to_underlying(ConditionType::Vehicle) + 1> m_types{};
+  std::array<nlohmann::ordered_json, std::to_underlying(ConditionType::Vehicle) + 1> m_drafts;
+  ConditionType m_type{ConditionType::Switch};
+  ActorConditionType m_actorTest{ActorConditionType::In_The_Party};
+  std::size_t m_pickerField{};
   std::array<glacier::PushButton*, 3> m_names{};
   std::array<glacier::SpinBox*, 3> m_ids{};
   glacier::RadioButton *m_constant{}, *m_variable{}, *m_appeared{}, *m_state{};
   glacier::SpinBox *m_threshold{}, *m_minutes{}, *m_seconds{}, *m_enemy{}, *m_character{}, *m_gold{};
   glacier::ComboBox *m_switch{}, *m_comparison{}, *m_letter{}, *m_self{}, *m_timer{}, *m_direction{}, *m_vehicle{}, *m_goldComparison{}, *m_key{}, *m_keyState{};
-  std::array<glacier::RadioButton*, 7> m_actorTests{};
+  std::array<glacier::RadioButton*, std::to_underlying(ActorConditionType::State) + 1> m_actorTests{};
   std::array<CommandReference, 5> m_actorObjects{};
   CommandReference m_actor, m_enemyState, m_item, m_weapon, m_armor;
   CommandReference* m_picking{};

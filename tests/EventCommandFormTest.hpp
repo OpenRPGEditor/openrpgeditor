@@ -1,9 +1,13 @@
 #pragma once
 
+#include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
 #include <array>
 #include <format>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/EventFieldController.hpp"
@@ -170,9 +174,29 @@ inline bool testEventCommandForm() {
     return false;
   }
 
+  for (const auto code : {EventCode::Change_Save_Access, EventCode::Change_Menu_Access, EventCode::Change_Encounter, EventCode::Change_Formation_Access, EventCode::Change_Map_Display_Name}) {
+    const bool display = code == EventCode::Change_Map_Display_Name;
+    const int enabled = display ? std::to_underlying(ValueControl::ON) : std::to_underlying(AccessMode::Enable);
+    const int disabled = display ? std::to_underlying(ValueControl::OFF) : std::to_underlying(AccessMode::Disable);
+    Json access = {{"parameters", {disabled}}};
+    editor::EventFieldController fields(access);
+    fields.load(std::to_underlying(code));
+    if (fields.fields().size() != 1 || fields.fields().front().options.size() != 2) {
+      return false;
+    }
+
+    for (const auto index : {1U, 0U}) {
+      const std::string_view label = fields.fields().front().options.at(index).second;
+      fields.select(0, index);
+      if ((label != "Enable" && label != "Disable") || access.at("parameters").at(0) != (label == "Enable" ? enabled : disabled)) {
+        return false;
+      }
+    }
+  }
+
   Json transfer = {{"parameters", {0, 2, 0, 0, 6, 1}}};
   editor::EventFieldController controller(transfer);
-  controller.load(201);
+  controller.load(std::to_underlying(EventCode::Transfer_Player));
   controller.select(0, 1);
   if (transfer.at("parameters") != Json{1, 2, 1, 1, 6, 1} || !controller.error().empty()) {
     return false;
@@ -184,7 +208,7 @@ inline bool testEventCommandForm() {
   }
 
   transfer = {{"parameters", {2, "Picture", 0, 0, -50, 0, 100, 100, 255, 0}}};
-  controller.load(231);
+  controller.load(std::to_underlying(EventCode::Show_Picture));
   controller.select(3, 1);
   if (transfer.at("parameters").at(4) != 1 || transfer.at("parameters").at(5) != 1 || !controller.error().empty()) {
     return false;

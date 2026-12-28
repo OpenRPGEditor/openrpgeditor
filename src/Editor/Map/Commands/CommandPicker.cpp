@@ -194,7 +194,7 @@ bool CommandPicker::bindPage(const JsonLayout& page) {
       }
 
       const int code = commandCode(button->objectName());
-      if (code == 0 || std::ranges::contains(m_entries, code, &Entry::code)) {
+      if (code == std::to_underlying(EventCode::Event_Dummy) || std::ranges::contains(m_entries, code, &Entry::code)) {
         return false;
       }
 

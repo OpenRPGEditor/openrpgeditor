@@ -1,4 +1,8 @@
-#pragma once
+#ifndef ORE_EDITOR_MAP_COMMANDS_MOVEMENT_ROUTE_PREVIEW_HPP
+#define ORE_EDITOR_MAP_COMMANDS_MOVEMENT_ROUTE_PREVIEW_HPP
+
+#include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -564,12 +568,29 @@ private:
     }
   }
 
+  static constexpr Vec facingVector(Direction direction, float length) {
+    switch (direction) {
+    case Direction::Right:
+      return {.x = length, .y = 0.0F};
+    case Direction::Left:
+      return {.x = -length, .y = 0.0F};
+    case Direction::Down:
+      return {.x = 0.0F, .y = length};
+    case Direction::Up:
+      return {.x = 0.0F, .y = -length};
+    case Direction::Retain:
+      return {};
+    }
+
+    return {};
+  }
+
   Vec pathPoint(const Path::Step& step, float t) const {
     const auto a = position(step.before.at);
     const auto b = position(step.kind == Kind::Blocked ? step.target : step.after.at);
     if (step.kind == Kind::Turn) {
-      const int dir = step.after.direction;
-      return a + Vec{((dir == 6) - (dir == 4)) * m_tile * .45f, ((dir == 2) - (dir == 8)) * m_tile * .45f};
+      const auto dir = static_cast<Direction>(step.after.direction);
+      return a + facingVector(dir, m_tile * .45f);
     }
 
     if (step.kind == Kind::Wait) {
@@ -603,11 +624,12 @@ private:
     m_lastSample = target;
     auto codes = m_path.pathFrom(m_pen, target);
     m_unreachable = codes.empty() && target != m_pen.at;
-    for (int code : codes) {
-      m_pen.at.x += (code == 3) - (code == 2);
-      m_pen.at.y += (code == 1) - (code == 4);
+    for (const int value : codes) {
+      const auto delta = Path::displacement(static_cast<EventCode>(value));
+      m_pen.at.x += delta.x;
+      m_pen.at.y += delta.y;
       m_points.push_back(m_pen.at);
-      m_stroke.push_back(code);
+      m_stroke.push_back(value);
     }
   }
 
@@ -895,8 +917,8 @@ private:
       const float radius = m_tile * .3f;
       const auto shade = Color::fromHex(0, opacity * .78f);
       renderer.drawRect({p.x - radius, p.y - radius, 2 * radius, 2 * radius}, Color::fromHex(0x5adc78, opacity), shade, radius, 1.5f);
-      const int dir = state.direction;
-      const Vec facing{float((dir == 6) - (dir == 4)), float((dir == 2) - (dir == 8))};
+      const auto dir = static_cast<Direction>(state.direction);
+      const auto facing = facingVector(dir, 1.0F);
       arrow(renderer, p + Vec{facing.x * radius * 1.4f, facing.y * radius * 1.4f}, facing, radius * .7f, shade);
     }
   }
@@ -934,3 +956,5 @@ private:
   Clock::time_point m_time;
 };
 } // namespace editor
+
+#endif

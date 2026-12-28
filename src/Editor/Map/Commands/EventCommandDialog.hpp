@@ -2,8 +2,8 @@
 
 #include "Database/CommandSequence.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/EventCommandDraft.hpp"
 #include "Editor/Map/Commands/CommandPicker.hpp"
-#include "Editor/Map/Commands/EventCommandDraft.hpp"
 #include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Picker/AudioPicker.hpp"
@@ -101,7 +101,7 @@ public:
   }
 
   [[nodiscard]] const nlohmann::ordered_json& command() const {
-    return m_command;
+    return m_draft.record();
   }
 
   AudioPicker& audioPicker() {
@@ -174,10 +174,9 @@ private:
   glacier::ComboBox* m_registered{};
   glacier::PushButton* m_openPlugin{};
   bool m_fromPicker{};
-  nlohmann::ordered_json m_command;
-  EventCommandDraft m_draft{m_command};
+  rpgm::EventCommandDraft m_draft;
   bool m_hadElse{};
-  EventFieldController m_controller{m_command};
+  EventFieldController m_controller{m_draft.record()};
   CommandPicker m_window;
   bool m_mz{};
   Mode m_mode = Mode::Fields;

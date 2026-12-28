@@ -1,20 +1,39 @@
-#ifndef ORE_EVENT_COMMAND_DRAFT_HPP
-#define ORE_EVENT_COMMAND_DRAFT_HPP
+#ifndef RPGM_EVENT_COMMAND_DRAFT_HPP
+#define RPGM_EVENT_COMMAND_DRAFT_HPP
 
 #include "Database/EventCode.hpp"
-#include <functional>
+#include "Database/Globals.hpp"
 #include <map>
 #include <nlohmann/json.hpp> // IWYU pragma: keep
 #include <nlohmann/json_fwd.hpp>
 #include <string>
+#include <utility>
 
-namespace editor {
+class IEventCommand;
+
+namespace rpgm {
 class EventCommandDraft final {
   using Json = nlohmann::ordered_json;
 
 public:
-  explicit EventCommandDraft(Json& record)
-  : m_record(record) {}
+  // MZ appends Last after the shared MV game data categories.
+  static constexpr int LAST_CATEGORY = std::to_underlying(GameDataType::Other) + 1;
+
+  [[nodiscard]] Json& record() {
+    return m_record;
+  }
+
+  [[nodiscard]] const Json& record() const {
+    return m_record;
+  }
+
+  [[nodiscard]] Json& parameters();
+  [[nodiscard]] const Json& parameters() const;
+  [[nodiscard]] bool hasValidParameters(int maxId) const;
+  [[nodiscard]] bool validRandomRange() const;
+  void setTimer(TimerControl control, int minutes, int seconds);
+  void setSwitch(ValueControl value);
+  void update(const IEventCommand& command);
 
   void open(const Json& record);
   [[nodiscard]] bool select(int code, bool mz);
@@ -40,12 +59,12 @@ public:
   }
 
 private:
-  std::reference_wrapper<Json> m_record;
+  Json m_record;
   Json m_original;
   std::map<int, Json> m_drafts;
   int m_code{};
   bool m_picking{};
 };
-} // namespace editor
+} // namespace rpgm
 
 #endif

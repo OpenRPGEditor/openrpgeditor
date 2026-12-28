@@ -1,350 +1,355 @@
-#pragma once
+#ifndef ORE_EDITOR_MAP_COMMANDS_COMMAND_ICON_HPP
+#define ORE_EDITOR_MAP_COMMANDS_COMMAND_ICON_HPP
+
+#include "Database/EventCode.hpp"
 
 #include <string_view>
 
 namespace editor {
 [[nodiscard]] constexpr std::string_view commandIconPath(int code) {
-  switch (code) {
-  case 0:
+  switch (static_cast<EventCode>(code)) {
+  case EventCode::Event_Dummy:
     return "icons/commands/add-command.svg";
-  case 1:
+  case EventCode::Move_Down:
     return "icons/commands/move-down.svg";
-  case 2:
+  case EventCode::Move_Left:
     return "icons/commands/move-left.svg";
-  case 3:
+  case EventCode::Move_Right:
     return "icons/commands/move-right.svg";
-  case 4:
+  case EventCode::Move_Up:
     return "icons/commands/move-up.svg";
-  case 5:
+  case EventCode::Move_Lower_Left:
     return "icons/commands/move-lower-left.svg";
-  case 6:
+  case EventCode::Move_Lower_Right:
     return "icons/commands/move-lower-right.svg";
-  case 7:
+  case EventCode::Move_Upper_Left:
     return "icons/commands/move-upper-left.svg";
-  case 8:
+  case EventCode::Move_Upper_Right:
     return "icons/commands/move-upper-right.svg";
-  case 9:
+  case EventCode::Move_at_Random:
     return "icons/commands/move-at-random.svg";
-  case 10:
+  case EventCode::Move_toward_Player:
     return "icons/commands/move-toward-player.svg";
-  case 11:
+  case EventCode::Move_away_from_Player:
     return "icons/commands/move-away-from-player.svg";
-  case 12:
+  case EventCode::_1_Step_Forward:
     return "icons/commands/1-step-forward.svg";
-  case 13:
+  case EventCode::_1_Step_Backward:
     return "icons/commands/1-step-backward.svg";
-  case 14:
+  case EventCode::Jump:
     return "icons/commands/jump.svg";
-  case 15:
+  case EventCode::Wait_del_Movement:
     return "icons/commands/wait-movement.svg";
-  case 16:
+  case EventCode::Turn_Down:
     return "icons/commands/turn-down.svg";
-  case 17:
+  case EventCode::Turn_Left:
     return "icons/commands/turn-left.svg";
-  case 18:
+  case EventCode::Turn_Right:
     return "icons/commands/turn-right.svg";
-  case 19:
+  case EventCode::Turn_Up:
     return "icons/commands/turn-up.svg";
-  case 20:
+  case EventCode::Turn_90_deg_Right:
     return "icons/commands/turn-90-right.svg";
-  case 21:
+  case EventCode::Turn_90_deg_Left:
     return "icons/commands/turn-90-left.svg";
-  case 22:
+  case EventCode::Turn_180_deg:
     return "icons/commands/turn-180-.svg";
-  case 23:
+  case EventCode::Turn_90_deg_Left_or_Right:
     return "icons/commands/turn-90-left-or-right.svg";
-  case 24:
+  case EventCode::Turn_at_Random:
     return "icons/commands/turn-at-random.svg";
-  case 25:
+  case EventCode::Turn_toward_Player:
     return "icons/commands/turn-toward-player.svg";
-  case 26:
+  case EventCode::Turn_away_from_Player:
     return "icons/commands/turn-away-from-player.svg";
-  case 27:
+  case EventCode::Switch_ON:
     return "icons/commands/switch-on.svg";
-  case 28:
+  case EventCode::Switch_OFF:
     return "icons/commands/switch-off.svg";
-  case 29:
+  case EventCode::Speed:
     return "icons/commands/speed.svg";
-  case 30:
+  case EventCode::Frequency:
     return "icons/commands/frequency.svg";
-  case 31:
+  case EventCode::Walking_Animation_ON:
     return "icons/commands/walking-animation-on.svg";
-  case 32:
+  case EventCode::Walking_Animation_OFF:
     return "icons/commands/walking-animation-off.svg";
-  case 33:
+  case EventCode::Stepping_Animation_ON:
     return "icons/commands/stepping-animation-on.svg";
-  case 34:
+  case EventCode::Stepping_Animation_OFF:
     return "icons/commands/stepping-animation-off.svg";
-  case 35:
+  case EventCode::Direction_Fix_ON:
     return "icons/commands/direction-fix-on.svg";
-  case 36:
+  case EventCode::Direction_Fix_OFF:
     return "icons/commands/direction-fix-off.svg";
-  case 37:
+  case EventCode::Through_ON:
     return "icons/commands/through-on.svg";
-  case 38:
+  case EventCode::Through_OFF:
     return "icons/commands/through-off.svg";
-  case 39:
+  case EventCode::Transparent_ON:
     return "icons/commands/transparent-on.svg";
-  case 40:
+  case EventCode::Transparent_OFF:
     return "icons/commands/transparent-off.svg";
-  case 41:
+  case EventCode::Change_Image:
     return "icons/commands/change-image.svg";
-  case 42:
+  case EventCode::Change_Opacity:
     return "icons/commands/change-opacity.svg";
-  case 43:
+  case EventCode::Change_Blend_Mode:
     return "icons/commands/change-blend-mode.svg";
-  case 44:
+  case EventCode::Play_SE_del_Movement:
     return "icons/commands/play-se-movement.svg";
-  case 45:
+  case EventCode::Script_del_Movement:
     return "icons/commands/script-movement.svg";
-  case 101:
+  case EventCode::Show_Text:
     return "icons/commands/show-text.svg";
-  case 102:
+  case EventCode::Show_Choices:
     return "icons/commands/show-choices.svg";
-  case 103:
+  case EventCode::Input_Number:
     return "icons/commands/input-number.svg";
-  case 104:
+  case EventCode::Select_Item:
     return "icons/commands/select-item.svg";
-  case 105:
+  case EventCode::Show_Scrolling_Text:
     return "icons/commands/show-scrolling-text.svg";
-  case 108:
+  case EventCode::Comment:
     return "icons/commands/comment.svg";
-  case 111:
+  case EventCode::Conditional_Branch:
     return "icons/commands/conditional-branch.svg";
-  case 112:
+  case EventCode::Loop:
     return "icons/commands/loop.svg";
-  case 113:
+  case EventCode::Break_Loop:
     return "icons/commands/break-loop.svg";
-  case 115:
+  case EventCode::Exit_Event_Processing:
     return "icons/commands/exit-event-processing.svg";
-  case 117:
+  case EventCode::Common_Event:
     return "icons/commands/common-event.svg";
-  case 118:
+  case EventCode::Label:
     return "icons/commands/label.svg";
-  case 119:
+  case EventCode::Jump_To_Label:
     return "icons/commands/jump-to-label.svg";
-  case 121:
+  case EventCode::Control_Switches:
     return "icons/commands/control-switches.svg";
-  case 122:
+  case EventCode::Control_Variables:
     return "icons/commands/control-variables.svg";
-  case 123:
+  case EventCode::Control_Self_Switch:
     return "icons/commands/control-self-switch.svg";
-  case 124:
+  case EventCode::Control_Timer:
     return "icons/commands/control-timer.svg";
-  case 125:
+  case EventCode::Change_Gold:
     return "icons/commands/change-gold.svg";
-  case 126:
+  case EventCode::Change_Items:
     return "icons/commands/change-items.svg";
-  case 127:
+  case EventCode::Change_Weapons:
     return "icons/commands/change-weapons.svg";
-  case 128:
+  case EventCode::Change_Armors:
     return "icons/commands/change-armors.svg";
-  case 129:
+  case EventCode::Change_Party_Member:
     return "icons/commands/change-party-member.svg";
-  case 132:
+  case EventCode::Change_Battle_BGM:
     return "icons/commands/change-battle-bgm.svg";
-  case 133:
+  case EventCode::Change_Victory_ME:
     return "icons/commands/change-victory-me.svg";
-  case 134:
+  case EventCode::Change_Save_Access:
     return "icons/commands/change-save-access.svg";
-  case 135:
+  case EventCode::Change_Menu_Access:
     return "icons/commands/change-menu-access.svg";
-  case 136:
+  case EventCode::Change_Encounter:
     return "icons/commands/change-encounter.svg";
-  case 137:
+  case EventCode::Change_Formation_Access:
     return "icons/commands/change-formation-access.svg";
-  case 138:
+  case EventCode::Change_Window_Color:
     return "icons/commands/change-window-color.svg";
-  case 139:
+  case EventCode::Change_Defeat_ME:
     return "icons/commands/change-defeat-me.svg";
-  case 140:
+  case EventCode::Change_Vehicle_BGM:
     return "icons/commands/change-vehicle-bgm.svg";
-  case 201:
+  case EventCode::Transfer_Player:
     return "icons/commands/transfer-player.svg";
-  case 202:
+  case EventCode::Set_Vehicle_Location:
     return "icons/commands/set-vehicle-location.svg";
-  case 203:
+  case EventCode::Set_Event_Location:
     return "icons/commands/set-event-location.svg";
-  case 204:
+  case EventCode::Scroll_Map:
     return "icons/commands/scroll-map.svg";
-  case 205:
+  case EventCode::Set_Movement_Route:
     return "icons/commands/set-movement-route.svg";
-  case 206:
+  case EventCode::Get_on_fwsl_off_Vehicle:
     return "icons/commands/get-on-off-vehicle.svg";
-  case 211:
+  case EventCode::Change_Transparency:
     return "icons/commands/change-transparency.svg";
-  case 212:
+  case EventCode::Show_Animation:
     return "icons/commands/show-animation.svg";
-  case 213:
+  case EventCode::Show_Balloon_Icon:
     return "icons/commands/show-balloon-icon.svg";
-  case 214:
+  case EventCode::Erase_Event:
     return "icons/commands/erase-event.svg";
-  case 216:
+  case EventCode::Change_Player_Followers:
     return "icons/commands/change-player-followers.svg";
-  case 217:
+  case EventCode::Gather_Followers:
     return "icons/commands/gather-followers.svg";
-  case 221:
+  case EventCode::Fadeout_Screen:
     return "icons/commands/fadeout-screen.svg";
-  case 222:
+  case EventCode::Fadein_Screen:
     return "icons/commands/fadein-screen.svg";
-  case 223:
+  case EventCode::Tint_Screen:
     return "icons/commands/tint-screen.svg";
-  case 224:
+  case EventCode::Flash_Screen:
     return "icons/commands/flash-screen.svg";
-  case 225:
+  case EventCode::Shake_Screen:
     return "icons/commands/shake-screen.svg";
-  case 230:
+  case EventCode::Wait:
     return "icons/commands/wait.svg";
-  case 231:
+  case EventCode::Show_Picture:
     return "icons/commands/show-picture.svg";
-  case 232:
+  case EventCode::Move_Picture:
     return "icons/commands/move-picture.svg";
-  case 233:
+  case EventCode::Rotate_Picture:
     return "icons/commands/rotate-picture.svg";
-  case 234:
+  case EventCode::Tint_Picture:
     return "icons/commands/tint-picture.svg";
-  case 235:
+  case EventCode::Erase_Picture:
     return "icons/commands/erase-picture.svg";
-  case 236:
+  case EventCode::Set_Weather_Effect:
     return "icons/commands/set-weather-effect.svg";
-  case 241:
+  case EventCode::Play_BGM:
     return "icons/commands/play-bgm.svg";
-  case 242:
+  case EventCode::Fadeout_BGM:
     return "icons/commands/fadeout-bgm.svg";
-  case 243:
+  case EventCode::Save_BGM:
     return "icons/commands/save-bgm.svg";
-  case 244:
+  case EventCode::Resume_BGM:
     return "icons/commands/resume-bgm.svg";
-  case 245:
+  case EventCode::Play_BGS:
     return "icons/commands/play-bgs.svg";
-  case 246:
+  case EventCode::Fadeout_BGS:
     return "icons/commands/fadeout-bgs.svg";
-  case 249:
+  case EventCode::Play_ME:
     return "icons/commands/play-me.svg";
-  case 250:
+  case EventCode::Play_SE:
     return "icons/commands/play-se.svg";
-  case 251:
+  case EventCode::Stop_SE:
     return "icons/commands/stop-se.svg";
-  case 261:
+  case EventCode::Play_Movie:
     return "icons/commands/play-movie.svg";
-  case 281:
+  case EventCode::Change_Map_Display_Name:
     return "icons/commands/change-map-display-name.svg";
-  case 282:
+  case EventCode::Change_Tileset:
     return "icons/commands/change-tileset.svg";
-  case 283:
+  case EventCode::Change_Battle_Back:
     return "icons/commands/change-battle-back.svg";
-  case 284:
+  case EventCode::Change_Parallax:
     return "icons/commands/change-parallax.svg";
-  case 285:
+  case EventCode::Get_Location_Info:
     return "icons/commands/get-location-info.svg";
-  case 301:
+  case EventCode::Battle_Processing:
     return "icons/commands/battle-processing.svg";
-  case 302:
+  case EventCode::Shop_Processing:
     return "icons/commands/shop-processing.svg";
-  case 303:
+  case EventCode::Name_Input_Processing:
     return "icons/commands/name-input-processing.svg";
-  case 311:
+  case EventCode::Change_HP:
     return "icons/commands/change-hp.svg";
-  case 312:
+  case EventCode::Change_MP:
     return "icons/commands/change-mp.svg";
-  case 313:
+  case EventCode::Change_State:
     return "icons/commands/change-state.svg";
-  case 314:
+  case EventCode::Recover_All:
     return "icons/commands/recover-all.svg";
-  case 315:
+  case EventCode::Change_EXP:
     return "icons/commands/change-exp.svg";
-  case 316:
+  case EventCode::Change_Level:
     return "icons/commands/change-level.svg";
-  case 317:
+  case EventCode::Change_Parameter:
     return "icons/commands/change-parameter.svg";
-  case 318:
+  case EventCode::Change_Skill:
     return "icons/commands/change-skill.svg";
-  case 319:
+  case EventCode::Change_Equipment:
     return "icons/commands/change-equipment.svg";
-  case 320:
+  case EventCode::Change_Name:
     return "icons/commands/change-name.svg";
-  case 321:
+  case EventCode::Change_Class:
     return "icons/commands/change-class.svg";
-  case 322:
+  case EventCode::Change_Actor_Images:
     return "icons/commands/change-actor-images.svg";
-  case 323:
+  case EventCode::Change_Vehicle_Image:
     return "icons/commands/change-vehicle-image.svg";
-  case 324:
+  case EventCode::Change_Nickname:
     return "icons/commands/change-nickname.svg";
-  case 325:
+  case EventCode::Change_Profile:
     return "icons/commands/change-profile.svg";
-  case 326:
+  case EventCode::Change_TP:
     return "icons/commands/change-tp.svg";
-  case 331:
+  case EventCode::Change_Enemy_HP:
     return "icons/commands/change-enemy-hp.svg";
-  case 332:
+  case EventCode::Change_Enemy_MP:
     return "icons/commands/change-enemy-mp.svg";
-  case 333:
+  case EventCode::Change_Enemy_State:
     return "icons/commands/change-enemy-state.svg";
-  case 334:
+  case EventCode::Enemy_Recover_All:
     return "icons/commands/enemy-recover-all.svg";
-  case 335:
+  case EventCode::Enemy_Appear:
     return "icons/commands/enemy-appear.svg";
-  case 336:
+  case EventCode::Enemy_Transform:
     return "icons/commands/enemy-transform.svg";
-  case 337:
+  case EventCode::Show_Battle_Animation:
     return "icons/commands/show-battle-animation.svg";
-  case 339:
+  case EventCode::Force_Action:
     return "icons/commands/force-action.svg";
-  case 340:
+  case EventCode::Abort_Battle:
     return "icons/commands/abort-battle.svg";
-  case 342:
+  case EventCode::Change_Enemy_TP:
     return "icons/commands/change-enemy-tp.svg";
-  case 351:
+  case EventCode::Open_Menu_Screen:
     return "icons/commands/open-menu-screen.svg";
-  case 352:
+  case EventCode::Open_Save_Screen:
     return "icons/commands/open-save-screen.svg";
-  case 353:
+  case EventCode::Game_Over:
     return "icons/commands/game-over.svg";
-  case 354:
+  case EventCode::Return_To_Title_Screen:
     return "icons/commands/return-to-title-screen.svg";
-  case 355:
+  case EventCode::Script:
     return "icons/commands/script.svg";
-  case 356:
+  case EventCode::Plugin_Command_del_MV:
     return "icons/commands/plugin-mv.svg";
-  case 357:
+  case EventCode::Plugin_Command_del_MZ:
     return "icons/commands/plugin-mz.svg";
-  case 401:
+  case EventCode::Next_Text:
     return "icons/commands/next-text.svg";
-  case 402:
+  case EventCode::When_Selected:
     return "icons/commands/when-selected.svg";
-  case 403:
+  case EventCode::When_Cancel:
     return "icons/commands/when-cancel.svg";
-  case 404:
+  case EventCode::End_del_ShowChoices:
     return "icons/commands/end-choices.svg";
-  case 405:
+  case EventCode::Next_Scrolling_Text:
     return "icons/commands/next-scrolling-text.svg";
-  case 408:
+  case EventCode::Next_Comment:
     return "icons/commands/next-comment.svg";
-  case 411:
+  case EventCode::Else:
     return "icons/commands/else.svg";
-  case 412:
+  case EventCode::End:
     return "icons/commands/end-branch.svg";
-  case 413:
+  case EventCode::Repeat_Above:
     return "icons/commands/repeat-above.svg";
-  case 505:
+  case EventCode::Movement_Route_Step:
     return "icons/commands/movement-route-step.svg";
-  case 601:
+  case EventCode::If_Win:
     return "icons/commands/if-win.svg";
-  case 602:
+  case EventCode::If_Escape:
     return "icons/commands/if-escape.svg";
-  case 603:
+  case EventCode::If_Lose:
     return "icons/commands/if-lose.svg";
-  case 604:
+  case EventCode::End_del_Battle_Processing:
     return "icons/commands/end-battle.svg";
-  case 605:
+  case EventCode::Shop_Processing_Good:
     return "icons/commands/shop-processing-good.svg";
-  case 655:
+  case EventCode::Next_Script:
     return "icons/commands/next-script.svg";
-  case 657:
+  case EventCode::Next_PluginMZ_Command:
     return "icons/commands/next-pluginmz-command.svg";
   default:
     return "icons/commands/unknown-command.svg";
   }
 }
 } // namespace editor
+
+#endif

@@ -1,0 +1,8 @@
+{
+  "type": "MultiLineLabel",
+  "id": "disclaimer",
+  "text": ":/assets/DISCLAIMER",
+  "textFromFile": true,
+  "wordWrap": true,
+  "scrollable": true
+}

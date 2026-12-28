@@ -86,24 +86,25 @@ void aboutLicense(render::Renderer& renderer) {
   };
 
   const auto* documents = dynamic_cast<glacier::TabWidget*>(notice.findChild("documents"));
-  require(documents != nullptr && documents->count() == 2);
-  const auto* disclaimer = dynamic_cast<glacier::MultiLineLabel*>(documents->page(0));
-  const auto* license = dynamic_cast<glacier::MultiLineLabel*>(documents->page(1));
+  require(documents != nullptr && documents->count() == 0);
   const auto* footer = dynamic_cast<glacier::Widget*>(notice.findChild("footer"));
   const auto* detail = dynamic_cast<glacier::MultiLineLabel*>(notice.findChild("detail"));
-  require(disclaimer != nullptr && license != nullptr && footer != nullptr && detail != nullptr);
+  require(footer != nullptr && detail != nullptr);
   notice.show("Information", "Ready", "Saved");
   frame();
   const auto ordinary = notice.geometry();
-  require(!documents->isVisible());
+  require(!documents->isVisible() && documents->count() == 0);
   notice.handle({.type = KeyEscape}, VIEWPORT);
 
   for (const auto direction : {glacier::LayoutDirection::LeftToRight, glacier::LayoutDirection::RightToLeft}) {
     notice.setLayoutDirection(direction);
     notice.showAbout({});
     frame();
-    require(documents->isVisible() && documents->currentIndex() == 0);
-    require(disclaimer->isVisible() && disclaimer->text() == disclaimerText && !license->isVisible());
+    require(documents->isVisible() && documents->count() == 2 && documents->currentIndex() == 0);
+    const auto* disclaimer = dynamic_cast<const glacier::MultiLineLabel*>(notice.findChild("disclaimer"));
+    const auto* license = dynamic_cast<const glacier::MultiLineLabel*>(notice.findChild("license"));
+    require(disclaimer != nullptr && license != nullptr);
+    require(documents->page(0)->isVisible() && disclaimer->text() == disclaimerText && !documents->page(1)->isVisible());
     require(detail->geometry().bottom() <= documents->geometry().y && documents->geometry().bottom() <= footer->geometry().y);
     const bool rtl = direction == glacier::LayoutDirection::RightToLeft;
     notice.handle({.type = rtl ? KeyLeft : KeyRight}, VIEWPORT);
@@ -117,7 +118,7 @@ void aboutLicense(render::Renderer& renderer) {
     }
 
     frame();
-    require(license->isVisible() && !disclaimer->isVisible() && license->isScrollable() && license->text() == expected);
+    require(documents->page(1)->isVisible() && !documents->page(0)->isVisible() && license->isScrollable() && license->text() == expected);
     require(license->firstVisibleLine() == 0 && license->lineCount() > 8);
     const auto point = glacier::util::rectCenter(license->geometry());
     notice.handle({.type = MouseMove, .x = point.x, .y = point.y}, VIEWPORT);
@@ -138,7 +139,8 @@ void aboutLicense(render::Renderer& renderer) {
 
   notice.show("Information", "Ready", "Saved");
   frame();
-  require(!documents->isVisible() && !license->isFocused() && detail->text() == "Saved");
+  const auto* license = dynamic_cast<const glacier::MultiLineLabel*>(notice.findChild("license"));
+  require(license != nullptr && !documents->isVisible() && !license->isFocused() && detail->text() == "Saved");
   require(notice.geometry().height == ordinary.height && notice.geometry().width == ordinary.width);
   notice.handle({.type = KeyEnter}, VIEWPORT);
   require(!notice.isOpen());

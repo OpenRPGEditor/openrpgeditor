@@ -11,6 +11,8 @@
     {
       "type": "MultiLineLabel",
       "id": "license",
+      "text": ":/assets/LICENSE",
+      "textFromFile": true,
       "wordWrap": true,
       "scrollable": true,
       "height": 254

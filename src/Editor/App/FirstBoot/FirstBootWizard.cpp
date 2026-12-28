@@ -4,7 +4,6 @@
 #endif
 
 #include "Database/Versions.hpp"
-#include "Editor/App/ApplicationLicense.hpp"
 #include "Editor/App/EngineRequirements.hpp"
 #include "Editor/App/SteamResolver.hpp"
 #include "Editor/App/Translation.hpp"
@@ -148,12 +147,10 @@ bool FirstBootWizard::setup() {
 #endif
 
     if (index == std::to_underlying(SetupPage::Welcome)) {
-      auto* license = dynamic_cast<glacier::MultiLineLabel*>(m_forms.at(index).widget("license"));
-      if (license == nullptr) {
+      const auto* license = dynamic_cast<const glacier::MultiLineLabel*>(m_forms.at(index).widget("license"));
+      if (license == nullptr || license->text().empty()) {
         return false;
       }
-
-      license->setText(applicationLicense());
     }
 
     addPage(glacier::tr(TITLES.at(index)), &m_forms.at(index), [this, index] {

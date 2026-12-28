@@ -1,6 +1,8 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseSave.hpp"
+#include "Database/Globals.hpp"
+#include "Database/SearchResult.hpp"
 #include "Editor/App/EditorExit.hpp"
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/AnimationDetails.hpp"
@@ -55,6 +57,7 @@
 #include <format>
 #include <fstream>
 #include <ios>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <source_location>
@@ -1692,12 +1695,13 @@ int main() {
   const bool wasChecked = group->isChecked();
   group->setChecked(true);
   filter->setText("Heal");
-  require(!editor.showReference(2, 3, 0) && editor.currentCategory() == originalCategory && group->isChecked());
-  require(editor.showReference(2, 1, 0) && editor.name().contains("Heal") && group->isChecked());
-  require(!editor.showReference(2, 3, 0) && editor.name().contains("Heal") && group->isChecked());
-  require(!editor.showReference(3, 1, 5) && editor.currentCategory() == 2 && group->isChecked());
-  require(!editor.showReference(11, 1, 3) && editor.currentCategory() == 2 && group->isChecked());
-  require(editor.showReference(11, 1, 0) && editor.name().contains("Opening"));
+  require(!editor.showReference(SearchResult{SpecialDataParent::Skills, 3, 0}) && editor.currentCategory() == originalCategory && group->isChecked());
+  require(editor.showReference(SearchResult{SpecialDataParent::Skills, 1, 0}) && editor.name().contains("Heal") && group->isChecked());
+  const int skillCategory = editor.currentCategory();
+  require(!editor.showReference(SearchResult{SpecialDataParent::Skills, 3, 0}) && editor.name().contains("Heal") && group->isChecked());
+  require(!editor.showReference(SearchResult{SpecialDataParent::Items, 1, 5}) && editor.currentCategory() == skillCategory && group->isChecked());
+  require(!editor.showReference(SearchResult{1, 3}) && editor.currentCategory() == skillCategory && group->isChecked());
+  require(editor.showReference(SearchResult{1, 0}) && editor.name().contains("Opening"));
   require(!group->isChecked() && filter->text() == "Heal" && !editor.isModified());
 
   editor::DatabasePageEditor* page{};
@@ -2002,6 +2006,27 @@ int main() {
   editor.bindDatabase(draft / rpgm::files::TILESETS, nullptr);
   require(editor.categoryAvailable(0));
   checkParty("Alina");
+
+  // Imported records can omit their IDs and retain empty property slots.
+  const auto imported = root / "imported" / "data";
+  require(fs::create_directories(imported, ec));
+  fs::copy(draft, imported, fs::copy_options::recursive, ec);
+  require(!ec);
+
+  const Json resist{{"code", magic_enum::enum_integer(TraitCode::State_Resist)}, {"dataId", 7}, {"value", 1}};
+  const Json cure{{"code", magic_enum::enum_integer(EffectCode::Remove_State)}, {"dataId", 7}, {"value1", "plugin"}};
+  Json classes = Json::array({nullptr, nullptr, nullptr, nullptr});
+  classes.push_back({{"name", "Imported knight"}, {"traits", Json::array({resist})}});
+  Json items = Json::array({nullptr, nullptr, nullptr});
+  items.push_back({{"name", "Imported cure"}, {"effects", Json::array({nullptr, cure})}});
+  std::ofstream(imported / rpgm::files::CLASSES) << classes;
+  std::ofstream(imported / rpgm::files::ITEMS) << items;
+  editor.bindDatabase(imported / rpgm::files::TILESETS, nullptr);
+  require(editor.showReference(SearchResult{SpecialDataParent::Items, 3, 1}) && editor.name().contains("Imported cure"));
+  require(!editor.showReference(SearchResult{SpecialDataParent::Equip, 3, 1}) && editor.name().contains("Imported cure"));
+  require(!editor.showReference(SearchResult{1, 1, 0}) && editor.name().contains("Imported cure"));
+  require(editor.showReference(SearchResult{SpecialDataParent::Classes, 4, 0}) && editor.name().contains("Imported knight"));
+
   fs::remove_all(root, ec);
   require(!ec);
 }

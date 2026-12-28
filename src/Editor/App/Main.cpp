@@ -1467,6 +1467,7 @@ int main(int argc, char** argv) {
   icons();
 
   colors.setCheckable(true);
+  constexpr int databasePage = 2;
   auto show = [&](int which, bool defaultCategory = true) {
     if (!hasProject()) {
       return;
@@ -1475,17 +1476,17 @@ int main(int argc, char** argv) {
     canvas.eventInput.dragRow = -1;
     canvas.regionOverlay.cancel();
     canvas.cancelStroke();
-    if (which != 2) {
+    if (which != databasePage) {
       canvas.events = which == 0;
     }
 
-    databaseActive = which == 2;
+    databaseActive = which == databasePage;
     docks.activateDockWidget(databaseActive ? &databaseDock : &mapDock);
-    if (which == 2 && defaultCategory) {
+    if (which == databasePage && defaultCategory) {
       databaseEditor.showActors(false);
     }
 
-    if (which != 2) {
+    if (which != databasePage) {
       mapPanel.setTitle(canvas.events ? glacier::tr("Events") : glacier::tr("Tilesets"));
       if (canvas.events) {
         mapPanel.setContentWidget(&eventList);
@@ -1500,10 +1501,16 @@ int main(int argc, char** argv) {
       }
     }
 
-    (which == 2 ? tiles : which == 1 ? regionMode : eventMode).setChecked(true);
-    status.showMessage(which == 2   ? glacier::tr("Database   •   Select a record to edit")
-                       : which == 1 ? glacier::tr("Drag to paint, right-click to sample")
-                                    : glacier::tr("Double-click to edit or create an event. Drag to move."));
+    if (databaseActive) {
+      tiles.setChecked(true);
+      status.showMessage(glacier::tr("Database   •   Select a record to edit"));
+    } else if (canvas.events) {
+      eventMode.setChecked(true);
+      status.showMessage(glacier::tr("Double-click to edit or create an event."));
+    } else {
+      regionMode.setChecked(true);
+      status.showMessage(glacier::tr("Drag to paint, right-click to sample"));
+    }
   };
 
   eventMode.triggered.connect([&](bool) {
@@ -1515,7 +1522,7 @@ int main(int argc, char** argv) {
   });
 
   tiles.triggered.connect([&](bool) {
-    show(2);
+    show(databasePage);
   });
 
   for (std::size_t index = 0; index < layerActions.size(); ++index) {
@@ -1899,46 +1906,12 @@ int main(int argc, char** argv) {
       return session != nullptr && (result.getPage() < 0 || session->dialog.selectReference(result.getPage(), result.getStep()));
     }
 
-    if (result.resultSource() == Source::CommonEvent) {
-      if (!databaseEditor.showReference(11, result.getCommonEventId(), result.getStep())) {
-        return false;
-      }
-
-      show(2, false);
-      return true;
-    }
-
-    const auto select = [&](int category) {
-      if (!databaseEditor.showReference(category, result.getParentId(), result.getDataId())) {
-        return false;
-      }
-
-      show(2, false);
-      return true;
-    };
-
-    switch (result.getParentType()) {
-    case SpecialDataParent::Actors:
-      return select(0);
-    case SpecialDataParent::Classes:
-      return select(1);
-    case SpecialDataParent::Skills:
-      return select(2);
-    case SpecialDataParent::Items:
-      return select(3);
-    case SpecialDataParent::Weapon:
-      return select(4);
-    case SpecialDataParent::Armor:
-      return select(5);
-    case SpecialDataParent::Enemies:
-      return select(6);
-    case SpecialDataParent::States:
-      return select(8);
-    case SpecialDataParent::Equip:
+    if (!databaseEditor.showReference(result)) {
       return false;
     }
 
-    return false;
+    show(databasePage, false);
+    return true;
   };
 
   referenceSearch.navigate.connect([&](const SearchResult& result) {
@@ -2031,7 +2004,7 @@ int main(int argc, char** argv) {
           return databaseEditor.error().empty() ? tr("Could not replace this common event.") : databaseEditor.error();
         }
 
-        show(2, false);
+        show(databasePage, false);
       } else {
         if (!mapWorkspace.replaceEvents(request.targetMap, change.before, change.after)) {
           return mapWorkspace.error().empty() ? tr("Could not update the map events.") : mapWorkspace.error();
@@ -2262,7 +2235,7 @@ int main(int argc, char** argv) {
   });
 
   auto dbConnection = openDb.triggered.connectScoped([&](bool) {
-    show(2);
+    show(databasePage);
   });
 
   databaseEditor.finished.connect([&](bool) {
@@ -3044,7 +3017,7 @@ int main(int argc, char** argv) {
 
   show(page);
   if (hasProject() && commandLine.category >= 0 && (commandLine.category < editor::DatabasePages::STANDARD_CATEGORIES || databaseEditor.categoryAvailable(commandLine.category))) {
-    show(2);
+    show(databasePage);
     if (editor::EditorCommandLine::DATABASE_MODES[commandLine.category] == "--items") {
       if (!databaseEditor.showItems(commandLine.itemId)) {
         notice.show(glacier::tr("Items"), glacier::tr("Could not load Items.json."), {});
@@ -3064,7 +3037,7 @@ int main(int argc, char** argv) {
   }
 
   if (hasProject() && args.has("--directions")) {
-    show(2);
+    show(databasePage);
     databaseEditor.tilesets().selectMode(editor::Mode::Direction);
   }
 
@@ -3631,7 +3604,7 @@ int main(int argc, char** argv) {
       if (menu.openMenuIndex() < 0 && (tools.handleEvent(renderer, event) || docks.handleEvent(event))) {
         if (!mapDock.isFloating() && !databaseDock.isFloating() && wasDatabase != docks.isDockActive(&databaseDock)) {
           const int mapPage = canvas.events ? 0 : 1;
-          show(wasDatabase ? mapPage : 2);
+          show(wasDatabase ? mapPage : databasePage);
         }
 
         continue;

@@ -12,10 +12,10 @@
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
 #include "Database/MapData.hpp"
+#include "Database/ReferenceCatalogue.hpp"
 #include "Database/SearchResult.hpp"
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Project/Project.hpp"
-#include <array>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
@@ -92,38 +92,13 @@ using Input = Documents::Input;
 using Rows = std::shared_ptr<const Json>;
 using Parent = SpecialDataParent;
 
-struct Catalogue {
-  Parent parent{};
-  SearchType type{};
-  std::string_view file;
-
-  [[nodiscard]] bool effects() const {
-    return parent == Parent::Skills || parent == Parent::Items;
-  }
-};
+using rpgm::references::Catalogue;
 
 constexpr std::size_t MAP_CACHE_LIMIT = std::size_t{32} * 1024 * 1024;
 constexpr std::size_t MAX_READY = 2;
 constexpr int MAX_REQUESTS = 8;
 constexpr int MAX_STEPS = 64;
 constexpr std::chrono::milliseconds SEARCH_BUDGET{3};
-
-constexpr std::array CATALOGUES{
-    Catalogue{.parent = Parent::Skills, .type = SearchType::Skill, .file = rpgm::files::SKILLS},    Catalogue{.parent = Parent::Items, .type = SearchType::Items, .file = rpgm::files::ITEMS},
-    Catalogue{.parent = Parent::Actors, .type = SearchType::Actor, .file = rpgm::files::ACTORS},    Catalogue{.parent = Parent::Classes, .type = SearchType::Class, .file = rpgm::files::CLASSES},
-    Catalogue{.parent = Parent::Weapon, .type = SearchType::Weapons, .file = rpgm::files::WEAPONS}, Catalogue{.parent = Parent::Armor, .type = SearchType::Armors, .file = rpgm::files::ARMORS},
-    Catalogue{.parent = Parent::Enemies, .type = SearchType::Enemy, .file = rpgm::files::ENEMIES},  Catalogue{.parent = Parent::States, .type = SearchType::State, .file = rpgm::files::STATES},
-};
-
-const Catalogue* findCatalogue(auto value, auto member) {
-  for (const auto& entry : CATALOGUES) {
-    if (entry.*member == value) {
-      return &entry;
-    }
-  }
-
-  return nullptr;
-}
 
 // A single worker may only read immutable paths. The project cache is owned by
 // the editor thread, as are command constructors that consult Database::instance().
@@ -450,7 +425,7 @@ struct ReferenceSearchSource::State {
   }
 
   [[nodiscard]] bool recordsCurrent(const ReferenceSearchSource& source, Parent parent) const {
-    const auto* file = findCatalogue(parent, &Catalogue::parent);
+    const auto* file = rpgm::references::findCatalogue(parent, &Catalogue::parent);
     if (file == nullptr) {
       return true;
     }
@@ -587,7 +562,7 @@ void ReferenceSearchSource::addNames(SearchType type, std::map<int, std::string>
       }
     }
   } else if (m_project.documents && m_project.database && m_project.database.get() == Database::instance()) {
-    const auto* file = findCatalogue(type, &Catalogue::type);
+    const auto* file = rpgm::references::findCatalogue(type, &Catalogue::type);
     std::string_view key;
     if (file != nullptr) {
       key = file->file;
@@ -696,7 +671,7 @@ std::shared_ptr<ReferenceSearchData> ReferenceSearchSource::begin(SearchType typ
     m_state->queue.push_back(0);
   }
 
-  for (const auto& file : CATALOGUES) {
+  for (const auto& file : rpgm::references::CATALOGUES) {
     if (type == SearchType::Skill || type == SearchType::State || (type == SearchType::CommonEvent && file.effects())) {
       m_state->requested.push_back(file.parent);
       m_state->pending.push_back({.file = file, .input = {}});

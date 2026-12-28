@@ -3,6 +3,8 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseRecord.hpp"
 #include "Database/DatabaseSave.hpp"
+#include "Database/ReferenceCatalogue.hpp"
+#include "Database/SearchResult.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/DatabaseFrame.ui.hpp"
@@ -497,6 +499,26 @@ bool DatabaseEditor::editingOverlay() const {
   }
 
   return showingPage() && m_databasePage != nullptr && m_databasePage->editingEffects();
+}
+
+bool DatabaseEditor::showReference(const SearchResult& result) {
+  using Source = SearchResult::ResultSource;
+  if (result.resultSource() == Source::CommonEvent) {
+    return showReference(DatabasePages::COMMON_EVENTS_CATEGORY, result.getCommonEventId(), result.getStep());
+  }
+
+  if (result.resultSource() != Source::Special) {
+    return false;
+  }
+
+  const auto* catalogue = rpgm::references::findCatalogue(result.getParentType(), &rpgm::references::Catalogue::parent);
+  if (catalogue == nullptr) {
+    return false;
+  }
+
+  const auto& files = rpgm::files::CORE;
+  const auto category = std::ranges::find(files, catalogue->file) - files.begin();
+  return category < std::ssize(files) && showReference(static_cast<int>(category), result.getParentId(), result.getDataId());
 }
 
 bool DatabaseEditor::showReference(int category, int id, int entry) {

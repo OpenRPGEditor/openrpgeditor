@@ -391,7 +391,12 @@ void search(ReferenceSearch& refs) {
   check(refs.totalSize() == 3 && refs.getEffects().size() == 2 && refs.getEffects()[1].getDataId() == 0 && refs.getEffects()[1].getParentId() == 2 && refs.getTraits().size() == 1 &&
             refs.getTraits()[0].getParentType() == SpecialDataParent::Actors,
         "Effect ID, per-parent slot, traits, total");
+  const auto& effectHit = refs.getEffects().front();
+  const auto& traitHit = refs.getTraits().front();
+  check(effectHit.property(7, SearchType::State) && traitHit.property(7, SearchType::State), "Resolve typed effects and traits");
+  check(!effectHit.property(7, SearchType::Skill) && !traitHit.property(7, SearchType::Skill), "Reject a different reference type");
   check(trait.setReference(7, 8, SearchType::State) && items[1].effects()[0].setReference(7, 8, SearchType::State) && items[1].effects()[0].value1() == 0.25f, "Update IDs without changing chance");
+  check(!effectHit.property(7, SearchType::State) && !traitHit.property(7, SearchType::State), "Reject stale property targets");
   refs.findAllReferences("Fort", SearchType::EventName);
   check(refs.totalSize() == 1 && refs.getEventSize() == 1 && refs.getEvents()[0].getPage() == -1, "Clear stale results on name query");
   auto transfer = std::make_shared<TransferPlayerCommand>();

@@ -41,6 +41,7 @@
 #include <system_error>
 #include <thread>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -680,6 +681,11 @@ int main() {
     CHECK(results->cellText(0, 2).contains("Imported cure") && results->cellText(0, 4) == "2");
     send({.type = KeyEnter});
     CHECK(opened && opened->getParentType() == SpecialDataParent::Items && opened->getParentId() == 3 && opened->getDataId() == 1);
+    const auto itemHit = opened->property(7, SearchType::State);
+    CHECK(itemHit && itemHit->name == "Imported cure");
+    const auto* itemCode = std::get_if<EffectCode>(&itemHit->code);
+    CHECK(itemCode != nullptr && *itemCode == EffectCode::Remove_State);
+    CHECK(!opened->property(8, SearchType::State));
     opened.reset();
 
     publish(rpgm::files::CLASSES, edits.at(rpgm::files::CLASSES));
@@ -689,6 +695,11 @@ int main() {
     results->setSelectedRow(1);
     send({.type = KeyEnter});
     CHECK(opened && opened->getParentType() == SpecialDataParent::Classes && opened->getParentId() == 4 && opened->getDataId() == 0);
+    const auto classHit = opened->property(7, SearchType::State);
+    CHECK(classHit && classHit->name == "Imported knight");
+    const auto* classCode = std::get_if<TraitCode>(&classHit->code);
+    CHECK(classCode != nullptr && *classCode == TraitCode::State_Resist);
+    CHECK(!opened->property(8, SearchType::State));
     opened.reset();
     publish(rpgm::files::CLASSES, Json::array({nullptr}));
 

@@ -266,6 +266,8 @@ void ReferenceSearch::searchAllEffectsByTarget(int id, SearchType type) {
   inspect(SpecialDataParent::Items, db->items, [](auto& value) -> auto& {
     return value.items();
   });
+
+  attach(m_effects);
 }
 
 void ReferenceSearch::searchAllTraitsByTarget(int id, SearchType type) {
@@ -301,4 +303,6 @@ void ReferenceSearch::searchAllTraitsByTarget(int id, SearchType type) {
   inspect(SpecialDataParent::States, db->states, [](auto& value) -> auto& {
     return value.states();
   });
+
+  attach(m_traits);
 }

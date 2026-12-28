@@ -1,5 +1,15 @@
 #include "Database/EventCommands/SetEventLocation.hpp"
+#include "Database/ColorFormatter.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
+#include "Utils/Translation.hpp"
+
+#include <format>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
 
 SetEventLocationCommand::SetEventLocationCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
@@ -20,19 +30,18 @@ void SetEventLocationCommand::serializeParameters(nlohmann::ordered_json& out) c
 
 std::string SetEventLocationCommand::stringRep(const Database& db, const bool colored) const {
   const auto evName = db.eventNameOrId(event);
-  auto dir = static_cast<Direction>(static_cast<int>(direction) * 2);
   const auto prefix = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Set Event Location") + COLON.data() + evName;
   const auto suffix = direction == Direction::Retain
                           ? ""
-                          : ColorFormatter::getColor(FormatColor::Gray, colored) + " (" + rpgm::i18n::tr("Direction") + ": " + DecodeEnumName(dir) + ")" + ColorFormatter::popColor(colored);
+                          : ColorFormatter::getColor(FormatColor::Gray, colored) + " (" + rpgm::i18n::tr("Direction") + ": " + DecodeEnumName(direction) + ")" + ColorFormatter::popColor(colored);
 
   if (mode == TransferMode::Variable_Designation) {
-    return prefix + std::format(", ({{{}}},{{{}}})", db.variableNameOrId(x), db.variableNameOrId(y)) + ColorFormatter::popColor() + suffix;
+    return prefix + std::format(", ({{{}}},{{{}}})", db.variableNameOrId(x), db.variableNameOrId(y)) + ColorFormatter::popColor(colored) + suffix;
   }
 
   if (mode == TransferMode::Exchange_With_Another_Event) {
-    return prefix + ", " + trNOOP("Exchange with") + " " + db.eventNameOrId(x) + ColorFormatter::popColor() + suffix;
+    return prefix + ", " + trNOOP("Exchange with") + " " + db.eventNameOrId(x) + ColorFormatter::popColor(colored) + suffix;
   }
 
-  return prefix + std::format(", ({}, {})", x, y) + ColorFormatter::popColor() + suffix;
+  return prefix + std::format(", ({}, {})", x, y) + ColorFormatter::popColor(colored) + suffix;
 }

@@ -5,46 +5,8 @@
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include <algorithm>
 #include <magic_enum/magic_enum.hpp>
-#include <optional>
-#include <utility>
 
 namespace editor {
-std::optional<EventCommandEditor::Target> EventCommandEditor::prepare(int row, bool insert) const {
-  if (row == 0 && size() == 0) {
-    return Target{};
-  }
-
-  const int type = code(row);
-  if (type < 0) {
-    return std::nullopt;
-  }
-
-  if (insert || insertionPoint(row)) {
-    return Target{};
-  }
-
-  if (generated(row)) {
-    return std::nullopt;
-  }
-
-  Target target{.command = merged(row)};
-  if (!target.command.is_object() || target.command.empty()) {
-    return std::nullopt;
-  }
-
-  if (type == magic_enum::enum_integer(EventCode::Show_Text) || type == magic_enum::enum_integer(EventCode::Show_Scrolling_Text)) {
-    auto text = messageText(row);
-    if (!text) {
-      return std::nullopt;
-    }
-
-    target.dialogue = std::move(*text);
-  }
-
-  target.hasElse = elseRow(row) >= 0;
-  return target;
-}
-
 bool EventCommandEditor::copyToClipboard(Range selection) const {
   const auto commands = copy(selection);
   return !commands.empty() && ::ClipboardManager::instance().set(::ClipboardManager::Kind::EventCommand, commands);
@@ -69,11 +31,11 @@ int EventCommandEditor::pasteFromClipboard(int before) {
 }
 
 int EventCommandEditor::foldEnd(int row) const {
-  if (row < 0 || row >= size() || code(row) <= 0) {
+  if (row < 0 || row >= size() || code(row) <= magic_enum::enum_integer(EventCode::Event_Dummy)) {
     return row;
   }
 
-  if (code(row) == static_cast<int>(EventCode::Label)) {
+  if (code(row) == magic_enum::enum_integer(EventCode::Label)) {
     return labelEnd(row);
   }
 
@@ -86,11 +48,11 @@ int EventCommandEditor::foldEnd(int row) const {
     return row;
   }
 
-  if (endCode(code(whole.first)) == 0) {
+  if (endCode(code(whole.first)) == magic_enum::enum_integer(EventCode::Event_Dummy)) {
     return row == whole.first ? whole.last : row;
   }
 
-  if (row == whole.first && (code(row) == static_cast<int>(EventCode::Show_Choices) || code(row) == static_cast<int>(EventCode::Battle_Processing))) {
+  if (row == whole.first && (code(row) == magic_enum::enum_integer(EventCode::Show_Choices) || code(row) == magic_enum::enum_integer(EventCode::Battle_Processing))) {
     return whole.last - 1;
   }
 
@@ -104,23 +66,25 @@ int EventCommandEditor::foldEnd(int row) const {
 
 EventCommandEditor::Range EventCommandEditor::previousArm(int row) const {
   const int type = code(row);
-  if (type == static_cast<int>(EventCode::Label)) {
+  if (type == magic_enum::enum_integer(EventCode::Label)) {
     for (int index = row - 1; index >= 0 && indent(index) >= indent(row); --index) {
       if (indent(index) != indent(row)) {
         continue;
       }
 
-      if (code(index) == 0) {
+      if (code(index) == magic_enum::enum_integer(EventCode::Event_Dummy)) {
         break;
       }
 
-      if (code(index) == static_cast<int>(EventCode::Label)) {
+      if (code(index) == magic_enum::enum_integer(EventCode::Label)) {
         return {.first = index, .last = row - 1};
       }
     }
+
     return {};
   }
-  if (type != static_cast<int>(EventCode::Else) && type != static_cast<int>(EventCode::When_Selected) && type != static_cast<int>(EventCode::When_Cancel)) {
+
+  if (type != magic_enum::enum_integer(EventCode::Else) && type != magic_enum::enum_integer(EventCode::When_Selected) && type != magic_enum::enum_integer(EventCode::When_Cancel)) {
     return {};
   }
 
@@ -134,12 +98,14 @@ EventCommandEditor::Range EventCommandEditor::previousArm(int row) const {
       continue;
     }
 
-    if (code(index) == static_cast<int>(EventCode::Conditional_Branch) || code(index) == static_cast<int>(EventCode::When_Selected) || code(index) == static_cast<int>(EventCode::When_Cancel)) {
+    if (code(index) == magic_enum::enum_integer(EventCode::Conditional_Branch) || code(index) == magic_enum::enum_integer(EventCode::When_Selected) ||
+        code(index) == magic_enum::enum_integer(EventCode::When_Cancel)) {
       return arm(index);
     }
 
     break;
   }
+
   return {};
 }
 
@@ -150,7 +116,8 @@ EventCommandEditor::Range EventCommandEditor::partnerSelection(int row, bool rev
       return prior;
     }
   }
-  return code(row) == static_cast<int>(EventCode::Label) ? Range{.first = row, .last = labelEnd(row)} : arm(row);
+
+  return code(row) == magic_enum::enum_integer(EventCode::Label) ? Range{.first = row, .last = labelEnd(row)} : arm(row);
 }
 
 EventCommandEditor::Range EventCommandEditor::selection(int anchor, int row, bool whole) const {
@@ -159,8 +126,8 @@ EventCommandEditor::Range EventCommandEditor::selection(int anchor, int row, boo
     return {};
   }
 
-  if (whole && code(row) > 0) {
-    current = code(row) == static_cast<int>(EventCode::Label) ? Range{.first = row, .last = labelEnd(row)} : block(row);
+  if (whole && code(row) > magic_enum::enum_integer(EventCode::Event_Dummy)) {
+    current = code(row) == magic_enum::enum_integer(EventCode::Label) ? Range{.first = row, .last = labelEnd(row)} : block(row);
   }
 
   if (anchor < 0 || anchor == row) {
@@ -172,12 +139,12 @@ EventCommandEditor::Range EventCommandEditor::selection(int anchor, int row, boo
     return current;
   }
 
-  if (code(row) == 0 && (row > start.last || indent(row) > 0)) {
+  if (code(row) == magic_enum::enum_integer(EventCode::Event_Dummy) && (row > start.last || indent(row) > 0)) {
     return start;
   }
 
   const auto targetBlock = block(row);
-  if (!whole && targetBlock.first >= 0 && (endCode(code(row)) != 0 || code(row) == static_cast<int>(EventCode::End))) {
+  if (!whole && targetBlock.first >= 0 && (endCode(code(row)) != magic_enum::enum_integer(EventCode::Event_Dummy) || code(row) == magic_enum::enum_integer(EventCode::End))) {
     current = targetBlock;
   }
 
@@ -186,8 +153,8 @@ EventCommandEditor::Range EventCommandEditor::selection(int anchor, int row, boo
   if (!whole) {
     for (int index = std::min(start.last, current.last) + 1; index < std::max(start.first, current.first); ++index) {
       const int marker = code(index);
-      if (marker == static_cast<int>(EventCode::Else) || marker == static_cast<int>(EventCode::When_Selected) || marker == static_cast<int>(EventCode::When_Cancel) ||
-          (marker >= static_cast<int>(EventCode::If_Win) && marker <= static_cast<int>(EventCode::If_Lose))) {
+      if (marker == magic_enum::enum_integer(EventCode::Else) || marker == magic_enum::enum_integer(EventCode::When_Selected) || marker == magic_enum::enum_integer(EventCode::When_Cancel) ||
+          (marker >= magic_enum::enum_integer(EventCode::If_Win) && marker <= magic_enum::enum_integer(EventCode::If_Lose))) {
         return current;
       }
     }
@@ -205,10 +172,12 @@ EventCommandEditor::Range EventCommandEditor::selection(int anchor, int row, boo
         return target;
       }
     }
-    if (targetBlock.first >= 0 && (endCode(code(row)) != 0 || code(row) == static_cast<int>(EventCode::End))) {
+
+    if (targetBlock.first >= 0 && (endCode(code(row)) != magic_enum::enum_integer(EventCode::Event_Dummy) || code(row) == magic_enum::enum_integer(EventCode::End))) {
       return targetBlock;
     }
   }
+
   Range range{.first = std::min(start.first, current.first), .last = std::max(start.last, current.last)};
   if (range.first == start.first && range.last == start.last) {
     return start;
@@ -221,10 +190,11 @@ EventCommandEditor::Range EventCommandEditor::selection(int anchor, int row, boo
   // When crossing from one arm to another include the shared opener and
   // closer. Skip complete subtrees to avoid rescanning every inner row.
   for (int index = range.first; index <= range.last;) {
-    if (code(index) == 0) {
+    if (code(index) == magic_enum::enum_integer(EventCode::Event_Dummy)) {
       ++index;
       continue;
     }
+
     const auto span = block(index);
     if (span.first < 0) {
       return {};
@@ -234,11 +204,12 @@ EventCommandEditor::Range EventCommandEditor::selection(int anchor, int row, boo
     range.last = std::max(range.last, span.last);
     index = span.last + 1;
   }
+
   return range;
 }
 
 EventCommandEditor::Range EventCommandEditor::ownerBlock(int row) const {
-  if (endCode(code(row)) != 0 || generated(row)) {
+  if (endCode(code(row)) != magic_enum::enum_integer(EventCode::Event_Dummy) || generated(row)) {
     return block(row);
   }
 
@@ -252,25 +223,27 @@ EventCommandEditor::Range EventCommandEditor::ownerBlock(int row) const {
       continue;
     }
 
-    if (endCode(code(index)) == 0 && !generated(index)) {
+    if (endCode(code(index)) == magic_enum::enum_integer(EventCode::Event_Dummy) && !generated(index)) {
       return {};
     }
 
     const auto span = block(index);
     return span.last >= row ? span : Range{};
   }
+
   return {};
 }
 
 int EventCommandEditor::labelEnd(int row) const {
   int next = row + 1;
   while (next < size() && indent(next) >= indent(row)) {
-    if (indent(next) == indent(row) && (code(next) == static_cast<int>(EventCode::Label) || code(next) == 0)) {
+    if (indent(next) == indent(row) && (code(next) == magic_enum::enum_integer(EventCode::Label) || code(next) == magic_enum::enum_integer(EventCode::Event_Dummy))) {
       break;
     }
 
     ++next;
   }
+
   return next - 1;
 }
 

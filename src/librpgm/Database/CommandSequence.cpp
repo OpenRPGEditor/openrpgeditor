@@ -543,6 +543,42 @@ int CommandSequence::setMessage(int row, const Json& header, std::string_view te
   return splice(row, rows);
 }
 
+std::optional<CommandSequence::Target> CommandSequence::prepare(int row, bool insert) const {
+  if (row == 0 && size() == 0) {
+    return Target{};
+  }
+
+  const int type = code(row);
+  if (type < 0) {
+    return std::nullopt;
+  }
+
+  if (insert || insertionPoint(row)) {
+    return Target{};
+  }
+
+  if (generated(row)) {
+    return std::nullopt;
+  }
+
+  Target target{.command = merged(row)};
+  if (!target.command.is_object() || target.command.empty()) {
+    return std::nullopt;
+  }
+
+  if (type == magic_enum::enum_integer(EventCode::Show_Text) || type == magic_enum::enum_integer(EventCode::Show_Scrolling_Text)) {
+    auto text = messageText(row);
+    if (!text) {
+      return std::nullopt;
+    }
+
+    target.dialogue = std::move(*text);
+  }
+
+  target.hasElse = elseRow(row) >= 0;
+  return target;
+}
+
 int CommandSequence::apply(int row, const Json& command, Edit edit) {
   using enum EventCode;
   const int type = codeOf(command);

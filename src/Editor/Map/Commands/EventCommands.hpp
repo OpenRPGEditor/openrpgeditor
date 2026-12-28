@@ -12,18 +12,6 @@ class EventCommandEditor final : public rpgm::CommandSequence {
 public:
   using CommandSequence::CommandSequence;
 
-  struct Target {
-    Json command = Json::object();
-    std::string dialogue;
-    bool hasElse{};
-
-    [[nodiscard]] bool inserting() const {
-      return command.empty();
-    }
-  };
-
-  [[nodiscard]] std::optional<Target> prepare(int row, bool insert = false) const;
-
   [[nodiscard]] bool copyToClipboard(Range selection) const;
   [[nodiscard]] int pasteFromClipboard(int before);
 

@@ -186,26 +186,43 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
     }
   });
 
-  for (auto* input : {m_name, m_nickname}) {
-    input->textChanged.connect([this](auto) {
-      updateRecord();
-    });
-  }
+  using Record = ActorController::Document::Record;
+  const auto commit = [this](auto field, const auto& value) {
+    if (m_updating || m_controller.row() < 0) {
+      return;
+    }
 
-  for (auto* input : {m_profile, m_note}) {
-    input->textChanged.connect([this](auto) {
-      updateRecord();
-    });
-  }
+    if (m_controller.setField(field, value)) {
+      markChanged();
+    }
 
-  for (auto* input : {m_initial, m_maximum}) {
-    input->valueChanged.connect([this](int) {
-      updateRecord();
-    });
-  }
+    syncFields(false);
+  };
 
-  m_class->currentIndexChanged.connect([this](int) {
-    updateRecord();
+  const auto bindText = [commit](auto* input, std::string Record::* field) {
+    input->textChanged.connect([commit, field](std::string_view text) {
+      commit(field, text);
+    });
+  };
+
+  bindText(m_name, &Record::name);
+  bindText(m_nickname, &Record::nickname);
+  bindText(m_profile, &Record::profile);
+  bindText(m_note, &Record::note);
+
+  m_initial->valueChanged.connect([commit](int value) {
+    commit(&Record::initialLevel, value);
+  });
+
+  m_maximum->valueChanged.connect([commit](int value) {
+    commit(&Record::maxLevel, value);
+  });
+
+  m_class->currentIndexChanged.connect([this, commit](int index) {
+    if (!m_updating && m_controller.row() >= 0 && index >= 0 && std::cmp_less(index, m_classes.size())) {
+      commit(&Record::classId, m_classes.at(static_cast<std::size_t>(index)));
+      showEquipment();
+    }
   });
 }
 
@@ -342,10 +359,25 @@ void ActorEditor::populate() {
     return;
   }
 
+  syncFields(reset);
+  m_updating = true;
+  syncFaceIndex();
+  m_traits->setEntries(true, m_controller.bindTraits(), reset);
+  m_refreshGraphics = true;
+  m_updating = false;
+}
+
+void ActorEditor::syncFields(bool reset) {
   m_updating = true;
   const auto& actor = m_controller.current();
-  m_name->setText(actor.name);
-  m_nickname->setText(actor.nickname);
+  const auto syncText = [](auto* input, const std::string& text) {
+    if (input->text() != text) {
+      input->setText(text);
+    }
+  };
+
+  syncText(m_name, actor.name);
+  syncText(m_nickname, actor.nickname);
   if (reset) {
     for (auto* input : {m_profile, m_note}) {
       input->clearHistory();
@@ -353,13 +385,24 @@ void ActorEditor::populate() {
     }
   }
 
-  m_profile->setText(actor.profile);
-  m_note->setText(actor.note);
-  m_initial->setRange(1, actor.maxLevel);
-  m_initial->setValue(actor.initialLevel);
-  m_maximum->setRange(actor.initialLevel, 99);
-  m_maximum->setValue(actor.maxLevel);
-  syncFaceIndex();
+  syncText(m_profile, actor.profile);
+  syncText(m_note, actor.note);
+  if (reset || !m_initial->hasPendingChange()) {
+    m_initial->setRange(1, actor.maxLevel);
+    m_initial->setValue(actor.initialLevel);
+  }
+
+  if (reset || !m_maximum->hasPendingChange()) {
+    m_maximum->setRange(actor.initialLevel, 99);
+    m_maximum->setValue(actor.maxLevel);
+  }
+
+  const int selected = m_class->currentIndex();
+  if (!reset && selected >= 0 && std::cmp_less(selected, m_classes.size()) && m_classes.at(static_cast<std::size_t>(selected)) == actor.classId) {
+    m_updating = false;
+    return;
+  }
+
   const auto index = std::ranges::find(m_classes, actor.classId) - m_classes.begin();
   if (index == std::ssize(m_classes)) {
     // A pasted actor can refer to a class absent from this project.
@@ -369,37 +412,8 @@ void ActorEditor::populate() {
     m_class->setItems(std::move(names));
   }
 
-  m_class->setCurrentIndex(int(index));
-  m_traits->setEntries(true, m_controller.bindTraits(), reset);
-  m_refreshGraphics = true;
+  m_class->setCurrentIndex(static_cast<int>(index));
   m_updating = false;
-}
-
-void ActorEditor::updateRecord() {
-  const int index = m_class->currentIndex();
-  if (m_updating || m_controller.row() < 0 || index < 0 || std::cmp_greater_equal(index, m_classes.size())) {
-    return;
-  }
-
-  auto actor = m_controller.current();
-  actor.name = m_name->text();
-  actor.nickname = m_nickname->text();
-  actor.profile = m_profile->text();
-  actor.note = m_note->text();
-  actor.initialLevel = m_initial->value();
-  actor.maxLevel = m_maximum->value();
-  const int classId = m_classes.at(static_cast<std::size_t>(index));
-  const bool classChanged = actor.classId != classId;
-  actor.classId = classId;
-  if (m_controller.update(std::move(actor))) {
-    if (classChanged) {
-      showEquipment();
-    }
-
-    markChanged();
-    m_initial->setRange(1, m_maximum->value());
-    m_maximum->setRange(m_initial->value(), 99);
-  }
 }
 
 bool ActorEditor::setMaximum(int count) {

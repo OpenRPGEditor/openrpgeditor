@@ -1148,12 +1148,20 @@ void exercise(bool mz) {
   require(!pages.set("/elements", nullptr) && pages.document() == empty && !pages.isModified());
   open(editor::SystemController::SYSTEM);
   const auto* currency = find.operator()<glacier::LineEdit>("currencyUnit");
-  require(currency->isEnabled() && currency->text().empty() && !empty.contains("currencyUnit"));
+  require(currency->isEnabled() && currency->text().empty() && empty.at("currencyUnit").get_ref<const std::string&>().empty());
   type("currencyUnit", "Gold");
   require(currency->text() == "Gold" && pages.document().at("currencyUnit") == "Gold" && pages.isModified());
   require(pages.undo() && pages.document() == empty && !pages.isModified());
   editor.refresh();
   require(currency->text().empty() && currency->isEnabled());
+  auto withoutCurrency = empty;
+  withoutCurrency.erase("currencyUnit");
+  require(pages.set("", withoutCurrency));
+  editor.refresh();
+  type("currencyUnit", "Gold");
+  require(pages.document().at("currencyUnit") == "Gold" && pages.undo() && pages.document() == withoutCurrency);
+  require(pages.undo() && pages.document() == empty && !pages.isModified());
+  editor.refresh();
   require(pages.set("/currencyUnit", 17));
   editor.refresh();
   controller.refresh();
@@ -1170,7 +1178,8 @@ void exercise(bool mz) {
 
   const auto* blankColor = find.operator()<editor::CheckerboardButton>("windowColor");
   expectedTone = {};
-  require(!empty.contains("windowTone") && blankColor->isEnabled() && !blankColor->image().isNull());
+  require(empty.at("locale").is_string() && empty.at("windowTone") == Json::array({0, 0, 0, 0}));
+  require(blankColor->isEnabled() && !blankColor->image().isNull());
   const auto neutral = blankColor->image();
   click(blankColor->geometry());
   require(requests == 2 && editor.setWindowTone(expectedTone));
@@ -1181,6 +1190,18 @@ void exercise(bool mz) {
   require(pages.undo() && !pages.isModified() && pages.document() == empty);
   editor.refresh();
   require(blankColor->isEnabled() && !blankColor->image().isNull());
+
+  auto withoutTone = empty;
+  withoutTone.erase("windowTone");
+  require(pages.set("", withoutTone));
+  editor.refresh();
+  click(blankColor->geometry());
+  require(editor.setWindowTone(expectedTone) && pages.document() == withoutTone);
+  click(blankColor->geometry());
+  require(editor.setWindowTone({125, 1, 0}) && pages.document().at("windowTone") == Json::array({125, 1, 0, 0}));
+  require(pages.undo() && pages.document() == withoutTone);
+  require(pages.undo() && pages.document() == empty && !pages.isModified());
+  editor.refresh();
 
   for (const auto* category : {"titles1", "titles2", "battlebacks1", "battlebacks2"}) {
     const auto path = blank / "img" / category;

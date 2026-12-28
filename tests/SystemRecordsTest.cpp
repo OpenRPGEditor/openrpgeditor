@@ -352,8 +352,9 @@ void exercise(bool mz) {
   editor.refresh();
   require(color->image() == original);
   int requests = 0;
-  editor.toneRequested.connect([&requests](std::array<int, 3> rgb) {
-    require(rgb == std::array{-3, 15, 5});
+  auto expectedTone = std::array{-3, 15, 5};
+  editor.toneRequested.connect([&requests, &expectedTone](std::array<int, 3> rgb) {
+    require(rgb == expectedTone);
     ++requests;
   });
 
@@ -986,6 +987,19 @@ void exercise(bool mz) {
   pages.setDirectory(blank / "data");
   open(editor::SystemController::SYSTEM);
   const auto empty = pages.document();
+  const auto* blankColor = find.operator()<editor::CheckerboardButton>("windowColor");
+  expectedTone = {};
+  require(!empty.contains("windowTone") && blankColor->isEnabled() && !blankColor->image().isNull());
+  const auto neutral = blankColor->image();
+  click(blankColor->geometry());
+  require(requests == 2 && editor.setWindowTone(expectedTone));
+  require(!pages.isModified() && pages.document() == empty);
+  click(blankColor->geometry());
+  require(requests == 3 && editor.setWindowTone({125, 1, 0}));
+  require(pages.document().at("windowTone") == Json::array({125, 1, 0, 0}) && blankColor->image() != neutral);
+  require(pages.undo() && !pages.isModified() && pages.document() == empty);
+  editor.refresh();
+  require(blankColor->isEnabled() && !blankColor->image().isNull());
 
   for (const auto* category : {"titles1", "titles2", "battlebacks1", "battlebacks2"}) {
     const auto path = blank / "img" / category;

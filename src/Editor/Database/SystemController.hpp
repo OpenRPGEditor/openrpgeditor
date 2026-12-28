@@ -758,8 +758,12 @@ public:
   }
 
   [[nodiscard]] std::optional<Tone> windowTone() const {
+    if (category() != SYSTEM || !document().is_object()) {
+      return std::nullopt;
+    }
+
     const auto* channels = find(Path("/windowTone"));
-    return category() == SYSTEM && channels != nullptr ? rpgm::readWindowTone(*channels) : std::nullopt;
+    return rpgm::readWindowTone(channels == nullptr ? rpgm::neutralWindowTone() : *channels);
   }
 
   [[nodiscard]] std::optional<Tone> requestTone() {
@@ -775,11 +779,11 @@ public:
     }
 
     const auto* channels = find(Path("/windowTone"));
-    if (channels == nullptr) {
-      return false;
+    if (channels == nullptr && tone == Tone{}) {
+      return true;
     }
 
-    auto next = rpgm::withWindowTone(*channels, tone);
+    auto next = rpgm::withWindowTone(channels == nullptr ? rpgm::neutralWindowTone() : *channels, tone);
     return next && set("/windowTone", std::move(*next));
   }
 

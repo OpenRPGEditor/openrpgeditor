@@ -358,14 +358,21 @@ bool AnimationTimeline::insertFrame(int row) {
   }
 
   setPlaying(false);
+  const auto id = m_id;
   const auto write = m_writeRecord;
   const auto snapshot = m_record;
   if (!write(snapshot, next->record)) {
     return false;
   }
 
+  // The host can select another animation while committing the previous one.
+  if (m_id != id) {
+    return true;
+  }
+
   if (m_record != next->record) {
-    setRecord(next->record);
+    // A writer may save without reloading. Keep the database slot that owns the track settings.
+    setRecord(next->record, m_id.is_string() ? m_id.get<std::string>() : std::string{});
   }
 
   setFrame(next->frame);
@@ -385,10 +392,15 @@ int AnimationTimeline::placeCell(int slot, int pattern, int offsetX, int offsetY
 
   if (next != m_record) {
     // The database writer may replace itself and reload the record synchronously.
+    const auto id = m_id;
     const auto write = m_writeRecord;
     const auto snapshot = m_record;
     if (!write(snapshot, next)) {
       return -1;
+    }
+
+    if (m_id != id) {
+      return target;
     }
 
     if (m_record == snapshot) {
@@ -1036,11 +1048,15 @@ void AnimationTimeline::cancelDrag() {
 }
 
 bool AnimationTimeline::applyChange(std::optional<AnimationActions::Change> change) {
+  const auto id = m_id;
   if (!change || !writeTrack(change->key, change->entries)) {
     return false;
   }
 
-  const auto id = m_id;
+  if (m_id != id) {
+    return true;
+  }
+
   const int timingLane = change->key == "flashTimings" ? 1 : 0;
   const int lane = change->key == "frames" ? -1 : timingLane;
   if (lane >= 0) {

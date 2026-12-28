@@ -1,12 +1,15 @@
 #ifndef ORE_ANIMATION_TIMELINE_CONTROLLER_HPP
 #define ORE_ANIMATION_TIMELINE_CONTROLLER_HPP
 
+#include "Database/EventCommands/FlashScreen.hpp"
+#include "Database/FlashColor.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordBindingPriv.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -32,6 +35,30 @@ public:
 
   [[nodiscard]] bool active(const Path& slot) const {
     return slot == m_slot && m_selected.pages.category() == CATEGORY && m_selected.pages.document().contains(slot);
+  }
+
+  [[nodiscard]] static std::optional<Json> flashCommand(const Json& source) {
+    const auto color = rpgm::readFlashColor(source);
+    if (!color) {
+      return std::nullopt;
+    }
+
+    // Use the event dialog's color-only form. Duration and scope belong to the timing.
+    FlashScreenCommand flash;
+    flash.setIndent(0);
+    Json command;
+    flash.serialize(command, true, false);
+    command.emplace("parameters", Json::array({*color}));
+    return command;
+  }
+
+  [[nodiscard]] Result editFlash(const Json& snapshot, const std::string& path, Json source, const Json& command) const {
+    const auto args = command.find("parameters");
+    if (args == command.end() || !args->is_array() || args->size() != 1) {
+      return Result::Invalid;
+    }
+
+    return rpgm::setFlashColor(source, args->front()) ? edit(snapshot, path, std::move(source)) : Result::Invalid;
   }
 
   [[nodiscard]] Result replace(const Json& snapshot, Json value) const {

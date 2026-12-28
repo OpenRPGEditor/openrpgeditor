@@ -1,4 +1,5 @@
 #include "Editor/Database/AnimationDetails.hpp"
+#include "Database/FlashColor.hpp"
 #include "Database/Globals.hpp"
 #include "Editor/Database/AnimationActions.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
@@ -76,12 +77,6 @@ TreeNode& item(std::vector<TreeNode>& entries, std::string title, std::string va
 const Json& part(const Json& value, std::size_t index) {
   static const Json missing;
   return value.is_array() && index < value.size() ? value.at(index) : missing;
-}
-
-bool validColor(const Json& color) {
-  return color.is_array() && color.size() >= 4 && std::ranges::all_of(color.begin(), color.begin() + 4, [](const auto& channel) {
-           return channel.is_number_integer() && channel >= 0 && channel <= 255;
-         });
 }
 
 bool hasSound(const Json& timing) {
@@ -170,7 +165,7 @@ struct AnimationDetails::Builder {
     }
 
     if (mode == Mode::Color) {
-      if (!validColor(value)) {
+      if (!rpgm::readFlashColor(value)) {
         return;
       }
     } else if (mode == Mode::Filename) {
@@ -216,7 +211,7 @@ struct AnimationDetails::Builder {
     }
 
     const auto& duration = field(timing, "flashDuration");
-    const bool editable = view->m_writer && duration.is_number_integer() && duration >= 1 && duration <= 200 && validColor(field(timing, "flashColor"));
+    const bool editable = view->m_writer && duration.is_number_integer() && duration >= 1 && duration <= 200 && rpgm::readFlashColor(field(timing, "flashColor"));
     if ((scope != FlashScope::None) || editable) {
       item(rows, tr("Scope"), choice(magic_enum::enum_integer(scope), {tr("None"), tr("Target"), tr("Screen"), tr("Hide target")}));
       if (editable) {
@@ -321,7 +316,7 @@ struct AnimationDetails::Builder {
         item(rows, tr("Color"), rgba);
         if ((sample != nullptr) && view->m_writer) {
           const auto& source = field(timings.at(index), cells ? "flashColor" : "color");
-          if (validColor(source)) {
+          if (rpgm::readFlashColor(source)) {
             item(rows, tr("Initial color"), trFormat("RGBA ({}, {}, {}, {})", number(source.at(0)), number(source.at(1)), number(source.at(2)), number(source.at(3))));
             target(source, cells ? "/flashColor" : "/color", 0, 255, Mode::Color);
           }
@@ -634,17 +629,17 @@ bool AnimationDetails::activate(int row, int direction) {
   return true;
 }
 
-bool AnimationDetails::apply(const Target& source, Json value) {
+bool AnimationDetails::apply(const Target& target, Json value) {
   // A successful write can synchronously rebuild all sections and their
   // editors. Keep only copies until the host returns.
-  if (value == source.original) {
+  if (value == target.original) {
     cancelEdit();
     return true;
   }
 
-  const auto path = source.path;
-  const int lane = source.lane;
-  const int key = source.key;
+  const auto path = target.path;
+  const int lane = target.lane;
+  const int key = target.key;
   const auto write = m_writer;
   cancelEdit();
   if (!write || !write(path, std::move(value), lane, key)) {
@@ -675,12 +670,8 @@ bool AnimationDetails::commitEdit() {
 
   if (target.mode == Mode::Color) {
     const auto fields = Json::parse(std::format("[{}]", input), nullptr, false);
-    if (fields.size() == 4 && validColor(fields)) {
-      auto color = target.original;
-      for (std::size_t index = 0; index < fields.size(); ++index) {
-        color.at(index) = fields.at(index);
-      }
-
+    auto color = target.original;
+    if (rpgm::setFlashColor(color, fields)) {
       return apply(target, std::move(color));
     }
 

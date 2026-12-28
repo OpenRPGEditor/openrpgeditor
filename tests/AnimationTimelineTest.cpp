@@ -150,6 +150,110 @@ int timelineDirection() {
   return 0;
 }
 
+int insertFrameState() {
+  using Json = nlohmann::ordered_json;
+
+  for (const bool refresh : {true, false}) {
+    editor::AnimationTimeline timeline;
+    timeline.setGeometry({.x = 0, .y = 0, .width = 900, .height = 510});
+    Json record = Json::parse(R"({"id":4,"frames":[[[0,0,0,100,0,0,255,0]]],"timings":[],"animation1Name":"Fire"})");
+
+    timeline.setRecord(record, "/4");
+    timeline.setRecordWriter([&](const Json&, Json next) {
+      record = std::move(next);
+
+      if (refresh) {
+        timeline.setRecord(record, "/4");
+      }
+
+      return true;
+    });
+
+    timeline.setExpanded(0, true);
+    timeline.setTrackVisible(0, false);
+    CHECK(timeline.expanded(0) && !timeline.trackVisible(0));
+    CHECK(timeline.insertFrame());
+    CHECK(record.at("frames").size() == 2);
+    CHECK(timeline.frame() == 1);
+    CHECK(timeline.expanded(0) && !timeline.trackVisible(0));
+
+    timeline.setRecord(record, "/5");
+    CHECK(!timeline.expanded(0) && timeline.trackVisible(0));
+  }
+
+  return 0;
+}
+
+int selectionDuringWrite() {
+  using Json = nlohmann::ordered_json;
+  const auto fire = Json::parse(R"({"id":4,"frames":[[[0,0,0,100,0,0,255,0]]],"timings":[],"animation1Name":"Fire"})");
+  auto ice = fire;
+  ice.at("animation1Name") = "Ice";
+
+  const auto checkSelection = [&](const Json& selected, auto edit) {
+    editor::AnimationTimeline timeline;
+    timeline.setGeometry({.x = 0, .y = 0, .width = 900, .height = 510});
+    timeline.setRecord(fire, "/4");
+    int notifications{};
+    timeline.trackChanged.connect([&](const std::string&, const Json&) {
+      ++notifications;
+    });
+
+    const auto selectNext = [&](const Json&, const auto&...) {
+      timeline.setRecord(selected, "/5");
+      return true;
+    };
+
+    timeline.setRecordWriter(selectNext);
+    timeline.setTrackWriter(selectNext);
+    CHECK(edit(timeline));
+    CHECK(timeline.frame() == 0 && !timeline.expanded(0) && timeline.selectedCell() == -1 && notifications == 0);
+
+    // Inspect the next edit's snapshot without saving another change.
+    Json current;
+    timeline.setRecordWriter([&](const Json& snapshot, const Json&) {
+      current = snapshot;
+      return false;
+    });
+
+    CHECK(!timeline.insertFrame() && current == selected);
+    return 0;
+  };
+
+  // Duplicate records still belong to distinct database slots.
+  for (const auto* selected : {&fire, &std::as_const(ice)}) {
+    CHECK(checkSelection(*selected, [](auto& timeline) {
+            return timeline.insertFrame();
+          }) == 0);
+    CHECK(checkSelection(*selected, [](auto& timeline) {
+            return timeline.placeCell(0, 2, 4, 0) == 0;
+          }) == 0);
+    CHECK(checkSelection(*selected, [](auto& timeline) {
+            return timeline.addKey(0);
+          }) == 0);
+  }
+
+  return 0;
+}
+
+int cellSelection() {
+  using enum render::InputEventType;
+  editor::AnimationTimeline timeline;
+  timeline.setGeometry({.x = 0, .y = 0, .width = 620, .height = 540});
+  timeline.setRecord(nlohmann::ordered_json::parse(R"({"id":4,"frames":[[[0,-128,0,90,0,0,255,0],[1,128,0,90,0,0,255,0]]],"timings":[]})"));
+  CHECK(timeline.selectedCell() == -1);
+
+  const auto key = glacier::util::rectCenter(timeline.keyBounds(1, 0));
+  CHECK(timeline.handleEvent({.type = MouseDown, .x = key.x, .y = key.y, .button = 1}));
+  CHECK(timeline.handleEvent({.type = MouseUp, .x = key.x, .y = key.y, .button = 1}));
+  CHECK(timeline.selectedCell() == 1 && !timeline.expanded(1));
+
+  CHECK(timeline.selectCell(0) && timeline.selectedCell() == 0);
+  timeline.clearCellSelection();
+  CHECK(timeline.selectedCell() == -1 && timeline.expanded(0));
+  return 0;
+}
+
 int repeatPlayback() {
   editor::AnimationTimeline timeline;
   using Json = nlohmann::ordered_json;
@@ -205,7 +309,7 @@ int propertyEditing() {
      "soundTimings":[{"frame":0,"se":{"name":"Ping","volume":70},"other":true},{"frame":0,"se":{"name":"Two","pan":10}}],
      "flashTimings":[{"frame":0,"duration":3,"color":[1,2,3,4,99],"custom":123}]},
     {"id":2,"name":"Legacy","frames":[[null,[-1],[101,12,null,75,90,1,200,0,123]],[],[]],
-     "timings":[null,{"frame":0,"se":null,"flashScope":2,"flashDuration":1,"flashColor":[6,7,8,9]},
+     "timings":[null,{"frame":0,"se":null,"flashScope":2,"flashDuration":1,"flashColor":[6,7,8,9,{"custom":true}]},
                      {"frame":0,"se":{"name":"Cue"},"flashScope":0,"flashDuration":2,"flashColor":[255,255,255,255]}]}
     ])",
                                     nullptr, false);
@@ -290,8 +394,8 @@ int propertyEditing() {
   CHECK(pages.undo() && !pages.isModified());
   view.refresh();
   timeline->setFrame(0);
-  const auto setFlash = [&](int red) {
-    if (!click("Flash 1", "Initial color") || input->isVisible()) {
+  const auto setFlash = [&](std::string_view group, int red) {
+    if (!click(group, "Initial color") || input->isVisible()) {
       return false;
     }
 
@@ -313,12 +417,12 @@ int propertyEditing() {
     return !pages.isModified();
   };
 
-  CHECK(setFlash(256));
+  CHECK(setFlash("Flash 1", 256));
   auto* flash = view.commandEditor();
-  CHECK(flash->command().at("parameters").front().front() == 255);
+  CHECK(flash->command().at("parameters") == Json::array({Json::array({255, 3, 2, 1})}));
   flash->reject();
   CHECK(pages.document() == original && !pages.canUndo());
-  CHECK(setFlash(4));
+  CHECK(setFlash("Flash 1", 4));
   auto* acceptFlash = dynamic_cast<PushButton*>(view.commandEditor()->findChild("ok"));
   CHECK(acceptFlash != nullptr && acceptFlash->isEnabled());
   acceptFlash->click();
@@ -370,6 +474,16 @@ int propertyEditing() {
   expected.at(2).at("timings").at(2).at("flashScope") = 1;
   CHECK(pages.document().dump() == expected.dump() && pages.undo());
   view.refresh();
+  CHECK(setFlash("Flash 2", 21));
+  auto* acceptColor = dynamic_cast<PushButton*>(view.commandEditor()->findChild("ok"));
+  CHECK(acceptColor != nullptr && acceptColor->isEnabled());
+  acceptColor->click();
+  expected = original;
+  expected.at(2).at("timings").at(1).at("flashColor") = Json::array({21, 3, 2, 1, Json{{"custom", true}}});
+  CHECK(pages.document().dump() == expected.dump() && pages.undo() && pages.document() == original);
+  CHECK(pages.undo(true) && pages.document() == expected && pages.undo());
+  view.refresh();
+
   CHECK(click("Flash 2", "Duration") && enter("8"));
   CHECK(click("Cell 3", "Mirror") && click("Cell 3", "X") && enter("-22"));
   expected = original;
@@ -551,6 +665,9 @@ int editorIntegration() {
 
 int main(int argc, char* const* argv) {
   CHECK(timelineDirection() == 0);
+  CHECK(insertFrameState() == 0);
+  CHECK(selectionDuringWrite() == 0);
+  CHECK(cellSelection() == 0);
   CHECK(repeatPlayback() == 0);
   CHECK(propertyEditing() == 0);
   CHECK(editorIntegration() == 0);

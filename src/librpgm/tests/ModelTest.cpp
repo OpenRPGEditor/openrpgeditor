@@ -8,6 +8,7 @@
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
 #include "Database/Map.hpp"
+#include "Database/SystemPositions.hpp"
 #include "Utils/SignalSlot.hpp"
 #include "Utils/Translation.hpp"
 #include <magic_enum/magic_enum.hpp>
@@ -60,6 +61,28 @@ bool checkAttackMotions() {
 
   const auto& original = system.at("attackMotions");
   return extended->value.at(0) == original.at(0) && extended->value.at(1) == original.at(1);
+}
+
+bool checkSystemPositions() {
+  using Json = nlohmann::ordered_json;
+  const auto system = Json::parse(R"({"startMapId":1,"boat":{"startMapId":4,"extra":true},"ship":null,"airship":{"characterIndex":-1,"startX":"bad"}})", nullptr, false);
+  const rpgm::SystemPositions positions(system);
+  if (!positions.usesMap(1) || !positions.usesMap(4) || positions.usesMap(0) || positions.usesMap(2)) {
+    return false;
+  }
+
+  if (positions.start(2) || positions.start(3) || positions.image(1) || positions.image(2) || positions.start(4) || positions.image(3)) {
+    return false;
+  }
+
+  const auto start = positions.start(1);
+  const auto moved = positions.move(1, {.mapId = 0, .x = 3, .y = 2});
+  if (!start || start->x != 0 || !moved || moved->path != "/boat" || moved->value.at("startX") != 0 || moved->value.at("extra") != true) {
+    return false;
+  }
+
+  const auto image = positions.setImage(0, {.name = "Vehicle", .index = 1});
+  return image && image->path == "/boat" && image->value.at("extra") == true && image->value.at("startMapId") == 4 && !system.at("boat").contains("characterName");
 }
 
 bool checkEncounter() {
@@ -123,7 +146,7 @@ bool checkSignals() {
 } // namespace
 
 int main() {
-  if (!checkSignals() || !checkEncounter() || !checkAttackMotions()) {
+  if (!checkSignals() || !checkEncounter() || !checkAttackMotions() || !checkSystemPositions()) {
     return EXIT_FAILURE;
   }
 

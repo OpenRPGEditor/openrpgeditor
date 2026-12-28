@@ -1,5 +1,6 @@
 #include "Editor/Database/SystemRecords.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/ProjectFiles.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/StartMaps.hpp"
 #include "Editor/Database/SystemController.hpp"
@@ -370,6 +371,10 @@ void exercise(bool mz) {
     require(picker != nullptr && picker->selectedImage() == (button == airship ? "!$Solo" : "Vehicle"));
     require(picker->handle({.type = KeyEscape}) && editor.activeImage() == nullptr && !pages.isModified());
   }
+
+  click(airship->geometry());
+  require(editor.activeImage() != nullptr && editor.activeImage()->handle({.type = KeyEnter}));
+  require(editor.activeImage() == nullptr && pages.document() == document && !pages.isModified());
 
   click(boat->geometry());
   auto* picker = editor.activeImage();
@@ -965,6 +970,46 @@ void exercise(bool mz) {
   }
 
   require(saved["extension"] == document["extension"] && saved.contains("advanced") == mz && saved["gameTitle"] == "Sample!");
+
+  const auto blank = root / "Blank";
+  const ProjectFiles::NewProject project{
+      .directory = blank,
+      .isMZ = mz,
+      .version = mz ? "RPGMZ 1.10.0" : "RPGMV 1.6.1",
+      .example = root / (mz ? "newdata" : "NewData"),
+      .gameTitle = "Example",
+      .initialData = ProjectFiles::InitialData::Blank,
+  };
+  require(ProjectFiles::create(project).has_value());
+  pages.setDirectory(blank / "data");
+  open(editor::SystemController::SYSTEM);
+  const auto empty = pages.document();
+  for (const auto* key : editor::SystemController::VEHICLES) {
+    require(!empty.contains(key));
+    const auto* button = find.operator()<editor::CheckerboardButton>(std::string(key) + "Image");
+    require(button->isEnabled());
+    click(button->geometry());
+    require(editor.activeImage() != nullptr && editor.activeImage()->handle({.type = KeyEnter}));
+    require(!pages.isModified() && pages.document() == empty);
+    const auto* position = find.operator()<editor::EllipsisButton>(std::string(key) + "Start");
+    require(position->isEnabled());
+    click(position->geometry());
+    require(editor.activeStart() != nullptr && editor.handleDialog({.type = KeyEnter}));
+    require(!pages.isModified() && pages.document() == empty);
+    click(position->geometry());
+    require(editor.handleDialog({.type = KeyDown}) && editor.handleDialog({.type = KeyEnter}));
+    const auto& vehicle = pages.document().at(key);
+    require(vehicle.at("startMapId") == 7 && vehicle.at("characterName").is_string() && vehicle.at("characterName").get_ref<const std::string&>().empty() && vehicle.contains("bgm"));
+    require(pages.undo() && !pages.isModified() && pages.document() == empty);
+    editor.refresh();
+  }
+
+  controller.refresh();
+  require(controller.requestVehicle(0).has_value() && controller.acceptVehicle("Vehicle", 2));
+  require(pages.save());
+  const auto result = Json::parse(std::ifstream(blank / "data/System.json"), nullptr, false);
+  require(result.at("boat").at("characterIndex") == 2 && result.at("boat").at("startMapId") == 0);
+  require(!result.contains("ship") && !result.contains("airship"));
 }
 } // namespace
 

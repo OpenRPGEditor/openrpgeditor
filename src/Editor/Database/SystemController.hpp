@@ -6,6 +6,7 @@
 #include "Database/DatabaseField.hpp"
 #include "Database/EventCommands/ChangeWindowColor.hpp"
 #include "Database/Globals.hpp"
+#include "Database/SystemImages.hpp"
 #include "Database/SystemPositions.hpp"
 #include "Database/WindowTone.hpp"
 #include "Editor/App/TranslationKey.hpp"
@@ -54,10 +55,7 @@ public:
   using VehicleImage = rpgm::SystemPositions::Image;
   static constexpr auto VEHICLES = rpgm::SystemPositions::VEHICLES;
 
-  struct Images {
-    std::string first;
-    std::string second;
-  };
+  using Images = rpgm::SystemImages::Names;
 
   using ActorNames = std::function<DatabasePages::Names()>;
 
@@ -548,7 +546,7 @@ public:
     }
 
     for (const bool title : {true, false}) {
-      if ((field.back() == firstKey(title) || field.back() == secondKey(title)) && hasImages(title)) {
+      if (rpgm::SystemImages(title).contains(field.back()) && hasImages(title)) {
         return title;
       }
     }
@@ -820,22 +818,21 @@ public:
   }
 
   [[nodiscard]] bool hasImages(bool title) const {
-    const auto& data = document();
-    const auto valid = [&data](const char* key) {
-      return data.contains(key) && data.at(key).is_string();
-    };
-
-    return valid(firstKey(title)) && valid(secondKey(title));
+    return category() == SYSTEM && rpgm::SystemImages(title).valid(document());
   }
 
   [[nodiscard]] std::optional<Images> requestImages(bool title) {
     cancelPicker();
-    if (!current() || m_category != SYSTEM || !hasImages(title)) {
+    if (!current() || m_category != SYSTEM) {
       return std::nullopt;
     }
 
-    m_title = title;
-    return Images{.first = document().at(firstKey(title)).get<std::string>(), .second = document().at(secondKey(title)).get<std::string>()};
+    auto names = rpgm::SystemImages(title).read(document());
+    if (names) {
+      m_title = title;
+    }
+
+    return names;
   }
 
   [[nodiscard]] bool acceptImages(const std::string& first, const std::string& second) {
@@ -844,10 +841,18 @@ public:
       return false;
     }
 
+    const rpgm::SystemImages images(*title);
+    const auto names = images.read(document());
+    if (!names) {
+      return false;
+    }
+
+    if (names->first == first && names->second == second) {
+      return true;
+    }
+
     auto next = document();
-    next.at(firstKey(*title)) = first;
-    next.at(secondKey(*title)) = second;
-    return set("", std::move(next));
+    return images.write(next, {.first = first, .second = second}) && set("", std::move(next));
   }
 
 private:
@@ -909,14 +914,6 @@ private:
 
   [[nodiscard]] bool current() const {
     return category() == m_category && m_watch.valid();
-  }
-
-  static const char* firstKey(bool title) {
-    return title ? "title1Name" : "battleback1Name";
-  }
-
-  static const char* secondKey(bool title) {
-    return title ? "title2Name" : "battleback2Name";
   }
 
   DatabasePages* m_pages;

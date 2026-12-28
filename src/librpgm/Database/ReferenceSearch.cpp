@@ -1,7 +1,9 @@
 #include "Database/ReferenceSearch.hpp"
 
 #include "Database/CommandParser.hpp"
+#include "Database/CommonEvent.hpp"
 #include "Database/Database.hpp"
+#include "Database/Event.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/ControlVariables.hpp"
@@ -49,17 +51,46 @@ void visitLoadedEvents(const ReferenceSearchData* data, const auto& visit) {
   }
 }
 
-void visitMatchingCommands(const auto& commands, const auto& matches, const auto& visit) {
+void visitCommandRows(const auto& commands, const auto& visit) {
   const IEventCommand* previous = nullptr;
   int expected = 0;
   CommandParser::visitRows(commands, [&](const auto& command, int step) {
-    if (matches(*command, step == expected ? previous : nullptr)) {
-      visit(command, step);
-    }
+    visit(command, step, step == expected ? previous : nullptr);
 
     previous = command.get();
     expected = step + 1;
   });
+}
+
+void visitMatchingCommands(const auto& commands, const auto& matches, const auto& visit) {
+  visitCommandRows(commands, [&](const auto& command, int step, const IEventCommand* previous) {
+    if (matches(*command, previous)) {
+      visit(command, step);
+    }
+  });
+}
+
+bool matchesCommand(const SearchResult& result, const auto& matches) {
+  const auto selected = result.getCommand();
+  const auto check = [&](const auto& list) {
+    bool found = false;
+    visitCommandRows(list, [&](const auto& row, int step, const IEventCommand* previous) {
+      if (step == result.getStep() && row == selected) {
+        found = matches(*row, previous);
+      }
+    });
+
+    return found;
+  };
+
+  if (result.resultSource() == SearchResult::ResultSource::CommonEvent) {
+    const auto* common = result.getCommonEvent();
+    return common != nullptr && check(common->commands());
+  }
+
+  const auto* event = result.getEvent();
+  const auto* page = event != nullptr ? event->page(result.getPage()) : nullptr;
+  return page != nullptr && check(page->list());
 }
 
 void findCommands(const ReferenceSearchData* data, std::vector<SearchResult>& results, const auto& matches) {
@@ -75,7 +106,7 @@ void findCommands(const ReferenceSearchData* data, std::vector<SearchResult>& re
   });
 }
 
-void findCommonEvents(ReferenceSearchData* data, std::vector<SearchResult>& results, const auto& matches, const auto& matchesRow, int metadataStep) {
+void findCommonEvents(ReferenceSearchData* data, std::vector<SearchResult>& results, const auto& matches, const auto& matchesRow, SearchResult::CommonField field) {
   results.clear();
   auto* db = Database::instance();
   if (db == nullptr || (data != nullptr && data->owner.lock().get() != db)) {
@@ -96,7 +127,7 @@ void findCommonEvents(ReferenceSearchData* data, std::vector<SearchResult>& resu
     }
 
     if (matches(*event)) {
-      results.emplace_back(event->id(), metadataStep);
+      results.emplace_back(event->id(), magic_enum::enum_integer(field));
     }
 
     visitMatchingCommands(event->commands(), matchesRow, [&](const auto& command, int step) {
@@ -175,6 +206,49 @@ bool ReferenceSearch::matchesTarget(IEventCommand& row, const IEventCommand* pre
   return selector == magic_enum::enum_integer(OtherDataSource::Map_ID) && comparedConstant(*branch, control->start) == id;
 }
 
+bool ReferenceSearch::matches(const SearchResult& result, int id, SearchType type) {
+  if (result.getCommand()) {
+    return matchesCommand(result, [&](IEventCommand& command, const IEventCommand* previous) {
+      return matchesTarget(command, previous, id, type);
+    });
+  }
+
+  switch (result.resultSource()) {
+  case SearchResult::ResultSource::Event: {
+    const auto* event = result.getEvent();
+    return event != nullptr && event->isConditionalReference(id, type).contains(result.getPage());
+  }
+  case SearchResult::ResultSource::CommonEvent: {
+    auto* common = result.getCommonEvent();
+    return result.isTrigger() && common != nullptr && common->hasReference(id, type);
+  }
+  case SearchResult::ResultSource::Special:
+    return result.property(id, type).has_value();
+  }
+
+  return false;
+}
+
+bool ReferenceSearch::matches(const SearchResult& result, const std::string& text, SearchType type) {
+  if (result.getCommand()) {
+    return matchesCommand(result, [&](IEventCommand& command, const IEventCommand*) {
+      return command.hasRowReference(text, type);
+    });
+  }
+
+  if (result.resultSource() == SearchResult::ResultSource::Event && result.getPage() < 0) {
+    auto* event = result.getEvent();
+    return event != nullptr && event->hasStringReference(text, type);
+  }
+
+  if (result.resultSource() == SearchResult::ResultSource::CommonEvent && result.getStep() == magic_enum::enum_integer(SearchResult::CommonField::Name)) {
+    auto* common = result.getCommonEvent();
+    return common != nullptr && common->hasStringReference(text, type);
+  }
+
+  return false;
+}
+
 void ReferenceSearch::findAllReferences(int targetId, SearchType type) {
   m_results.clear();
   visitLoadedEvents(m_data.get(), [&](int mapId, const Event& event) {
@@ -228,7 +302,7 @@ void ReferenceSearch::searchAllCommonByTarget(int id, SearchType type) {
       [&](auto& command, const IEventCommand* previous) {
         return matchesTarget(command, previous, id, type);
       },
-      -2);
+      SearchResult::CommonField::Trigger);
   attach(m_common);
 }
 
@@ -241,7 +315,7 @@ void ReferenceSearch::searchAllCommonByText(const std::string& text, SearchType 
       [&](auto& command, const IEventCommand*) {
         return command.hasRowReference(text, type);
       },
-      -1);
+      SearchResult::CommonField::Name);
   attach(m_common);
 }
 

@@ -289,7 +289,10 @@ void comparisons(ReferenceSearch& refs, Event& event, CommonEvent& common) {
   check(refs.getListSize() == 1 && refs.getCommonSize() == 1 && refs.getCommands().at(0).getStep() == 3 && refs.getCommons().at(0).getStep() == 1, "Map ID comparisons in pages and common events");
   refs.searchAllListsByTarget(7, SearchType::Event);
   check(refs.getListSize() == 1 && refs.getCommands().front().getCommand() == equal, "Event ID comparison points at the conditional branch");
+  const auto& branch = refs.getCommands().front();
+  check(ReferenceSearch::matches(branch, 7, SearchType::Event), "Validate the adjacent event ID assignment");
   list.at(0) = nullptr;
+  check(!ReferenceSearch::matches(branch, 7, SearchType::Event), "Reject an event comparison after its assignment disappears");
   list.push_back(location);
   list.push_back(nullptr);
   list.push_back(equal);
@@ -364,10 +367,22 @@ void search(ReferenceSearch& refs) {
   check(refs.getEventSize() == 1 && refs.getEvents()[0].getPage() == 0 && refs.getEvents()[0].getEvent() == &event && refs.getEvents()[0].getTile() == 44, "Page zero and map tile");
   check(refs.getListSize() == 1 && refs.getCommands()[0].getStep() == 1, "Preserve sparse step");
   check(refs.getCommonSize() == 3 && refs.getCommons()[0].getStep() == 1 && refs.getCommons()[1].getStep() == -2 && refs.getCommons()[2].getStep() == 0, "Reset step for each common event");
+  auto& parallel = commons.at(2);
+  if (!parallel || refs.getCommons().size() != 3) {
+    check(false, "Expected the parallel event and its trigger");
+    return;
+  }
+
+  const auto& trigger = refs.getCommons().at(1);
+  check(trigger.isTrigger() && ReferenceSearch::matches(trigger, 7, SearchType::Switch), "Resolve a common event trigger");
+  parallel->setTrigger(CommonEventTriggerType::None);
+  check(!ReferenceSearch::matches(trigger, 7, SearchType::Switch), "Reject a disabled common event trigger");
+  parallel->setTrigger(CommonEventTriggerType::Parallel);
   check(!commons[1]->setReference(7, 8, SearchType::Switch) && !commons[2]->setReference(7, 8, SearchType::Variable), "Ignore inactive or wrong trigger");
   event.setEventReference(-1, 7, 8, SearchType::Switch);
   event.setEventReference(0, 7, 8, SearchType::Switch);
   check(c.switch1Id() == 8 && c.switch2Id() == 7 && event.isConditionalReference(7, SearchType::Switch).empty(), "Ignore disabled condition");
+  check(!ReferenceSearch::matches(refs.getEvents().front(), 7, SearchType::Switch), "Reject a changed page condition");
   c.setSwitch2Valid(true);
   c.setSwitch2Id(8);
   check(event.isConditionalReference(8, SearchType::Switch).size() == 1, "One match per page");
@@ -399,6 +414,10 @@ void search(ReferenceSearch& refs) {
   check(!effectHit.property(7, SearchType::State) && !traitHit.property(7, SearchType::State), "Reject stale property targets");
   refs.findAllReferences("Fort", SearchType::EventName);
   check(refs.totalSize() == 1 && refs.getEventSize() == 1 && refs.getEvents()[0].getPage() == -1, "Clear stale results on name query");
+  check(ReferenceSearch::matches(refs.getEvents().front(), "Fort", SearchType::EventName), "Resolve a name query");
+  event.setName("Keep");
+  check(!ReferenceSearch::matches(refs.getEvents().front(), "Fort", SearchType::EventName), "Reject a renamed event");
+  event.setName("Fortress");
   auto transfer = std::make_shared<TransferPlayerCommand>();
   transfer->mapId = 7;
   page.list().push_back(transfer);
@@ -417,6 +436,11 @@ void search(ReferenceSearch& refs) {
   refs.findAllReferences("door", SearchType::Text);
   const auto& hits = refs.getCommands();
   check(hits.size() == 3 && hits[0].getStep() == 4 && hits[1].getStep() == 5 && hits[2].getStep() == 6 && hits[1].getCommand() == message->text[1], "Each attached command has its own source step");
+  const auto& line = hits.at(1);
+  check(ReferenceSearch::matches(line, "open door", SearchType::Text), "Resolve the selected attached line");
+  message->text.at(1)->text = "closed";
+  check(!ReferenceSearch::matches(line, "door", SearchType::Text), "Matching siblings cannot validate an edited line");
+  message->text.at(1)->text = "open door";
   check(message->hasStringReference("door", SearchType::Text), "Parent lookups still include attached rows");
   for (int id = 1; id <= 2; ++id) {
     auto& list = commons.at(id)->commands();
@@ -431,6 +455,18 @@ void search(ReferenceSearch& refs) {
     const auto& hit = commonHits.at(index);
     check(hit.getCommonEventId() == static_cast<int>(index / 3) + 1 && hit.getStep() == static_cast<int>(index % 3) + 1, "Restart source steps in each common event");
   }
+
+  auto& first = commons.at(1);
+  if (!first || first->commands().empty() || commonHits.size() != 6) {
+    check(false, "Expected both groups of attached common event lines");
+    return;
+  }
+
+  const auto& commonLine = commonHits.at(1);
+  check(ReferenceSearch::matches(commonLine, "door", SearchType::Text), "Resolve a common event continuation");
+  auto& parent = first->commands().front();
+  parent = parent->clone();
+  check(!ReferenceSearch::matches(commonLine, "door", SearchType::Text), "Reject replacement commands with identical text");
 
   refs.findAllReferences(7, SearchType::Switch);
   check(refs.getListSize() == 2 && refs.getCommands()[1].getStep() == 7, "Continue counting after attached rows");

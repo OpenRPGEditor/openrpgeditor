@@ -92,6 +92,15 @@ public:
   // Return the authored slot, or -1 when the edit cannot be committed.
   int placeCell(int slot, int pattern, int offsetX, int offsetY);
   bool selectCell(int slot);
+
+  [[nodiscard]] int selectedCell() const noexcept {
+    return m_cell;
+  }
+
+  void clearCellSelection() noexcept {
+    m_cell = -1;
+  }
+
   using RecordWriter = std::function<bool(const nlohmann::ordered_json&, nlohmann::ordered_json)>;
   void setRecordWriter(RecordWriter write);
   // The host validates the snapshot and commits the existing scalar or array

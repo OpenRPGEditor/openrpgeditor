@@ -207,7 +207,7 @@ int selectionDuringWrite() {
     timeline.setRecordWriter(selectNext);
     timeline.setTrackWriter(selectNext);
     CHECK(edit(timeline));
-    CHECK(timeline.frame() == 0 && !timeline.expanded(0) && notifications == 0);
+    CHECK(timeline.frame() == 0 && !timeline.expanded(0) && timeline.selectedCell() == -1 && notifications == 0);
 
     // Inspect the next edit's snapshot without saving another change.
     Json current;
@@ -233,6 +233,24 @@ int selectionDuringWrite() {
           }) == 0);
   }
 
+  return 0;
+}
+
+int cellSelection() {
+  using enum render::InputEventType;
+  editor::AnimationTimeline timeline;
+  timeline.setGeometry({.x = 0, .y = 0, .width = 620, .height = 540});
+  timeline.setRecord(nlohmann::ordered_json::parse(R"({"id":4,"frames":[[[0,-128,0,90,0,0,255,0],[1,128,0,90,0,0,255,0]]],"timings":[]})"));
+  CHECK(timeline.selectedCell() == -1);
+
+  const auto key = glacier::util::rectCenter(timeline.keyBounds(1, 0));
+  CHECK(timeline.handleEvent({.type = MouseDown, .x = key.x, .y = key.y, .button = 1}));
+  CHECK(timeline.handleEvent({.type = MouseUp, .x = key.x, .y = key.y, .button = 1}));
+  CHECK(timeline.selectedCell() == 1 && !timeline.expanded(1));
+
+  CHECK(timeline.selectCell(0) && timeline.selectedCell() == 0);
+  timeline.clearCellSelection();
+  CHECK(timeline.selectedCell() == -1 && timeline.expanded(0));
   return 0;
 }
 
@@ -639,6 +657,7 @@ int main(int argc, char* const* argv) {
   CHECK(timelineDirection() == 0);
   CHECK(insertFrameState() == 0);
   CHECK(selectionDuringWrite() == 0);
+  CHECK(cellSelection() == 0);
   CHECK(repeatPlayback() == 0);
   CHECK(propertyEditing() == 0);
   CHECK(editorIntegration() == 0);

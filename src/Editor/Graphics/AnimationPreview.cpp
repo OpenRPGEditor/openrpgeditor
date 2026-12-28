@@ -205,7 +205,6 @@ struct AnimationPreview::State {
   std::vector<Pattern> patterns;
   int first{};
   int brush{-1};
-  int selected{-1};
   int dragging{-1};
   int dragFrame{-1};
   glacier::Vec2 offset{};
@@ -675,29 +674,23 @@ bool AnimationPreview::handle(const render::InputEvent& event, glacier::Vec2 cur
     const CellAnimation::Target target{.image = state.enemy, .flash = {}, .hidden = false};
     const int offsetX = static_cast<int>(std::round((cursor.x - viewport.x) * ratio)) - (CellAnimation::WIDTH / 2);
     const int offsetY = static_cast<int>(std::round((cursor.y - viewport.y) * ratio)) - state.animation.anchorY(&target);
-    const int slot = m_timeline->placeCell(-1, state.brush, offsetX, offsetY);
-    if (slot >= 0 && m_state) {
-      m_state->selected = slot;
-      m_timeline->selectCell(slot);
-    }
-
+    m_timeline->placeCell(-1, state.brush, offsetX, offsetY);
     return true;
   }
 
-  state.selected = -1;
   for (int slot = static_cast<int>(CellAnimation::LAYER_COUNT) - 1; slot >= 0; --slot) {
     const auto box = state.component(viewport, frame, slot);
     if (box.width > 0 && box.contains(cursor)) {
       state.position = util::rectCenter(box);
       state.offset = {.x = state.position.x - cursor.x, .y = state.position.y - cursor.y};
       state.dragFrame = frame;
-      state.selected = slot;
       state.dragging = slot;
       m_timeline->selectCell(slot);
-      break;
+      return true;
     }
   }
 
+  m_timeline->clearCellSelection();
   return true;
 }
 
@@ -733,7 +726,7 @@ void AnimationPreview::paint(render::Renderer& renderer, const Theme& theme) {
           box.y = state.position.y - (box.height / 2.F);
         }
 
-        const bool selected = state.selected == slot;
+        const bool selected = m_timeline->selectedCell() == slot;
         const auto ink = selected ? palette.accent : palette.border;
         const auto light = glacier::util::colorLerp(ink, Color::rgba(1, 1, 1, ink.a), 0.24F);
         const auto dark = glacier::util::colorLerp(ink, Color::rgba(0, 0, 0, ink.a), 0.32F);

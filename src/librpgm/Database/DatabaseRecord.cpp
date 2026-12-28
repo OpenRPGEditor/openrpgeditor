@@ -19,7 +19,10 @@
 #include <cstddef>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
 
 namespace rpgm {
 bool validRecord(const DatabaseDocuments::Json& record, std::size_t slot) {
@@ -78,6 +81,65 @@ bool validSystem(const DatabaseDocuments::Json& system) {
   const auto terms = system.find("terms");
   const auto title = system.find("gameTitle");
   return (terms == system.end() || terms->is_object()) && (title == system.end() || title->is_string());
+}
+
+namespace {
+const DatabaseDocuments::Json* systemNameList(const DatabaseDocuments::Json& system, std::string_view key) {
+  if (key != "switches" && key != "variables") {
+    return nullptr;
+  }
+
+  const auto names = system.find(key);
+  if (names == system.end() || !names->is_array() || names->empty() || !names->front().is_string() || !std::in_range<int>(names->size() - 1)) {
+    return nullptr;
+  }
+
+  return &*names;
+}
+} // namespace
+
+bool readSystemNames(const DatabaseDocuments::Json& system, std::string_view key, SystemNames& labels) {
+  const auto* names = systemNameList(system, key);
+  if (names == nullptr) {
+    return false;
+  }
+
+  SystemNames result;
+  for (std::size_t slot = 1; slot < names->size(); ++slot) {
+    const auto* name = names->at(slot).get_ptr<const std::string*>();
+    if (name == nullptr) {
+      return false;
+    }
+
+    result.emplace_hint(result.end(), static_cast<int>(slot), *name);
+  }
+
+  labels.swap(result);
+  return true;
+}
+
+std::optional<DatabaseDocuments::Json> replaceSystemNames(const DatabaseDocuments::Json& system, std::string_view key, const SystemNames& before, const SystemNames& after) {
+  if (after.empty() || after.begin()->first != 1 || !std::cmp_equal(after.rbegin()->first, after.size())) {
+    return std::nullopt;
+  }
+
+  const auto* names = systemNameList(system, key);
+  if (names == nullptr || names->size() != before.size() + 1) {
+    return std::nullopt;
+  }
+
+  for (const auto& [id, name] : before) {
+    if (id <= 0 || std::cmp_greater_equal(id, names->size()) || names->at(static_cast<std::size_t>(id)) != name) {
+      return std::nullopt;
+    }
+  }
+
+  auto updated = DatabaseDocuments::Json::array({names->front()});
+  for (const auto& [id, name] : after) {
+    updated.push_back(name);
+  }
+
+  return updated;
 }
 
 DatabaseDocuments::Json blankRecord(std::string_view file, bool mz) {

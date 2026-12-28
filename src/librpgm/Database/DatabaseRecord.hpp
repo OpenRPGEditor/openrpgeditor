@@ -3,7 +3,10 @@
 #include "Database/DatabaseDocuments.hpp"
 #include <cstddef>
 #include <filesystem>
+#include <map>
 #include <memory>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -14,6 +17,11 @@ namespace rpgm {
 
 // System, Types and Terms edit the same document. Imported fields may be absent.
 [[nodiscard]] bool validSystem(const DatabaseDocuments::Json& system);
+
+// Switches and variables are one-based. Preserve the project’s reserved slot zero.
+using SystemNames = std::map<int, std::string>;
+[[nodiscard]] bool readSystemNames(const DatabaseDocuments::Json& system, std::string_view key, SystemNames& labels);
+[[nodiscard]] std::optional<DatabaseDocuments::Json> replaceSystemNames(const DatabaseDocuments::Json& system, std::string_view key, const SystemNames& before, const SystemNames& after);
 
 // One template per expansion. The caller assigns the destination slot.
 [[nodiscard]] DatabaseDocuments::Json blankRecord(std::string_view file, bool mz);

@@ -419,6 +419,21 @@ struct DatabasePages::State {
     return false;
   }
 
+  bool edit(Document* target, std::string_view pointer, Json value) {
+    Change change{.path = {}, .value = std::move(value), .targetSize = std::nullopt};
+    bool changed = false;
+    if (target == nullptr || !parsePointer(pointer, change.path) || !storable(change.value) || !target->exchange(change, changed)) {
+      return fail(tr("Invalid database field or value."));
+    }
+
+    if (!changed) {
+      return true;
+    }
+
+    target->remember(std::move(change));
+    return true;
+  }
+
   bool safeDirectory(const fs::path& path) const {
     const auto project = directory.parent_path();
     for (auto folder = path.parent_path(); folder != project; folder = folder.parent_path()) {
@@ -751,18 +766,7 @@ bool DatabasePages::set(std::string_view pointer, Json value) {
     return m->fail(tr("Project extensions are disabled."));
   }
 
-  Change change{.path = {}, .value = std::move(value), .targetSize = std::nullopt};
-  bool changed = false;
-  if (!m->current || !parsePointer(pointer, change.path) || !storable(change.value) || !m->current->exchange(change, changed)) {
-    return m->fail(tr("Invalid database field or value."));
-  }
-
-  if (!changed) {
-    return true;
-  }
-
-  m->current->remember(std::move(change));
-  return true;
+  return m->edit(m->current, pointer, std::move(value));
 }
 
 int DatabasePages::maximum() const {
@@ -853,36 +857,17 @@ bool DatabasePages::isModified() const {
 
 bool DatabasePages::readNames(bool variables, Names& labels) {
   const auto path = rpgm::files::dataFile(m->directory, rpgm::files::SYSTEM);
-  if (!m->documents.contains(path)) {
-    const auto file = m->file;
-    const auto category = m->category;
-    auto* current = m->current;
-    if (!m->open(12, path, Schema::System)) {
-      return false;
-    }
-
-    m->file = file;
-    m->category = category;
-    m->current = current;
-  }
-
-  const auto& document = m->documents.at(path)->data;
-  const auto names = document.find(variables ? "variables" : "switches");
-  if (names == document.end() || names->empty()) {
+  if (!m->prepare(path, Schema::System, false)) {
     return false;
   }
 
-  labels.clear();
-  for (size_t id = 1; id < names->size(); ++id) {
-    labels.emplace_hint(labels.end(), int(id), (*names)[id].get<std::string>());
-  }
-
-  return true;
+  return rpgm::readSystemNames(m->documents.at(path)->data, variables ? "variables" : "switches", labels);
 }
 
 bool DatabasePages::setNames(bool variables, const Names& before, const Names& after) {
+  m->error.clear();
   const auto found = m->documents.find(rpgm::files::dataFile(m->directory, rpgm::files::SYSTEM));
-  if (found == m->documents.end() || after.empty() || after.begin()->first != 1 || after.rbegin()->first != int(after.size())) {
+  if (found == m->documents.end()) {
     return false;
   }
 
@@ -891,26 +876,8 @@ bool DatabasePages::setNames(bool variables, const Names& before, const Names& a
     return m->fail(tr("This exceeds the project’s object limit."));
   }
 
-  const auto names = found->second->data.find(key);
-  if (names == found->second->data.end() || names->size() != before.size() + 1) {
-    return false;
-  }
-
-  for (const auto& [id, name] : before) {
-    if (id <= 0 || size_t(id) >= names->size() || (*names)[id] != name) {
-      return false;
-    }
-  }
-
-  Json updated = Json::array({(*names)[0]});
-  for (const auto& [id, name] : after) {
-    updated.push_back(name);
-  }
-
-  auto* current = std::exchange(m->current, found->second.get());
-  const bool ok = set(variables ? "/variables" : "/switches", std::move(updated));
-  m->current = current;
-  return ok;
+  auto updated = rpgm::replaceSystemNames(found->second->data, key, before, after);
+  return updated && m->edit(found->second.get(), variables ? "/variables" : "/switches", std::move(*updated));
 }
 
 bool DatabasePages::reload() {

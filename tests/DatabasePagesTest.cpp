@@ -2,6 +2,7 @@
 #include "Database/Database.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseRecord.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Database/Doc.hpp"
 #include "Database/Docs.hpp"
@@ -297,6 +298,44 @@ bool checkMaximum(const fs::path& data) {
   return pages.setMaximum(1, false) && pages.save() && pages.undo() && pages.document() == saved && pages.isModified() && pages.undo(true) && !pages.isModified();
 }
 
+bool checkSystemNames(const fs::path& root) {
+  using Pages = editor::DatabasePages;
+  const Pages::Names existing{{1, "old"}};
+  for (const auto* key : {"switches", "variables"}) {
+    const Json malformed{{key, Json::array({nullptr, "old"})}};
+    auto labels = existing;
+    if (rpgm::validSystem(malformed) || rpgm::readSystemNames(malformed, key, labels) || labels != existing || rpgm::replaceSystemNames(malformed, key, existing, {{1, "new"}})) {
+      return false;
+    }
+  }
+
+  const auto data = root / "data";
+  const auto config = root / "oreconfig";
+  std::error_code error;
+  if (!fs::create_directories(data, error) || !fs::create_directory(config, error)) {
+    return false;
+  }
+
+  const auto system = rpgm::files::dataFile(data, rpgm::files::SYSTEM);
+  std::ofstream(system) << R"({"switches":["reserved","old"],"variables":["","count"],"extra":1})";
+  Pages pages;
+  pages.setDirectory(data);
+  Pages::Names original;
+  if (!pages.select(Pages::TEMPLATES_CATEGORY) || !pages.readNames(false, original) || !fs::remove(config, error)) {
+    return false;
+  }
+
+  // Disabling extensions while a picker is open must only lock the extension page.
+  const Pages::Names replacement{{1, "door"}, {2, "light"}};
+  Pages::Names actual;
+  if (pages.set("/entry", "blocked") || !pages.setNames(false, original, replacement) || pages.canUndo() || pages.currentModified() || pages.category() != Pages::TEMPLATES_CATEGORY ||
+      !pages.readNames(false, actual) || actual != replacement || !pages.save()) {
+    return false;
+  }
+
+  return read(system) == Json::parse(R"({"switches":["reserved","door","light"],"variables":["","count"],"extra":1})", nullptr, false);
+}
+
 bool checkExtensionReload(const fs::path& root) {
   using Pages = editor::DatabasePages;
   const auto data = root / "data";
@@ -530,7 +569,7 @@ int main(int argc, char** argv) {
     return 205;
   }
 
-  if (!checkStagedPages(records) || !checkExtensionReload(root / "reload")) {
+  if (!checkStagedPages(records) || !checkExtensionReload(root / "reload") || !checkSystemNames(root / "names")) {
     return 206;
   }
 

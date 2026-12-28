@@ -6,7 +6,9 @@
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include "glacier/widgets/windows/Window.hpp"
@@ -339,6 +341,7 @@ int main() {
   click("params/2");
   spin("start")->setValue(20);
   spin("end")->setValue(412);
+  require(find.operator()<glacier::Label>("equation")->text().contains("412 − 20"));
   click("generate");
   click("accept");
   require(pages.document()[1]["params"][2][1] == 20 && pages.document()[1]["params"][2][99] == 412 && pages.document()[1]["params"][2][100] == 222);
@@ -347,7 +350,27 @@ int main() {
   click("accept");
   require(pages.document().at(1).at("expParams") == doc.at(1).at("expParams"));
   click("expParams");
+  for (const auto* key : {"basis", "extra", "accelA", "accelB"}) {
+    const auto* slider = find.operator()<glacier::Slider>(std::format("{}Slider", key));
+    auto* field = spin(key);
+    const int initial = field->value();
+    require(slider->value() == static_cast<float>(initial));
+    const auto track = slider->trackRect();
+    require(track.width > 0 && track.right() <= field->geometry().x);
+    const auto center = glacier::util::rectCenter(track);
+    view.handle({.type = MouseDown, .x = center.x, .y = center.y, .button = 1}, bounds);
+    view.handle({.type = MouseMove, .x = track.x, .y = center.y, .leftButtonHeld = true}, bounds);
+    view.handle({.type = MouseUp, .x = track.x, .y = center.y, .button = 1}, bounds);
+    require(field->value() == field->minimum());
+    field->setValue(initial);
+    require(slider->value() == static_cast<float>(initial));
+  }
+
   spin("extra")->setValue(22);
+  require(find.operator()<glacier::Label>("equation")->text().contains("22 × n"));
+  click("next");
+  require(find.operator()<glacier::Label>("symbols")->text().contains("EXP(L + 1)"));
+  click("next");
   click("accept");
   require(pages.document().at(1).at("expParams") == Json::array({71, 22, 30, 30, 900}));
   require(pages.undo() && pages.document().at(1).at("expParams") == doc.at(1).at("expParams"));

@@ -22,6 +22,24 @@
       "stretch": 1
     },
     {
+      "type": "VBox",
+      "height": 44,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "type": "Label",
+          "id": "symbols",
+          "stretch": 1
+        },
+        {
+          "type": "Label",
+          "id": "equation",
+          "stretch": 1
+        }
+      ]
+    },
+    {
       "type": "HBox",
       "padding": 0,
       "spacing": 5,
@@ -34,9 +52,17 @@
           "translatable": true
         },
         {
+          "type": "Slider",
+          "id": "basisSlider",
+          "min": 10,
+          "max": 50,
+          "step": 1,
+          "stretch": 1
+        },
+        {
           "type": "SpinBox",
-          "stretch": 1,
-          "id": "basis"
+          "id": "basis",
+          "width": 72
         },
         {
           "type": "Label",
@@ -46,9 +72,17 @@
           "translatable": true
         },
         {
+          "type": "Slider",
+          "id": "extraSlider",
+          "min": 0,
+          "max": 40,
+          "step": 1,
+          "stretch": 1
+        },
+        {
           "type": "SpinBox",
-          "stretch": 1,
-          "id": "extra"
+          "id": "extra",
+          "width": 72
         }
       ],
       "height": 32
@@ -66,9 +100,17 @@
           "translatable": true
         },
         {
+          "type": "Slider",
+          "id": "accelASlider",
+          "min": 10,
+          "max": 50,
+          "step": 1,
+          "stretch": 1
+        },
+        {
           "type": "SpinBox",
-          "stretch": 1,
-          "id": "accelA"
+          "id": "accelA",
+          "width": 72
         },
         {
           "type": "Label",
@@ -78,9 +120,17 @@
           "translatable": true
         },
         {
+          "type": "Slider",
+          "id": "accelBSlider",
+          "min": 10,
+          "max": 50,
+          "step": 1,
+          "stretch": 1
+        },
+        {
           "type": "SpinBox",
-          "stretch": 1,
-          "id": "accelB"
+          "id": "accelB",
+          "width": 72
         }
       ],
       "height": 32
@@ -115,5 +165,55 @@
       "height": 32,
       "id": "footer"
     }
+  ],
+  "connections": [
+    [
+      "basisSlider",
+      "valueChanged",
+      "basis",
+      "setValue"
+    ],
+    [
+      "basis",
+      "valueChanged",
+      "basisSlider",
+      "setValue"
+    ],
+    [
+      "extraSlider",
+      "valueChanged",
+      "extra",
+      "setValue"
+    ],
+    [
+      "extra",
+      "valueChanged",
+      "extraSlider",
+      "setValue"
+    ],
+    [
+      "accelASlider",
+      "valueChanged",
+      "accelA",
+      "setValue"
+    ],
+    [
+      "accelA",
+      "valueChanged",
+      "accelASlider",
+      "setValue"
+    ],
+    [
+      "accelBSlider",
+      "valueChanged",
+      "accelB",
+      "setValue"
+    ],
+    [
+      "accelB",
+      "valueChanged",
+      "accelBSlider",
+      "setValue"
+    ]
   ]
 }

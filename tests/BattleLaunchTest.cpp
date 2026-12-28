@@ -19,6 +19,7 @@
 #include "Editor/Database/TilesetController.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Database/TilesetViewport.hpp"
+#include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -39,6 +40,7 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
@@ -1832,7 +1834,7 @@ int main() {
 
   std::ofstream(data / "System.json") << R"({"partyMembers":[1],"testTroopId":7,"testBattlers":[{"actorId":1,"level":8,"equips":[]}],"advanced":{"screenScale":2},"custom":"preserved"})";
   std::ofstream(data / "Troops.json")
-      << R"([null,{"id":1,"name":"Bats","members":[{"enemyId":1,"x":408,"y":312,"hidden":false}],"pages":[{"span":1,"conditions":{},"list":[{"code":0,"indent":0,"parameters":[]}]}]}])";
+      << R"([null,{"id":1,"name":"Bats","members":[{"enemyId":1,"x":408,"y":312,"hidden":false},{"enemyId":1,"x":312,"y":312,"hidden":false}],"pages":[{"span":0,"conditions":{},"list":[]},{"span":1,"conditions":{"switchValid":true,"switchId":3},"list":[{"code":108,"indent":0,"parameters":["Setup"]},{"code":282,"indent":0,"parameters":[1]},{"code":0,"indent":0,"parameters":[]}]}]}])";
   std::ofstream(data / rpgm::files::TILESETS) << R"([null,{"id":1,"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[]},null])";
   std::ofstream(data / "Skills.json") << R"([null,{"id":1,"name":"Heal","mpCost":4,"effects":[{"code":11,"dataId":0,"value1":1,"value2":0}]},null,{"id":3,"name":"Spark","effects":[]}])";
   std::ofstream(data / "CommonEvents.json") << R"([null,{"id":1,"name":"Opening","list":[{"code":0,"indent":0,"parameters":[]}]}])";
@@ -2202,7 +2204,20 @@ int main() {
   }
 
   require(requested == 1);
+  require(editor.showReference(SearchResult::troopMember(1, 1)));
+  const auto* memberIndex = dynamic_cast<const glacier::SpinBox*>(page->findChild("index"));
+  require(memberIndex != nullptr && memberIndex->value() == 2);
+  require(!editor.showReference(SearchResult::troopMember(1, 2)) && memberIndex->value() == 2);
+  require(editor.showReference(SearchResult::troopPage(1, 1)));
+  const auto* battlePages = dynamic_cast<const glacier::TabWidget*>(page->findChild("pages"));
+  require(battlePages != nullptr && battlePages->currentIndex() == 1);
+  require(editor.showReference(SearchResult::troopPage(1, 1, {}, 1)));
+  const auto* battleCommands = dynamic_cast<const editor::CommandView*>(page->findChild("pages/0/list"));
+  require(battleCommands != nullptr && battleCommands->selectedRow() == 1);
+  require(!editor.showReference(SearchResult::troopPage(1, 1, {}, 3)));
+  require(!editor.showReference(SearchResult::troopPage(1, 2)));
   require(page->pages().set("/1/name", "Unsaved"));
+  require(editor.showReference(SearchResult::troopMember(1, 0)) && memberIndex->value() == 1);
   Json scratch;
   const auto* staged = editor.stagedRecords(rpgm::files::TROOPS, scratch);
   require(staged != nullptr && staged->at(1).at("name") == "Unsaved" && editor.stagedRecords(rpgm::files::COMMON_EVENTS, scratch) == nullptr);

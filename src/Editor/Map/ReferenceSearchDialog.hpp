@@ -72,6 +72,7 @@ private:
     Effect,
     Trait,
     MapProperty,
+    Troop,
   };
 
   struct Entry {

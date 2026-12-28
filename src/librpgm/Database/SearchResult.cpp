@@ -12,6 +12,7 @@
 #include "Database/Map.hpp"
 #include "Database/ReferenceCatalogue.hpp"
 #include "Database/Troop.hpp"
+#include "Database/Troops.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -137,6 +138,41 @@ void ReferenceSearchData::indexEvent(Events& events, std::size_t slot, const nlo
     target.setSwitch2Id(integer(condition, "switch2Id"));
     target.setVariableValid(field(condition, "variableValid") == true);
     target.setVariableId(integer(condition, "variableId"));
+    CommandRows::parseList(field(source, "list"), page.list());
+  }
+}
+
+void ReferenceSearchData::indexTroop(Troops& troops, std::size_t slot, const Json& row) {
+  const int id = rpgm::catalogueId(row, slot);
+  if (id <= 0) {
+    return;
+  }
+
+  const EditStamp::Loading loading;
+  auto& troop = troops.troops().emplace_back();
+  troop.setValid(true);
+  troop.setId(id);
+  troop.setName(name(row));
+  const auto& members = field(row, "members");
+  if (members.is_array()) {
+    for (const auto& member : members) {
+      troop.members().emplace_back().setEnemyId(integer(member, "enemyId"));
+    }
+  }
+
+  const auto& pages = field(row, "pages");
+  if (!pages.is_array()) {
+    return;
+  }
+
+  for (const auto& source : pages) {
+    auto& page = troop.pages().emplace_back();
+    const auto& condition = field(source, "conditions");
+    auto& target = page.conditions();
+    target.setActorValid(field(condition, "actorValid") == true);
+    target.setActorId(integer(condition, "actorId"));
+    target.setSwitchValid(field(condition, "switchValid") == true);
+    target.setSwitchId(integer(condition, "switchId"));
     CommandRows::parseList(field(source, "list"), page.list());
   }
 }
@@ -426,6 +462,44 @@ const Troop* SearchResult::getTroop() const {
 
   const auto& troops = Database::instance()->troops;
   return troops ? troops->troop(m_parentId) : nullptr;
+}
+
+std::optional<int> SearchResult::troopSlot(const Json& rows) const {
+  if (m_parentId <= 0 || !rows.is_array()) {
+    return std::nullopt;
+  }
+
+  // Imported records can have an ID different from the physical slot.
+  std::size_t slot = 1;
+  while (slot < rows.size() && rpgm::catalogueId(rows.at(slot), slot) != m_parentId) {
+    ++slot;
+  }
+
+  if (slot >= rows.size() || !std::in_range<int>(slot)) {
+    return std::nullopt;
+  }
+
+  const auto index = static_cast<int>(slot);
+  const auto& row = rows.at(slot);
+  if (m_resultSource == ResultSource::TroopMember) {
+    const auto& members = field(row, "members");
+    const bool valid = members.is_array() && m_dataId >= 0 && std::cmp_less(m_dataId, members.size()) && members.at(m_dataId).is_object();
+    return valid ? std::optional{index} : std::nullopt;
+  }
+
+  const auto& pages = field(row, "pages");
+  if (m_resultSource != ResultSource::TroopPage || !pages.is_array() || m_page < 0 || std::cmp_greater_equal(m_page, pages.size()) || !pages.at(m_page).is_object()) {
+    return std::nullopt;
+  }
+
+  const auto& page = pages.at(m_page);
+  if (m_step < 0) {
+    return field(page, "conditions").is_object() ? std::optional{index} : std::nullopt;
+  }
+
+  const auto& list = field(page, "list");
+  const bool valid = list.is_array() && std::cmp_less(m_step, list.size()) && list.at(m_step).is_object();
+  return valid ? std::optional{index} : std::nullopt;
 }
 
 SearchResult SearchResult::forNavigation() const {

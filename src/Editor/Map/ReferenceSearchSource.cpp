@@ -9,6 +9,7 @@
 #include "Database/MapData.hpp"
 #include "Database/ReferenceCatalogue.hpp"
 #include "Database/SearchResult.hpp"
+#include "Database/Troops.hpp"
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Project/Project.hpp"
 #include <chrono>
@@ -188,6 +189,10 @@ struct ReferenceSearchSource::State {
   std::map<Parent, CatalogueInput> recordCache;
   std::deque<Pending> pending;
   std::vector<Parent> requested;
+  Rows troopInput;
+  std::shared_ptr<Troops> troops;
+  std::size_t troopSlot{};
+  bool includeTroops{};
   Rows commonInput;
   std::shared_ptr<CommonEvents> common;
   bool commonNamesOnly{};
@@ -388,6 +393,29 @@ struct ReferenceSearchSource::State {
     return prior ? prior == currentRows : !currentRows || !currentRows->is_array();
   }
 
+  void startTroops(const ReferenceSearchSource& source) {
+    includeTroops = true;
+    const auto latest = records(source, rpgm::files::TROOPS, troopInput);
+    if (latest != troopInput) {
+      troopInput = latest;
+      troops.reset();
+      troopSlot = 1;
+    }
+
+    if (troopInput && troopInput->is_array()) {
+      if (!troops) {
+        troops = std::make_shared<Troops>();
+        troops->troops().reserve(troopInput->size());
+      }
+
+      result->troops = troops;
+    }
+  }
+
+  [[nodiscard]] bool troopsCurrent(const ReferenceSearchSource& source) const {
+    return !includeTroops || troopInput == records(source, rpgm::files::TROOPS, troopInput);
+  }
+
   [[nodiscard]] bool commonCurrent(const ReferenceSearchSource& source) const {
     if (!includeCommon) {
       return true;
@@ -546,6 +574,7 @@ void ReferenceSearchSource::cancel() {
   m_state->pending.clear();
   m_state->requested.clear();
   m_state->includeCommon = false;
+  m_state->includeTroops = false;
   m_state->verify.clear();
   m_state->building.reset();
   m_state->waiting = m_state->completed = m_state->skipped = 0;
@@ -557,6 +586,8 @@ void ReferenceSearchSource::clear() {
   m_state->cache.clear();
   m_state->detached.clear();
   m_state->recordCache.clear();
+  m_state->troops.reset();
+  m_state->troopInput.reset();
   m_state->common.reset();
   m_state->commonInput.reset();
 }
@@ -597,6 +628,10 @@ std::shared_ptr<ReferenceSearchData> ReferenceSearchSource::begin(SearchType typ
     }
   }
 
+  if (type != SearchType::Event && type != SearchType::EventName) {
+    m_state->startTroops(*this);
+  }
+
   m_state->includeCommon = type != SearchType::Event && (!m_project.database->commonEvents || m_database);
   if (m_state->includeCommon) {
     m_state->queue.push_back(0);
@@ -622,6 +657,12 @@ ReferenceSearchSource::Progress ReferenceSearchSource::advance() {
   for (int steps = 0; steps < MAX_STEPS && (steps == 0 || Clock::now() < until); ++steps) {
     if (m_state->building) {
       m_state->row(*m_state->building);
+      continue;
+    }
+
+    if (m_state->result->troops && m_state->troopSlot < m_state->troopInput->size()) {
+      const auto slot = m_state->troopSlot++;
+      ReferenceSearchData::indexTroop(*m_state->result->troops, slot, m_state->troopInput->at(slot));
       continue;
     }
 
@@ -656,7 +697,7 @@ ReferenceSearchSource::Progress ReferenceSearchSource::advance() {
 
       continue;
     } else {
-      if (!m_state->commonCurrent(*this)) {
+      if (!m_state->commonCurrent(*this) || !m_state->troopsCurrent(*this)) {
         return Progress::Changed;
       }
 
@@ -701,6 +742,10 @@ bool ReferenceSearchSource::missingCommonEvents() const {
 bool ReferenceSearchSource::isCurrent(const SearchResult& result) const {
   if (!m_state->active(m_project)) {
     return false;
+  }
+
+  if (result.resultSource() == SearchResult::ResultSource::TroopMember || result.resultSource() == SearchResult::ResultSource::TroopPage) {
+    return m_state->troopsCurrent(*this);
   }
 
   if (result.resultSource() == SearchResult::ResultSource::CommonEvent) {

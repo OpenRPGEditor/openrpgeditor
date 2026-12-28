@@ -222,6 +222,7 @@ public:
   [[nodiscard]] std::string_view name() const;
 
 private:
+  [[nodiscard]] bool showReference(int category, int id, int entry, const SearchResult* battle);
   [[nodiscard]] glacier::LineEdit* historyInput() const;
   [[nodiscard]] bool canRestore(bool redo) const;
 

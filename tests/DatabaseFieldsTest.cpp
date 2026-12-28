@@ -1,8 +1,11 @@
+#include "Database/DatabaseFiles.hpp"
 #include "Editor/Database/AnimationTimeline.hpp"
 #include "Editor/Database/AnimationTimelineController.hpp"
+#include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabaseFieldController.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/SystemController.hpp"
 #include "glacier/core/Application.hpp"
 #include "glacier/core/Theme.hpp"
@@ -414,6 +417,34 @@ int main() {
 
   if (!exerciseTree(panel, *value, *records)) {
     return 15;
+  }
+
+  // A plugin can use the same key as an engine field on a different record type.
+  const auto troops = project.root / "data" / rpgm::files::TROOPS;
+  std::ofstream(troops) << R"([null,{"id":1,"name":"Guard patrol","members":[],"pages":[],"traits":[{"plugin":"keep"}]}])";
+  panel.open(editor::categoryId(editor::DatabaseCategory::Troop));
+  draw();
+  click(advanced->geometry());
+  auto* properties = dynamic_cast<glacier::TreeView*>(panel.findChild("fields"));
+  if (!advanced->isChecked() || properties == nullptr || properties->rowCount() == 0) {
+    return 63;
+  }
+
+  const int plugin = properties->rowCount() - 1;
+  properties->setExpanded(plugin, true);
+  properties->setExpanded(plugin + 1, true);
+  properties->setSelectedRow(plugin + 2);
+  if (value->text() != "keep") {
+    return 64;
+  }
+
+  for (const auto& child : panel.children()) {
+    if (const auto* list = dynamic_cast<editor::EffectList*>(child.get())) {
+      list->changed.emit(editor::DatabasePages::Json::array());
+      if (list->isVisible() || pages.currentModified()) {
+        return 65;
+      }
+    }
   }
 
   panel.open(1);

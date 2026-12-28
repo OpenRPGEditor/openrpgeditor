@@ -1,6 +1,8 @@
 #ifndef ORE_EFFECT_CONTROLLER_HPP
 #define ORE_EFFECT_CONTROLLER_HPP
 
+#include "Database/ReferenceCatalogue.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include <memory>
 #include <string>
@@ -10,17 +12,39 @@
 namespace editor::record {
 class EffectController {
 public:
+  [[nodiscard]] static const rpgm::references::Catalogue* catalogue(const DatabasePages& pages) {
+    return rpgm::references::findCatalogue(pages.file().filename().string(), &rpgm::references::Catalogue::file);
+  }
+
   // A different record can have identical entries, including an empty list.
-  [[nodiscard]] bool bind(const Selection& selected, std::string_view key) {
+  [[nodiscard]] bool bind(const Selection& selected) {
     const auto watch = selected.pages.watchRecord(selected.path);
     const auto& object = selected.value();
-    const bool reset = !matches(selected, watch) || m_key != key;
+    const auto* source = watch.valid() && object.is_object() ? catalogue(selected.pages) : nullptr;
+    if (source == nullptr) {
+      *this = {};
+      return true;
+    }
+
+    const bool reset = !matches(selected, watch) || m_catalogue != source;
     m_document = watch.document;
     m_path = selected.path;
-    m_key = key;
+    m_catalogue = source;
     m_id = integer(object, "id");
-    m_original = field(object, key);
+    m_original = field(object, source->field());
     return reset;
+  }
+
+  [[nodiscard]] bool hasList() const {
+    return m_original.is_array();
+  }
+
+  [[nodiscard]] std::string_view fieldName() const {
+    return m_catalogue != nullptr ? m_catalogue->field() : std::string_view{};
+  }
+
+  [[nodiscard]] bool traits() const {
+    return m_catalogue != nullptr && !m_catalogue->effects();
   }
 
   [[nodiscard]] const Json& entries() const {
@@ -29,15 +53,15 @@ public:
 
   [[nodiscard]] bool apply(const Selection& selected, Json entries) {
     // Only this array is replaced. Edits to other fields can safely coexist.
-    if (!entries.is_array() || !matches(selected, selected.pages.watchRecord(selected.path)) || field(selected.value(), m_key) != m_original) {
+    if (m_catalogue == nullptr || !entries.is_array() || !matches(selected, selected.pages.watchRecord(selected.path)) || field(selected.value(), fieldName()) != m_original) {
       return false;
     }
 
-    if (!selected.set(m_key, std::move(entries))) {
+    if (!selected.set(fieldName(), std::move(entries))) {
       return false;
     }
 
-    m_original = field(selected.value(), m_key);
+    m_original = field(selected.value(), fieldName());
     return true;
   }
 
@@ -48,7 +72,7 @@ private:
 
   std::weak_ptr<const void> m_document;
   std::string m_path;
-  std::string m_key;
+  const rpgm::references::Catalogue* m_catalogue{};
   int m_id{};
   Json m_original;
 };

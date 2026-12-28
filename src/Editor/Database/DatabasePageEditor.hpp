@@ -152,9 +152,8 @@ private:
   AnimationEditor* m_animations{};
   glacier::Widget* m_previewArea{};
   EffectList* m_effects{};
-  std::string m_effectKey;
   record::EffectController m_effectController;
-  void showEffects(const Json* record);
+  void showEffects(bool selected);
   RecordPanel* m_column{};
   glacier::TableView* m_records{};
   glacier::TreeView* m_fields{};

@@ -163,7 +163,7 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   m_effects = emplaceChild<EffectList>(std::move(choices));
   m_effects->setVisible(false);
   m_effects->changed.connect([this](Json entries) {
-    if (!m_effectKey.empty() && m_rows.valid(m_record)) {
+    if (m_effectController.hasList() && m_rows.valid(m_record)) {
       const record::Selection selected{.pages = m_pages, .category = m_pages.category(), .path = m_rows.path(m_record).to_string()};
       const bool saved = m_effectController.apply(selected, std::move(entries));
       finishEdit(saved ? DatabaseFieldController::Result::Applied : DatabaseFieldController::Result::Stale);
@@ -372,7 +372,7 @@ void DatabasePageEditor::open(int category) {
     choosePanel();
     m_rows.clear();
     showTimeline(nullptr);
-    showEffects(nullptr);
+    showEffects(false);
     m_records->setDummyRow(glacier::TableView::DummyRowMode::Disabled);
     m_records->clearRows();
     m_fields->clear();
@@ -572,7 +572,7 @@ void DatabasePageEditor::choosePanel() {
     showValue(-1);
   }
 
-  showEffects(nullptr);
+  showEffects(false);
   if (page != ANIMATIONS_CATEGORY) {
     showTimeline(nullptr);
   }
@@ -742,7 +742,7 @@ void DatabasePageEditor::showRecord(int row) {
   if (record == nullptr) {
     m_name.clear();
     showTimeline(nullptr);
-    showEffects(nullptr);
+    showEffects(false);
     m_heading->setText(glacier::tr("No matching records"));
     m_fields->clear();
     showValue(-1);
@@ -751,7 +751,7 @@ void DatabasePageEditor::showRecord(int row) {
 
   const auto& obj = *record;
   m_name = m_records->cellText(row, 0);
-  showEffects(&obj);
+  showEffects(true);
   showTimeline(m_pages.category() == ANIMATIONS_CATEGORY ? &obj : nullptr);
   auto title = m_name;
   if (m_pages.category() == ANIMATIONS_CATEGORY) {
@@ -966,25 +966,24 @@ bool DatabasePageEditor::handleEffects(glacier::render::Renderer& renderer, cons
   return effects && effects->handle(renderer, event, cursor);
 }
 
-void DatabasePageEditor::showEffects(const Json* record) {
-  m_effectKey.clear();
-  if (record != nullptr && m_pages.category() >= categoryId(DatabaseCategory::Class) && m_pages.category() <= categoryId(DatabaseCategory::State)) {
-    const auto* key = m_pages.category() == categoryId(DatabaseCategory::Skill) ? "effects" : "traits";
-    if (record->contains(key) && (*record)[key].is_array()) {
-      m_effectKey = key;
-      m_effects->setProject(m_pages.file().parent_path());
-      const record::Selection selected{.pages = m_pages, .category = m_pages.category(), .path = m_rows.path(m_record).to_string()};
-      const bool reset = m_effectController.bind(selected, key);
-      m_effects->setEntries(m_effectKey == "traits", m_effectController.entries(), reset);
-    }
+void DatabasePageEditor::showEffects(bool selected) {
+  bool reset = true;
+  if (selected) {
+    reset = m_effectController.bind({.pages = m_pages, .category = m_pages.category(), .path = m_rows.path(m_record).to_string()});
+  } else {
+    m_effectController = {};
   }
 
-  if (m_effectKey.empty()) {
+  const bool visible = m_effectController.hasList();
+  if (visible) {
+    m_effects->setProject(m_pages.file().parent_path());
+    m_effects->setEntries(m_effectController.traits(), m_effectController.entries(), reset);
+  } else {
     m_effects->setEntries(false, Json::array(), true);
   }
 
-  if (m_effects->isVisible() != !m_effectKey.empty()) {
-    m_effects->setVisible(!m_effectKey.empty());
+  if (m_effects->isVisible() != visible) {
+    m_effects->setVisible(visible);
     setGeometry(geometry());
   }
 }
@@ -1184,8 +1183,8 @@ void DatabasePageEditor::showFields(const DatabaseFieldTree::Row& selected) {
     }
   } else {
     std::set<std::string> used{"id"};
-    if (!m_effectKey.empty()) {
-      used.insert(m_effectKey);
+    if (m_effectController.hasList()) {
+      used.emplace(m_effectController.fieldName());
     }
 
     const auto sections = databaseSections(category, m_mz, category == ANIMATIONS_CATEGORY && animationType(obj) == AnimationType::Cells);

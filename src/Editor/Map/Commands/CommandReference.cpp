@@ -4,6 +4,8 @@
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include <optional>
+#include <utility>
 
 namespace editor {
 namespace {
@@ -116,27 +118,36 @@ void CommandReference::load(int id) {
   }
 }
 
-void CommandReference::refresh() {
+std::optional<std::string> CommandReference::caption(Kind kind, int id) {
   // Do not keep pointers into the database across reloads.
   bool available = false;
   std::string name;
-  visit(m_kind, [&](const auto& records) {
+  visit(kind, [&](const auto& records) {
     for (const auto& row : records) {
       if (!valid(row)) {
         continue;
       }
 
       available = true;
-      if (row.id() == value()) {
+      if (row.id() == id) {
         name = row.name();
         break;
       }
     }
   });
 
-  m_caption = Database::nameAndId(name, value());
-  m_button->setVisible(available);
-  m_id->setVisible(!available);
+  if (!available) {
+    return std::nullopt;
+  }
+
+  return Database::nameAndId(name, id);
+}
+
+void CommandReference::refresh() {
+  const auto label = caption(m_kind, value());
+  m_caption = label.value_or(std::string{});
+  m_button->setVisible(label.has_value());
+  m_id->setVisible(!label);
   setEnabled(m_id->isEnabled(), m_hideDisabled);
 }
 
@@ -148,8 +159,12 @@ void CommandReference::setEnabled(bool enabled, bool hideDisabled) {
 }
 
 void CommandReference::open(ObjectPicker& picker, bool grouped) const {
+  open(picker, m_kind, value(), grouped);
+}
+
+void CommandReference::open(ObjectPicker& picker, Kind kind, int id, bool grouped) {
   ObjectPicker::Objects names;
-  visit(m_kind, [&](const auto& records) {
+  visit(kind, [&](const auto& records) {
     for (const auto& row : records) {
       if (valid(row)) {
         names.try_emplace(row.id(), row.name());
@@ -159,8 +174,8 @@ void CommandReference::open(ObjectPicker& picker, bool grouped) const {
 
   // Pasted commands may point to records absent from this project. Selecting
   // the original reference should not replace it with the first available ID.
-  names.try_emplace(value(), std::string{});
-  picker.open(title(m_kind), std::move(names), value(), grouped);
+  names.try_emplace(id, std::string{});
+  picker.open(title(kind), std::move(names), id, grouped);
 }
 
 void CommandReference::accept(int id) {
@@ -169,18 +184,22 @@ void CommandReference::accept(int id) {
     return;
   }
 
+  if (contains(m_kind, id)) {
+    m_id->setValue(id);
+  } else {
+    refresh();
+  }
+}
+
+bool CommandReference::contains(Kind kind, int id) {
   // The picker owns a snapshot. Only apply targets still present in the project.
   bool found = false;
-  visit(m_kind, [&](const auto& records) {
+  visit(kind, [&](const auto& records) {
     found = std::ranges::any_of(records, [&](const auto& row) {
       return valid(row) && row.id() == id;
     });
   });
 
-  if (found) {
-    m_id->setValue(id);
-  } else {
-    refresh();
-  }
+  return found;
 }
 } // namespace editor

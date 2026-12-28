@@ -18,6 +18,12 @@
       "stretch": 1
     },
     {
+      "type": "EllipsisButton",
+      "id": "record",
+      "baseClass": "PushButton",
+      "stretch": 1
+    },
+    {
       "type": "ComboBox",
       "id": "choice",
       "stretch": 1

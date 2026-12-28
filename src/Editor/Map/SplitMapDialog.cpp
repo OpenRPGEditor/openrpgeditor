@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <format>
 #include <iterator>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <utility>
@@ -30,8 +31,8 @@ using glacier::tr;
 using glacier::trFormat;
 
 namespace {
-constexpr int ACCEPT = std::to_underlying(glacier::DialogRole::Accept);
-constexpr int REJECT = std::to_underlying(glacier::DialogRole::Reject);
+constexpr int ACCEPT = magic_enum::enum_integer(glacier::DialogRole::Accept);
+constexpr int REJECT = magic_enum::enum_integer(glacier::DialogRole::Reject);
 constexpr float HANDLE = 6.F;
 // Bound the number of new files probed and staged in one undo transaction.
 constexpr std::size_t BATCH_SIZE = 256;

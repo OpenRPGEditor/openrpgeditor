@@ -1,8 +1,8 @@
-#ifndef ORE_EDITOR_MAP_COMMANDS_MOVEMENT_ROUTE_PATH_HPP
-#define ORE_EDITOR_MAP_COMMANDS_MOVEMENT_ROUTE_PATH_HPP
+#pragma once
 
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
+#include <magic_enum/magic_enum.hpp>
 
 #include "Editor/Project/Project.hpp"
 
@@ -13,7 +13,6 @@
 #include <deque>
 #include <limits>
 #include <optional>
-#include <utility>
 
 namespace editor {
 class MovementRoutePath {
@@ -26,8 +25,8 @@ public:
 
   struct State {
     Point at;
-    int direction{std::to_underlying(Direction::Down)};
-    int speed{std::to_underlying(MovementSpeed::Normal)};
+    int direction{magic_enum::enum_integer(Direction::Down)};
+    int speed{magic_enum::enum_integer(MovementSpeed::Normal)};
     bool through{};
     bool fixed{};
     bool walking{true};
@@ -84,7 +83,7 @@ public:
 
     if (size_t(row) < m_map->routes.size()) {
       const auto& route = m_map->routes[row];
-      character.speed = std::clamp(route.speed, std::to_underlying(MovementSpeed::x8_Slower), std::to_underlying(MovementSpeed::x4_Faster));
+      character.speed = std::clamp(route.speed, magic_enum::enum_integer(MovementSpeed::x8_Slower), magic_enum::enum_integer(MovementSpeed::x4_Faster));
       character.fixed = route.fixed;
       character.walking = route.walking;
       character.stepping = route.stepping;
@@ -100,7 +99,7 @@ public:
     character.walking = !page.contains("walkAnime") || page["walkAnime"] == true;
     character.stepping = character.graphic.stepping;
     if (page.contains("moveSpeed") && page.at("moveSpeed").is_number_integer()) {
-      character.speed = std::clamp(page.at("moveSpeed").get<int>(), std::to_underlying(MovementSpeed::x8_Slower), std::to_underlying(MovementSpeed::x4_Faster));
+      character.speed = std::clamp(page.at("moveSpeed").get<int>(), magic_enum::enum_integer(MovementSpeed::x8_Slower), magic_enum::enum_integer(MovementSpeed::x4_Faster));
     }
 
     known = true;
@@ -150,7 +149,7 @@ public:
 
   [[nodiscard]] bool blocked(Point p) const {
     return std::ranges::any_of(m_map->actors, [&](const auto& actor) {
-      return actor.id != m_eventId && actor.priority == std::to_underlying(EventPriority::Same_as_characters) && actor.occupies(p.x, p.y);
+      return actor.id != m_eventId && actor.priority == magic_enum::enum_integer(EventPriority::Same_as_characters) && actor.occupies(p.x, p.y);
     });
   }
 
@@ -213,7 +212,7 @@ public:
         if (!state.fixed) {
           if (code == EventCode::Turn_90_deg_Right || code == EventCode::Turn_90_deg_Left) {
             constexpr std::array right{Direction::Retain, Direction::Left, Direction::Up, Direction::Down, Direction::Right};
-            const int direction = std::to_underlying(right.at(state.direction / std::to_underlying(Direction::Down)));
+            const int direction = magic_enum::enum_integer(right.at(state.direction / magic_enum::enum_integer(Direction::Down)));
             state.direction = code == EventCode::Turn_90_deg_Right ? direction : opposite(direction);
           } else {
             const auto dx = m_player->x - state.at.x;
@@ -232,15 +231,15 @@ public:
         // Run one independent command through the same movement rules as
         // the map canvas. The route editor needs the result even on failure.
         EventMotion motion;
-        motion.type = std::to_underlying(MoveType::Custom);
-        motion.frequency = std::to_underlying(MovementFrequency::Highest);
+        motion.type = magic_enum::enum_integer(MoveType::Custom);
+        motion.frequency = magic_enum::enum_integer(MovementFrequency::Highest);
         motion.speed = state.speed;
         motion.fixed = state.fixed;
         motion.direction = state.direction;
         motion.walking = state.walking;
         motion.stepping = state.stepping;
-        motion.route.push_back({.code = std::to_underlying(code), .value = arg(0)});
-        motion.start({.id = m_eventId, .x = state.at.x, .y = state.at.y, .priority = std::to_underlying(EventPriority::Same_as_characters), .through = state.through});
+        motion.route.push_back({.code = magic_enum::enum_integer(code), .value = arg(0)});
+        motion.start({.id = m_eventId, .x = state.at.x, .y = state.at.y, .priority = magic_enum::enum_integer(EventPriority::Same_as_characters), .through = state.through});
         motion.tick(
             [&](int dx, int dy) {
               step.target = {state.at.x + dx, state.at.y + dy};
@@ -304,7 +303,7 @@ public:
     for (const auto move : moves) {
       const auto delta = displacement(move);
       if (state.at.x + delta.x == target.x && state.at.y + delta.y == target.y && canMove(state.at, delta.x, delta.y, state.through)) {
-        return {std::to_underlying(move)};
+        return {magic_enum::enum_integer(move)};
       }
     }
 
@@ -332,7 +331,7 @@ public:
     std::vector<int> result;
     while (target != state.at) {
       const auto move = static_cast<EventCode>(from.at(index(target)));
-      result.push_back(std::to_underlying(move));
+      result.push_back(magic_enum::enum_integer(move));
       const auto delta = displacement(move);
       target.x -= delta.x;
       target.y -= delta.y;
@@ -350,14 +349,14 @@ public:
 private:
   static int facing(int dx, int dy) {
     if (std::abs(dx) > std::abs(dy)) {
-      return std::to_underlying(dx > 0 ? Direction::Right : Direction::Left);
+      return magic_enum::enum_integer(dx > 0 ? Direction::Right : Direction::Left);
     }
 
-    return std::to_underlying(dy > 0 ? Direction::Down : Direction::Up);
+    return magic_enum::enum_integer(dy > 0 ? Direction::Down : Direction::Up);
   }
 
   static int opposite(int direction) {
-    return std::to_underlying(Direction::Up) + std::to_underlying(Direction::Down) - direction;
+    return magic_enum::enum_integer(Direction::Up) + magic_enum::enum_integer(Direction::Down) - direction;
   }
 
   bool canMove(Point from, int dx, int dy, bool through) const {
@@ -383,5 +382,3 @@ private:
   std::optional<Point> m_player;
 };
 } // namespace editor
-
-#endif

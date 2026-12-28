@@ -4,9 +4,9 @@
 #include "Database/Globals.hpp"
 #include <array>
 #include <cstdint>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp> // IWYU pragma: keep
 #include <nlohmann/json_fwd.hpp>
-#include <utility>
 
 struct ConditionalBranchCommand final : IEventCommand {
   enum class ButtonState : std::uint8_t {
@@ -15,7 +15,7 @@ struct ConditionalBranchCommand final : IEventCommand {
     Repeated,
   };
 
-  using Defaults = std::array<nlohmann::ordered_json, std::to_underlying(ConditionType::Vehicle) + 1>;
+  using Defaults = std::array<nlohmann::ordered_json, magic_enum::enum_integer(ConditionType::Vehicle) + 1>;
   [[nodiscard]] static const Defaults& defaultParameters();
 
   ConditionalBranchCommand() = default;

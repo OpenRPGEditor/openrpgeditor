@@ -1,5 +1,4 @@
-#ifndef ORE_PLUGIN_EDITOR_HPP
-#define ORE_PLUGIN_EDITOR_HPP
+#pragma once
 
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Scripting/Plugins/PluginProjectStore.hpp"
@@ -118,5 +117,3 @@ private:
   ViewPointer m_pointer;
 };
 } // namespace editor
-
-#endif

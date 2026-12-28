@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <format>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <utility>
 
@@ -20,9 +21,9 @@ using Json = nlohmann::ordered_json;
 constexpr int MAX_DIGITS = 8;
 constexpr int BRANCH_CANCEL = -2;
 constexpr int NO_DEFAULT = -1;
-constexpr int DEFAULT_POSITION = std::to_underlying(ChoiceWindowPosition::Right);
-constexpr int DEFAULT_BACKGROUND = std::to_underlying(TextBackground::Window);
-constexpr int FIRST_ITEM = std::to_underlying(ItemType::Regular_Item);
+constexpr int DEFAULT_POSITION = magic_enum::enum_integer(ChoiceWindowPosition::Right);
+constexpr int DEFAULT_BACKGROUND = magic_enum::enum_integer(TextBackground::Window);
+constexpr int FIRST_ITEM = magic_enum::enum_integer(ItemType::Regular_Item);
 
 bool supports(EventCode code, const Json& args, int capacity) {
   if (!args.is_array() || args.size() < 2) {
@@ -34,7 +35,7 @@ bool supports(EventCode code, const Json& args, int capacity) {
   };
 
   if (code == EventCode::Input_Number || code == EventCode::Select_Item) {
-    return number(0, 1, ObjectLimits::UNLIMITED) && (code == EventCode::Input_Number ? number(1, 1, MAX_DIGITS) : number(1, FIRST_ITEM, std::to_underlying(ItemType::Hidden_Item_B)));
+    return number(0, 1, ObjectLimits::UNLIMITED) && (code == EventCode::Input_Number ? number(1, 1, MAX_DIGITS) : number(1, FIRST_ITEM, magic_enum::enum_integer(ItemType::Hidden_Item_B)));
   }
 
   return code == EventCode::Show_Choices && args.at(0).is_array() && std::cmp_less_equal(args.at(0).size(), capacity) &&
@@ -42,8 +43,9 @@ bool supports(EventCode code, const Json& args, int capacity) {
                              [](const Json& value) {
                                return value.is_string();
                              }) &&
-         number(1, BRANCH_CANCEL, capacity - 1) && number(2, NO_DEFAULT, capacity - 1) && number(3, std::to_underlying(ChoiceWindowPosition::Left), std::to_underlying(ChoiceWindowPosition::Right)) &&
-         number(4, std::to_underlying(TextBackground::Window), std::to_underlying(TextBackground::Transparent));
+         number(1, BRANCH_CANCEL, capacity - 1) && number(2, NO_DEFAULT, capacity - 1) &&
+         number(3, magic_enum::enum_integer(ChoiceWindowPosition::Left), magic_enum::enum_integer(ChoiceWindowPosition::Right)) &&
+         number(4, magic_enum::enum_integer(TextBackground::Window), magic_enum::enum_integer(TextBackground::Transparent));
 }
 } // namespace
 

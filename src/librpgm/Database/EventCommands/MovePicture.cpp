@@ -3,11 +3,11 @@
 #include "Database/PictureEasing.hpp"
 #include <cstddef>
 #include <format>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
-#include <utility>
 
 namespace {
 constexpr std::size_t EASING_INDEX = 12;
@@ -31,7 +31,7 @@ MovePictureCommand::MovePictureCommand(const std::optional<int>& indent, const n
   // MV ends at waitForCompletion. Leave unfamiliar trailing values to CommandParser.
   if (parameters.size() > EASING_INDEX) {
     const auto& value = parameters.at(EASING_INDEX);
-    if (value.is_number_integer() && value >= std::to_underlying(PictureEasing::Linear) && value <= std::to_underlying(PictureEasing::SlowStartAndEnd)) {
+    if (value.is_number_integer() && value >= magic_enum::enum_integer(PictureEasing::Linear) && value <= magic_enum::enum_integer(PictureEasing::SlowStartAndEnd)) {
       easing = value.get<PictureEasing>();
     }
   }
@@ -52,7 +52,7 @@ void MovePictureCommand::serializeParameters(nlohmann::ordered_json& out) const 
   out.push_back(waitForCompletion);
 
   if (easing) {
-    out.push_back(std::to_underlying(*easing));
+    out.push_back(magic_enum::enum_integer(*easing));
   }
 }
 

@@ -4,6 +4,7 @@
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
 #include <cstdint>
+#include <magic_enum/magic_enum.hpp>
 #include <utility>
 
 #include <algorithm>
@@ -252,7 +253,7 @@
     }
   }
   case EventCode::Control_Timer:
-    return has({Integer}) && (parameters.at(0) == std::to_underlying(TimerControl::Stop) || (parameters.at(0) == std::to_underlying(TimerControl::Start) && has({Integer, Integer})));
+    return has({Integer}) && (parameters.at(0) == magic_enum::enum_integer(TimerControl::Stop) || (parameters.at(0) == magic_enum::enum_integer(TimerControl::Start) && has({Integer, Integer})));
   case EventCode::Change_Battle_BGM:
   case EventCode::Change_Victory_ME:
   case EventCode::Change_Defeat_ME:

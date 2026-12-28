@@ -4,10 +4,10 @@
 #include "Database/Globals.hpp"
 #include <array>
 #include <format>
+#include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/EventFieldController.hpp"
@@ -176,11 +176,11 @@ inline bool testEventCommandForm() {
 
   for (const auto code : {EventCode::Change_Save_Access, EventCode::Change_Menu_Access, EventCode::Change_Encounter, EventCode::Change_Formation_Access, EventCode::Change_Map_Display_Name}) {
     const bool display = code == EventCode::Change_Map_Display_Name;
-    const int enabled = display ? std::to_underlying(ValueControl::ON) : std::to_underlying(AccessMode::Enable);
-    const int disabled = display ? std::to_underlying(ValueControl::OFF) : std::to_underlying(AccessMode::Disable);
+    const int enabled = display ? magic_enum::enum_integer(ValueControl::ON) : magic_enum::enum_integer(AccessMode::Enable);
+    const int disabled = display ? magic_enum::enum_integer(ValueControl::OFF) : magic_enum::enum_integer(AccessMode::Disable);
     Json access = {{"parameters", {disabled}}};
     editor::EventFieldController fields(access);
-    fields.load(std::to_underlying(code));
+    fields.load(magic_enum::enum_integer(code));
     if (fields.fields().size() != 1 || fields.fields().front().options.size() != 2) {
       return false;
     }
@@ -196,7 +196,7 @@ inline bool testEventCommandForm() {
 
   Json transfer = {{"parameters", {0, 2, 0, 0, 6, 1}}};
   editor::EventFieldController controller(transfer);
-  controller.load(std::to_underlying(EventCode::Transfer_Player));
+  controller.load(magic_enum::enum_integer(EventCode::Transfer_Player));
   controller.select(0, 1);
   if (transfer.at("parameters") != Json{1, 2, 1, 1, 6, 1} || !controller.error().empty()) {
     return false;
@@ -208,7 +208,7 @@ inline bool testEventCommandForm() {
   }
 
   transfer = {{"parameters", {2, "Picture", 0, 0, -50, 0, 100, 100, 255, 0}}};
-  controller.load(std::to_underlying(EventCode::Show_Picture));
+  controller.load(magic_enum::enum_integer(EventCode::Show_Picture));
   controller.select(3, 1);
   if (transfer.at("parameters").at(4) != 1 || transfer.at("parameters").at(5) != 1 || !controller.error().empty()) {
     return false;

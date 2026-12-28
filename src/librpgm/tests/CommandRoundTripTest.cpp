@@ -11,6 +11,7 @@
 #include "Database/Globals.hpp"
 #include "Database/PictureEasing.hpp"
 #include "Database/TrackedVector.hpp"
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <optional>
 
@@ -33,18 +34,18 @@ int main() {
     rpgm::EventCommandDraft draft;
     auto& command = draft.record();
     draft.open(Json::object());
-    if (!draft.select(std::to_underlying(EventCode::Move_Picture), mode.has_value())) {
+    if (!draft.select(magic_enum::enum_integer(EventCode::Move_Picture), mode.has_value())) {
       return EXIT_FAILURE;
     }
 
     auto& values = command.at("parameters");
     values.at(1) = "";
     if (mode) {
-      if (values.back() != std::to_underlying(PictureEasing::Linear)) {
+      if (values.back() != magic_enum::enum_integer(PictureEasing::Linear)) {
         return EXIT_FAILURE;
       }
 
-      values.back() = std::to_underlying(*mode);
+      values.back() = magic_enum::enum_integer(*mode);
     }
 
     values.push_back("extra");
@@ -59,7 +60,7 @@ int main() {
   }
 
   for (const auto& args : ConditionalBranchCommand::defaultParameters()) {
-    if (!validCommandParameters(std::to_underlying(EventCode::Conditional_Branch), args)) {
+    if (!validCommandParameters(magic_enum::enum_integer(EventCode::Conditional_Branch), args)) {
       return EXIT_FAILURE;
     }
 
@@ -79,7 +80,7 @@ int main() {
 
   rpgm::EventCommandDraft timer;
   timer.open(Json::object());
-  if (!timer.select(std::to_underlying(EventCode::Control_Timer), false)) {
+  if (!timer.select(magic_enum::enum_integer(EventCode::Control_Timer), false)) {
     return EXIT_FAILURE;
   }
 

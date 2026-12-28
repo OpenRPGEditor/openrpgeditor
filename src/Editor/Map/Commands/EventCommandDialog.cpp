@@ -36,6 +36,7 @@
 #include "glacier/util/Math.hpp"
 #include <array>
 #include <cstddef>
+#include <magic_enum/magic_enum.hpp>
 #include <optional>
 #include <tuple>
 #include <utility>
@@ -1037,7 +1038,7 @@ void EventCommandDialog::open(const Json& command, bool hasElse, std::string dia
 
   cancelPress();
   m_loading = true;
-  m_originalScroll = command.is_object() && command.contains("code") && command.at("code") == std::to_underlying(EventCode::Show_Scrolling_Text) ? std::exchange(dialogue, {}) : std::string{};
+  m_originalScroll = command.is_object() && command.contains("code") && command.at("code") == magic_enum::enum_integer(EventCode::Show_Scrolling_Text) ? std::exchange(dialogue, {}) : std::string{};
   m_scrollText->setText(m_originalScroll);
   if (m_scriptPreview && m_scriptPreview->isOpen()) {
     m_scriptPreview->reject();

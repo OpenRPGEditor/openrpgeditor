@@ -1,5 +1,4 @@
-#ifndef ORE_EDITOR_PROJECT_GIT_GIT_MODEL_HPP
-#define ORE_EDITOR_PROJECT_GIT_GIT_MODEL_HPP
+#pragma once
 
 #include "Editor/Project/Git/GitRepository.hpp"
 #include <atomic>
@@ -68,5 +67,3 @@ private:
   std::jthread m_reader;
 };
 } // namespace editor::git
-
-#endif

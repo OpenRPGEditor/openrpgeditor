@@ -1,5 +1,4 @@
-#ifndef ORE_EDITOR_MAP_COMMANDS_MOVEMENT_ROUTE_PREVIEW_HPP
-#define ORE_EDITOR_MAP_COMMANDS_MOVEMENT_ROUTE_PREVIEW_HPP
+#pragma once
 
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
@@ -956,5 +955,3 @@ private:
   Clock::time_point m_time;
 };
 } // namespace editor
-
-#endif

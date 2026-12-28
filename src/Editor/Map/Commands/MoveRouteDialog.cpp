@@ -1,5 +1,6 @@
 #if !ORE_COMPILE_LAYOUTS
 #include "glacier/core/Resource.hpp"
+#include <magic_enum/magic_enum.hpp>
 #endif
 
 #include "Database/EventCode.hpp"
@@ -39,8 +40,8 @@ namespace editor {
 namespace {
 using Json = nlohmann::ordered_json;
 
-constexpr int END_CODE = std::to_underlying(EventCode::Event_Dummy);
-constexpr int FIRST_MOVE = std::to_underlying(EventCode::Move_Down);
+constexpr int END_CODE = magic_enum::enum_integer(EventCode::Event_Dummy);
+constexpr int FIRST_MOVE = magic_enum::enum_integer(EventCode::Move_Down);
 constexpr int UNKNOWN_CODE = -1;
 
 // MV and MZ store the command's array index as its code.
@@ -92,7 +93,7 @@ constexpr std::array NAMES{trNoop("End"),
                            trNoop("Script")};
 constexpr std::array KEYS{"repeat", "skippable", "wait"};
 
-static_assert(NAMES.size() == std::to_underlying(EventCode::Script_del_Movement) + 1);
+static_assert(NAMES.size() == magic_enum::enum_integer(EventCode::Script_del_Movement) + 1);
 
 int codeOf(const Json& command) {
   auto it = command.find("code");
@@ -109,15 +110,15 @@ Json defaults(int code) {
   case EventCode::Switch_OFF:
     return {1};
   case EventCode::Speed:
-    return {std::to_underlying(MovementSpeed::Normal)};
+    return {magic_enum::enum_integer(MovementSpeed::Normal)};
   case EventCode::Frequency:
-    return {std::to_underlying(MovementFrequency::Normal)};
+    return {magic_enum::enum_integer(MovementFrequency::Normal)};
   case EventCode::Change_Image:
     return {"", 0};
   case EventCode::Change_Opacity:
     return {255};
   case EventCode::Change_Blend_Mode:
-    return {std::to_underlying(Blend::Normal)};
+    return {magic_enum::enum_integer(Blend::Normal)};
   case EventCode::Play_SE_del_Movement:
     return Json::array({{{"name", ""}, {"volume", 90}, {"pitch", 100}, {"pan", 0}}});
   case EventCode::Script_del_Movement:
@@ -153,15 +154,15 @@ bool validParameters(int code, const Json& args) {
   case EventCode::Switch_OFF:
     return number(0, 1, ObjectLimits::UNLIMITED);
   case EventCode::Speed:
-    return number(0, std::to_underlying(MovementSpeed::x8_Slower), std::to_underlying(MovementSpeed::x4_Faster));
+    return number(0, magic_enum::enum_integer(MovementSpeed::x8_Slower), magic_enum::enum_integer(MovementSpeed::x4_Faster));
   case EventCode::Frequency:
-    return number(0, std::to_underlying(MovementFrequency::Lowest), std::to_underlying(MovementFrequency::Highest));
+    return number(0, magic_enum::enum_integer(MovementFrequency::Lowest), magic_enum::enum_integer(MovementFrequency::Highest));
   case EventCode::Change_Image:
     return args[0].is_string() && number(1, 0, 7);
   case EventCode::Change_Opacity:
     return number(0, 0, 255);
   case EventCode::Change_Blend_Mode:
-    return number(0, std::to_underlying(Blend::Normal), std::to_underlying(Blend::Screen));
+    return number(0, magic_enum::enum_integer(Blend::Normal), magic_enum::enum_integer(Blend::Screen));
   case EventCode::Play_SE_del_Movement: {
     const auto& sound = args[0];
     return sound.contains("name") && sound["name"].is_string() && sound.contains("volume") && sound["volume"].is_number() && sound.contains("pitch") && sound["pitch"].is_number() &&
@@ -187,7 +188,7 @@ std::string display(const Json& command) {
     return text;
   }
 
-  if (code == std::to_underlying(EventCode::Play_SE_del_Movement)) {
+  if (code == magic_enum::enum_integer(EventCode::Play_SE_del_Movement)) {
     const auto& name = (*args)[0]["name"].get_ref<const std::string&>();
     return text + "  " + (name.empty() ? glacier::tr("(None)") : name);
   }
@@ -356,7 +357,7 @@ MoveRouteDialog::MoveRouteDialog()
   });
 
   m_parameters->textChanged.connect([this](std::string_view text) {
-    if (!m_loading && (m_code == std::to_underlying(EventCode::Change_Image) || m_code == std::to_underlying(EventCode::Script_del_Movement))) {
+    if (!m_loading && (m_code == magic_enum::enum_integer(EventCode::Change_Image) || m_code == magic_enum::enum_integer(EventCode::Script_del_Movement))) {
       m_route["list"][m_commands->currentRow()]["parameters"][0] = std::string(text);
       updateRow();
     }
@@ -390,7 +391,7 @@ MoveRouteDialog::MoveRouteDialog()
   });
 
   m_audio->clicked.connect([this] {
-    if (m_code == std::to_underlying(EventCode::Play_SE_del_Movement)) {
+    if (m_code == magic_enum::enum_integer(EventCode::Play_SE_del_Movement)) {
       m_picker.open(AudioCategory::Se, m_route["list"][m_commands->currentRow()]["parameters"][0]);
     }
   });
@@ -607,17 +608,17 @@ void MoveRouteDialog::select(int row) {
   m_code = codeOf(command);
   m_loading = true;
   const bool editable = m_code > END_CODE && args != command.end() && validParameters(m_code, *args);
-  if (m_code == std::to_underlying(EventCode::Script_del_Movement)) {
+  if (m_code == magic_enum::enum_integer(EventCode::Script_del_Movement)) {
     ore::script::configureGameScript(*m_parameters, m_mz, ore::script::GameScriptContext::Movement);
   } else {
     m_parameters->setLanguage({});
   }
 
-  m_parameters->setVisible(editable && (m_code == std::to_underlying(EventCode::Change_Image) || m_code == std::to_underlying(EventCode::Script_del_Movement)));
+  m_parameters->setVisible(editable && (m_code == magic_enum::enum_integer(EventCode::Change_Image) || m_code == magic_enum::enum_integer(EventCode::Script_del_Movement)));
   m_parameters->setText(m_parameters->isVisible() ? (*args)[0].get<std::string>() : "");
-  m_character->setVisible(editable && m_code == std::to_underlying(EventCode::Change_Image));
+  m_character->setVisible(editable && m_code == magic_enum::enum_integer(EventCode::Change_Image));
   updateCharacter();
-  m_audio->setVisible(editable && m_code == std::to_underlying(EventCode::Play_SE_del_Movement));
+  m_audio->setVisible(editable && m_code == magic_enum::enum_integer(EventCode::Play_SE_del_Movement));
   for (size_t i = 0; i < m_numbers.size(); ++i) {
     m_fields[i]->setVisible(false);
     m_numbers[i]->setVisible(false);
@@ -646,10 +647,10 @@ void MoveRouteDialog::select(int row) {
       number(0, 1, ObjectLimits::UNLIMITED);
       break;
     case EventCode::Speed:
-      number(0, std::to_underlying(MovementSpeed::x8_Slower), std::to_underlying(MovementSpeed::x4_Faster));
+      number(0, magic_enum::enum_integer(MovementSpeed::x8_Slower), magic_enum::enum_integer(MovementSpeed::x4_Faster));
       break;
     case EventCode::Frequency:
-      number(0, std::to_underlying(MovementFrequency::Lowest), std::to_underlying(MovementFrequency::Highest));
+      number(0, magic_enum::enum_integer(MovementFrequency::Lowest), magic_enum::enum_integer(MovementFrequency::Highest));
       break;
     case EventCode::Change_Image:
       number(1, 0, 7);
@@ -658,7 +659,7 @@ void MoveRouteDialog::select(int row) {
       number(0, 0, 255);
       break;
     case EventCode::Change_Blend_Mode:
-      number(0, std::to_underlying(Blend::Normal), std::to_underlying(Blend::Screen));
+      number(0, magic_enum::enum_integer(Blend::Normal), magic_enum::enum_integer(Blend::Screen));
       break;
     default:
       break;
@@ -682,11 +683,11 @@ void MoveRouteDialog::updateButtons() {
     m_audio->setText(name.empty() ? glacier::tr("(None)") : name);
   }
 
-  if (m_code == std::to_underlying(EventCode::Change_Image)) {
+  if (m_code == magic_enum::enum_integer(EventCode::Change_Image)) {
     m_parameterLabel->setText(glacier::tr("Character sheet"));
   }
 
-  m_labels.at(1)->setText(m_code == std::to_underlying(EventCode::Jump) ? glacier::tr("Y offset") : glacier::tr("Index"));
+  m_labels.at(1)->setText(m_code == magic_enum::enum_integer(EventCode::Jump) ? glacier::tr("Y offset") : glacier::tr("Index"));
   switch (static_cast<EventCode>(m_code)) {
   case EventCode::Jump:
     m_labels[0]->setText(glacier::tr("X offset"));
@@ -1180,7 +1181,7 @@ void MoveRouteDialog::render(glacier::render::Renderer& renderer, const glacier:
   m_parameterArea->setFixedHeight(optionsHeight);
   const float fieldHeight = glacier::util::clamp(optionsHeight - 26.f, 34.f, 78.f);
   m_character->setFixedSize({fieldHeight, fieldHeight});
-  m_parameters->setFixedHeight(m_code == std::to_underlying(EventCode::Change_Image) ? fieldHeight - 34 : fieldHeight);
+  m_parameters->setFixedHeight(m_code == magic_enum::enum_integer(EventCode::Change_Image) ? fieldHeight - 34 : fieldHeight);
   m_form->setGeometry(area);
   if (compactPreview) {
     m_preview->setGeometry(m_choiceArea->geometry());

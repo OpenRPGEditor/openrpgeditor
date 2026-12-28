@@ -4,12 +4,12 @@
 #include "glacier/core/Settings.hpp"
 #include "glacier/widgets/bars/ToolBar.hpp"
 #include "glacier/widgets/dialogs/DialogButtonBox.hpp"
+#include <magic_enum/magic_enum.hpp>
 
 #include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <utility>
 
 namespace editor {
 struct Preferences {
@@ -64,7 +64,7 @@ struct Preferences {
       Field{.option = ProjectFontFallback, .key = "project_font_fallback", .enabled = true},
   };
 
-  static_assert(FIELDS.size() == std::to_underlying(Count));
+  static_assert(FIELDS.size() == magic_enum::enum_integer(Count));
 
   template <typename T>
   class Options {
@@ -78,11 +78,11 @@ struct Preferences {
     }
 
     [[nodiscard]] T& at(Option option) {
-      return m_values.at(std::to_underlying(option));
+      return m_values.at(magic_enum::enum_integer(option));
     }
 
     [[nodiscard]] const T& at(Option option) const {
-      return m_values.at(std::to_underlying(option));
+      return m_values.at(magic_enum::enum_integer(option));
     }
 
     bool operator==(const Options&) const = default;

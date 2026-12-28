@@ -1,5 +1,4 @@
-#ifndef ORE_EDITOR_PROJECT_MIGRATION_DIALOG_HPP
-#define ORE_EDITOR_PROJECT_MIGRATION_DIALOG_HPP
+#pragma once
 
 #include "Editor/Project/MigrationController.hpp"
 
@@ -57,5 +56,3 @@ private:
 
 [[nodiscard]] MigrationResult offerSettingsMigration(glacier::render::Renderer& renderer, const glacier::Theme& theme, const std::filesystem::path& root, ExitOverlay* exit = nullptr);
 } // namespace editor
-
-#endif

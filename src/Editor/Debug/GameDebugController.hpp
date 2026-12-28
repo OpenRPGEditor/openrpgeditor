@@ -6,11 +6,11 @@
 #include "glacier/widgets/buttons/AbstractButton.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/core/Widget.hpp"
+#include <magic_enum/magic_enum.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <utility>
 
 namespace editor::debug {
 class GameDebugController {
@@ -67,7 +67,7 @@ public:
   }
 
   void selectProperty(int index) {
-    m_compact->setCurrentIndex(std::to_underlying(propertyTab(index)));
+    m_compact->setCurrentIndex(magic_enum::enum_integer(propertyTab(index)));
   }
 
   void setWide(bool wide) {

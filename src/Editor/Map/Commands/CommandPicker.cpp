@@ -1,4 +1,5 @@
 #include "Editor/Map/Commands/CommandPicker.hpp"
+#include <magic_enum/magic_enum.hpp>
 
 #include "Database/Database.hpp"
 #include "Database/DatabaseDocuments.hpp"
@@ -194,7 +195,7 @@ bool CommandPicker::bindPage(const JsonLayout& page) {
       }
 
       const int code = commandCode(button->objectName());
-      if (code == std::to_underlying(EventCode::Event_Dummy) || std::ranges::contains(m_entries, code, &Entry::code)) {
+      if (code == magic_enum::enum_integer(EventCode::Event_Dummy) || std::ranges::contains(m_entries, code, &Entry::code)) {
         return false;
       }
 

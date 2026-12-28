@@ -1,4 +1,5 @@
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
+#include <magic_enum/magic_enum.hpp>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -146,7 +147,7 @@ bool FirstBootWizard::setup() {
     LiveLayouts::track(m_forms.at(index), std::array{"FirstBootWarning", "FirstBootWelcome", "FirstBootInterface", "FirstBootMakers", "FirstBootProjects", "FirstBootExtensions"}.at(index));
 #endif
 
-    if (index == std::to_underlying(SetupPage::Welcome)) {
+    if (index == magic_enum::enum_integer(SetupPage::Welcome)) {
       const auto* license = dynamic_cast<const glacier::MultiLineLabel*>(m_forms.at(index).widget("license"));
       if (license == nullptr || license->text().empty()) {
         return false;
@@ -173,7 +174,7 @@ bool FirstBootWizard::setup() {
 
   m_allowMissing->toggled.connect([this](bool) {
     m_transient = false;
-    if (!m_forms.at(std::to_underlying(SetupPage::Makers)).value("error").empty()) {
+    if (!m_forms.at(magic_enum::enum_integer(SetupPage::Makers)).value("error").empty()) {
       validateMakers();
     }
   });
@@ -209,7 +210,7 @@ bool FirstBootWizard::setup() {
   }
 
   for (const auto* id : {"MV", "MZ", "projects"}) {
-    auto& form = m_forms.at(std::to_underlying(std::string_view(id) == "projects" ? SetupPage::Projects : SetupPage::Makers));
+    auto& form = m_forms.at(magic_enum::enum_integer(std::string_view(id) == "projects" ? SetupPage::Projects : SetupPage::Makers));
     auto* button = dynamic_cast<glacier::PushButton*>(form.widget(std::string("choose") + id));
 
     auto* field = dynamic_cast<glacier::LineEdit*>(form.widget(id));

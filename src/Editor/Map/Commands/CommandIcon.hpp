@@ -1,5 +1,4 @@
-#ifndef ORE_EDITOR_MAP_COMMANDS_COMMAND_ICON_HPP
-#define ORE_EDITOR_MAP_COMMANDS_COMMAND_ICON_HPP
+#pragma once
 
 #include "Database/EventCode.hpp"
 
@@ -351,5 +350,3 @@ namespace editor {
   }
 }
 } // namespace editor
-
-#endif

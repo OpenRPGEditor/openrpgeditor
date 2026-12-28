@@ -1,4 +1,5 @@
 #include "Database/ProjectExtensions.hpp"
+#include "Database/ConstantAlias.hpp"
 #include "Database/GameConstants.hpp"
 #include "Database/JsonInteger.hpp"
 #include "Database/Template.hpp"
@@ -78,12 +79,13 @@ bool GameConstants::validExports(const Json& document) {
   return checkConstants(document, true);
 }
 
-GameConstants::EditResult GameConstants::editAlias(Json& group, int id, std::optional<std::string_view> original, std::optional<std::string_view> replacement) {
+namespace {
+GameConstants::EditResult inspectAlias(const Json& group, int id, std::optional<std::string_view> original, std::optional<std::string_view> replacement, Json::const_iterator& selected) {
+  using EditResult = GameConstants::EditResult;
   if (!group.is_array() || (!original && !replacement)) {
     return EditResult::Failed;
   }
 
-  auto selected = group.end();
   bool duplicate = false;
   for (auto row = group.begin(); row != group.end(); ++row) {
     if (!validPair(*row)) {
@@ -104,7 +106,6 @@ GameConstants::EditResult GameConstants::editAlias(Json& group, int id, std::opt
   }
 
   if (!replacement) {
-    group.erase(selected);
     return EditResult::Applied;
   }
 
@@ -116,8 +117,26 @@ GameConstants::EditResult GameConstants::editAlias(Json& group, int id, std::opt
     return EditResult::Duplicate;
   }
 
-  if (original) {
-    selected->at(1) = std::string(*replacement);
+  return EditResult::Applied;
+}
+} // namespace
+
+GameConstants::EditResult rpgm::checkAlias(const Json& group, int id, std::optional<std::string_view> original, std::string_view replacement) {
+  auto selected = group.cend();
+  return inspectAlias(group, id, original, replacement, selected);
+}
+
+GameConstants::EditResult GameConstants::editAlias(Json& group, int id, std::optional<std::string_view> original, std::optional<std::string_view> replacement) {
+  auto selected = group.cend();
+  const auto result = inspectAlias(group, id, original, replacement, selected);
+  if (result != EditResult::Applied) {
+    return result;
+  }
+
+  if (!replacement) {
+    group.erase(selected);
+  } else if (original) {
+    group.at(static_cast<Json::size_type>(selected - group.cbegin())).at(1) = std::string(*replacement);
   } else {
     group.push_back(Json::array({id, std::string(*replacement)}));
   }

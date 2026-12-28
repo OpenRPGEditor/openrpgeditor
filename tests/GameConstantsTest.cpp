@@ -7,6 +7,7 @@
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 
@@ -161,17 +162,38 @@ void exercise() {
   editor.filter("Edited", true);
   require(table->rowCount() == 1);
   editor.filter("", false);
-  alias->setText("TWO");
+  const auto* apply = find.operator()<glacier::PushButton>("apply");
+  const auto* summary = find.operator()<glacier::Label>("summary");
+  editor.setEnabled(false);
+  editor.refresh();
+  editor.setEnabled(true);
+  require(apply->isEnabled());
+  editor.filter("ONE", false);
+  require(table->rowCount() == 1 && apply->isEnabled());
+  click(alias->geometry());
+  require(editor.handle({.type = KeySelectAll}, area));
+  require(editor.handle({.type = TextInput, .text = "TWO"}, area));
+  require(!apply->isEnabled() && summary->text().contains("already exported"));
+  require(editor.handle({.type = KeyEnter}, area) && !pages.currentModified());
   press("apply");
   require(!pages.currentModified());
+  alias->setText("");
+  require(!apply->isEnabled());
   alias->setText("bogus;");
+  require(!apply->isEnabled() && summary->text().contains("underscores"));
   press("apply");
   require(!pages.currentModified());
+  editor.filter("", false);
   alias->setText("2_BATS");
+  require(apply->isEnabled() && summary->text().contains("Constants.js prefix"));
   press("apply");
   require(pages.document().at("variables").front().at(1) == "2_BATS");
   press("add");
   require(table->rowCount() == 1 && alias->text() == "VARIABLE_0003");
+  alias->setText("TWO");
+  require(!apply->isEnabled());
+  alias->setText("VARIABLE_0003");
+  require(apply->isEnabled());
   press("apply");
   require(pages.document().at("variables").size() == 3);
   press("remove");

@@ -10,9 +10,11 @@
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Resource.hpp"
 #include "glacier/core/String.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include <algorithm>
@@ -602,6 +604,12 @@ bool ObjectPicker::handle(const glacier::render::InputEvent& event) {
       focus.handleEvent(event);
     } else if (!m_editingMaximum) {
       step(event.type == KeyDown ? 1 : -1);
+    }
+  } else if (event.type == KeyInput && m_search->isFocused() && (event.matches(glacier::Key::PageDown) || event.matches(glacier::Key::PageUp))) {
+    if (!m_editingMaximum && m_results->rowCount() > 0) {
+      const int page = m_results->visibleRowCount();
+      const int offset = event.key == glacier::Key::PageDown ? page : -page;
+      m_results->setSelectedRow(glacier::util::clamp(m_results->selectedRow() + offset, 0, m_results->rowCount() - 1));
     }
   } else if (event.type == KeyHome || event.type == KeyEnd) {
     auto* list = m_groups->isFocused() && m_groups->isVisible() ? m_groups : m_results;

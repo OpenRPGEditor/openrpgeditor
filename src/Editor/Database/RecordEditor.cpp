@@ -575,9 +575,6 @@ struct RecordEditor::Impl {
 
       selected.category = page;
       connectMain();
-      if (auto* image = main.get<CheckerboardButton>("iconIndex")) {
-        image->setSizePolicy(glacier::SizePolicy::ignored());
-      }
     }
 
     if (!object().is_object()) {

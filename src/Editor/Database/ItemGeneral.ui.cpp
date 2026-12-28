@@ -17,7 +17,7 @@ const ::glacier::LayoutDefinition ITEM_GENERAL{
     node1.children.resize(2);
     auto& node2 = root.children.at(1);
     node2.type = "HBox";
-    node2.stretch = 1;
+    node2.height = 40.0F;
     node2.spacing = 0.0F;
     node2.padding = 0.0F;
     node2.children.resize(3);
@@ -77,7 +77,8 @@ const ::glacier::LayoutDefinition ITEM_GENERAL{
     node12.id = "iconPreview";
     node12.translatable = true;
     node12.toolTip = "Select an icon";
-    node12.width = 48.0F;
+    node12.width = 40.0F;
+    node12.height = 40.0F;
     auto& node13 = node2.children.at(2);
     node13.type = "SpinBox";
     node13.id = "iconIndex";

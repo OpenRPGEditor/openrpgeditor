@@ -209,6 +209,17 @@ int main(int argc, char* const* argv) {
     return pages.document()[1];
   };
 
+  for (const int category : {2, 4, 5, 8}) {
+    open(category);
+    for (const float width : {455.F, 710.F, 1080.F}) {
+      view.setGeometry({.width = width, .height = bounds.height});
+      const auto icon = button("iconIndex")->geometry();
+      require(icon.width == 40 && icon.height == icon.width && icon.right() <= width);
+    }
+  }
+
+  view.setGeometry(bounds);
+  open(2);
   require(!pages.isModified());
   click("iconIndex");
   require(pages.reload());

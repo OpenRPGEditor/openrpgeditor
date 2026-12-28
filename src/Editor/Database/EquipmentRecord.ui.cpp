@@ -157,7 +157,8 @@ const ::glacier::LayoutDefinition EQUIPMENT_RECORD{
     node24.type = "CheckerboardButton";
     node24.baseClass = "PushButton";
     node24.id = "iconIndex";
-    node24.stretch = 1;
+    node24.width = 40.0F;
+    node24.height = 40.0F;
     auto& node25 = node9.children.at(0);
     node25.text = "Description";
     node25.translatable = true;

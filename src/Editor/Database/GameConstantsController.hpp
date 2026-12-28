@@ -1,15 +1,16 @@
 #ifndef ORE_GAME_CONSTANTS_CONTROLLER_HPP
 #define ORE_GAME_CONSTANTS_CONTROLLER_HPP
 
+#include "Database/GameConstants.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
-#include <cstdint>
 #include <format>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -28,13 +29,7 @@ public:
     std::string alias;
   };
 
-  enum class Result : std::uint8_t {
-    Applied,
-    Stale,
-    Invalid,
-    Duplicate,
-    Failed,
-  };
+  using Result = ::GameConstants::EditResult;
 
   explicit GameConstantsController(DatabasePages& pages)
   : m_pages(&pages) {}
@@ -156,35 +151,11 @@ public:
 
     const auto& entry = m_rows.at(static_cast<std::size_t>(row));
     auto list = entries();
-    auto selected = list.end();
-    if (!m_adding) {
-      // A filtered row number no longer identifies an export after a reorder.
-      selected = std::ranges::find_if(list, [&entry](const Json& pair) {
-        return pair.at(0) == entry.id && pair.at(1) == entry.alias;
-      });
-      if (selected == list.end()) {
-        return Result::Stale;
-      }
-    }
-
-    if (remove) {
-      list.erase(selected);
-    } else {
-      if (!constants::validAlias(alias)) {
-        return Result::Invalid;
-      }
-
-      for (auto it = list.begin(); it != list.end(); ++it) {
-        if (it != selected && (it->at(0) == entry.id || it->at(1) == alias)) {
-          return Result::Duplicate;
-        }
-      }
-
-      if (m_adding) {
-        list.push_back(Json::array({entry.id, std::string(alias)}));
-      } else {
-        selected->at(1) = std::string(alias);
-      }
+    const auto original = m_adding ? std::nullopt : std::optional<std::string_view>(entry.alias);
+    const auto replacement = remove ? std::nullopt : std::optional(alias);
+    const auto result = ::GameConstants::editAlias(list, entry.id, original, replacement);
+    if (result != Result::Applied) {
+      return result;
     }
 
     if (!m_pages->set(std::format("/{}", m_group->key), std::move(list))) {

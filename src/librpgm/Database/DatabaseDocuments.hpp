@@ -59,6 +59,12 @@ public:
     }
   }
 
+  // A successful reload can confirm that an optional file was deleted.
+  // Existing readers keep their snapshot until they release it.
+  void forgetDeleted(const Path& file) {
+    m_files.erase(file.lexically_normal());
+  }
+
   [[nodiscard]] const Json& value(const Path& file) {
     static const Json missing;
     const auto input = open(file);

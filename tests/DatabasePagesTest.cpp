@@ -85,6 +85,53 @@ bool checkDocumentation(const fs::path& root) {
   return !topics.serialize(collection) && read(collection) == previous;
 }
 
+bool checkExtensionSaves(const fs::path& root) {
+  const auto file = root / "templates-save.json";
+  Templates templates;
+  auto& item = templates.templates.emplace_back();
+  item.setName("First");
+  if (!templates.serialize(file) || templates.isModified() || read(file) != Json(templates)) {
+    return false;
+  }
+
+  item.setName("Second");
+  if (templates.serialize(root) || !templates.isModified()) {
+    return false;
+  }
+
+  GameConstants constants;
+  const auto data = root / "constants-save.json";
+  const auto script = root / "constants-save.js";
+  if (!constants.serialize(data) || read(data) != Json(constants) || !constants.generateConstantsJS(script) || constants.generateConstantsJS(root)) {
+    return false;
+  }
+
+  constants.actors.emplace(10001, "REMOVED");
+  std::ofstream(script) << R"("previous")";
+  if (constants.generateConstantsJS(script)) {
+    return false;
+  }
+
+  {
+    Database database(root.string(), "", "", false, Database::Purpose::CommandFormatting);
+    database.actors.emplace();
+    if (constants.generateConstantsJS(script) || read(script) != "previous") {
+      return false;
+    }
+  }
+
+  constants.actors.clear();
+  const auto original = read(file);
+  const auto link = root / "extension-link";
+  std::error_code error;
+  fs::create_symlink(file, link, error);
+  if (!error && (templates.serialize(link) || constants.serialize(link) || constants.generateConstantsJS(link) || read(file) != original || !templates.isModified())) {
+    return false;
+  }
+
+  return templates.serialize(file) && !templates.isModified() && read(file) == Json(templates);
+}
+
 bool checkLocaleFile(const fs::path& root) {
   const auto path = root / "locale.json";
   Locales catalog;
@@ -421,7 +468,7 @@ int main(int argc, char** argv) {
     return 214;
   }
 
-  if (!checkLocaleFile(root) || !checkConstantEdits() || !checkExtensionIntegers(root)) {
+  if (!checkExtensionSaves(root) || !checkLocaleFile(root) || !checkConstantEdits() || !checkExtensionIntegers(root)) {
     return 211;
   }
 

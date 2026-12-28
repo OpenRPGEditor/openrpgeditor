@@ -1,6 +1,13 @@
 #include "Database/EventCommands/SetWeatherEffect.hpp"
 
 #include "Database/Database.hpp"
+#include "Database/Globals.hpp"
+#include <algorithm>
+#include <cctype>
+#include <magic_enum/magic_enum.hpp>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
 
 SetWeatherEffectCommand::SetWeatherEffectCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
@@ -12,13 +19,16 @@ SetWeatherEffectCommand::SetWeatherEffectCommand(const std::optional<int>& inden
   parameters.at(3).get_to(waitForCompletion);
 }
 
-void SetWeatherEffectCommand::serializeParameters(nlohmann::ordered_json& out) const {
-  std::string eff = magic_enum::enum_name(effect).data();
-  std::ranges::transform(eff, eff.begin(), [](const char c) {
-    return std::tolower(c);
+std::string SetWeatherEffectCommand::effectName(WeatherEffect type) {
+  std::string name(magic_enum::enum_name(type));
+  std::ranges::transform(name, name.begin(), [](unsigned char letter) {
+    return static_cast<char>(std::tolower(letter));
   });
+  return name;
+}
 
-  out.push_back(eff);
+void SetWeatherEffectCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(effectName(effect));
   out.push_back(power);
   out.push_back(duration);
   out.push_back(waitForCompletion);

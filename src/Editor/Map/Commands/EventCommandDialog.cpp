@@ -754,8 +754,9 @@ void EventCommandDialog::useForm(bool enabled) {
     row.label->setVisible(!value.is_boolean());
     const bool tone = m_draft.type() == EventCode::Change_Window_Color && i < 3;
     const bool flash = m_draft.type() == EventCode::Flash_Screen && field.component.has_value();
-    row.slider->setVisible(tone || flash);
-    if (tone || flash) {
+    const bool power = m_draft.type() == EventCode::Set_Weather_Effect && field.index == 1 && value.is_number_integer();
+    row.slider->setVisible(tone || flash || power);
+    if (tone || flash || power) {
       row.slider->setRange(static_cast<float>(field.low), static_cast<float>(field.high));
       row.slider->setValue(static_cast<float>(value.get<int>()));
     }
@@ -1779,7 +1780,9 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
 
         } else {
           measure(row.label);
-          if (row.active == row.combo) {
+          if (row.slider->isVisible()) {
+            width = glacier::util::max(width, labelWidth + row.slider->sizeHint().width + row.spin->sizeHint().width + (2 * gap));
+          } else if (row.active == row.combo) {
             width = glacier::util::max(width, labelWidth + row.combo->sizeHint().width + gap);
           }
         }

@@ -55,6 +55,7 @@ private:
   std::vector<Field> m_fields;
   bool m_mz{};
   Json m_targetMode;
+  Json m_weatherType;
   int m_targetIndex{};
   std::map<int, Json> m_locations;
   std::map<int, Json> m_conditions;

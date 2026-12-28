@@ -3,6 +3,7 @@
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/ForceAction.hpp"
+#include "Database/EventCommands/SetWeatherEffect.hpp"
 #include "Database/Globals.hpp"
 #include "Database/PictureEasing.hpp"
 #include "Editor/App/TranslationKey.hpp"
@@ -13,6 +14,7 @@
 #include <cstddef>
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -71,7 +73,21 @@ void EventFieldController::select(size_t row, size_t option) {
     return;
   }
 
-  if (option >= field.options.size() || !value.is_number_integer()) {
+  if (option >= field.options.size()) {
+    return;
+  }
+
+  if (m_code == EventCode::Set_Weather_Effect && field.index == 0) {
+    const auto effect = magic_enum::enum_cast<WeatherEffect>(field.options.at(option).first);
+    if (effect) {
+      value = SetWeatherEffectCommand::effectName(*effect);
+      m_weatherType = magic_enum::enum_integer(*effect);
+    }
+
+    return;
+  }
+
+  if (!value.is_number_integer()) {
     return;
   }
 
@@ -355,7 +371,21 @@ void EventFieldController::rebuild() {
 
     break;
   case EventCode::Set_Weather_Effect:
-    field(0, trNoop("Weather (none, rain, storm, snow)"));
+    if (validCommandParameters(magic_enum::enum_integer(m_code), args)) {
+      const SetWeatherEffectCommand weather(std::nullopt, args);
+      m_weatherType = magic_enum::enum_integer(weather.effect);
+      select(0, trNoop("Weather"),
+             {
+                 enumOption(WeatherEffect::None, trNoop("None")),
+                 enumOption(WeatherEffect::Rain, trNoop("Rain")),
+                 enumOption(WeatherEffect::Storm, trNoop("Storm")),
+                 enumOption(WeatherEffect::Snow, trNoop("Snow")),
+             });
+    } else {
+      // Keep an unrecognized imported value visible for correction.
+      field(0, trNoop("Weather"));
+    }
+
     field(1, trNoop("Power"), 0, 9);
     field(2, trNoop("Frames"), 0, 999);
     field(3, trNoop("Wait for completion"));
@@ -788,6 +818,10 @@ bool EventFieldController::fieldEnabled(const Field& field) const {
 }
 
 const Json& EventFieldController::fieldValue(const Field& field) const {
+  if (m_code == EventCode::Set_Weather_Effect && field.index == 0 && !field.options.empty()) {
+    return m_weatherType;
+  }
+
   if (m_code == EventCode::Force_Action && field.index == 3 && !field.options.empty()) {
     return m_targetMode;
   }

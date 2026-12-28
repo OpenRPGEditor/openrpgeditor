@@ -1,10 +1,14 @@
 #include "Database/Templates.hpp"
 
-#include "Database/Database.hpp"
+#include "Database/IModifiable.hpp"
+#include "Database/ProjectExtensions.hpp"
 
 #include <algorithm>
-#include <format>
+#include <filesystem>
 #include <fstream>
+#include <functional>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 void to_json(nlohmann::ordered_json& j, const Templates& templ) {
   j = {
@@ -23,9 +27,8 @@ Templates Templates::load(const std::filesystem::path& path) {
       return {};
     }
 
-    if (data.contains("templates") && (!data["templates"].is_array() || !std::ranges::all_of(data["templates"], [](const auto& item) {
-          return item.is_object();
-        }))) {
+    const auto entries = data.find("templates");
+    if (entries == data.end() || !entries->is_array() || !std::ranges::all_of(*entries, rpgm::validTemplate)) {
       return {};
     }
 

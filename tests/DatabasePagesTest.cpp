@@ -3,15 +3,20 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseSave.hpp"
+#include "Database/GameConstants.hpp"
 #include "Database/JsonTransaction.hpp"
+#include "Database/Templates.hpp"
 #include <array>
 #include <chrono>
+#include <filesystem>
 #include <fstream>
 #include <ios>
 #include <limits>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <utility>
+#include <vector>
 
 namespace {
 namespace fs = std::filesystem;
@@ -28,6 +33,34 @@ struct Fixture {
 
 Json read(const fs::path& file) {
   return Json::parse(std::ifstream(file), nullptr, false);
+}
+
+bool checkExtensionIntegers(const fs::path& root) {
+  const auto constants = root / "Constants.json";
+  const auto templates = root / "Templates.json";
+  std::ofstream(constants) << R"({"actors":[[10001,"HERO"]],"extension":true})";
+  std::ofstream(templates) << R"({"templates":[{"id":10001,"parameters":[-1,10001]}]})";
+  const auto loaded = Templates::load(templates);
+  if (!GameConstants::load(constants).actors.contains(10001) || loaded.templates.size() != 1 || loaded.templates.front().id() != 10001 ||
+      loaded.templates.front().parameters() != std::vector<int>{-1, 10001}) {
+    return false;
+  }
+
+  for (const auto& number : Json::array({-2147483649LL, 2147483648ULL, 4294967296ULL, std::numeric_limits<Json::number_unsigned_t>::max()})) {
+    std::ofstream(constants) << Json{{"actors", Json::array({Json::array({number, "HERO"})})}};
+    if (!GameConstants::load(constants).actors.empty()) {
+      return false;
+    }
+
+    for (const auto& entry : {Json{{"id", number}}, Json{{"parameters", Json::array({number})}}, Json{{"type", number}}}) {
+      std::ofstream(templates) << Json{{"templates", Json::array({entry})}};
+      if (!Templates::load(templates).templates.empty()) {
+        return false;
+      }
+    }
+  }
+
+  return true;
 }
 
 bool checkMaximum(const fs::path& data) {
@@ -239,6 +272,10 @@ int main(int argc, char** argv) {
   }
 
   Fixture fixture{root};
+  if (!checkExtensionIntegers(root)) {
+    return 211;
+  }
+
   const auto records = root / "records";
   if (!fs::create_directory(records, ec) || !checkMaximum(records)) {
     return 205;
@@ -381,8 +418,18 @@ int main(int argc, char** argv) {
     return 19;
   }
 
+  const auto overflow = std::numeric_limits<Json::number_unsigned_t>::max();
+  if (pages.set("/actors/0/0", overflow) || pages.document().at("actors").at(0).at(0) != 1) {
+    return 212;
+  }
+
   if (!pages.select(16) || !pages.set("/templates/-", Json{{"id", 1}, {"name", "Tint"}, {"type", 1}, {"commands", ""}, {"parameters", {1, 2}}}) || pages.set("/templates/0/type", 4)) {
     return 20;
+  }
+
+  const auto originalTemplates = pages.document();
+  if (pages.set("/templates/0/id", overflow) || pages.set("/templates/0/parameters/0", 4294967296ULL) || pages.document() != originalTemplates) {
+    return 213;
   }
 
   if (!pages.select(18) || pages.set("/docs/0/names/-", "Intro") || !pages.set("/docs/0", Json{{"names", {"Intro"}}, {"texts", {"Read this"}}})) {

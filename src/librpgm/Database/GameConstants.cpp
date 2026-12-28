@@ -1,10 +1,15 @@
 #include "Database/GameConstants.hpp"
 
 #include "Database/Database.hpp"
+#include "Database/ProjectExtensions.hpp"
 
 #include <algorithm>
+#include <filesystem>
 #include <format>
 #include <fstream>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <ranges>
 
 void to_json(nlohmann::ordered_json& json, const GameConstants& constants) {
   json = {
@@ -36,29 +41,9 @@ void from_json(const nlohmann::ordered_json& json, GameConstants& constants) {
 
 GameConstants GameConstants::load(const std::filesystem::path& path) {
   if (std::ifstream file(path); file.is_open()) {
-    nlohmann::ordered_json data = nlohmann::ordered_json::parse(file, nullptr, false);
-    if (!data.is_object()) {
+    const nlohmann::ordered_json data = nlohmann::ordered_json::parse(file, nullptr, false);
+    if (!rpgm::validConstants(data)) {
       return {};
-    }
-
-    for (const auto& [key, entries] : data.items()) {
-      if (key == "generateJS") {
-        if (!entries.is_boolean()) {
-          return {};
-        }
-
-        continue;
-      }
-
-      if (!entries.is_array()) {
-        return {};
-      }
-
-      for (const auto& pair : entries) {
-        if (!pair.is_array() || pair.size() != 2 || !pair[0].is_number_integer() || !pair[1].is_string()) {
-          return {};
-        }
-      }
     }
 
     GameConstants ret;

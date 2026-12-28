@@ -204,6 +204,7 @@ add_library(librpgm STATIC
     Database/PluginHeader.cpp
     Database/Plugins.cpp
     Database/ProjectConfig.cpp
+    Database/ProjectExtensions.cpp
     Database/ProjectFiles.cpp
     Database/ReferenceSearch.cpp
     Database/SearchResult.cpp

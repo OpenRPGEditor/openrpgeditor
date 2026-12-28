@@ -7,6 +7,7 @@
 #include <array>
 #include <chrono>
 #include <fstream>
+#include <ios>
 #include <limits>
 #include <memory>
 #include <string>
@@ -337,6 +338,16 @@ int main(int argc, char** argv) {
 
   if (!pages.set("/1/mix", Json::array({false})) || !pages.select(12) || !pages.set("/gameTitle", "Changed")) {
     return 14;
+  }
+
+  // The editor must reject the same truncated or contaminated input as the model.
+  {
+    std::ofstream damaged(system, std::ios::binary);
+    damaged << pages.document().dump() << '\0' << "unexpected trailing data";
+  }
+
+  if (pages.reload() || !pages.currentModified() || pages.document().at("gameTitle") != "Changed") {
+    return 207;
   }
 
   std::ofstream(system) << "conflict";

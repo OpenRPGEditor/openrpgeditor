@@ -679,17 +679,22 @@ struct DatabasePages::State {
       }
 
       auto* cache = rpgm::activeDocuments(directory);
-      const auto input = cache != nullptr && !reload ? cache->find(path) : nullptr;
+      const auto cached = cache != nullptr && !reload ? cache->find(path) : nullptr;
+      const auto input = cached ? cached : rpgm::DatabaseDocuments::read(path);
       if (input) {
         next.bytes = input->source();
         next.data = input->value();
-      } else if (!readBytes(path, next.bytes)) {
-        return fail(trFormat("Cannot read {}.", path.filename().string()));
-      } else if (next.bytes) {
-        next.data = Json::parse(*next.bytes, nullptr, false);
-      } else if (schema == Schema::Records || schema == Schema::System) {
-        return fail(trFormat("Missing {}.", path.filename().string()));
       } else {
+        std::error_code error;
+        const auto type = fs::symlink_status(path, error).type();
+        if (type != fs::file_type::not_found) {
+          return fail(type == fs::file_type::regular ? trFormat("Invalid data in {}.", path.filename().string()) : trFormat("Cannot read {}.", path.filename().string()));
+        }
+
+        if (schema == Schema::Records || schema == Schema::System) {
+          return fail(trFormat("Missing {}.", path.filename().string()));
+        }
+
         next.data = emptyPage(schema);
       }
 
@@ -697,8 +702,8 @@ struct DatabasePages::State {
         return fail(trFormat("Invalid data in {}.", path.filename().string()));
       }
 
-      if (cache != nullptr && !input && next.bytes) {
-        cache->publish(path, std::make_shared<rpgm::JsonTransaction>(next.data, *next.bytes));
+      if (cache != nullptr && !cached && input) {
+        cache->publish(path, input);
       }
 
       documents.insert_or_assign(path, std::make_shared<Document>(std::move(next)));

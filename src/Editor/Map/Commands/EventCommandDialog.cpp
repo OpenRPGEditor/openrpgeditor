@@ -129,6 +129,7 @@ void EventCommandDialog::selectField(int row) {
     const auto& field = m_controller.fields().at(row);
     const auto& value = m_controller.fieldValue(field);
     const bool editable = m_controller.fieldEnabled(field);
+    m_options->setEnabled(editable);
     m_body->setEnabled(editable);
     m_bodyLabel->setEnabled(editable);
     m_bodyLabel->setVisible(true);
@@ -501,7 +502,8 @@ EventCommandDialog::EventCommandDialog()
       const auto index = *m_recordRow;
       const auto& field = m_controller.fields().at(index);
       const int id = m_objectPicker.selectedId();
-      if (field.record && m_controller.fieldEnabled(field) && CommandReference::contains(*field.record, id)) {
+      const bool draft = usesVariableNames(field);
+      if (field.record && m_controller.fieldEnabled(field) && (draft ? m_switchSource->variableNames().contains(id) : CommandReference::contains(*field.record, id))) {
         m_rows.at(index).spin->setValue(id);
       }
     } else if (m_operandPicker) {
@@ -596,6 +598,10 @@ EventCommandDialog::EventCommandDialog()
   });
 }
 
+bool EventCommandDialog::usesVariableNames(const EventFieldController::Field& field) const {
+  return field.record == CommandReference::Kind::Variable && m_switchSource != nullptr && !m_switchSource->variableNames().empty();
+}
+
 void EventCommandDialog::updateSwitches() {
   const bool variables = m_mode == Mode::Variables;
   if (m_loading || (!variables && m_mode != Mode::Switches)) {
@@ -666,7 +672,12 @@ bool EventCommandDialog::addFieldRow() {
     const auto& field = m_controller.fields().at(i);
     if (field.record && m_controller.fieldEnabled(field)) {
       m_recordRow = i;
-      CommandReference::open(m_objectPicker, *field.record, m_rows.at(i).spin->value(), m_switchSource != nullptr && m_switchSource->groupedObjects());
+      const int id = m_rows.at(i).spin->value();
+      if (usesVariableNames(field)) {
+        m_switchSource->openControlPicker(m_objectPicker, id, true);
+      } else {
+        CommandReference::open(m_objectPicker, *field.record, id, m_switchSource != nullptr && m_switchSource->groupedObjects());
+      }
     }
   });
 
@@ -815,7 +826,13 @@ void EventCommandDialog::useForm(bool enabled) {
       row.spin->setValue(value.get<int>());
       row.active = row.spin;
       if (field.record) {
-        if (const auto caption = CommandReference::caption(*field.record, row.spin->value())) {
+        const bool draft = usesVariableNames(field);
+        const auto caption = draft ? std::optional{m_switchSource->controlLabel(row.spin->value(), true)} : CommandReference::caption(*field.record, row.spin->value());
+        if (caption) {
+          if (*field.record == CommandReference::Kind::PartyTarget) {
+            row.label->setText(glacier::tr("Target"));
+          }
+
           row.record->setText(*caption);
           row.active = row.record;
         }

@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Database/EventPage.hpp"
 #include "Database/Globals.hpp"
 #include "Database/MovementRoute.hpp"
 #include "Database/TrackedVector.hpp"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -257,8 +257,7 @@ public:
   bool operator==(const EventPage& rhs) const {
     return m_conditions == rhs.m_conditions && m_directionFix == rhs.m_directionFix && m_image == rhs.m_image && m_list == rhs.m_list && m_moveFrequency == rhs.m_moveFrequency &&
            m_moveRoute == rhs.m_moveRoute && m_moveSpeed == rhs.m_moveSpeed && m_moveType == rhs.m_moveType && m_priorityType == rhs.m_priorityType && m_stepAnime == rhs.m_stepAnime &&
-           m_through == rhs.m_through && m_trigger == rhs.m_trigger && m_walkAnime && (m_name ? m_name == rhs.m_name : true);
-    ;
+           m_through == rhs.m_through && m_trigger == rhs.m_trigger && m_walkAnime == rhs.m_walkAnime && m_name == rhs.m_name;
   }
 
 protected:
@@ -274,8 +273,8 @@ private:
     m_conditions = other.m_conditions;
     m_directionFix = other.m_directionFix;
     m_image = other.m_image;
-    for (const auto& cmd : other.m_list) {
-      m_list.push_back(cmd->clone());
+    for (const auto& command : other.m_list) {
+      m_list.push_back(command ? command->clone() : nullptr);
     }
 
     m_moveRoute = other.m_moveRoute.clone();
@@ -320,7 +319,8 @@ private:
   std::optional<bool> m_oldthrough;
   std::optional<EventTriggerType> m_oldtrigger;
   std::optional<bool> m_oldwalkAnime;
-  std::optional<std::string> m_oldname;
+  // An edited page can have no name field in the original project.
+  std::optional<std::optional<std::string>> m_oldname;
 
   std::optional<rpgmutils::signal<void(EventPage*, EventCondition)>> m_conditionsModified;
   std::optional<rpgmutils::signal<void(EventPage*, bool)>> m_directionFixModified;

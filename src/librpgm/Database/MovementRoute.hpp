@@ -51,8 +51,8 @@ private:
   , m_repeat(other.m_repeat)
   , m_skippable(other.m_skippable)
   , m_wait(other.m_wait) {
-    for (const auto& cmd : other.m_list) {
-      m_list.emplace_back(cmd->clone());
+    for (const auto& command : other.m_list) {
+      m_list.emplace_back(command ? command->clone() : nullptr);
     }
   }
 

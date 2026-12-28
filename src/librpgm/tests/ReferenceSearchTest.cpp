@@ -28,7 +28,9 @@
 #include "Database/EventCommands/ShowPicture.hpp"
 #include "Database/EventCommands/ShowText.hpp"
 #include "Database/EventCommands/TransferPlayer.hpp"
+#include "Database/EventPage.hpp"
 #include "Database/Globals.hpp"
+#include "Database/MovementRoute.hpp"
 #include "Database/ReferenceCatalogue.hpp"
 #include "Database/SearchResult.hpp"
 #include "Database/Serializable/FileQueue.hpp"
@@ -83,6 +85,22 @@ void eventEntries() {
   if (trigger != nullptr) {
     const auto& commands = trigger->commands();
     check(commands.size() == 2 && !commands.front() && commands.back(), "Keep the missing command slot before the end marker");
+  }
+
+  {
+    const EditStamp::Loading loading;
+    const auto copy = event.clone();
+    const auto& listCopy = copy.pages().at(1).list();
+    check(listCopy.size() == 2 && !listCopy.front() && listCopy.back() && listCopy.back() != event.pages().at(1).list().back(), "Clone an indexed page without shifting command slots");
+    if (trigger != nullptr) {
+      const auto copied = trigger->clone();
+      check(copied.commands().size() == 2 && !copied.commands().front() && copied.commands().back() && copied.commands().back() != trigger->commands().back(), "Clone sparse common commands");
+    }
+
+    EventPage routed;
+    routed.moveRoute().list().push_back(nullptr);
+    const auto routeCopy = routed.clone();
+    check(routeCopy.moveRoute().list().size() == 1 && !routeCopy.moveRoute().list().front(), "Preserve a missing move route command");
   }
 
   Index::indexCommon(common, 3, nullptr, false);

@@ -58,7 +58,7 @@ private:
     m_switchId = other.m_switchId;
     m_trigger = other.m_trigger;
     for (const auto& command : other.m_commands) {
-      m_commands.emplace_back(command->clone());
+      m_commands.emplace_back(command ? command->clone() : nullptr);
     }
   };
 

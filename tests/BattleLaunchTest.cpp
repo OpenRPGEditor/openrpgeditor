@@ -330,9 +330,14 @@ void checkCombinedSave(editor::DatabaseEditor& panel, editor::DatabasePageEditor
   panel.tilesets().edit(1, false, 0);
   require(document.isModified());
 
+  require(page.pages().constantNames("actors").at(1) == "Alina");
+  require(page.pages().constantNames("items").contains(2));
+  require(page.pages().constantNames("classes").at(1) == "Guardian");
+
   // The last tab conflicts. The other three must retain both their drafts and original files.
   std::ofstream(tiles) << "[]";
   require(!panel.save(tiles) && !panel.error().empty());
+  require(page.pages().constantNames("actors").at(1) == "Alina" && page.pages().constantNames("items").contains(2));
   require(document.isModified() && page.pages().currentModified() && actors->document().isModified() && items->isModified());
   require(read(actorFile) == oldActors && read(itemFile) == oldItems && read(classFile) == oldClasses && read(tiles).empty());
 
@@ -1868,6 +1873,7 @@ int main() {
   auto* const tilesetName = dynamic_cast<glacier::LineEdit*>(editor.findChild("tilesetName"));
   require(tilesetName != nullptr && tilesetName->text() == "Field");
   tilesetName->setText("Meadow");
+  require(page->pages().constantNames("tilesets").at(1) == "Meadow");
   require(editor.isModified() && editor.canUndo());
   const auto weatherTab = glacier::util::rectCenter(tabButton->geometry());
   editor.handle(renderer, {.type = MouseDown, .x = weatherTab.x, .y = weatherTab.y, .button = 1, .leftButtonHeld = true});
@@ -1882,6 +1888,7 @@ int main() {
   require(editor.hasActiveDocument() && editor.isModified() && editor.canUndo() && tilesetName->text() == "Meadow");
   editor.undo();
   require(!editor.isModified() && tilesetName->text() == "Field" && editor.canRedo());
+  require(page->pages().constantNames("tilesets").at(1) == "Field");
   editor.undo(true);
   require(editor.isModified() && tilesetName->text() == "Meadow");
   require(editor.reload() && !editor.isModified() && tilesetName->text() == "Field");

@@ -2,9 +2,11 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -27,7 +29,9 @@ public:
   bool readNames(bool variables, Names& labels);
   bool setNames(bool variables, const Names& before, const Names& after);
 
-  void setDirectory(const std::filesystem::path& data);
+  // An empty draft is authoritative. Only a missing draft falls back to the saved records.
+  using DraftNames = std::function<std::optional<Names>(const std::filesystem::path&)>;
+  void setDirectory(const std::filesystem::path& data, DraftNames drafts = {});
   static constexpr int STANDARD_CATEGORIES = 15;
   [[nodiscard]] bool extensionsEnabled() const;
   bool select(int category);

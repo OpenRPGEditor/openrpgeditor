@@ -2,6 +2,7 @@
 #include "Database/Database.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/Globals.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "glacier/Glacier.hpp"
 #include <array>
@@ -10,6 +11,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <print>
 #include <source_location>
@@ -351,6 +353,49 @@ int main(int argc, char** argv) {
     require(picker.selectEntry(0) && picker.handle(renderer, {.type = KeyDelete}, {}));
     require(remaining == Json::array({pair.at(1)}));
   }
+
+  const auto dragAmount = [&](const Json& source, float rowY, double expectedValue) {
+    commits = 0;
+    entries = Json::array({source});
+    list.setEntries(traits, entries);
+    paint();
+    require(click(48, 46, 2));
+    paint();
+    require(list.handle(renderer, {.type = MouseDown, .x = 610, .y = rowY, .button = 1}, {.x = 610, .y = rowY}));
+    list.handle(renderer, {.type = MouseMove, .x = 502, .y = rowY, .button = 1, .leftButtonHeld = true}, {.x = 502, .y = rowY});
+    list.handle(renderer, {.type = MouseUp, .x = 502, .y = rowY, .button = 1}, {.x = 502, .y = rowY});
+    require(commits == 0 && entries.front() == source);
+    require(key(KeyEnter) && !list.isEditing() && commits == 1);
+    auto result = source;
+    result.at(traits ? "value" : "value1") = expectedValue;
+    require(entries.front() == result);
+  };
+
+  traits = false;
+  for (const auto code : {EffectCode::Recover_HP, EffectCode::Recover_MP, EffectCode::Add_State, EffectCode::Remove_State}) {
+    const bool heal = code == EffectCode::Recover_HP || code == EffectCode::Recover_MP;
+    auto source = recovery;
+    source.at("code") = magic_enum::enum_integer(code);
+    source.at("dataId") = heal ? 0 : 1;
+    dragAmount(source, heal ? 240.F : 298.F, heal ? -1. : 0.);
+  }
+
+  traits = true;
+  const auto dragTrait = [&](TraitCode code, bool hasTarget, double minimum) {
+    const Json source{{"code", magic_enum::enum_integer(code)}, {"dataId", hasTarget ? 1 : 0}, {"value", 1}, {"plugin", "keep"}};
+    dragAmount(source, hasTarget ? 298.F : 240.F, minimum);
+  };
+
+  dragTrait(TraitCode::Element_Rate, true, 0.);
+  dragTrait(TraitCode::Debuff_Rate, true, 0.);
+  dragTrait(TraitCode::State_Rate, true, 0.);
+  dragTrait(TraitCode::Parameter, true, 0.);
+  dragTrait(TraitCode::Ex_daa_Parameter, true, -10.);
+  dragTrait(TraitCode::Sp_daa_Parameter, true, 0.);
+  dragTrait(TraitCode::Attack_State, true, 0.);
+  dragTrait(TraitCode::Attack_Speed, false, -1000.);
+  dragTrait(TraitCode::Attack_Times__plu_, false, -9.);
+  dragTrait(TraitCode::Action_Times__plu_, false, 0.);
 
   commits = 0;
   for (int i = 1; i < argc; ++i) {

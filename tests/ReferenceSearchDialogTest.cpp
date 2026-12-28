@@ -592,6 +592,22 @@ int main() {
     CHECK(request(SearchType::Tileset, 7) && results->rowCount() == 1 && results->cellText(0, 0) == "Command");
     commands = Json::array({transfer});
     staged.erase("encounterList");
+    auto& troop = edits.at(rpgm::files::TROOPS).at(1);
+    troop.emplace("members", Json::array({nullptr, {{"enemyId", 7}}}));
+    troop.emplace("pages", Json::array({nullptr, {{"conditions", {{"switchValid", true}, {"switchId", 87}}}, {"list", Json::array({command(EventCode::Change_Tileset, {7})})}}}));
+    CHECK(request(SearchType::Switch, 87) && results->rowCount() == 1 && results->cellText(0, 0) == "Troop" && results->cellText(0, 3) == "2" && results->cellText(0, 6) == "Condition");
+    troop.at("pages").at(1).at("conditions").at("switchValid") = false;
+    send({.type = KeyEnter});
+    CHECK(!opened && results->rowCount() == 0 && status->text().contains("changed"));
+    CHECK(request(SearchType::Switch, 87) && results->rowCount() == 0);
+    CHECK(request(SearchType::Enemy, 7) && results->rowCount() == 1 && results->cellText(0, 6) == "Member 2");
+    send({.type = KeyEnter});
+    CHECK(opened && opened->getDataId() == 1 && opened->troopSlot(edits.at(rpgm::files::TROOPS)) == 1);
+    opened.reset();
+    CHECK(request(SearchType::Tileset, 7) && results->rowCount() == 1 && results->cellText(0, 2).contains("Slimes") && results->cellText(0, 4) == "1");
+    send({.type = KeyEnter});
+    CHECK(opened && opened->getPage() == 1 && opened->getParentId() == 7 && opened->getStep() == 0 && opened->getCommand() && opened->getCommand()->code() == EventCode::Change_Tileset);
+    opened.reset();
     edits.clear();
 
     CHECK(request(SearchType::Text, "Open") && results->rowCount() == 1 && results->cellText(0, 4) == "3");

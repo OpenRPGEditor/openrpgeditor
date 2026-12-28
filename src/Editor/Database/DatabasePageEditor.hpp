@@ -13,6 +13,8 @@
 #include <optional>
 #include <utility>
 
+class SearchResult;
+
 namespace editor {
 class AnimationEditor;
 class AnimationPreview;
@@ -52,7 +54,7 @@ public:
   }
 
   void open(int category);
-  [[nodiscard]] bool selectReference(int id, int entry);
+  [[nodiscard]] bool selectReference(int id, int entry, const SearchResult* battle = nullptr);
   [[nodiscard]] int selectedSlot() const;
   bool setMaximum(int count);
   glacier::Signal<int> battleTestRequested;

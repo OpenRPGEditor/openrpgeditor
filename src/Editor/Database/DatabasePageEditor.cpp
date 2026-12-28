@@ -6,6 +6,7 @@
 #include "Database/DatabaseField.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/SearchResult.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabaseCommandController.hpp"
 #include "Editor/Database/DatabaseFieldController.hpp"
@@ -692,8 +693,23 @@ void DatabasePageEditor::refresh() {
   }
 }
 
-bool DatabasePageEditor::selectReference(int id, int entry) {
-  if (!m_ready || !m_open || editingEffects() || !m_pages.hasReference(m_pages.category(), id, entry)) {
+bool DatabasePageEditor::selectReference(int id, int entry, const SearchResult* battle) {
+  if (!m_ready || !m_open || editingEffects()) {
+    return false;
+  }
+
+  if (battle != nullptr) {
+    if (m_pages.category() != categoryId(DatabaseCategory::Troop)) {
+      return false;
+    }
+
+    const auto record = m_pages.troopSlot(*battle);
+    if (!record) {
+      return false;
+    }
+
+    id = *record;
+  } else if (!m_pages.hasReference(m_pages.category(), id, entry)) {
     return false;
   }
 
@@ -705,12 +721,16 @@ bool DatabasePageEditor::selectReference(int id, int entry) {
     return false;
   }
 
-  if (entry >= 0) {
+  if (battle != nullptr || entry >= 0) {
     m_advanced->setChecked(false);
   }
 
   m_records->setSelectedRow(row);
   m_records->scrollToRow(row);
+  if (battle != nullptr) {
+    return m_troops != nullptr && m_panel == m_troops && m_troops->selectReference(*battle);
+  }
+
   if (common) {
     return entry < 0 || (m_recordsPanel != nullptr && m_panel == m_recordsPanel && m_recordsPanel->selectStep(entry));
   }

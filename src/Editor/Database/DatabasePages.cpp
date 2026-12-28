@@ -9,6 +9,7 @@
 #include "Database/LcfMapping.hpp"
 #include "Database/ProjectExtensions.hpp"
 #include "Database/ReferenceCatalogue.hpp"
+#include "Database/SearchResult.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
@@ -506,6 +507,15 @@ void DatabasePages::setDirectory(const fs::path& data, DraftNames drafts) {
 
 bool DatabasePages::extensionsEnabled() const {
   return rpgm::projectExtensionsEnabled(m->directory.parent_path());
+}
+
+std::optional<int> DatabasePages::troopSlot(const SearchResult& result) {
+  const auto path = rpgm::files::dataFile(m->directory, rpgm::files::TROOPS);
+  if (!m->prepare(path, Schema::Records, false)) {
+    return std::nullopt;
+  }
+
+  return result.troopSlot(m->documents.at(path)->data);
 }
 
 bool DatabasePages::hasReference(int category, int id, int entry) {

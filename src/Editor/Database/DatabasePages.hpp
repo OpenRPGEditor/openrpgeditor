@@ -15,6 +15,8 @@ namespace rpgm {
 class DatabaseSave;
 }
 
+class SearchResult;
+
 namespace editor {
 // Several tabs project different fields of the same file. Their history and
 // saved state belong to the file, independent of the current selection.
@@ -37,6 +39,7 @@ public:
   [[nodiscard]] bool extensionsEnabled() const;
   bool select(int category);
   // Check staged records without changing the active page or its undo history.
+  [[nodiscard]] std::optional<int> troopSlot(const SearchResult& result);
   [[nodiscard]] bool hasReference(int category, int id, int entry);
   static constexpr int COMMON_EVENTS_CATEGORY = categoryId(DatabaseCategory::CommonEvent);
   static constexpr int CONSTANTS_CATEGORY = categoryId(DatabaseCategory::GameConstants);

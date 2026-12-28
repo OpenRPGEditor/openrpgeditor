@@ -6,6 +6,8 @@
 #include <memory>
 #include <string>
 
+class SearchResult;
+
 namespace editor {
 namespace record {
 class RecordCommands;
@@ -20,6 +22,7 @@ public:
   explicit TroopEditor(DatabasePages& pages, ActorNames names = {});
   ~TroopEditor() override;
   void refresh();
+  [[nodiscard]] bool selectReference(const SearchResult& result);
   void setRecord(std::string path);
   void setGeometry(const glacier::Rect& bounds) override;
   bool handle(const glacier::render::InputEvent& event, glacier::Rect viewport);

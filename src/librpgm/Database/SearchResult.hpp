@@ -56,6 +56,7 @@ struct ReferenceSearchData {
   [[nodiscard]] static bool sameInput(const nlohmann::ordered_json& left, const nlohmann::ordered_json& right);
   // The caller can index one slot at a time and yield between rows.
   static void indexEvent(Events& events, std::size_t slot, const nlohmann::ordered_json& row, bool namesOnly);
+  static void indexTroop(Troops& troops, std::size_t slot, const nlohmann::ordered_json& row);
   static void indexCommon(CommonEvents& common, std::size_t slot, const nlohmann::ordered_json& row, bool namesOnly);
   static void indexNames(std::map<int, std::string>& names, SearchType type, const nlohmann::ordered_json& data);
   [[nodiscard]] static int recordId(SearchType type, const nlohmann::ordered_json& row, std::size_t slot);
@@ -119,6 +120,7 @@ public:
   [[nodiscard]] static SearchResult troopMember(int troopId, int index);
   [[nodiscard]] static SearchResult troopPage(int troopId, int page, const std::shared_ptr<IEventCommand>& command = {}, int step = -1);
   [[nodiscard]] const Troop* getTroop() const;
+  [[nodiscard]] std::optional<int> troopSlot(const nlohmann::ordered_json& rows) const;
 
   [[nodiscard]] Event* getEvent() const;
   [[nodiscard]] CommonEvent* getCommonEvent() const;

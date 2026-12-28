@@ -1,4 +1,5 @@
 #include "Editor/Database/TroopEditor.hpp"
+#include "Database/SearchResult.hpp"
 #include "Database/TroopFormation.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabasePages.hpp"
@@ -754,6 +755,35 @@ void TroopEditor::setRecord(std::string path) {
 
   m->selected.path = std::move(path);
   refresh();
+}
+
+bool TroopEditor::selectReference(const SearchResult& result) {
+  if (!m->ready) {
+    return false;
+  }
+
+  if (result.resultSource() == SearchResult::ResultSource::TroopMember) {
+    if (!m->formation.valid(result.getDataId())) {
+      return false;
+    }
+
+    m->member = result.getDataId();
+    m->syncMember();
+    return true;
+  }
+
+  const int page = result.getPage();
+  if (result.resultSource() != SearchResult::ResultSource::TroopPage || page < 0 || page >= m->tabs->count()) {
+    return false;
+  }
+
+  m->tabs->setCurrentIndex(page);
+  if (result.getStep() < 0) {
+    m->main.button("pages/0/conditions")->setFocused(true);
+    return true;
+  }
+
+  return m->events->selectStep(result.getStep());
 }
 
 record::RecordCommands* TroopEditor::commandList() const {

@@ -5,6 +5,7 @@
 #include "Database/MapInfo.hpp"
 #include "Database/ReferenceSearch.hpp"
 #include "Database/SearchResult.hpp"
+#include "Database/Troop.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/App/ViewInput.hpp"
@@ -409,7 +410,7 @@ void ReferenceSearchDialog::translate() {
   m_type->setItems(std::move(labels));
   m_type->setCurrentIndex(targetIndex(m_target));
   const int kind = m_kind->currentIndex();
-  m_kind->setItems({tr("All types"), tr("Event"), tr("Command"), tr("Common"), tr("Effect"), tr("Trait"), tr("Map")});
+  m_kind->setItems({tr("All types"), tr("Event"), tr("Command"), tr("Common"), tr("Effect"), tr("Trait"), tr("Map"), tr("Troop")});
   m_kind->setCurrentIndex(kind);
   m_kind->setToolTip(tr("Filter by reference type"));
   m_id->setToolTip(tr("Enter a numeric ID"));
@@ -758,6 +759,7 @@ bool ReferenceSearchDialog::finishSearch() {
   add(refs.getEvents(), Kind::Event);
   add(refs.getCommands(), Kind::Command);
   add(refs.getCommons(), Kind::Common);
+  add(refs.getTroops(), Kind::Troop);
   add(refs.getEffects(), Kind::Effect);
   add(refs.getTraits(), Kind::Trait);
   m_searched = true;
@@ -824,6 +826,20 @@ std::vector<std::string> ReferenceSearchDialog::describe(const SearchResult& res
     }
 
     return {label, Database::nameAndId(name, map, 3), Database::eventNameAndId(event), number(page), number(step), std::format("{}, {}", event->x(), event->y()), reference};
+  }
+
+  if (kind == Kind::Troop) {
+    const auto* troop = result.getTroop();
+    if (troop == nullptr) {
+      return {};
+    }
+
+    const auto record = Database::nameAndId(troop->name(), troop->id());
+    if (result.resultSource() == SearchResult::ResultSource::TroopMember) {
+      return {label, tr("Troops"), record, {}, {}, {}, trFormat("Member {}", number(result.getDataId()))};
+    }
+
+    return {label, tr("Troops"), record, number(result.getPage()), number(step), {}, command ? DecodeEnumName(command->code()) : tr("Condition")};
   }
 
   if (result.resultSource() == SearchResult::ResultSource::CommonEvent) {

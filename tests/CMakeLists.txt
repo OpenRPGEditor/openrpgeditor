@@ -345,6 +345,7 @@ add_test(NAME media_directory COMMAND ore_media_directory_test)
 add_executable(ore_interaction_test ${CMAKE_CURRENT_LIST_DIR}/EditorInteractionTest.cpp
     Editor/App/Managers/ClipboardManager.cpp
     Editor/App/FirstBoot/FirstBootWizard.cpp
+    Editor/App/Settings/SettingsController.cpp
     Editor/App/Settings/SettingsDialog.cpp
     Editor/App/PackageController.cpp
     Editor/App/PackageDialog.cpp

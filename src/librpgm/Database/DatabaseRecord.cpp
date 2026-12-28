@@ -57,6 +57,29 @@ bool validRecords(const DatabaseDocuments::Json& rows) {
   return true;
 }
 
+bool validSystem(const DatabaseDocuments::Json& system) {
+  if (!system.is_object()) {
+    return false;
+  }
+
+  for (const auto* key : {"elements", "weaponTypes", "armorTypes", "skillTypes", "equipTypes", "variables", "switches"}) {
+    const auto names = system.find(key);
+    if (names == system.end()) {
+      continue;
+    }
+
+    if (!names->is_array() || !std::ranges::all_of(*names, [](const auto& name) {
+          return name.is_string();
+        })) {
+      return false;
+    }
+  }
+
+  const auto terms = system.find("terms");
+  const auto title = system.find("gameTitle");
+  return (terms == system.end() || terms->is_object()) && (title == system.end() || title->is_string());
+}
+
 DatabaseDocuments::Json blankRecord(std::string_view file, bool mz) {
   using Json = DatabaseDocuments::Json;
   const EditStamp::Loading loading;

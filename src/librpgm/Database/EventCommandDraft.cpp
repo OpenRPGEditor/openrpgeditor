@@ -14,6 +14,7 @@
 #include "Database/EventCommands/ControlTimer.hpp"
 #include "Database/EventCommands/ControlVariables.hpp"
 #include "Database/EventCommands/EnemyRecoverAll.hpp"
+#include "Database/EventCommands/ForceAction.hpp"
 #include "Database/EventCommands/GetLocationInfo.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/EventCommands/MovePicture.hpp"
@@ -231,6 +232,7 @@ const std::vector<Command> COMMANDS{
     {.code = EventCode::Enemy_Appear, .name = trNoop("Enemy Appear"), .defaults = {0}},
     {.code = EventCode::Enemy_Transform, .name = trNoop("Enemy Transform"), .defaults = {0, 1}},
     {.code = EventCode::Show_Battle_Animation, .name = trNoop("Show Battle Animation"), .defaults = {0, 1, false}},
+    {.code = EventCode::Force_Action, .name = trNoop("Force Action"), .defaults = serializedParameters(ForceActionCommand{})},
     {.code = EventCode::Abort_Battle, .name = trNoop("Abort Battle"), .defaults = Json::array()},
     {.code = EventCode::Change_Enemy_TP, .name = trNoop("Change Enemy TP"), .defaults = serializedParameters(ChangeEnemyTPCommand{})},
     {.code = EventCode::Show_Text, .name = trNoop("Show Text"), .defaults = serializedParameters(ShowTextCommand{})},

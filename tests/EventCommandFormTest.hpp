@@ -3,6 +3,7 @@
 #include "Database/CommandSequence.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/ChangeGold.hpp"
+#include "Database/EventCommands/ForceAction.hpp"
 #include "Database/Globals.hpp"
 #include <array>
 #include <format>
@@ -196,6 +197,50 @@ inline bool testEventCommandForm() {
       if ((label != "Enable" && label != "Disable") || access.at("parameters").at(0) != (label == "Enable" ? enabled : disabled)) {
         return false;
       }
+    }
+  }
+
+  for (const bool mz : {false, true}) {
+    const int enemy = magic_enum::enum_integer(SubjectComparisonSource::Enemy);
+    const int actor = magic_enum::enum_integer(SubjectComparisonSource::Actor);
+    const auto random = magic_enum::enum_integer(ForceActionCommand::Target::Random);
+    const auto last = magic_enum::enum_integer(ForceActionCommand::Target::Last);
+    form.setMZ(mz);
+    form.open({{"code", magic_enum::enum_integer(EventCode::Force_Action)}, {"parameters", {enemy, 0, 1, random, "extension"}}});
+    form.layout(wide);
+    auto* subject = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
+    auto* target = dynamic_cast<glacier::ComboBox*>(form.findChild("field3"));
+    if (subject == nullptr || target == nullptr || target->currentIndex() != 1) {
+      return false;
+    }
+
+    subject->setCurrentIndex(actor);
+    auto* source = dynamic_cast<glacier::SpinBox*>(form.findChild("field1"));
+    auto* skill = dynamic_cast<glacier::SpinBox*>(form.findChild("field2"));
+    if (source == nullptr || source->value() != 1 || skill == nullptr) {
+      return false;
+    }
+
+    source->setValue(10342);
+    skill->setValue(8123);
+    target->setCurrentIndex(2);
+    form.layout(wide);
+    auto* index = dynamic_cast<glacier::SpinBox*>(form.findChild("field4"));
+    if (index == nullptr || !index->isVisible()) {
+      return false;
+    }
+
+    index->setValue(14);
+    target->setCurrentIndex(0);
+    subject->setCurrentIndex(enemy);
+    if (form.command().at("parameters") != Json{enemy, 0, 8123, last, "extension"}) {
+      return false;
+    }
+
+    target->setCurrentIndex(2);
+    subject->setCurrentIndex(actor);
+    if (form.command().at("parameters") != Json{actor, 10342, 8123, 14, "extension"}) {
+      return false;
     }
   }
 
@@ -917,6 +962,13 @@ inline bool testEventCommandForm() {
   const Json tone = {-48, 15, 36, 128};
   for (const bool mz : {false, true}) {
     form.setMZ(mz);
+    const int actorId = magic_enum::enum_integer(SubjectComparisonSource::Actor);
+    for (const auto& targetIndex : Json{magic_enum::enum_integer(ForceActionCommand::Target::Last), magic_enum::enum_integer(ForceActionCommand::Target::Random), 0, 14}) {
+      if (!checkCommit(EventCode::Force_Action, {actorId, 10342, 8123, targetIndex, "extension"})) {
+        return false;
+      }
+    }
+
     for (const auto& parameters : {Json{"none", 0, 0, false}, Json{"rain", 6, 0, true}, Json{"snow", 2, 60, false}}) {
       if (!checkCommit(EventCode::Set_Weather_Effect, parameters)) {
         return false;

@@ -1,6 +1,15 @@
 #include "Database/EventCommands/ForceAction.hpp"
 
+#include "Database/ColorFormatter.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
+#include "Utils/Translation.hpp"
+#include <magic_enum/magic_enum.hpp>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
 
 ForceActionCommand::ForceActionCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
@@ -18,14 +27,16 @@ void ForceActionCommand::serializeParameters(nlohmann::ordered_json& out) const 
 }
 
 std::string ForceActionCommand::stringRep(const Database& db, const bool colored) const {
-  const std::string targetString = target == -2 ? trNOOP("Last Target") : target == -1 ? trNOOP("Random") : rpgm::i18n::tr("Index") + " " + std::to_string(target + 1);
-  const auto attack = db.skillNameOrId(skill);
-  if (sourceComparison == SubjectComparisonSource::Enemy) {
-    return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Force Action") + COLON.data() + "#" + std::to_string(source + 1) + ", " + attack + ", " +
-           targetString + ColorFormatter::popColor(colored);
+  std::string targetString;
+  if (target == magic_enum::enum_integer(Target::Last)) {
+    targetString = trNOOP("Last Target");
+  } else if (target == magic_enum::enum_integer(Target::Random)) {
+    targetString = trNOOP("Random");
+  } else {
+    targetString = rpgm::i18n::tr("Index") + " " + std::to_string(static_cast<long long>(target) + 1);
   }
 
-  const auto actor = db.actorNameOrId(source);
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Force Action") + COLON.data() + actor + ", " + attack + ", " + targetString +
-         ColorFormatter::popColor(colored);
+  const auto subject = sourceComparison == SubjectComparisonSource::Enemy ? "#" + std::to_string(static_cast<long long>(source) + 1) : db.actorNameOrId(source);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Force Action") + COLON.data() + subject + ", " + db.skillNameOrId(skill) + ", " +
+         targetString + ColorFormatter::popColor(colored);
 }

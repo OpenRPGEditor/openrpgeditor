@@ -2,6 +2,7 @@
 #include "Database/CommandValidation.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
+#include "Database/EventCommands/ForceAction.hpp"
 #include "Database/Globals.hpp"
 #include "Database/PictureEasing.hpp"
 #include "Editor/App/TranslationKey.hpp"
@@ -21,6 +22,7 @@
 
 namespace editor {
 namespace {
+using Target = ForceActionCommand::Target;
 using Json = nlohmann::ordered_json;
 using Item = std::pair<int, const char*>;
 using Options = std::vector<Item>;
@@ -40,6 +42,7 @@ const Options DIRECTIONS{
 } // namespace
 
 void EventFieldController::reset() {
+  m_targetIndex = 0;
   m_locations.clear();
   m_conditions.clear();
   m_fields.clear();
@@ -59,7 +62,7 @@ void EventFieldController::select(size_t row, size_t option) {
 
   auto& args = m_command.get().at("parameters");
   const auto& field = m_fields.at(row);
-  auto& value = fieldValue(field);
+  auto& value = parameter(field);
   if (value.is_boolean()) {
     if (option <= 1) {
       value = option == 1;
@@ -73,6 +76,16 @@ void EventFieldController::select(size_t row, size_t option) {
   }
 
   const int next = field.options.at(option).first;
+  if (m_code == EventCode::Force_Action && field.index == 3) {
+    if (args.at(field.index) >= magic_enum::enum_integer(Target::Index)) {
+      m_targetIndex = args.at(field.index).get<int>();
+    }
+
+    args.at(field.index) = next == magic_enum::enum_integer(Target::Index) ? m_targetIndex : next;
+    rebuild();
+    return;
+  }
+
   if (m_code == EventCode::Conditional_Branch && field.index == 0) {
     m_conditions[value.get<int>()] = args;
     const auto saved = m_conditions.find(next);
@@ -124,6 +137,8 @@ void EventFieldController::select(size_t row, size_t option) {
     const auto saved = m_operands.find({m_code, condition, index, next});
     if (saved != m_operands.end()) {
       operand = saved->second;
+    } else if (m_code == EventCode::Force_Action) {
+      operand = next == magic_enum::enum_integer(SubjectComparisonSource::Actor) ? 1 : 0;
     } else if (next == magic_enum::enum_integer(QuantityChangeSource::Variable) && (operand < 1 || operand > ObjectLimits::UNLIMITED)) {
       operand = 1;
     }
@@ -517,6 +532,29 @@ void EventFieldController::rebuild() {
     }
 
     break;
+  case EventCode::Force_Action: {
+    if (!validCommandParameters(magic_enum::enum_integer(m_code), args)) {
+      break;
+    }
+
+    select(0, trNoop("Subject"), {enumOption(SubjectComparisonSource::Enemy, trNoop("Enemy")), enumOption(SubjectComparisonSource::Actor, trNoop("Actor"))}, 1);
+    if (is(0, SubjectComparisonSource::Actor)) {
+      reference(1, trNoop("Actor ID"));
+    } else {
+      reference(1, trNoop("Enemy index"), 0);
+    }
+
+    reference(2, trNoop("Skill ID"));
+    // The engine stores the targeting mode and the explicit index in one parameter.
+    const int target = args.at(3).get<int>();
+    m_targetMode = std::min<int>(target, magic_enum::enum_integer(Target::Index));
+    select(3, trNoop("Target"), {enumOption(Target::Last, trNoop("Last Target")), enumOption(Target::Random, trNoop("Random")), enumOption(Target::Index, trNoop("Index"))});
+    if (target >= magic_enum::enum_integer(Target::Index)) {
+      reference(3, trNoop("Target index"), 0);
+    }
+
+    break;
+  }
   case EventCode::Show_Choices:
     if (!args.empty() && args.at(0).is_array() && std::ranges::all_of(args.at(0), [](const Json& item) {
           return item.is_string();
@@ -739,7 +777,15 @@ void EventFieldController::rebuild() {
   }
 }
 
-Json& EventFieldController::fieldValue(const Field& field) const {
+const Json& EventFieldController::fieldValue(const Field& field) const {
+  if (m_code == EventCode::Force_Action && field.index == 3 && !field.options.empty()) {
+    return m_targetMode;
+  }
+
+  return parameter(field);
+}
+
+Json& EventFieldController::parameter(const Field& field) const {
   auto& value = m_command.get().at("parameters").at(field.index);
   if (field.component) {
     return value.at(*field.component);
@@ -754,7 +800,7 @@ bool EventFieldController::edit(size_t row, std::string_view text) {
   }
 
   const auto& field = m_fields.at(row);
-  auto& value = fieldValue(field);
+  auto& value = parameter(field);
   if (value.is_string()) {
     value = std::string(text);
   } else if (value.is_array()) {

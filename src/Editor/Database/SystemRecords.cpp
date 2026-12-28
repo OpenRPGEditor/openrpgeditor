@@ -248,7 +248,7 @@ struct SystemRecords::Impl {
           policy.setHorizontalPolicy(glacier::SizePolicy::Minimum);
           button->setSizePolicy(policy);
           button->toggled.connect([this, mode](bool checked) {
-            if (checked && !updating) {
+            if (checked && !updating && commitBeforeRadioChange()) {
               controller.setBattleMode(mode);
               refresh();
             }
@@ -276,15 +276,17 @@ struct SystemRecords::Impl {
         constexpr int lastStartingMember = 3;
         party->setMinimumSize({.height = party->rowRect(lastStartingMember).bottom() - party->geometry().y});
 
-        for (const auto* id : {"partyMembers", "magicSkills"}) {
-          get<glacier::TableView>(id)->dummyRowActivated.connect([this] {
+        const auto addMember = [this] {
+          if (owner.commitProperty()) {
             chooseMember(true);
-          });
+          }
+        };
+
+        for (const auto* id : {"partyMembers", "magicSkills"}) {
+          get<glacier::TableView>(id)->dummyRowActivated.connect(addMember);
         }
 
-        get<glacier::PushButton>("add")->clicked.connect([this] {
-          chooseMember(true);
-        });
+        get<glacier::PushButton>("add")->clicked.connect(addMember);
 
         get<glacier::PushButton>("remove")->clicked.connect([this] {
           removeMember();
@@ -333,6 +335,10 @@ struct SystemRecords::Impl {
 
         color->setSizePolicy(glacier::SizePolicy::ignored());
         color->clicked.connect([this] {
+          if (!owner.commitProperty()) {
+            return;
+          }
+
           if (auto tone = controller.requestTone()) {
             owner.toneRequested.emit(*tone);
           }
@@ -666,7 +672,7 @@ struct SystemRecords::Impl {
       for (const int size : group.choices) {
         auto* button = get<glacier::RadioButton>(std::format("{}{}", group.key, size));
         button->toggled.connect([this, key = group.key, size](bool checked) {
-          if (checked && !updating) {
+          if (checked && !updating && commitBeforeRadioChange()) {
             controller.setAssetSize(key, size);
             refresh();
           }
@@ -675,7 +681,24 @@ struct SystemRecords::Impl {
     }
   }
 
-  void showSizes() const {
+  bool commitBeforeRadioChange() {
+    if (owner.commitProperty()) {
+      return true;
+    }
+
+    // The toggle has already changed. Restore it without replacing the invalid field.
+    updating = true;
+    showRadioChoices(controller.battleMode());
+    updating = false;
+    return false;
+  }
+
+  void showRadioChoices(std::optional<BattleMode> battleMode) const {
+    form->widget("battleModes")->setVisible(battleMode.has_value());
+    for (const auto& [id, mode] : BATTLE_MODES) {
+      get<glacier::RadioButton>(id)->setChecked(battleMode == mode);
+    }
+
     form->widget("sizes")->setVisible(controller.isMZ());
     for (const auto& group : SystemController::SIZES) {
       const auto current = controller.assetSize(group.key);
@@ -745,7 +768,7 @@ struct SystemRecords::Impl {
   }
 
   void chooseStart(std::size_t slot) {
-    if (!maps.names || !maps.dimensions || owner.activeDialog() != nullptr) {
+    if (!maps.names || !maps.dimensions || owner.activeDialog() != nullptr || !owner.commitProperty()) {
       return;
     }
 
@@ -788,7 +811,7 @@ struct SystemRecords::Impl {
   }
 
   void chooseVehicle(std::size_t slot) {
-    if (owner.activeDialog() != nullptr) {
+    if (owner.activeDialog() != nullptr || !owner.commitProperty()) {
       return;
     }
 
@@ -1098,12 +1121,7 @@ struct SystemRecords::Impl {
     }
 
     const auto battleMode = controller.battleMode();
-    form->widget("battleModes")->setVisible(battleMode.has_value());
-    for (const auto& [id, mode] : BATTLE_MODES) {
-      get<glacier::RadioButton>(id)->setChecked(battleMode == mode);
-    }
-
-    showSizes();
+    showRadioChoices(battleMode);
     showMotions();
     showVehicles();
     showTone();
@@ -1459,6 +1477,10 @@ struct SystemRecords::Impl {
   }
 
   void chooseImages(bool title) {
+    if (!owner.commitProperty()) {
+      return;
+    }
+
     if (const auto pair = controller.requestImages(title)) {
       owner.imagePairRequested.emit(title ? "titles1" : "battlebacks1", title ? "titles2" : "battlebacks2", pair->first, pair->second);
     }

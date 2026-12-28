@@ -31,6 +31,7 @@
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Database/RecordPickers.hpp"
+#include "Editor/Database/SystemController.hpp"
 #include "Editor/Database/SystemRecords.hpp"
 #include "Editor/Database/TemplateEditor.hpp"
 #include "Editor/Database/TroopEditor.hpp"
@@ -528,21 +529,19 @@ void DatabasePageEditor::choosePanel() {
           m_command->setChangeCommandVisible(false);
           m_command->setCommitHandler([this](const Json& command, rpgm::CommandSequence::Edit) {
             using enum EventCommandDialog::CommitResult;
-            const Path path("/parameters/0");
-            if (!m_open || m_panel != m_system || !command.contains(path)) {
+            if (!m_open || m_panel != m_system) {
               return Stale;
             }
 
-            const auto& rgb = command.at(path);
-            if (!rgb.is_array() || rgb.size() != 3 || !std::ranges::all_of(rgb, [](const Json& channel) {
-                  return channel.is_number_integer() && channel >= -255 && channel <= 255;
-                })) {
-              return Retry;
+            SystemController::Tone selected{};
+            const auto result = SystemController::readToneCommand(command, selected);
+            if (result != SystemController::Result::Applied) {
+              return result == SystemController::Result::InvalidNumber ? Retry : Stale;
             }
 
-            return m_system->setWindowTone(rgb.get<std::array<int, 3>>()) ? Applied : Stale;
+            return m_system->setWindowTone(selected) ? Applied : Stale;
           });
-          m_command->open({{"code", static_cast<int>(EventCode::Change_Window_Color)}, {"indent", 0}, {"parameters", Json::array({tone})}});
+          m_command->open(SystemController::toneCommand(tone));
         });
 
         m_system->imagePairRequested.connect([this](std::string a, std::string b, std::string first, std::string second) {

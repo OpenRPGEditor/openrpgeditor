@@ -1195,7 +1195,7 @@ void EventCommandDialog::populate() {
     }
   }
 
-  m_controller.load(available ? -1 : m_draft.code());
+  m_controller.load(available ? -1 : m_draft.code(), m_mz);
   m_table->setEnabled(true);
   m_options->setVisible(false);
   m_table->clearRows();

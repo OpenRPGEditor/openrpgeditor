@@ -14,6 +14,7 @@
 #include "Database/EventCommands/ControlTimer.hpp"
 #include "Database/EventCommands/ControlVariables.hpp"
 #include "Database/EventCommands/EnemyRecoverAll.hpp"
+#include "Database/EventCommands/GetLocationInfo.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/EventCommands/MovePicture.hpp"
 #include "Database/EventCommands/ScrollingText.hpp"
@@ -126,6 +127,7 @@ const std::vector<Command> COMMANDS{
     {.code = EventCode::Change_Tileset, .name = trNoop("Change Tileset"), .defaults = {1}},
     {.code = EventCode::Change_Battle_Back, .name = trNoop("Change Battle Back"), .defaults = {"", ""}},
     {.code = EventCode::Change_Parallax, .name = trNoop("Change Parallax"), .defaults = {"", false, false, 0, 0}},
+    {.code = EventCode::Get_Location_Info, .name = trNoop("Get Location Info"), .defaults = serializedParameters(GetLocationInfoCommand{})},
     {.code = EventCode::Shop_Processing, .name = trNoop("Shop Processing"), .defaults = {magic_enum::enum_integer(ShopType::Item), 1, magic_enum::enum_integer(PriceType::Standard), 0, false}},
     {.code = EventCode::Name_Input_Processing, .name = trNoop("Name Input Processing"), .defaults = {1, 8}},
     {

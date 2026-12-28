@@ -103,7 +103,11 @@ const ::glacier::LayoutDefinition COMMAND_PICKER_SYSTEM{
     node16.translatable = true;
     node16.stretch = 1;
     auto& node17 = node2.children.at(6);
-    node17.type = "Spring";
+    node17.type = "PushButton";
+    node17.id = "command285";
+    node17.text = "Get Location Info";
+    node17.translatable = true;
+    node17.stretch = 1;
     auto& node18 = node3.children.at(0);
     node18.type = "PushButton";
     node18.id = "command322";

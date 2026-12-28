@@ -199,6 +199,52 @@ inline bool testEventCommandForm() {
     }
   }
 
+  const int location = magic_enum::enum_integer(EventCode::Get_Location_Info);
+  const int direct = magic_enum::enum_integer(LocationSource::Direct_designation);
+  const int variables = magic_enum::enum_integer(LocationSource::Designation_with_variables);
+  const int character = magic_enum::enum_integer(LocationSource::Character);
+  const int region = magic_enum::enum_integer(TileType::Region_ID);
+  form.setMZ(false);
+  form.open({{"code", location}, {"parameters", {3, region, direct, 0, 17}}});
+  form.layout(wide);
+  const auto* info = dynamic_cast<glacier::ComboBox*>(form.findChild("field1"));
+  auto* mode = dynamic_cast<glacier::ComboBox*>(form.findChild("field2"));
+  if (info == nullptr || mode == nullptr || mode->items().size() != 2 || info->items().size() != magic_enum::enum_count<TileType>()) {
+    return false;
+  }
+
+  mode->setCurrentIndex(variables);
+  if (form.command().at("parameters") != Json{3, region, variables, 1, 1}) {
+    return false;
+  }
+
+  mode->setCurrentIndex(direct);
+  if (form.command().at("parameters") != Json{3, region, direct, 0, 17}) {
+    return false;
+  }
+
+  form.setMZ(true);
+  for (const auto& params : {Json{3, region, character, -1}, Json{3, region, character, -1, nullptr, "extension"}}) {
+    form.open({{"code", location}, {"parameters", params}});
+    form.layout(wide);
+    mode = dynamic_cast<glacier::ComboBox*>(form.findChild("field2"));
+    if (mode == nullptr || mode->items().size() != 3 || mode->currentIndex() != character) {
+      return false;
+    }
+
+    mode->setCurrentIndex(variables);
+    const auto& args = form.command().at("parameters");
+    if (args.at(3) != 1 || args.at(4) != 1) {
+      return false;
+    }
+
+    mode->setCurrentIndex(character);
+    if (form.command().at("parameters") != params) {
+      return false;
+    }
+  }
+
+  form.setMZ(false);
   Json transfer = {{"parameters", {0, 2, 0, 0, 6, 1}}};
   editor::EventFieldController controller(transfer);
   controller.load(magic_enum::enum_integer(EventCode::Transfer_Player));

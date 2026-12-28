@@ -10,6 +10,7 @@
 #include "Database/Map.hpp"
 #include "Database/SystemImages.hpp"
 #include "Database/SystemPositions.hpp"
+#include "Database/WindowTone.hpp"
 #include "Utils/SignalSlot.hpp"
 #include "Utils/Translation.hpp"
 #include <magic_enum/magic_enum.hpp>
@@ -62,6 +63,17 @@ bool checkAttackMotions() {
 
   const auto& original = system.at("attackMotions");
   return extended->value.at(0) == original.at(0) && extended->value.at(1) == original.at(1);
+}
+
+bool checkWindowTone() {
+  using Json = nlohmann::ordered_json;
+  const auto& neutral = rpgm::neutralWindowTone();
+  if (rpgm::readWindowTone(neutral) != rpgm::WindowTone{} || rpgm::withWindowTone(neutral, {256, 0, 0})) {
+    return false;
+  }
+
+  const auto edited = rpgm::withWindowTone(neutral, {-10, 20, 30});
+  return edited && *edited == Json::array({-10, 20, 30, 0}) && neutral == Json::array({0, 0, 0, 0});
 }
 
 bool checkSystemImages() {
@@ -169,7 +181,7 @@ bool checkSignals() {
 } // namespace
 
 int main() {
-  if (!checkSignals() || !checkEncounter() || !checkAttackMotions() || !checkSystemImages() || !checkSystemPositions()) {
+  if (!checkSignals() || !checkEncounter() || !checkAttackMotions() || !checkWindowTone() || !checkSystemImages() || !checkSystemPositions()) {
     return EXIT_FAILURE;
   }
 

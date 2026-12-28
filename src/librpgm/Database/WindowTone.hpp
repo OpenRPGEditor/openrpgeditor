@@ -16,6 +16,12 @@ using WindowTone = std::array<int, 3>;
   return channel >= -limit && channel <= limit;
 }
 
+// MV and MZ store a fourth channel in System.json but only use RGB for the window.
+[[nodiscard]] inline const nlohmann::ordered_json& neutralWindowTone() {
+  static const auto channels = nlohmann::ordered_json::array({0, 0, 0, 0});
+  return channels;
+}
+
 // System.json can carry extra channels after RGB.
 [[nodiscard]] inline std::optional<WindowTone> readWindowTone(const nlohmann::ordered_json& channels) {
   WindowTone tone{};

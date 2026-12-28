@@ -15,6 +15,8 @@
 #include <memory>
 #include <print>
 #include <source_location>
+#include <string>
+#include <string_view>
 
 namespace {
 void require(bool ok, const std::source_location where = std::source_location::current()) {
@@ -396,6 +398,46 @@ int main(int argc, char** argv) {
   dragTrait(TraitCode::Attack_Speed, false, -1000.);
   dragTrait(TraitCode::Attack_Times__plu_, false, -9.);
   dragTrait(TraitCode::Action_Times__plu_, false, 0.);
+
+  const auto objects = Json::array({nullptr, {{"name", "First"}}, nullptr, {{"name", "Third"}}});
+  list.choices()->setDrafts({.skills = &objects, .states = &objects, .commonEvents = &objects});
+  const auto changeTarget = [&](Json source, std::string_view search, int expectedId) {
+    commits = 0;
+    entries = Json::array({source});
+    list.setEntries(traits, entries, true);
+    paint();
+    require(click(48, 46, 2));
+    paint();
+    require(click(540, 240));
+    paint();
+    require(key(KeyEscape) && list.isEditing() && commits == 0);
+    require(click(540, 240));
+    paint();
+    require(list.handle(renderer, {.type = TextInput, .text = std::string(search)}, {}));
+    require(key(KeyEnter) && list.isEditing() && entries.front() == source && commits == 0);
+    paint();
+    require(click(640, 489) && !list.isEditing() && commits == 1);
+    source.at("dataId") = expectedId;
+    require(entries.front() == source);
+  };
+
+  for (const bool grouped : {false, true}) {
+    list.choices()->setGroupedObjects(grouped);
+    traits = false;
+    for (const auto code : {EffectCode::Add_State, EffectCode::Remove_State, EffectCode::Learn_Skill, EffectCode::Common_Event}) {
+      const Json source{{"code", magic_enum::enum_integer(code)}, {"dataId", 1}, {"value1", 0.45}, {"value2", 0}, {"plugin", "keep"}};
+      changeTarget(source, "Third", 3);
+      if (code == EffectCode::Add_State) {
+        changeTarget(source, "Normal Attack", 0);
+      }
+    }
+
+    traits = true;
+    for (const auto code : {TraitCode::State_Rate, TraitCode::State_Resist, TraitCode::Attack_State, TraitCode::Attack_Skill, TraitCode::Add_Skill, TraitCode::Seal_Skill}) {
+      const Json source{{"code", magic_enum::enum_integer(code)}, {"dataId", 1}, {"value", 1.0}, {"plugin", "keep"}};
+      changeTarget(source, "Third", 3);
+    }
+  }
 
   commits = 0;
   for (int i = 1; i < argc; ++i) {

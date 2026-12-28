@@ -872,6 +872,10 @@ void DatabasePageEditor::setGroupedObjects(bool grouped) {
   }
 
   m_groupedObjects = grouped;
+  if (m_effects != nullptr) {
+    m_effects->choices()->setGroupedObjects(grouped);
+  }
+
   if (m_pickers) {
     m_pickers->setGroupedObjects(grouped);
   }

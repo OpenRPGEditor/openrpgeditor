@@ -27,6 +27,13 @@
               "height": 22
             },
             {
+              "type": "EllipsisButton",
+              "id": "objectTarget",
+              "baseClass": "PushButton",
+              "height": 28,
+              "tabStop": true
+            },
+            {
               "type": "ComboBox",
               "id": "target",
               "height": 28,

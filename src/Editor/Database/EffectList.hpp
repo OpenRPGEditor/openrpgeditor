@@ -33,6 +33,14 @@ public:
   void renameRecord(std::string_view kind, std::string_view path, std::string_view name);
   void setSystemTypes(const nlohmann::ordered_json& system);
 
+  void setGroupedObjects(bool grouped) {
+    m_grouped = grouped;
+  }
+
+  [[nodiscard]] bool groupedObjects() const {
+    return m_grouped;
+  }
+
   [[nodiscard]] int iconSize() const {
     return m_iconSize;
   }
@@ -54,6 +62,7 @@ private:
   std::filesystem::path m_project;
   std::map<std::string, std::vector<std::string>, std::less<>> m_names;
   bool m_mz{};
+  bool m_grouped{};
   int m_iconSize{};
 };
 

@@ -11,6 +11,8 @@
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Database/EffectEntryControllerPriv.hpp"
 #include "Editor/Database/EffectList.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
+#include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
@@ -150,6 +152,7 @@ glacier::Rect viewport(glacier::render::Renderer& renderer) {
 }
 
 bool loadForms(glacier::JsonLayout& list, glacier::JsonLayout& edit) {
+  edit.factory().registerType<EllipsisButton>("EllipsisButton");
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
   return list.load(glacier::generated::EFFECT_LIST_FORM, diagnostics) && edit.load(glacier::generated::EFFECT_ENTRY_FORM, diagnostics);
@@ -329,6 +332,9 @@ struct EffectList::Impl {
   glacier::TableView* table{};
   glacier::TableView* types{};
   glacier::ComboBox* target{};
+  EllipsisButton* objectTarget{};
+  std::unique_ptr<ObjectPicker> picker;
+  std::optional<int> objectId;
   glacier::Slider* amountSlider{};
   glacier::TabWidget* categories{};
   std::map<std::string, std::vector<std::string>, std::less<>> choices;
@@ -361,10 +367,11 @@ struct EffectList::Impl {
     table = dynamic_cast<glacier::TableView*>(list.widget("entries"));
     types = dynamic_cast<glacier::TableView*>(edit.widget("types"));
     categories = dynamic_cast<glacier::TabWidget*>(edit.widget("categories"));
+    objectTarget = dynamic_cast<EllipsisButton*>(edit.widget("objectTarget"));
     target = dynamic_cast<glacier::ComboBox*>(edit.widget("target"));
     auto* amountField = dynamic_cast<glacier::LineEdit*>(edit.widget("amount"));
     amountSlider = dynamic_cast<glacier::Slider*>(edit.widget("amountSlider"));
-    if (table == nullptr || types == nullptr || categories == nullptr || target == nullptr || amountField == nullptr || amountSlider == nullptr) {
+    if (table == nullptr || types == nullptr || categories == nullptr || target == nullptr || objectTarget == nullptr || amountField == nullptr || amountSlider == nullptr) {
       return;
     }
 
@@ -403,6 +410,10 @@ struct EffectList::Impl {
     });
 
     edit.action.connect([this](const glacier::JsonLayoutEvent& e) {
+      if (e.id == "objectTarget") {
+        pickObject();
+      }
+
       if (e.id == "ok") {
         accept();
       }
@@ -441,6 +452,13 @@ struct EffectList::Impl {
       refresh(table->selectedRow());
       if (dialog.isOpen() && selected != nullptr && !selected->source.empty()) {
         // Keep the in-progress selection and numeric fields when the catalogue changes.
+        if (objectId) {
+          // A changed catalogue invalidates the search results, not the parent draft.
+          closePicker();
+          updateTargets(*selected, objectId);
+          return;
+        }
+
         const int row = target->currentIndex();
         if (row >= 0 && row < std::ssize(ids)) {
           updateTargets(*selected, ids.at(row));
@@ -650,13 +668,48 @@ struct EffectList::Impl {
     }
   }
 
+  void closePicker() const {
+    if (picker && picker->isOpen()) {
+      picker->reject();
+    }
+  }
+
+  void pickObject() {
+    if (!objectId || selected == nullptr) {
+      return;
+    }
+
+    if (!picker) {
+      picker = std::make_unique<ObjectPicker>();
+      picker->accepted.connect([this] {
+        if (dialog.isOpen() && selected != nullptr && objectId) {
+          objectId = picker->selectedId();
+          objectTarget->setText(name(*selected, *objectId));
+        }
+      });
+    }
+
+    ObjectPicker::Objects objects;
+    for (const int value : ids) {
+      objects.emplace(value, name(*selected, value));
+    }
+
+    picker->open(glacier::tr(selected->title), std::move(objects), *objectId, project->groupedObjects());
+  }
+
   void updateTargets(const Type& type, std::optional<int> current) {
     const auto source = type.source;
+    const bool reference = source == "states" || source == "skills" || source == "commonEvents";
+    objectTarget->setVisible(reference);
+    target->setVisible(!reference && !source.empty());
+    objectId.reset();
     ids.clear();
     std::vector<std::string> options;
     const auto append = [&](int value) {
       ids.push_back(value);
-      options.push_back(name(type, value));
+      if (!reference) {
+        options.push_back(name(type, value));
+      }
     };
 
     if (!source.empty()) {
@@ -675,6 +728,12 @@ struct EffectList::Impl {
       if (ids.empty()) {
         append(first);
       }
+    }
+
+    if (reference) {
+      objectId = current.value_or(ids.front());
+      objectTarget->setText(name(type, *objectId));
+      return;
     }
 
     if (options != target->items()) {
@@ -698,7 +757,6 @@ struct EffectList::Impl {
     const auto current = existing ? std::optional{id(field(entry, "dataId"))} : std::nullopt;
     controller.begin(*type, rpgm::EffectEntry(entry, isTrait), current);
     updateTargets(*type, current);
-    target->setVisible(!source.empty());
     edit.widget("targetLabel")->setVisible(!source.empty());
     edit.setValue("targetLabel", glacier::tr(type->title));
     const bool amount = type->unit != Unit::None;
@@ -753,8 +811,8 @@ struct EffectList::Impl {
 
     const auto& type = *selected;
     const int choice = target->currentIndex();
-    std::optional<int> targetId;
-    if (choice >= 0 && choice < std::ssize(ids)) {
+    auto targetId = objectId;
+    if (!targetId && choice >= 0 && choice < std::ssize(ids)) {
       targetId = ids.at(static_cast<std::size_t>(choice));
     }
 
@@ -803,6 +861,11 @@ struct EffectList::Impl {
 
   void modal(glacier::render::Renderer& renderer, const glacier::render::InputEvent& e, glacier::Vec2 cursor) {
     using enum glacier::render::InputEventType;
+    if (picker && picker->isOpen()) {
+      picker->handle(e);
+      return;
+    }
+
     if (target->isPopupVisible() && target->handlePopupEvent(e)) {
       return;
     }
@@ -888,6 +951,7 @@ void EffectList::setEntries(bool traits, const Json& entries, bool reset) {
     return;
   }
 
+  m->closePicker();
   m->target->hidePopup();
   m->dialog.setOpen(false);
   m->entries = entries.is_array() ? entries : Json::array();
@@ -1031,7 +1095,9 @@ void EffectList::renderOverlay(glacier::render::Renderer& renderer, const glacie
   renderer.drawRectFilled(area, glacier::Color::fromHex(0, .36f));
   m->dialog.render(renderer, theme);
   m->edit.render(renderer, theme);
-  if (m->target->isPopupVisible()) {
+  if (m->picker && m->picker->isOpen()) {
+    m->picker->render(renderer, theme);
+  } else if (m->target->isPopupVisible()) {
     m->target->renderPopup(renderer, theme);
   }
 }

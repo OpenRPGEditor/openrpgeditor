@@ -309,7 +309,7 @@ int propertyEditing() {
      "soundTimings":[{"frame":0,"se":{"name":"Ping","volume":70},"other":true},{"frame":0,"se":{"name":"Two","pan":10}}],
      "flashTimings":[{"frame":0,"duration":3,"color":[1,2,3,4,99],"custom":123}]},
     {"id":2,"name":"Legacy","frames":[[null,[-1],[101,12,null,75,90,1,200,0,123]],[],[]],
-     "timings":[null,{"frame":0,"se":null,"flashScope":2,"flashDuration":1,"flashColor":[6,7,8,9]},
+     "timings":[null,{"frame":0,"se":null,"flashScope":2,"flashDuration":1,"flashColor":[6,7,8,9,{"custom":true}]},
                      {"frame":0,"se":{"name":"Cue"},"flashScope":0,"flashDuration":2,"flashColor":[255,255,255,255]}]}
     ])",
                                     nullptr, false);
@@ -394,8 +394,8 @@ int propertyEditing() {
   CHECK(pages.undo() && !pages.isModified());
   view.refresh();
   timeline->setFrame(0);
-  const auto setFlash = [&](int red) {
-    if (!click("Flash 1", "Initial color") || input->isVisible()) {
+  const auto setFlash = [&](std::string_view group, int red) {
+    if (!click(group, "Initial color") || input->isVisible()) {
       return false;
     }
 
@@ -417,12 +417,12 @@ int propertyEditing() {
     return !pages.isModified();
   };
 
-  CHECK(setFlash(256));
+  CHECK(setFlash("Flash 1", 256));
   auto* flash = view.commandEditor();
-  CHECK(flash->command().at("parameters").front().front() == 255);
+  CHECK(flash->command().at("parameters") == Json::array({Json::array({255, 3, 2, 1})}));
   flash->reject();
   CHECK(pages.document() == original && !pages.canUndo());
-  CHECK(setFlash(4));
+  CHECK(setFlash("Flash 1", 4));
   auto* acceptFlash = dynamic_cast<PushButton*>(view.commandEditor()->findChild("ok"));
   CHECK(acceptFlash != nullptr && acceptFlash->isEnabled());
   acceptFlash->click();
@@ -474,6 +474,16 @@ int propertyEditing() {
   expected.at(2).at("timings").at(2).at("flashScope") = 1;
   CHECK(pages.document().dump() == expected.dump() && pages.undo());
   view.refresh();
+  CHECK(setFlash("Flash 2", 21));
+  auto* acceptColor = dynamic_cast<PushButton*>(view.commandEditor()->findChild("ok"));
+  CHECK(acceptColor != nullptr && acceptColor->isEnabled());
+  acceptColor->click();
+  expected = original;
+  expected.at(2).at("timings").at(1).at("flashColor") = Json::array({21, 3, 2, 1, Json{{"custom", true}}});
+  CHECK(pages.document().dump() == expected.dump() && pages.undo() && pages.document() == original);
+  CHECK(pages.undo(true) && pages.document() == expected && pages.undo());
+  view.refresh();
+
   CHECK(click("Flash 2", "Duration") && enter("8"));
   CHECK(click("Cell 3", "Mirror") && click("Cell 3", "X") && enter("-22"));
   expected = original;

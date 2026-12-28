@@ -5,7 +5,6 @@
 #include "Database/CommandSequence.hpp"
 #include "Database/DatabaseField.hpp"
 #include "Database/DatabaseFiles.hpp"
-#include "Database/EventCode.hpp"
 #include "Database/SearchResult.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabaseCommandController.hpp"
@@ -1106,25 +1105,30 @@ void DatabasePageEditor::showTimeline(const Json* record) {
         return;
       }
 
+      const auto draft = AnimationTimelineController::flashCommand(color);
+      if (!draft) {
+        return;
+      }
+
       m_command = std::make_unique<EventCommandDialog>();
       m_command->setMZ(m_mz);
       m_command->setChangeCommandVisible(false);
-      m_command->setCommitHandler([controller, active, finish, snapshot, path](const Json& command, rpgm::CommandSequence::Edit) {
+      m_command->setCommitHandler([controller, active, finish, snapshot, path, color](const Json& command, rpgm::CommandSequence::Edit) {
         using enum EventCommandDialog::CommitResult;
-        const Path rgba("/parameters/0");
-        if (!active() || !command.contains(rgba)) {
+
+        if (!active()) {
           return Stale;
         }
 
-        const auto result = controller->edit(snapshot, path, command.at(rgba));
+        const auto result = controller->editFlash(snapshot, path, color, command);
         if (result == Result::Stale) {
           return Stale;
         }
 
         return finish(result, false) ? Applied : Retry;
       });
-      // Duration and scope belong to the timeline. Only expose the color components.
-      m_command->open({{"code", static_cast<int>(EventCode::Flash_Screen)}, {"indent", 0}, {"parameters", Json::array({color})}});
+
+      m_command->open(*draft);
     });
 
     m_timeline->setTrackWriter([controller, active, finish](const Json& snapshot, const std::string& path, Json value) {

@@ -71,6 +71,14 @@ void EventFieldController::select(size_t row, size_t option) {
     return;
   }
 
+  if (m_code == EventCode::Scroll_Map && field.index == args.size()) {
+    if (option == 1) {
+      args.push_back(true);
+    }
+
+    return;
+  }
+
   auto& value = parameter(field);
   if (value.is_boolean()) {
     if (option <= 1) {
@@ -346,13 +354,30 @@ void EventFieldController::rebuild() {
     select(4, trNoop("Direction"), DIRECTIONS);
     break;
   }
-  case EventCode::Scroll_Map:
+  case EventCode::Scroll_Map: {
     select(0, trNoop("Direction"),
            {enumOption(Direction::Down, trNoop("Down")), enumOption(Direction::Left, trNoop("Left")), enumOption(Direction::Right, trNoop("Right")), enumOption(Direction::Up, trNoop("Up"))});
     field(1, trNoop("Distance"), 1, 100);
-    field(2, trNoop("Speed"), 1, 6);
-    field(3, trNoop("Wait for completion"));
+    select(2, trNoop("Speed"),
+           {
+               enumOption(MovementSpeed::x8_Slower, trNoop("1/8 Speed")),
+               enumOption(MovementSpeed::x4_Slower, trNoop("1/4 Speed")),
+               enumOption(MovementSpeed::x2_Slower, trNoop("1/2 Speed")),
+               enumOption(MovementSpeed::Normal, trNoop("Normal")),
+               enumOption(MovementSpeed::x2_Faster, trNoop("2× Speed")),
+               enumOption(MovementSpeed::x4_Faster, trNoop("4× Speed")),
+           });
+
+    constexpr size_t waitIndex = 3;
+    if (m_mz && args.size() == waitIndex) {
+      // Imported MV commands omit the flag. Only write it when the user toggles it.
+      m_fields.push_back({.index = waitIndex, .label = trNoop("Wait for completion"), .low = 0, .high = 1, .options = {}, .key = {}, .component = {}});
+    } else if (m_mz && args.size() > waitIndex && args.at(waitIndex).is_boolean()) {
+      field(waitIndex, trNoop("Wait for completion"));
+    }
+
     break;
+  }
   case EventCode::Change_Transparency:
   case EventCode::Change_Player_Followers:
     select(0, trNoop("State"), ON_OFF);
@@ -918,6 +943,11 @@ const Json& EventFieldController::fieldValue(const Field& field) const {
     return m_targetMode;
   }
 
+  if (m_code == EventCode::Scroll_Map && field.index == m_command.get().at("parameters").size()) {
+    static const Json unchecked = false;
+    return unchecked;
+  }
+
   return parameter(field);
 }
 
@@ -936,7 +966,7 @@ bool EventFieldController::edit(size_t row, std::string_view text) {
   }
 
   const auto& field = m_fields.at(row);
-  if (!fieldEnabled(field)) {
+  if (!fieldEnabled(field) || (m_code == EventCode::Scroll_Map && fieldValue(field).is_boolean())) {
     return false;
   }
 

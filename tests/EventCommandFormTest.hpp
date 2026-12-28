@@ -119,6 +119,68 @@ inline bool checkShopProducts(editor::EventCommandDialog& form, glacier::Rect vi
   return true;
 }
 
+inline bool checkScrollMap(editor::EventCommandDialog& form, glacier::Rect viewport) {
+  using Json = nlohmann::ordered_json;
+  using enum glacier::render::InputEventType;
+  const int code = magic_enum::enum_integer(EventCode::Scroll_Map);
+  const int down = magic_enum::enum_integer(Direction::Down);
+  const int normal = magic_enum::enum_integer(MovementSpeed::Normal);
+  const Json original = {down, 4, normal};
+  for (const bool mz : {false, true}) {
+    form.setMZ(mz);
+    form.open({{"code", code}, {"parameters", original}});
+    form.layout(viewport);
+    auto* speed = dynamic_cast<glacier::ComboBox*>(form.findChild("field2"));
+    if (speed == nullptr || speed->items().size() != magic_enum::enum_count<MovementSpeed>() || form.command().at("parameters") != original) {
+      return false;
+    }
+
+    const int initial = speed->currentIndex();
+    int index{};
+    for (const auto value : magic_enum::enum_values<MovementSpeed>()) {
+      speed->setCurrentIndex(index++);
+      if (form.command().at("parameters") != Json{down, 4, magic_enum::enum_integer(value)}) {
+        return false;
+      }
+    }
+
+    speed->setCurrentIndex(initial);
+    if (form.command().at("parameters") != original) {
+      return false;
+    }
+
+    form.layout(viewport);
+    const auto* wait = dynamic_cast<glacier::CheckBox*>(form.findChild("field3"));
+    if (mz) {
+      if (wait == nullptr || !wait->isVisible() || wait->isChecked()) {
+        return false;
+      }
+
+      const auto center = glacier::util::rectCenter(wait->geometry());
+      form.handle({.type = MouseDown, .x = center.x, .y = center.y, .button = 1, .leftButtonHeld = true}, viewport);
+      form.handle({.type = MouseUp, .x = center.x, .y = center.y, .button = 1}, viewport);
+      if (form.command().at("parameters") != Json{down, 4, normal, true}) {
+        return false;
+      }
+    } else if (wait != nullptr && wait->isVisible()) {
+      return false;
+    }
+
+    form.reject();
+    const Json extended = {down, 4, normal, "plugin"};
+    form.open({{"code", code}, {"parameters", extended}});
+    form.layout(viewport);
+    const auto* extra = dynamic_cast<glacier::Widget*>(form.findChild("field3"));
+    if ((extra != nullptr && extra->isVisible()) || form.command().at("parameters") != extended) {
+      return false;
+    }
+
+    form.reject();
+  }
+
+  return true;
+}
+
 inline bool checkShakeControls(editor::EventCommandDialog& form, glacier::Rect viewport) {
   using Json = nlohmann::ordered_json;
   using enum glacier::render::InputEventType;
@@ -469,7 +531,7 @@ inline bool testEventCommandForm() {
     }
   }
 
-  if (!checkBattleAnimation(form, wide) || !checkWeatherControls(form, wide) || !checkShakeControls(form, wide) || !checkShopProducts(form, wide)) {
+  if (!checkBattleAnimation(form, wide) || !checkScrollMap(form, wide) || !checkWeatherControls(form, wide) || !checkShakeControls(form, wide) || !checkShopProducts(form, wide)) {
     return false;
   }
 
@@ -1219,6 +1281,12 @@ inline bool testEventCommandForm() {
   const Json tone = {-48, 15, 36, 128};
   for (const bool mz : {false, true}) {
     form.setMZ(mz);
+    const int down = magic_enum::enum_integer(Direction::Down);
+    const int normal = magic_enum::enum_integer(MovementSpeed::Normal);
+    if (!checkCommit(EventCode::Scroll_Map, {down, 4, normal}) || !checkCommit(EventCode::Scroll_Map, {down, 4, normal, true, "extension"})) {
+      return false;
+    }
+
     if (!checkCommit(EventCode::Shake_Screen, {3, 8, 24, false, "extension"})) {
       return false;
     }

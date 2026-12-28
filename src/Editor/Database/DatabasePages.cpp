@@ -32,6 +32,7 @@
 #include <deque>
 #include <format>
 #include <fstream>
+#include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <memory>
 #include <optional>
@@ -73,7 +74,7 @@ Json blankRecord(std::string_view file, bool mz) {
     row["damage"]["formula"] = "0";
     row["damage"]["variance"] = 20;
     row["repeats"] = 1;
-    row["scope"] = std::to_underlying(Scope::_1_Enemy);
+    row.at("scope") = magic_enum::enum_integer(Scope::_1_Enemy);
     row["stypeId"] = 1;
     row["successRate"] = 100;
     if (mz) {
@@ -136,7 +137,7 @@ Json blankRecord(std::string_view file, bool mz) {
   }
 
   if (file == rpgm::files::COMMON_EVENTS) {
-    const Json end{{"code", std::to_underlying(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}};
+    const Json end{{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}};
     Json row = CommonEvent{};
     row["list"] = Json::array({end});
     row["switchId"] = 1;

@@ -29,9 +29,6 @@ int integer(const TroopFormation::Json& record, std::string_view key) {
 
 using Json = TroopFormation::Json;
 
-// MZ adds a single ally regardless of whether they are alive.
-constexpr int ONE_ALLY_ANY_STATE = 12;
-
 bool targetsTroop(const Json& params, const TroopFormation::SkillLookup& lookup) {
   if (!lookup || params.size() < 4 || !params.at(2).is_number_integer() || params.at(2) <= 0 || !params.at(3).is_number_integer() || params.at(3) < 0) {
     return false;
@@ -48,7 +45,8 @@ bool targetsTroop(const Json& params, const TroopFormation::SkillLookup& lookup)
   }
 
   return params.front() == magic_enum::enum_integer(SubjectComparisonSource::Enemy) &&
-         (scope == magic_enum::enum_integer(Scope::_1_Ally) || scope == magic_enum::enum_integer(Scope::_1_Ally_po_Dead_pc) || (skills.mz && scope == ONE_ALLY_ANY_STATE));
+         (scope == magic_enum::enum_integer(Scope::_1_Ally) || scope == magic_enum::enum_integer(Scope::_1_Ally_po_Dead_pc) ||
+          (skills.mz && scope == magic_enum::enum_integer(Scope::_1_Ally_po_Any_pc)));
 }
 
 void visitMembers(Json& command, const TroopFormation::SkillLookup& skills, const auto& visit) {

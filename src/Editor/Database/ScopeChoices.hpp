@@ -1,43 +1,30 @@
-#ifndef ORE_EDITOR_DATABASE_SCOPE_CHOICES_HPP
-#define ORE_EDITOR_DATABASE_SCOPE_CHOICES_HPP
+#pragma once
 
 #include "Database/Globals.hpp"
-#include "glacier/core/Translation.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include <format>
+#include <magic_enum/magic_enum.hpp>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace editor {
 inline void populateScopes(glacier::ComboBox& combo, bool mz, int selected, std::vector<int>& ids) {
-  std::vector<std::string> labels{
-      glacier::tr("None"),
-      glacier::tr("1 Enemy"),
-      glacier::tr("All Enemies"),
-      glacier::tr("1 Random Enemy"),
-      glacier::tr("2 Random Enemies"),
-      glacier::tr("3 Random Enemies"),
-      glacier::tr("4 Random Enemies"),
-      glacier::tr("1 Ally"),
-      glacier::tr("All Allies"),
-      glacier::tr("1 Ally (Dead)"),
-      glacier::tr("All Allies (Dead)"),
-      glacier::tr("The User"),
-  };
-  if (mz) {
-    labels.insert(labels.end(), {glacier::tr("1 Ally (Any)"), glacier::tr("All Allies (Any)"), glacier::tr("Everyone")});
-  }
-
-  const int last = mz ? static_cast<int>(labels.size()) - 1 : std::to_underlying(Scope::The_User);
+  std::vector<std::string> labels;
   ids.clear();
-  for (int id = 0; id <= last; ++id) {
-    ids.push_back(id);
+  const auto last = mz ? Scope::Everyone : Scope::The_User;
+  for (const auto scope : magic_enum::enum_values<Scope>()) {
+    if (scope > last) {
+      break;
+    }
+
+    ids.push_back(magic_enum::enum_integer(scope));
+    labels.push_back(DecodeEnumName(scope));
   }
 
   // Preserve an imported scope without offering it on unrelated records.
   int row = selected;
-  if (selected < 0 || selected > last) {
+  if (selected < 0 || selected > magic_enum::enum_integer(last)) {
     row = static_cast<int>(ids.size());
     ids.push_back(selected);
     labels.push_back(std::format("#{}", selected));
@@ -47,5 +34,3 @@ inline void populateScopes(glacier::ComboBox& combo, bool mz, int selected, std:
   combo.setCurrentIndex(row);
 }
 } // namespace editor
-
-#endif

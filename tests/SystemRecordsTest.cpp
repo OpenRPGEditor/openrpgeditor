@@ -1004,6 +1004,49 @@ void exercise(bool mz) {
   pages.setDirectory(blank / "data");
   open(editor::SystemController::SYSTEM);
   const auto empty = pages.document();
+  open(editor::SystemController::TERMS);
+  const auto& terms = empty.at("terms");
+  const auto* termTabs = find.operator()<glacier::TabWidget>("sections");
+  constexpr std::array groups{"basic", "params", "commands"};
+  for (std::size_t page = 0; page < groups.size(); ++page) {
+    click(termTabs->tabRect(static_cast<int>(page)));
+    const auto* group = groups.at(page);
+    const auto& labels = terms.at(group);
+    for (std::size_t index = 0; index < labels.size(); ++index) {
+      if (labels.at(index).is_null()) {
+        continue;
+      }
+
+      const auto field = std::format("terms/{}/{}", group, index);
+      const auto* input = find.operator()<glacier::LineEdit>(field);
+      require(input->isEnabled() && input->text() == labels.at(index).get<std::string>());
+      type(field, "!");
+      require(pages.document().at("terms").at(group).at(index) == input->text() && pages.undo());
+      editor.refresh();
+      require(pages.document() == empty && !pages.isModified());
+    }
+  }
+
+  click(termTabs->tabRect(3));
+  auto* messageList = find.operator()<glacier::TableView>("messageList");
+  require(messageList->rowCount() == (mz ? 53 : 51));
+  selectRow(*messageList, 0);
+  type("messageText", "Dash");
+  require(pages.document().at("terms").at("messages").at("alwaysDash") == "Dash" && pages.undo());
+
+  auto legacy = empty;
+  legacy.erase("terms");
+  require(pages.set("", legacy));
+  editor.refresh();
+  require(pages.document() == legacy && messageList->rowCount() == (mz ? 53 : 51));
+  type("messageText", "Run");
+  require(pages.document().at("terms").at("messages").at("alwaysDash") == "Run");
+  require(pages.undo() && pages.document() == legacy);
+  editor.refresh();
+  click(termTabs->tabRect(0));
+  type("terms/basic/0", "!");
+  require(pages.document().at("terms").at("basic").front() == "Level!");
+  require(pages.undo() && pages.document() == legacy && pages.undo() && pages.document() == empty);
   open(editor::SystemController::TYPES);
   require(pages.document() == empty && !pages.isModified());
   for (const std::string key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"}) {

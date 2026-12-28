@@ -1,4 +1,39 @@
 #include "Database/Terms.hpp"
+#include "Database/IModifiable.hpp"
+#include "Database/SystemFields.hpp"
+#include "Utils/SignalSlot.hpp"
+#include "Utils/Translation.hpp"
+#include <functional>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace rpgm {
+nlohmann::ordered_json defaultTerms(bool mz) {
+  Terms terms;
+  terms.basic() = {i18n::tr("Level"), i18n::tr("Lv"), i18n::tr("HP"), i18n::tr("HP"), i18n::tr("MP"), i18n::tr("MP"), i18n::tr("TP"), i18n::tr("TP"), i18n::tr("EXP"), i18n::tr("EXP")};
+  terms.params() = {
+      i18n::tr("Max HP"),    i18n::tr("Max MP"),  i18n::tr("Attack"), i18n::tr("Defense"), i18n::tr("M.Attack"),
+      i18n::tr("M.Defense"), i18n::tr("Agility"), i18n::tr("Luck"),   i18n::tr("Hit"),     i18n::tr("Evasion"),
+  };
+
+  // Both engines reserve command IDs 20 and 23.
+  terms.commands() = {
+      i18n::tr("Fight"),    i18n::tr("Escape"),   i18n::tr("Attack"),  i18n::tr("Guard"),    i18n::tr("Item"),   i18n::tr("Skill"),    i18n::tr("Equip"), i18n::tr("Status"),   i18n::tr("Formation"),
+      i18n::tr("Save"),     i18n::tr("Game End"), i18n::tr("Options"), i18n::tr("Weapon"),   i18n::tr("Armor"),  i18n::tr("Key Item"), i18n::tr("Equip"), i18n::tr("Optimize"), i18n::tr("Clear"),
+      i18n::tr("New Game"), i18n::tr("Continue"), std::nullopt,        i18n::tr("To Title"), i18n::tr("Cancel"), std::nullopt,         i18n::tr("Buy"),   i18n::tr("Sell"),
+  };
+
+  if (mz) {
+    terms.messages().setAutosave(i18n::tr("Autosave"));
+    terms.messages().setTouchUI(i18n::tr("Touch UI"));
+  }
+
+  return terms;
+}
+} // namespace rpgm
 
 std::vector<std::optional<std::string>>& Terms::basic() {
   return m_basic;

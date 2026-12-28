@@ -12,10 +12,12 @@
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "glacier/core/Object.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -23,6 +25,7 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 
@@ -64,6 +67,56 @@ inline bool checkBattleAnimation(editor::EventCommandDialog& form, glacier::Rect
 
     enemy->setValue(12);
     if (form.command().at("parameters").front() != 12) {
+      return false;
+    }
+
+    form.reject();
+  }
+
+  return true;
+}
+
+inline bool checkWeatherControls(editor::EventCommandDialog& form, glacier::Rect viewport) {
+  using Json = nlohmann::ordered_json;
+  using enum glacier::render::InputEventType;
+  const auto code = magic_enum::enum_integer(EventCode::Set_Weather_Effect);
+  for (const bool mz : {false, true}) {
+    form.setMZ(mz);
+    form.open({{"code", code}, {"parameters", {"none", 0, 0, false, "extension"}}});
+    form.layout(viewport);
+    auto* type = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
+    auto* power = dynamic_cast<glacier::SpinBox*>(form.findChild("field1"));
+    if (type == nullptr || power == nullptr || power->parent() == nullptr || type->items().size() != magic_enum::enum_count<WeatherEffect>()) {
+      return false;
+    }
+
+    const auto* slider = dynamic_cast<const glacier::Slider*>(power->parent()->findChild("toneSlider"));
+    if (slider == nullptr || !slider->isVisible() || slider->value() != 0.F || power->value() != 0 || slider->geometry().right() > power->geometry().x) {
+      return false;
+    }
+
+    for (const auto& [effect, name] :
+         std::array{std::pair{WeatherEffect::Rain, "rain"}, std::pair{WeatherEffect::Storm, "storm"}, std::pair{WeatherEffect::Snow, "snow"}, std::pair{WeatherEffect::None, "none"}}) {
+      type->setCurrentIndex(magic_enum::enum_integer(effect));
+      form.layout(viewport);
+      if (form.command().at("parameters") != Json{name, 0, 0, false, "extension"}) {
+        return false;
+      }
+    }
+
+    type->setCurrentIndex(magic_enum::enum_integer(WeatherEffect::Rain));
+    form.layout(viewport);
+    const auto track = slider->trackRect();
+    const auto point = glacier::util::rectCenter(track);
+    form.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = true}, viewport);
+    form.handle({.type = MouseMove, .x = track.right(), .y = point.y, .leftButtonHeld = true}, viewport);
+    form.handle({.type = MouseUp, .x = track.right(), .y = point.y, .button = 1}, viewport);
+    if (power->value() != 9 || form.command().at("parameters") != Json{"rain", 9, 0, false, "extension"}) {
+      return false;
+    }
+
+    power->setValue(6);
+    if (slider->value() != 6.F || form.command().at("parameters") != Json{"rain", 6, 0, false, "extension"}) {
       return false;
     }
 
@@ -294,7 +347,7 @@ inline bool testEventCommandForm() {
     }
   }
 
-  if (!checkBattleAnimation(form, wide)) {
+  if (!checkBattleAnimation(form, wide) || !checkWeatherControls(form, wide)) {
     return false;
   }
 
@@ -1023,7 +1076,7 @@ inline bool testEventCommandForm() {
       }
     }
 
-    for (const auto& parameters : {Json{"none", 0, 0, false}, Json{"rain", 6, 0, true}, Json{"snow", 2, 60, false}}) {
+    for (const auto& parameters : {Json{"none", 0, 0, false}, Json{"rain", 6, 0, true}, Json{"storm", 9, 60, true, "extension"}, Json{"snow", 2, 60, false}}) {
       if (!checkCommit(EventCode::Set_Weather_Effect, parameters)) {
         return false;
       }

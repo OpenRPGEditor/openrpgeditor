@@ -151,7 +151,7 @@ Json transform(const Json& map, int width, int height, int dx, int dy) {
 } // namespace
 
 MapOperations::Json MapOperations::create(int width, int height, int tilesetId) {
-  if (!dimensions(width, height) || tilesetId <= 0 || tilesetId > 9999) {
+  if (!dimensions(width, height) || tilesetId <= 0) {
     return nullptr;
   }
 
@@ -191,8 +191,8 @@ MapOperations::Json MapOperations::info(int id, int parentId, int order, std::st
 }
 
 bool MapOperations::valid(const Json& map) {
-  if (!field(map, "width", 1, rpgm::mapData::MAX_CELLS) || !field(map, "height", 1, rpgm::mapData::MAX_CELLS) || !field(map, "tilesetId", 1, 9999) || !map.contains("data") ||
-      !map.at("data").is_array()) {
+  if (!field(map, "width", 1, rpgm::mapData::MAX_CELLS) || !field(map, "height", 1, rpgm::mapData::MAX_CELLS) || !field(map, "tilesetId", 1, std::numeric_limits<int>::max()) ||
+      !map.contains("data") || !map.at("data").is_array()) {
     return false;
   }
 

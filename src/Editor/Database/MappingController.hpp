@@ -1,4 +1,5 @@
 #ifndef ORE_MAPPING_CONTROLLER_HPP
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #define ORE_MAPPING_CONTROLLER_HPP
 
 #include "Database/DatabaseFiles.hpp"
@@ -27,6 +28,7 @@ public:
   enum class Result : std::uint8_t {
     Applied,
     Confirm,
+    LimitExceeded,
     DuplicateId,
     InvalidName,
     Stale,
@@ -84,6 +86,11 @@ public:
     return count > 1 ? static_cast<int>(count - 1) : 1;
   }
 
+  [[nodiscard]] int ceiling(int tab) const {
+    const auto limit = ObjectLimits(m_pages->file().parent_path()).maximum(catalogue(tab));
+    return std::max(maximum(tab), limit);
+  }
+
   void cancelResize() {
     m_pending = nullptr;
     m_count = 0;
@@ -96,6 +103,11 @@ public:
 
     const auto key = catalogue(tab);
     const auto& current = record::field(m_pages->document(), key);
+    if (count > ceiling(tab)) {
+      cancelResize();
+      return Result::LimitExceeded;
+    }
+
     const auto size = static_cast<std::size_t>(count) + 1;
     if (current.size() > size && (m_count != count || m_pending != current)) {
       m_pending = current;

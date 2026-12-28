@@ -241,6 +241,7 @@ int main() {
   require(pages.document().at("extra") == Json::array({42}) && pages.document().at("characterName_mapping").at("folder/~asset") == "Jump1");
   click("deleteMapping");
   require(!pages.currentModified() && pages.document().at("characterName_mapping").contains("folder/~asset"));
+  std::ofstream(config / "config.json") << R"({"objectLimits":{"variables":10001,"switches":5501}})";
   std::ofstream(data / "System.json") << R"({"variables":["","Counter"],"switches":["","Gate"],"extra":4})";
   std::ofstream(data / "CommonEvents.json") << R"([null,{"id":1,"name":"A"},null,{"id":3,"name":"B"}])";
   selectTab(*tabs, 0);
@@ -260,6 +261,7 @@ int main() {
   require(pages.save() && pages.reload());
   host.refresh();
   require(name("entryName")->text() == expected && expected == "Countඞ⇄⌘≈∞▼");
+  require(spin("maximum")->maximum() == 10001);
   constexpr int largeCount = 5501;
   spin("maximum")->setValue(largeCount);
   click("resize");
@@ -286,7 +288,7 @@ int main() {
   require(pages.undo() && pages.document().at("variables").at(4) == "New variable");
   require(pages.undo(true));
   selectTab(*tabs, 1);
-  require(name("entryName")->text() == "Gate");
+  require(name("entryName")->text() == "Gate" && spin("maximum")->maximum() == 5501);
   click("marker1");
   require(pages.document().at("switches").at(1) == "Gate⇄" && pages.undo());
   host.refresh();

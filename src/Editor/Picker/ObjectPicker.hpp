@@ -16,6 +16,7 @@ namespace editor {
 // their original numbering, including optional entries such as zero.
 class ObjectPicker final : public glacier::Dialog {
 public:
+  static constexpr int NAME_LIMIT = 9999;
   using Objects = std::map<int, std::string>;
   // For contiguous, one-based catalogues only. The host owns undo and
   // persistence and may reject edits if the source changed while open.
@@ -30,7 +31,7 @@ public:
   using CommitPosition = std::function<std::string(Position)>;
   ObjectPicker();
   void openPosition(std::string title, Objects maps, Position start, bool grouped, CommitPosition commit);
-  void open(std::string title, Objects objects, int current, bool grouped, Commit commit = {});
+  void open(std::string title, Objects objects, int current, bool grouped, Commit commit = {}, int nameLimit = NAME_LIMIT);
 
   // Resize an indexed catalogue without exposing name changes. The host may
   // return a message to reject the size, or nullopt while checking references.
@@ -73,7 +74,6 @@ private:
   std::optional<int> m_confirm;
   std::optional<int> m_pending;
   int m_minimum{1};
-  static constexpr int NAME_LIMIT = 9999;
   int m_ceiling{NAME_LIMIT};
   Objects m_original;
   Objects m_objects;

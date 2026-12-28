@@ -2,10 +2,12 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
 #include "Editor/Database/RecordEditor.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include <algorithm>
+#include <utility>
 
 namespace editor {
 
@@ -118,7 +120,8 @@ void RecordPickers::openObject(const std::string& kind, int current) {
     names[0] = glacier::tr("None");
   }
 
-  m_objects.open(glacier::tr(group->title), std::move(names), current, m_grouped, std::move(commit));
+  const int limit = commit ? ObjectLimits(m_pages.file().parent_path()).maximum(kind, ObjectPicker::NAME_LIMIT) : ObjectPicker::NAME_LIMIT;
+  m_objects.open(glacier::tr(group->title), std::move(names), current, m_grouped, std::move(commit), limit);
 }
 
 void RecordPickers::updateDirection() {

@@ -1108,6 +1108,10 @@ bool DatabasePages::setNames(bool variables, const Names& before, const Names& a
   }
 
   const auto key = variables ? "variables" : "switches";
+  if (after.size() > before.size() && after.size() > static_cast<size_t>(ObjectLimits(m->directory).maximum(key))) {
+    return m->fail(tr("This exceeds the project’s object limit."));
+  }
+
   const auto names = found->second->data.find(key);
   if (names == found->second->data.end() || names->size() != before.size() + 1) {
     return false;

@@ -165,14 +165,14 @@ ObjectPicker::ObjectPicker()
   });
 }
 
-void ObjectPicker::open(std::string title, Objects objects, int current, bool grouped, Commit commit) {
+void ObjectPicker::open(std::string title, Objects objects, int current, bool grouped, Commit commit, int nameLimit) {
   if (!m_ready) {
     return;
   }
 
   setTitle(std::move(title));
   m_minimum = 1;
-  m_ceiling = NAME_LIMIT;
+  m_ceiling = std::max(nameLimit, static_cast<int>(objects.size()));
   m_limit.reset();
   m_confirm.reset();
   m_pending.reset();

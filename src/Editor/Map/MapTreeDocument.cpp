@@ -4,6 +4,7 @@
 #include "Database/DocumentSource.hpp"
 #include "Database/MapData.hpp"
 #include "Editor/Map/RegionDefinitions.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/Project.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -556,8 +557,16 @@ std::vector<int> MapTreeDocument::nextIds(std::size_t count) const {
     return {};
   }
 
-  std::vector<int> ids;
   const bool extensions = m->extensions();
+  if (extensions) {
+    const auto maximum = static_cast<std::size_t>(ObjectLimits(m->project->data).maximum("maps"));
+    const auto used = m->project->maps.size();
+    if (used >= maximum || count > maximum - used) {
+      return {};
+    }
+  }
+
+  std::vector<int> ids;
   for (std::int64_t candidate = 1; candidate <= std::numeric_limits<int>::max(); ++candidate) {
     const auto id = static_cast<int>(candidate);
     if (m->member(id)) {

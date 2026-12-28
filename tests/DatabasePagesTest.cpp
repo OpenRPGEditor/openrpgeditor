@@ -276,7 +276,12 @@ int main(int argc, char** argv) {
     return 201;
   }
 
+  std::ofstream(root / "oreconfig/config.json") << R"({"objectLimits":{"switches":2,"variables":1}})";
   const editor::DatabasePages::Names changed{{1, "Gate"}, {2, "Bridge"}};
+  if (pages.setNames(true, variables, changed) || pages.setNames(false, switches, {{1, "Gate"}, {2, "Bridge"}, {3, "Door"}}) || pages.isModified()) {
+    return 205;
+  }
+
   if (!pages.setNames(false, switches, changed) || pages.file() != classes || pages.canUndo() || !pages.isModified() || read(system)["switches"].size() != 2) {
     return 202;
   }

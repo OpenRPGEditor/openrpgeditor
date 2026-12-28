@@ -3,6 +3,8 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseSave.hpp"
+#include "Database/Doc.hpp"
+#include "Database/Docs.hpp"
 #include "Database/GameConstants.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/Templates.hpp"
@@ -14,6 +16,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -33,6 +36,49 @@ struct Fixture {
 
 Json read(const fs::path& file) {
   return Json::parse(std::ifstream(file), nullptr, false);
+}
+
+bool checkDocumentation(const fs::path& root) {
+  const auto target = (root / "Topic.json").string();
+  const auto neighbor = target + ".other";
+  const auto path = std::string_view(neighbor).substr(0, target.size());
+  const Json original{{"names", {"Intro"}}, {"texts", {"Hello"}}};
+  const Json other{{"names", {"Other"}}, {"texts", {"Keep"}}};
+  std::ofstream(target) << original;
+  std::ofstream(neighbor) << other;
+  auto topic = Doc::load(path);
+  if (topic.names() != std::vector<std::string>{"Intro"} || topic.texts() != std::vector<std::string>{"Hello"}) {
+    return false;
+  }
+
+  topic.setTexts({"Updated"});
+  if (!topic.serialize(path) || read(target) != Json(topic) || read(neighbor) != other) {
+    return false;
+  }
+
+  const auto saved = read(target);
+  topic.setNames({});
+  if (topic.serialize(path) || read(target) != saved) {
+    return false;
+  }
+
+  const auto collection = root / "Documentation.json";
+  for (const auto& invalid : {Json{{"names", {"Intro"}}, {"texts", Json::array()}}, Json{{"names", {"Intro"}}, {"texts", {false}}}, Json{{"names", {"Intro"}}}}) {
+    std::ofstream(collection) << Json{{"docs", Json::array({original, invalid})}};
+    if (!Docs::load(collection).docs.empty()) {
+      return false;
+    }
+  }
+
+  Docs topics;
+  topics.docs.push_back(Doc::load(path));
+  if (!topics.serialize(collection) || Json(Docs::load(collection)) != Json(topics)) {
+    return false;
+  }
+
+  const auto previous = read(collection);
+  topics.docs.push_back(topic);
+  return !topics.serialize(collection) && read(collection) == previous;
 }
 
 bool checkExtensionIntegers(const fs::path& root) {
@@ -272,6 +318,10 @@ int main(int argc, char** argv) {
   }
 
   Fixture fixture{root};
+  if (!checkDocumentation(root)) {
+    return 214;
+  }
+
   if (!checkExtensionIntegers(root)) {
     return 211;
   }

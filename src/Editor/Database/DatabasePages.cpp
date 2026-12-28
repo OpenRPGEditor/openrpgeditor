@@ -77,12 +77,6 @@ Json emptyPage(Schema schema) {
   return value;
 }
 
-bool stringList(const Json& value) {
-  return value.is_array() && std::ranges::all_of(value, [](const Json& field) {
-           return field.is_string();
-         });
-}
-
 bool valid(const Json& value, Schema schema) {
   if (schema == Schema::Records) {
     return rpgm::validRecords(value);
@@ -135,18 +129,11 @@ bool valid(const Json& value, Schema schema) {
     return entries != value.end() && entries->is_array() && std::ranges::all_of(*entries, rpgm::validTemplate);
   }
 
-  case Schema::Documentation:
-    if (!value.contains("docs") || !value["docs"].is_array()) {
-      return false;
-    }
+  case Schema::Documentation: {
+    const auto topics = value.find("docs");
+    return topics != value.end() && topics->is_array() && std::ranges::all_of(*topics, rpgm::validTopic);
+  }
 
-    for (const auto& entry : value["docs"]) {
-      if (!entry.contains("names") || !entry.contains("texts") || !stringList(entry["names"]) || !stringList(entry["texts"]) || entry["names"].size() != entry["texts"].size()) {
-        return false;
-      }
-    }
-
-    return true;
   case Schema::Locale:
     return std::ranges::all_of(value, [](const Json& entry) {
       return entry.is_string();

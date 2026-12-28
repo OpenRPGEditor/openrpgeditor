@@ -6,6 +6,7 @@
 namespace rpgm {
 [[nodiscard]] bool validConstants(const nlohmann::ordered_json& object);
 [[nodiscard]] bool validTemplate(const nlohmann::ordered_json& entry);
+[[nodiscard]] bool validTopic(const nlohmann::ordered_json& topic);
 
 // RPG Maker rewrites the entire project file when saving. Only the presence
 // of this shared project directory opts a project into editor extensions.

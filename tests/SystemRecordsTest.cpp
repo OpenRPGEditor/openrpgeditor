@@ -16,6 +16,7 @@
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
@@ -179,7 +180,21 @@ void exercise(bool mz) {
   };
 
   editor.setStartMaps(maps, false);
-  open(12);
+  open(editor::SystemController::SYSTEM);
+  const auto* sections = find.operator()<glacier::TabWidget>("sections");
+  click(sections->tabRect(1));
+  auto* motions = find.operator()<glacier::TableView>("attackMotions");
+  const auto* typeButton = find.operator()<editor::EllipsisButton>("motionType");
+  const auto* imageButton = find.operator()<editor::EllipsisButton>("motionImage");
+  selectRow(*motions, 5);
+  for (const auto* button : {typeButton, imageButton}) {
+    click(button->geometry());
+    require(editor.handleDialog({.type = KeyEnter}) && editor.activeDialog() == nullptr);
+    require(pages.document() == document && !pages.isModified());
+  }
+
+  click(sections->tabRect(0));
+
   const auto checkFlag = [&](const char* key) {
     const auto* box = find.operator()<glacier::CheckBox>(key);
     require(box->isVisible() == document.contains(key));
@@ -658,15 +673,12 @@ void exercise(bool mz) {
   require(editor.handle({.type = KeyDelete}, area) && pages.document().at("magicSkills") == Json::array({1}));
   require(pages.undo() && pages.undo() && pages.document().at("magicSkills") == document.at("magicSkills"));
   editor.refresh();
-  auto* motions = find.operator()<glacier::TableView>("attackMotions");
   require(motions->rowCount() == 6 && motions->columnCount() == 3);
   require(motions->cellText(0, 0) == "Bare Hands" && motions->cellText(1, 1) == "Swing");
   require(motions->cellText(2, 2) == (mz ? "Staff" : "Cane"));
   require(motions->cellText(3, 2) == "ID 88");
   const auto beforeMotion = pages.document();
   selectRow(*motions, 1);
-  const auto* typeButton = find.operator()<editor::EllipsisButton>("motionType");
-  const auto* imageButton = find.operator()<editor::EllipsisButton>("motionImage");
   require(typeButton->text() == "Swing" && imageButton->text() == "Sword");
   require(editor.handle({.type = KeyEnter}, area) && editor.activeDialog() != nullptr);
   require(editor.handleDialog({.type = KeyDown}) && editor.handleDialog({.type = KeyEnter}));
@@ -712,6 +724,9 @@ void exercise(bool mz) {
   require(pages.document() == beforeMotion);
   require(pages.set("/attackMotions/1", Json{{"type", 1}, {"extra", 9}}));
   controller.refresh();
+  const auto sparse = pages.document();
+  const auto image = controller.requestMotion(1, Field::Image);
+  require(image && controller.acceptMotion(*image) && pages.document() == sparse);
   require(controller.requestMotion(1, Field::Image) == 0 && controller.acceptMotion(2));
   require(pages.document().at("attackMotions").at(1).at("extra") == 9);
   require(pages.undo() && pages.undo() && pages.document() == beforeMotion);

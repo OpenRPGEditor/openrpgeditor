@@ -1,3 +1,4 @@
+#include "Database/AttackMotions.hpp"
 #include "Database/Audio.hpp"
 #include "Database/CommandPairs.hpp"
 #include "Database/CommandParser.hpp"
@@ -5,6 +6,7 @@
 #include "Database/CommandSequence.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
 #include "Database/Map.hpp"
 #include "Utils/SignalSlot.hpp"
 #include "Utils/Translation.hpp"
@@ -30,6 +32,35 @@ struct VolumeListener {
     ++calls;
   }
 };
+
+bool checkAttackMotions() {
+  using Json = nlohmann::ordered_json;
+  using Field = rpgm::AttackMotions::Field;
+  const auto system = Json::parse(R"({"weaponTypes":["","Sword","Bow"],"attackMotions":[{"type":0,"extra":7},{"weaponImageId":88}]})", nullptr, false);
+  const rpgm::AttackMotions motions(system);
+  const int thrust = magic_enum::enum_integer(MotionType::Thrust);
+  const int swing = magic_enum::enum_integer(MotionType::Swing);
+  if (motions.size() != 3 || motions.weapon(2) != "Bow" || motions.value(3, Field::Type) || motions.value(2, Field::Type) != thrust || motions.change(2, Field::Type, thrust)) {
+    return false;
+  }
+
+  if (motions.value(1, Field::Image) != 88 || motions.change(1, Field::Image, 89) || motions.change(1, Field::Type, thrust)) {
+    return false;
+  }
+
+  const auto existing = motions.change(0, Field::Type, swing);
+  if (!existing || existing->path != "/attackMotions/0/type" || existing->value != swing) {
+    return false;
+  }
+
+  const auto extended = motions.change(2, Field::Type, swing);
+  if (!extended || extended->path != "/attackMotions" || extended->value.size() != 3 || extended->value.at(2).at("type") != swing) {
+    return false;
+  }
+
+  const auto& original = system.at("attackMotions");
+  return extended->value.at(0) == original.at(0) && extended->value.at(1) == original.at(1);
+}
 
 bool checkEncounter() {
   using Json = nlohmann::ordered_json;
@@ -92,7 +123,7 @@ bool checkSignals() {
 } // namespace
 
 int main() {
-  if (!checkSignals() || !checkEncounter()) {
+  if (!checkSignals() || !checkEncounter() || !checkAttackMotions()) {
     return EXIT_FAILURE;
   }
 

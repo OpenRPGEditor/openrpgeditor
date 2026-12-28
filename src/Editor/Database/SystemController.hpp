@@ -6,6 +6,7 @@
 #include "Database/DatabaseField.hpp"
 #include "Database/EventCommands/ChangeWindowColor.hpp"
 #include "Database/Globals.hpp"
+#include "Database/SystemPositions.hpp"
 #include "Database/WindowTone.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
@@ -49,12 +50,9 @@ public:
     Rejected,
   };
 
-  static constexpr std::array VEHICLES{"boat", "ship", "airship"};
-
-  struct VehicleImage {
-    std::string name;
-    int index{};
-  };
+  using Start = rpgm::SystemPositions::Start;
+  using VehicleImage = rpgm::SystemPositions::Image;
+  static constexpr auto VEHICLES = rpgm::SystemPositions::VEHICLES;
 
   struct Images {
     std::string first;
@@ -696,34 +694,8 @@ public:
     return change && set(change->path, std::move(change->value));
   }
 
-  struct Start {
-    int mapId{};
-    int x{};
-    int y{};
-  };
-
   [[nodiscard]] std::optional<Start> start(std::size_t slot) const {
-    if (category() != SYSTEM || slot > VEHICLES.size()) {
-      return std::nullopt;
-    }
-
-    const auto* data = find(startPath(slot));
-    if (data == nullptr) {
-      return std::nullopt;
-    }
-
-    for (const auto* key : {"startMapId", "startX", "startY"}) {
-      if (!data->contains(key)) {
-        return std::nullopt;
-      }
-
-      const auto& value = data->at(key);
-      if (!value.is_number_integer() || value < 0 || value > std::numeric_limits<int>::max()) {
-        return std::nullopt;
-      }
-    }
-
-    return Start{.mapId = data->at("startMapId").get<int>(), .x = data->at("startX").get<int>(), .y = data->at("startY").get<int>()};
+    return category() == SYSTEM ? rpgm::SystemPositions(document()).start(slot) : std::nullopt;
   }
 
   [[nodiscard]] std::optional<Start> requestStart(std::size_t slot) {
@@ -747,9 +719,7 @@ public:
       return {};
     }
 
-    if (target.mapId == 0) {
-      target = {};
-    } else {
+    if (target.mapId != 0) {
       const auto size = maps.dimensions(target.mapId);
       if (size.width <= 0 || size.height <= 0) {
         return glacier::tr("That map is unavailable. Choose another map.");
@@ -760,12 +730,8 @@ public:
       }
     }
 
-    const auto path = startPath(*m_start);
-    auto next = document().at(path);
-    next.at("startMapId") = target.mapId;
-    next.at("startX") = target.x;
-    next.at("startY") = target.y;
-    return set(path.to_string(), std::move(next)) ? std::string{} : glacier::tr("Could not update the starting position.");
+    auto change = rpgm::SystemPositions(document()).move(*m_start, target);
+    return change && set(change->path, std::move(change->value)) ? std::string{} : glacier::tr("Could not update the starting position.");
   }
 
   using Tone = rpgm::WindowTone;
@@ -820,22 +786,7 @@ public:
   }
 
   [[nodiscard]] std::optional<VehicleImage> vehicleImage(std::size_t slot) const {
-    if (category() != SYSTEM || slot >= VEHICLES.size()) {
-      return std::nullopt;
-    }
-
-    const auto* vehicle = find(Path{} / VEHICLES.at(slot));
-    if (vehicle == nullptr || !vehicle->contains("characterName") || !vehicle->contains("characterIndex")) {
-      return std::nullopt;
-    }
-
-    const auto& name = vehicle->at("characterName");
-    const auto& index = vehicle->at("characterIndex");
-    if (!name.is_string() || !index.is_number_integer() || index < 0 || index > 7) {
-      return std::nullopt;
-    }
-
-    return VehicleImage{.name = name.get<std::string>(), .index = index.get<int>()};
+    return category() == SYSTEM ? rpgm::SystemPositions(document()).image(slot) : std::nullopt;
   }
 
   [[nodiscard]] std::optional<VehicleImage> requestVehicle(std::size_t slot) {
@@ -854,15 +805,18 @@ public:
 
   [[nodiscard]] bool acceptVehicle(const std::string& name, int index) {
     const auto slot = std::exchange(m_vehicle, std::nullopt);
-    if (!slot || !current() || !ResourceManager::validSheetName(name) || index < 0 || index > 7) {
+    if (!slot || !current() || !ResourceManager::validSheetName(name) || index < 0 || index > rpgm::SystemPositions::MAX_CHARACTER_INDEX) {
       return false;
     }
 
-    const auto path = Path{} / VEHICLES.at(*slot);
-    auto next = document().at(path);
-    next.at("characterName") = name;
-    next.at("characterIndex") = name.empty() || ResourceManager::characterPrefix(name).contains('$') ? 0 : index;
-    return set(path.to_string(), std::move(next));
+    const auto before = vehicleImage(*slot);
+    const bool single = name.empty() || ResourceManager::characterPrefix(name).contains('$');
+    if (before && before->name == name && (single || before->index == index)) {
+      return true;
+    }
+
+    auto change = rpgm::SystemPositions(document()).setImage(*slot, {.name = name, .index = single ? 0 : index});
+    return change && set(change->path, std::move(change->value));
   }
 
   [[nodiscard]] bool hasImages(bool title) const {
@@ -932,10 +886,6 @@ private:
     m_start.reset();
     m_motion.reset();
     m_member.reset();
-  }
-
-  [[nodiscard]] static Path startPath(std::size_t slot) {
-    return slot == 0 ? Path{} : Path{} / VEHICLES.at(slot - 1);
   }
 
   [[nodiscard]] bool detectMZ() const {

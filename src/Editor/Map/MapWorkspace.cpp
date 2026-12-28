@@ -4,6 +4,7 @@
 
 #include "Database/DatabaseFiles.hpp"
 #include "Database/MapData.hpp"
+#include "Database/SystemPositions.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/NoticeDialog.hpp"
 #include "Editor/Map/DungeonGenerator.hpp"
@@ -33,7 +34,6 @@
 #include "glacier/widgets/dialogs/Dialog.hpp"
 
 #include <algorithm>
-#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -52,24 +52,9 @@ using glacier::tr;
 using glacier::trFormat;
 
 constexpr int MAX_REGION = 255;
-constexpr std::array VEHICLE_KEYS{"boat", "ship", "airship"};
 
 bool painting(const MapState& canvas) {
   return canvas.document.editing() || std::ranges::any_of(canvas.layers, &MapDocument::editing);
-}
-
-bool startLocation(const Json& system, int id) {
-  const auto uses = [id](const Json& data) {
-    return data.contains("startMapId") && data.at("startMapId") == id;
-  };
-
-  if (uses(system)) {
-    return true;
-  }
-
-  return std::ranges::any_of(VEHICLE_KEYS, [&](const char* key) {
-    return system.contains(key) && uses(system.at(key));
-  });
 }
 
 std::string warningSummary(const std::vector<std::string>& warnings) {
@@ -366,12 +351,12 @@ struct MapWorkspace::Impl {
     // The managed document is current after a System save. The typed
     // catalogue can still reflect the last full project load.
     const auto saved = project.documents->find(rpgm::files::dataFile(project.data, rpgm::files::SYSTEM));
-    if (!saved || startLocation(saved->value(), id)) {
+    if (!saved || rpgm::SystemPositions(saved->value()).usesMap(id)) {
       return true;
     }
 
     const auto* draft = host.stagedSystem ? host.stagedSystem() : nullptr;
-    return draft != nullptr && startLocation(*draft, id);
+    return draft != nullptr && rpgm::SystemPositions(*draft).usesMap(id);
   }
 
   bool history(bool forward) {

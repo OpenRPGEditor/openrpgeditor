@@ -107,7 +107,11 @@ Json mergeEncounters(std::vector<Input>& inputs, std::vector<Source>& sources, b
   const auto& first = encounters(*inputs.front().map);
 
   const bool shared = !gaps && std::ranges::all_of(inputs, [&](const Input& input) {
-    return encounters(*input.map) == first;
+    // Both engines test region membership. Preserve encounter order, but ignore
+    // object key order and the order of IDs within each region set.
+    return std::ranges::equal(inputs.front().rules, input.rules, [](const Encounter& left, const Encounter& right) {
+      return left.attributes == right.attributes && left.regions == right.regions;
+    });
   });
 
   if (shared && std::ranges::none_of(inputs, &Input::definitions)) {

@@ -741,8 +741,8 @@ const ::glacier::LayoutDefinition SYSTEM_RECORD{
     node128.type = "CheckerboardButton";
     node128.baseClass = "PushButton";
     node128.id = "boatImage";
-    node128.width = 48.0F;
-    node128.height = 48.0F;
+    node128.width = 40.0F;
+    node128.height = 40.0F;
     auto& node129 = node78.children.at(0);
     node129.id = "shipImageLabel";
     node129.text = "Ship";
@@ -753,8 +753,8 @@ const ::glacier::LayoutDefinition SYSTEM_RECORD{
     node130.type = "CheckerboardButton";
     node130.baseClass = "PushButton";
     node130.id = "shipImage";
-    node130.width = 48.0F;
-    node130.height = 48.0F;
+    node130.width = 40.0F;
+    node130.height = 40.0F;
     auto& node131 = node79.children.at(0);
     node131.id = "airshipImageLabel";
     node131.text = "Airship";
@@ -765,8 +765,8 @@ const ::glacier::LayoutDefinition SYSTEM_RECORD{
     node132.type = "CheckerboardButton";
     node132.baseClass = "PushButton";
     node132.id = "airshipImage";
-    node132.width = 48.0F;
-    node132.height = 48.0F;
+    node132.width = 40.0F;
+    node132.height = 40.0F;
     auto& node133 = node80.children.at(0);
     node133.id = "windowColorLabel";
     node133.text = "Window Color";
@@ -777,8 +777,8 @@ const ::glacier::LayoutDefinition SYSTEM_RECORD{
     node134.type = "CheckerboardButton";
     node134.baseClass = "PushButton";
     node134.id = "windowColor";
-    node134.width = 48.0F;
-    node134.height = 48.0F;
+    node134.width = 40.0F;
+    node134.height = 40.0F;
     return root;
   }(),
 };

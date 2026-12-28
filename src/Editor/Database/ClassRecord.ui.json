@@ -75,56 +75,64 @@
               "spacing": 4,
               "children": [
                 {
-                  "type": "PushButton",
+                  "type": "ParameterGraphButton",
+                  "baseClass": "PushButton",
                   "id": "params/0",
                   "text": "Max HP",
                   "translatable": true,
                   "height": 74
                 },
                 {
-                  "type": "PushButton",
+                  "type": "ParameterGraphButton",
+                  "baseClass": "PushButton",
                   "id": "params/1",
                   "text": "Max MP",
                   "translatable": true,
                   "height": 74
                 },
                 {
-                  "type": "PushButton",
+                  "type": "ParameterGraphButton",
+                  "baseClass": "PushButton",
                   "id": "params/2",
                   "text": "Attack",
                   "translatable": true,
                   "height": 74
                 },
                 {
-                  "type": "PushButton",
+                  "type": "ParameterGraphButton",
+                  "baseClass": "PushButton",
                   "id": "params/3",
                   "text": "Defense",
                   "translatable": true,
                   "height": 74
                 },
                 {
-                  "type": "PushButton",
+                  "type": "ParameterGraphButton",
+                  "baseClass": "PushButton",
                   "id": "params/4",
                   "text": "M.Attack",
                   "translatable": true,
                   "height": 74
                 },
                 {
-                  "type": "PushButton",
+                  "type": "ParameterGraphButton",
+                  "baseClass": "PushButton",
                   "id": "params/5",
                   "text": "M.Defense",
                   "translatable": true,
                   "height": 74
                 },
                 {
-                  "type": "PushButton",
+                  "type": "ParameterGraphButton",
+                  "baseClass": "PushButton",
                   "id": "params/6",
                   "text": "Agility",
                   "translatable": true,
                   "height": 74
                 },
                 {
-                  "type": "PushButton",
+                  "type": "ParameterGraphButton",
+                  "baseClass": "PushButton",
                   "id": "params/7",
                   "text": "Luck",
                   "translatable": true,

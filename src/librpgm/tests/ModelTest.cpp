@@ -8,6 +8,7 @@
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
 #include "Database/Map.hpp"
+#include "Database/SystemImages.hpp"
 #include "Database/SystemPositions.hpp"
 #include "Utils/SignalSlot.hpp"
 #include "Utils/Translation.hpp"
@@ -61,6 +62,28 @@ bool checkAttackMotions() {
 
   const auto& original = system.at("attackMotions");
   return extended->value.at(0) == original.at(0) && extended->value.at(1) == original.at(1);
+}
+
+bool checkSystemImages() {
+  using Json = nlohmann::ordered_json;
+  auto system = Json::parse(R"({"extra":true,"title2Name":"Clouds","battleback1Name":null})", nullptr, false);
+  const auto original = system;
+  const rpgm::SystemImages title(true);
+  const rpgm::SystemImages battle(false);
+  const auto names = title.read(system);
+  if (!names || !names->first.empty() || names->second != "Clouds" || !title.write(system, *names) || system != original) {
+    return false;
+  }
+
+  if (battle.read(system) || battle.write(system, {}) || system != original || title.read(Json::array())) {
+    return false;
+  }
+
+  if (!title.write(system, {.first = "Castle", .second = {}})) {
+    return false;
+  }
+
+  return system == Json::parse(R"({"extra":true,"title2Name":"","battleback1Name":null,"title1Name":"Castle"})", nullptr, false);
 }
 
 bool checkSystemPositions() {
@@ -146,7 +169,7 @@ bool checkSignals() {
 } // namespace
 
 int main() {
-  if (!checkSignals() || !checkEncounter() || !checkAttackMotions() || !checkSystemPositions()) {
+  if (!checkSignals() || !checkEncounter() || !checkAttackMotions() || !checkSystemImages() || !checkSystemPositions()) {
     return EXIT_FAILURE;
   }
 

@@ -22,8 +22,10 @@
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/views/ListWidget.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <cstddef>
+#include <filesystem>
 #include <format>
 #include <limits>
 #include <magic_enum/magic_enum.hpp>
@@ -984,6 +986,46 @@ void exercise(bool mz) {
   pages.setDirectory(blank / "data");
   open(editor::SystemController::SYSTEM);
   const auto empty = pages.document();
+
+  for (const auto* category : {"titles1", "titles2", "battlebacks1", "battlebacks2"}) {
+    const auto path = blank / "img" / category;
+    fs::create_directories(path, ec);
+    require(!ec && fs::copy_file(folder / "Vehicle.png", path / "Sample.png", ec));
+  }
+
+  ResourceManager::instance()->setBasepath(blank.string());
+  editor::ImagePicker screens;
+  editor.imagePairRequested.connect([&](const auto& left, const auto& right, const auto& first, const auto& second) {
+    screens.openPair(left, right, first, second);
+  });
+
+  screens.accepted.connect([&] {
+    editor.setImagePair(screens.selectedImage(), screens.selectedImage2());
+  });
+
+  for (const bool title : {true, false}) {
+    const auto* button = find.operator()<glacier::PushButton>(title ? "titleImages" : "battleImages");
+    require(button->isEnabled());
+    click(button->geometry());
+    require(screens.isOpen() && screens.handle({.type = KeyEscape}) && !pages.isModified());
+    click(button->geometry());
+    require(screens.isOpen() && screens.handle({.type = KeyEnter}) && !pages.isModified() && pages.document() == empty);
+    click(button->geometry());
+    require(screens.isOpen());
+    for (const auto* id : {"imageFiles", "overlayFiles"}) {
+      auto* list = dynamic_cast<glacier::ListWidget*>(screens.findChild(id));
+      require(list != nullptr && list->count() == 2);
+      list->setCurrentRow(1);
+    }
+
+    require(screens.handle({.type = KeyEnter}) && !screens.isOpen());
+    require(pages.document().at(title ? "title1Name" : "battleback1Name") == "Sample");
+    require(pages.document().at(title ? "title2Name" : "battleback2Name") == "Sample");
+    require(pages.undo() && !pages.isModified() && pages.document() == empty);
+    editor.refresh();
+  }
+
+  ResourceManager::instance()->setBasepath(root.string());
   for (const auto* key : editor::SystemController::VEHICLES) {
     require(!empty.contains(key));
     const auto* button = find.operator()<editor::CheckerboardButton>(std::string(key) + "Image");

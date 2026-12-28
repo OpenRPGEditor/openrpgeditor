@@ -40,6 +40,7 @@
 #include <array>
 #include <cstddef>
 #include <filesystem>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
@@ -330,7 +331,7 @@ bool DatabaseEditor::replaceCommonEvent(int id, const nlohmann::ordered_json& be
   }
 
   m_error.clear();
-  (void)showReference(DatabasePages::COMMON_EVENTS_CATEGORY, id, -1);
+  (void)showReference(DatabasePages::COMMON_EVENTS_CATEGORY, id, magic_enum::enum_integer(SearchResult::CommonField::Name));
   return true;
 }
 

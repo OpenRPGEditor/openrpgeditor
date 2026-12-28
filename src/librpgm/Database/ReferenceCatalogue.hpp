@@ -3,6 +3,7 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/Globals.hpp"
 #include <array>
+#include <nlohmann/json_fwd.hpp>
 #include <string_view>
 
 namespace rpgm::references {
@@ -13,6 +14,10 @@ struct Catalogue {
 
   [[nodiscard]] bool effects() const {
     return parent == SpecialDataParent::Skills || parent == SpecialDataParent::Items;
+  }
+
+  [[nodiscard]] std::string_view field() const {
+    return effects() ? "effects" : "traits";
   }
 };
 
@@ -36,4 +41,7 @@ inline constexpr std::array CATALOGUES{
 
   return nullptr;
 }
+
+// Validate a staged database row without projecting or copying its command list.
+[[nodiscard]] bool hasEntry(const nlohmann::ordered_json& rows, std::string_view file, int id, int entry);
 } // namespace rpgm::references

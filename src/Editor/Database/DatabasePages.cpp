@@ -7,6 +7,7 @@
 #include "Database/JsonTransaction.hpp"
 #include "Database/LcfMapping.hpp"
 #include "Database/ProjectExtensions.hpp"
+#include "Database/ReferenceCatalogue.hpp"
 #include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
@@ -538,39 +539,12 @@ bool DatabasePages::hasReference(int category, int id, int entry) {
   }
 
   const auto file = FILES.at(static_cast<std::size_t>(category));
-  std::string_view field;
-  if (file == rpgm::files::COMMON_EVENTS) {
-    field = "list";
-  } else if (file == rpgm::files::SKILLS) {
-    field = "effects";
-  } else if (file == rpgm::files::CLASSES || file == rpgm::files::WEAPONS || file == rpgm::files::ARMORS || file == rpgm::files::ENEMIES || file == rpgm::files::STATES) {
-    field = "traits";
-  } else {
+  if (file != rpgm::files::COMMON_EVENTS && rpgm::references::findCatalogue(file, &rpgm::references::Catalogue::file) == nullptr) {
     return false;
   }
 
   const auto path = rpgm::files::dataFile(m->directory, file);
-  if (!m->prepare(path, Schema::Records, false)) {
-    return false;
-  }
-
-  const auto& rows = m->documents.at(path)->data;
-  if (!rows.is_array() || std::cmp_greater_equal(id, rows.size())) {
-    return false;
-  }
-
-  const auto& row = rows.at(static_cast<std::size_t>(id));
-  const auto key = row.find("id");
-  if (!row.is_object() || (key != row.end() && (!key->is_number_integer() || *key != id))) {
-    return false;
-  }
-
-  if (entry < 0) {
-    return file == rpgm::files::COMMON_EVENTS;
-  }
-
-  const auto entries = row.find(field);
-  return entries != row.end() && entries->is_array() && std::cmp_less(entry, entries->size());
+  return m->prepare(path, Schema::Records, false) && rpgm::references::hasEntry(m->documents.at(path)->data, file, id, entry);
 }
 
 bool DatabasePages::select(int category) {

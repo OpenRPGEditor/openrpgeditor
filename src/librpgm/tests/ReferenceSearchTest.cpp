@@ -3,6 +3,7 @@
 #include "Database/CommandRows.hpp"
 #include "Database/CommonEvent.hpp"
 #include "Database/Database.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/Event.hpp"
 #include "Database/EventCommands/ChangeEquipment.hpp"
 #include "Database/EventCommands/ChangeHP.hpp"
@@ -25,6 +26,7 @@
 #include "Database/EventCommands/ShowText.hpp"
 #include "Database/EventCommands/TransferPlayer.hpp"
 #include "Database/Globals.hpp"
+#include "Database/ReferenceCatalogue.hpp"
 #include "Database/SearchResult.hpp"
 #include "Database/Serializable/FileQueue.hpp"
 #include "Database/TrackedVector.hpp"
@@ -43,6 +45,17 @@ void check(bool ok, const char* message) {
     std::println("{}", message);
     ++failures;
   }
+}
+
+void recordEntries() {
+  using Json = nlohmann::ordered_json;
+  using rpgm::references::hasEntry;
+  const auto traits = Json::array({nullptr, Json::object()});
+  const auto rows = Json::array({nullptr, Json{{"traits", traits}}, nullptr, Json{{"id", 1}, {"traits", traits}}});
+  check(hasEntry(rows, rpgm::files::CLASSES, 1, 1), "Keep the original trait slot on an imported class without an ID");
+  check(!hasEntry(rows, rpgm::files::CLASSES, 2, 1) && !hasEntry(rows, rpgm::files::CLASSES, 3, 1), "Reject a missing record or a mismatched ID");
+  check(!hasEntry(rows, rpgm::files::SKILLS, 1, 1), "Skill references must use effects");
+  check(!hasEntry(rows, rpgm::files::TROOPS, 1, 1), "A custom traits field does not make a troop a trait catalogue");
 }
 
 void commands() {
@@ -494,6 +507,7 @@ void reopenProject() {
 } // namespace
 
 int main() {
+  recordEntries();
   reopenProject();
   commands();
   locations();

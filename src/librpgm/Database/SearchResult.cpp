@@ -1,4 +1,6 @@
 #include "Database/SearchResult.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseRecord.hpp"
 #include "Database/EditStamp.hpp"
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
@@ -7,12 +9,46 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+
+bool rpgm::references::hasEntry(const nlohmann::ordered_json& rows, std::string_view file, int id, int entry) {
+  if (id <= 0 || !rows.is_array() || std::cmp_greater_equal(id, rows.size())) {
+    return false;
+  }
+
+  const auto slot = static_cast<std::size_t>(id);
+  const auto& row = rows.at(slot);
+  if (catalogueId(row, slot) != id) {
+    return false;
+  }
+
+  std::string_view field;
+  if (file == files::COMMON_EVENTS) {
+    if (entry < 0) {
+      using Field = SearchResult::CommonField;
+      return entry == magic_enum::enum_integer(Field::Name) || entry == magic_enum::enum_integer(Field::Trigger);
+    }
+
+    field = "list";
+  } else {
+    const auto* catalogue = findCatalogue(file, &Catalogue::file);
+    if (catalogue == nullptr || entry < 0) {
+      return false;
+    }
+
+    field = catalogue->field();
+  }
+
+  const auto entries = row.find(field);
+  return entries != row.end() && entries->is_array() && std::cmp_less(entry, entries->size());
+}
 
 void ReferenceSearchData::indexRecord(Records& records, SpecialDataParent parent, int id, const nlohmann::ordered_json& row) {
   const auto* catalogue = rpgm::references::findCatalogue(parent, &rpgm::references::Catalogue::parent);
@@ -21,7 +57,7 @@ void ReferenceSearchData::indexRecord(Records& records, SpecialDataParent parent
   }
 
   const bool effects = catalogue->effects();
-  const auto entries = row.find(effects ? "effects" : "traits");
+  const auto entries = row.find(catalogue->field());
   if (id <= 0 || entries == row.end() || !entries->is_array() || entries->empty()) {
     return;
   }

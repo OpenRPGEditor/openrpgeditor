@@ -343,8 +343,8 @@ struct ClassEditor::Impl {
     auto* const note = main.get<glacier::TextEdit>("note");
     note->clearHistory();
     note->setText(record::text(obj, "note"));
-    const bool reset = traitController.bind(selected, "traits");
-    traits->setEntries(true, traitController.entries(), reset);
+    const bool reset = traitController.bind(selected);
+    traits->setEntries(traitController.traits(), traitController.entries(), reset);
     controller.load();
     for (std::size_t index = 0; index < COLORS.size(); ++index) {
       auto* graph = main.get<ParameterGraphButton>(std::format("params/{}", index));

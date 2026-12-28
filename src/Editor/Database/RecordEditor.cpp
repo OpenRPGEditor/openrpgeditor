@@ -197,7 +197,8 @@ struct RecordEditor::Impl {
   }
 
   void connectMain() {
-    effects = main.get<EffectList>(selected.category == categoryId(DatabaseCategory::Skill) ? "effects" : "traits");
+    const auto* catalogue = record::EffectController::catalogue(selected.pages);
+    effects = catalogue != nullptr ? main.get<EffectList>(catalogue->field()) : nullptr;
     if (effects) {
       effects->changed.connect([this](record::Json entries) {
         if (!syncing && active == &main && !effectController.apply(selected, std::move(entries))) {
@@ -622,9 +623,8 @@ struct RecordEditor::Impl {
     }
 
     if (effects) {
-      const bool traits = page != categoryId(DatabaseCategory::Skill);
-      const bool reset = effectController.bind(selected, traits ? "traits" : "effects");
-      effects->setEntries(traits, effectController.entries(), reset);
+      const bool reset = effectController.bind(selected);
+      effects->setEntries(effectController.traits(), effectController.entries(), reset);
     }
 
     if (commands) {

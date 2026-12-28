@@ -371,6 +371,11 @@ void exercise(bool mz) {
 
   editor::SystemController controller(pages);
   controller.refresh();
+  require(controller.find(Json::json_pointer("/windowTone/0")) == &pages.document().at("windowTone").front());
+  for (const auto* path : {"/windowTone/", "/windowTone/01", "/windowTone/99999999999999999999999"}) {
+    require(controller.find(Json::json_pointer(path)) == nullptr);
+  }
+
   require(controller.requestStart(0).has_value() && pages.set("/startX", 3));
   require(!controller.acceptStart({.mapId = 42}, maps).empty() && pages.document().at("startX") == 3);
   require(pages.undo());

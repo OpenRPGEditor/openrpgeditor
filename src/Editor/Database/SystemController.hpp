@@ -2,6 +2,7 @@
 #define ORE_SYSTEM_CONTROLLER_HPP
 
 #include "Database/Database.hpp"
+#include "Database/DatabaseField.hpp"
 #include "Database/EventCommands/ChangeWindowColor.hpp"
 #include "Database/Globals.hpp"
 #include "Database/System.hpp"
@@ -81,7 +82,7 @@ public:
   }
 
   [[nodiscard]] const Json* find(const Path& path) const {
-    return document().contains(path) ? &document().at(path) : nullptr;
+    return rpgm::databaseField(document(), path.to_string());
   }
 
   bool set(std::string_view path, Json value) {

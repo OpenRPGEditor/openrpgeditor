@@ -5,6 +5,7 @@
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
+#include "Editor/Database/RecordSelection.hpp"
 #include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
@@ -1285,10 +1286,20 @@ int main(int argc, char* const* argv) {
     const auto& list = drafts.document().at(1).at("list");
     const auto original = list;
     require(list.size() == 1 && list.front().at("code") == magic_enum::enum_integer(EventCode::Event_Dummy));
+    for (const auto* path : {"/1/list/", "/1/list/99999999999999999999999", "/1/list/01", "/1/list/~2"}) {
+      editor::DatabaseCommandController invalid(drafts, path, 0);
+      require(!invalid.openRecord("/1") && !invalid.current());
+      const editor::record::Selection selected{.pages = drafts, .category = drafts.category(), .path = path};
+      require(selected.value().is_null());
+    }
+
+    require(editor::record::lookup(drafts.document().at(1), "list/0/code") == original.front().at("code"));
+    require(editor::record::lookup(drafts.document().at(1), "list/").is_null());
     editor::DatabaseCommandController insert(drafts, "/1/list", 0);
     require(insert.openRecord("/1") && insert.command().empty());
     const Json condition = {{"code", magic_enum::enum_integer(EventCode::Conditional_Branch)}, {"indent", 0}, {"parameters", Json::array({0, 1, 0})}};
-    require(insert.apply(condition, {.withElse = true}));
+    require(!insert.openRecord("/3") && !insert.current() && !insert.apply(condition, {}) && !drafts.isModified());
+    require(insert.openRecord("/1") && insert.apply(condition, {.withElse = true}));
     require(list.size() == 6 && list.at(2).at("code") == magic_enum::enum_integer(EventCode::Else) && list.at(4).at("code") == magic_enum::enum_integer(EventCode::End));
     require(list.at(1).at("indent") == 1 && list.at(3).at("indent") == 1 && list.back() == original.back());
     editor::DatabaseCommandController marker(drafts, "/1/list", 2);

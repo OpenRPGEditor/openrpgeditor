@@ -665,8 +665,7 @@ DatabasePages::RecordWatch DatabasePages::watchRecord(std::string_view pointer) 
 
 DatabasePages::RecordWatch DatabasePages::watchField(const Json::json_pointer& field) const {
   const auto pointer = field.to_string();
-  const auto path = rpgm::fieldPath(pointer);
-  if (m->current == nullptr || !path || rpgm::databaseField(document(), *path) == nullptr) {
+  if (m->current == nullptr || rpgm::databaseField(document(), pointer) == nullptr) {
     return {};
   }
 

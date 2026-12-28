@@ -179,6 +179,11 @@ bool checkCommandReferences(const fs::path& root) {
     }
 
     if (purpose == Database::Purpose::CommandFormatting) {
+      const auto* names = db.commandReferences();
+      if (names == nullptr || !names->animations.contains(7) || !names->tilesets.contains(20) || !names->commonEvents.contains(33)) {
+        return false;
+      }
+
       if (db.animations || db.tilesets || db.commonEvents) {
         return false;
       }

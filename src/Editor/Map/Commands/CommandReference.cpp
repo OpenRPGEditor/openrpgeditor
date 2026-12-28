@@ -1,6 +1,7 @@
 #include "Editor/Map/Commands/CommandReference.hpp"
 #include "Database/Database.hpp"
 #include "Database/Globals.hpp"
+#include "Database/RecordNames.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
@@ -24,9 +25,22 @@ void visit(CommandReference::Source source, const Visitor& visitor) {
     return;
   }
 
+  const auto offerRecord = [&](int id, std::string_view name) {
+    return id > 0 && id <= ObjectLimits::UNLIMITED && visitor(id, name);
+  };
+
+  const auto indexed = [&](const rpgm::RecordNames& names) {
+    for (const auto& [id, name] : names) {
+      if (offerRecord(id, name)) {
+        break;
+      }
+    }
+  };
+
+  const auto* catalogs = db->commandReferences();
   const auto records = [&](const auto& rows) {
     for (const auto& row : rows) {
-      if (row.isValid() && row.id() > 0 && row.id() <= ObjectLimits::UNLIMITED && visitor(row.id(), row.name())) {
+      if (row.isValid() && offerRecord(row.id(), row.name())) {
         break;
       }
     }
@@ -139,6 +153,34 @@ void visit(CommandReference::Source source, const Visitor& visitor) {
   case Kind::Tileset:
     if (db->tilesets) {
       records(db->tilesets->tilesets());
+    } else if (catalogs != nullptr) {
+      indexed(catalogs->tilesets);
+    }
+
+    break;
+  case Kind::CommonEvent:
+    if (db->commonEvents) {
+      for (const auto& event : db->commonEvents->events()) {
+        if (event && offerRecord(event->id(), event->name())) {
+          break;
+        }
+      }
+    } else if (catalogs != nullptr) {
+      indexed(catalogs->commonEvents);
+    }
+
+    break;
+  case Kind::Enemy:
+    if (db->enemies) {
+      records(db->enemies->enemies());
+    }
+
+    break;
+  case Kind::Animation:
+    if (db->animations) {
+      records(db->animations->animations());
+    } else if (catalogs != nullptr) {
+      indexed(catalogs->animations);
     }
 
     break;
@@ -172,6 +214,12 @@ std::string title(Kind kind) {
     return glacier::tr("Weapon");
   case Kind::Armor:
     return glacier::tr("Armor");
+  case Kind::CommonEvent:
+    return glacier::tr("Common Event");
+  case Kind::Enemy:
+    return glacier::tr("Enemy");
+  case Kind::Animation:
+    return glacier::tr("Animation");
   case Kind::Troop:
     return glacier::tr("Troop");
   case Kind::Tileset:

@@ -346,7 +346,12 @@ void EventFieldController::rebuild() {
   case EventCode::Show_Animation:
   case EventCode::Show_Balloon_Icon:
     reference(0, trNoop("Character ID"), -1);
-    field(1, m_code == EventCode::Show_Animation ? trNoop("Animation ID") : trNoop("Balloon ID"), 1, m_code == EventCode::Show_Animation ? ObjectLimits::UNLIMITED : 9999);
+    if (m_code == EventCode::Show_Animation) {
+      record(1, trNoop("Animation ID"), Kind::Animation);
+    } else {
+      field(1, trNoop("Balloon ID"), 1, 9999);
+    }
+
     field(2, trNoop("Wait for completion"));
     break;
   case EventCode::Shake_Screen:
@@ -592,14 +597,14 @@ void EventFieldController::rebuild() {
     }
 
     if (m_code == EventCode::Enemy_Transform) {
-      reference(1, trNoop("Enemy ID"));
+      record(1, trNoop("Enemy ID"), Kind::Enemy);
     }
 
     break;
   case EventCode::Show_Battle_Animation: {
     constexpr int entireTroop = -1;
     reference(0, trNoop("Enemy index"), entireTroop);
-    reference(1, trNoop("Animation ID"));
+    record(1, trNoop("Animation ID"), Kind::Animation);
     field(2, trNoop("All enemies"));
     break;
   }
@@ -748,7 +753,7 @@ void EventFieldController::rebuild() {
     break;
   }
   case EventCode::Common_Event:
-    reference(0, trNoop("Common event ID"));
+    record(0, trNoop("Common event ID"), Kind::CommonEvent);
     break;
   case EventCode::Control_Variables:
     reference(0, trNoop("First variable"));

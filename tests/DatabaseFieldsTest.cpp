@@ -426,6 +426,23 @@ int main() {
     return 33;
   }
 
+  // A pending click can target a row removed by another editor action.
+  if (!pages.setMaximum(1, false)) {
+    return 60;
+  }
+
+  draw();
+  click(records->rowRect(1));
+  if (records->rowCount() != 1 || records->selectedRow() != 0 || !panel.name().starts_with("0001") || !pages.undo()) {
+    return 61;
+  }
+
+  panel.refresh();
+  draw();
+  if (records->rowCount() != 2 || tree->rowCount() == 0) {
+    return 62;
+  }
+
   for (int row = 0; row < tree->rowCount(); ++row) {
     if (tree->rowLabel(row) == "Learnings") {
       tree->setExpanded(row, true);

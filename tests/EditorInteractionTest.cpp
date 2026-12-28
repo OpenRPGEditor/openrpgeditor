@@ -576,6 +576,25 @@ int main() {
     CHECK(actor.document().records().front().traits() == replacement);
     actor.undo(false);
     CHECK(!actor.document().isModified());
+
+    CHECK(load(second, true));
+    frame(actor);
+    auto updated = actor.document().records().front();
+    updated.name = "Mage";
+    updated.nickname = "Sage";
+    updated.initialLevel = 7;
+    updated.maxLevel = 35;
+    updated.note = "Newer note";
+    CHECK(actor.document().update(0, updated));
+    CHECK(typeText(actor, "profile"));
+    updated.profile = "First\nSecond";
+    CHECK(actor.document().records().front() == updated);
+    CHECK(child<glacier::LineEdit>(actor, "name")->text() == updated.name);
+    CHECK(child<glacier::TextEdit>(actor, "note")->text() == updated.note);
+    CHECK(child<glacier::SpinBox>(actor, "initialLevel")->value() == updated.initialLevel);
+    CHECK(child<glacier::SpinBox>(actor, "maxLevel")->value() == updated.maxLevel);
+    CHECK(actor.save() && load(second, true));
+    CHECK(actor.document().copy(0).front().at("nickname") == updated.nickname);
   }
 
   std::ofstream(dir / "Items.json") << R"([null,{"id":1,"name":"Herb","price":2,"effects":[],"extra":99}])";

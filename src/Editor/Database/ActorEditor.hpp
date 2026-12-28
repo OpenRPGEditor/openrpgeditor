@@ -90,7 +90,7 @@ private:
   void editEquipment(int slot);
   void markChanged();
   void populate();
-  void updateRecord();
+  void syncFields(bool reset);
   void refresh();
   ActorController m_controller;
   RecordPanel* m_column{};

@@ -303,6 +303,17 @@ public:
     return true;
   }
 
+  template <typename Field, typename Value>
+  bool setField(Field Document::Record::* field, const Value& value) {
+    if (row() < 0) {
+      return false;
+    }
+
+    auto actor = current();
+    actor.*field = value;
+    return update(std::move(actor));
+  }
+
   bool update(Document::Record actor) {
     return row() >= 0 && m_document.update(static_cast<std::size_t>(row()), std::move(actor));
   }

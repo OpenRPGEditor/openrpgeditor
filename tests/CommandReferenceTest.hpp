@@ -33,6 +33,8 @@ inline bool testCommandReferences() {
   populate(project.weapons.emplace().weapons(), "Weapon");
   populate(project.armors.emplace().armors(), "Armor");
   populate(project.states.emplace().states(), "State");
+  populate(project.troops.emplace().troops(), "Troop");
+  populate(project.tilesets.emplace().tilesets(), "Tileset");
   editor::EventPageExtras extras;
   editor::EventCommandDialog form;
   form.setSwitchSource(&extras);
@@ -180,6 +182,61 @@ inline bool testCommandReferences() {
     equipment->click();
     form.handle({.type = KeyEnter}, viewport);
     if (form.command().at("parameters") != Json{1, 2, 778, "extra"}) {
+      return false;
+    }
+
+    command(EventCode::Change_Tileset, {1, "extra"});
+    if (!selectNext("field0", "Tileset") || form.command().at("parameters") != Json{7, "extra"}) {
+      return false;
+    }
+
+    const int direct = magic_enum::enum_integer(BattleProcessType::Direct_designation);
+    const int indirect = magic_enum::enum_integer(BattleProcessType::Designation_with_variables);
+    const int randomEncounter = magic_enum::enum_integer(BattleProcessType::Same_as_random_encounter);
+    command(EventCode::Battle_Processing, {direct, 1, true, false, "extra"});
+    auto* encounter = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
+    if (encounter == nullptr || !selectNext("field1", "Troop") || form.command().at("parameters") != Json{direct, 7, true, false, "extra"}) {
+      return false;
+    }
+
+    encounter->setCurrentIndex(indirect);
+    form.layout(viewport);
+    auto* battleTarget = button("field1");
+    if (battleTarget == nullptr || !battleTarget->text().contains("Leader")) {
+      return false;
+    }
+
+    battleTarget->click();
+    form.handle({.type = KeyDown}, viewport);
+    form.handle({.type = KeyEnter}, viewport);
+    if (!battleTarget->text().contains("Reserve") || form.command().at("parameters") != Json{indirect, 2, true, false, "extra"}) {
+      return false;
+    }
+
+    encounter->setCurrentIndex(randomEncounter);
+    form.layout(viewport);
+    if (battleTarget->isVisible() || form.command().at("parameters") != Json{randomEncounter, 2, true, false, "extra"}) {
+      return false;
+    }
+
+    encounter->setCurrentIndex(direct);
+    if (!battleTarget->text().contains("Troop7") || form.command().at("parameters") != Json{direct, 7, true, false, "extra"}) {
+      return false;
+    }
+
+    encounter->setCurrentIndex(indirect);
+    if (!battleTarget->text().contains("Reserve") || form.command().at("parameters") != Json{indirect, 2, true, false, "extra"}) {
+      return false;
+    }
+
+    command(EventCode::Battle_Processing, {randomEncounter, 0, false, true});
+    encounter->setCurrentIndex(direct);
+    if (!battleTarget->text().contains("Troop1") || form.command().at("parameters") != Json{direct, 1, false, true}) {
+      return false;
+    }
+
+    encounter->setCurrentIndex(randomEncounter);
+    if (form.command().at("parameters") != Json{randomEncounter, 0, false, true}) {
       return false;
     }
 

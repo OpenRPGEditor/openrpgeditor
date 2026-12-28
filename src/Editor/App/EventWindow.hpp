@@ -178,6 +178,14 @@ public:
     return session.get();
   }
 
+  void refreshEventName(int id) {
+    for (const auto& session : m_sessions) {
+      if (session->dialog.isOpen()) {
+        session->dialog.refreshEventName(id);
+      }
+    }
+  }
+
   void setCommandFont(const glacier::FontDescriptor& font) {
     m_font = font;
     for (const auto& session : m_sessions) {

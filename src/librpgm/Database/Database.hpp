@@ -26,6 +26,7 @@
 #include "Database/Weapons.hpp"
 #include "Utils/SignalSlot.hpp"
 
+#include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <string_view>
 using std::string_view_literals::operator""sv;
@@ -129,11 +130,26 @@ struct Database {
     return trNOOP("None");
   }
 
-  [[nodiscard]] std::string eventName(const int id) const {
-    const auto map = !mapInfos ? nullptr : mapInfos->currentMap();
-    const auto object = map ? map->event(id) : nullptr;
-    return object ? object->name() : INVALID_DATA_NAME.data();
-  }
+  // Event dialogs can format different drafts of a map without changing the loaded model.
+  class EventNameScope {
+  public:
+    EventNameScope(const Database& database, const nlohmann::ordered_json* events, const nlohmann::ordered_json* draft);
+    ~EventNameScope();
+    EventNameScope(const EventNameScope&) = delete;
+    EventNameScope& operator=(const EventNameScope&) = delete;
+    EventNameScope(EventNameScope&&) = delete;
+    EventNameScope& operator=(EventNameScope&&) = delete;
+
+  private:
+    friend struct Database;
+    static thread_local const EventNameScope* current;
+    const Database& m_database;
+    const nlohmann::ordered_json* m_events;
+    const nlohmann::ordered_json* m_draft;
+    const EventNameScope* m_previous;
+  };
+
+  [[nodiscard]] std::string eventName(int id) const;
 
   [[nodiscard]] std::string actorName(const int id) const {
     const auto object = !actors ? nullptr : actors->actor(id);
@@ -764,6 +780,8 @@ struct Database {
   }
 
 private:
+  static std::string eventLabel(const nlohmann::ordered_json& event);
+
   struct CommandReferences {
     rpgm::RecordNames animations;
     rpgm::RecordNames tilesets;

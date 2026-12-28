@@ -8,6 +8,10 @@
 #include "Database/ProjectFiles.hpp"
 #include "Database/Templates.hpp"
 #include <algorithm>
+#include <cstddef>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
 
 #include "Database/Serializable/FileQueue.hpp"
 
@@ -100,6 +104,50 @@ Database::Database(const std::string_view _projectBasePath, const std::string_vi
   rpgm::DatabaseGeneration::advance();
   m_instance = this;
   IModifiable::anyModified().connect<&Database::onAnyModifiableModified>(this);
+}
+
+thread_local const Database::EventNameScope* Database::EventNameScope::current{};
+
+Database::EventNameScope::EventNameScope(const Database& database, const nlohmann::ordered_json* events, const nlohmann::ordered_json* draft)
+: m_database(database)
+, m_events(events)
+, m_draft(draft)
+, m_previous(current) {
+  current = this;
+}
+
+Database::EventNameScope::~EventNameScope() {
+  current = m_previous;
+}
+
+std::string Database::eventLabel(const nlohmann::ordered_json& event) {
+  const auto name = event.find("name");
+  if (name != event.end() && name->is_string()) {
+    return name->get<std::string>();
+  }
+
+  return event.is_object() ? std::string{} : std::string{INVALID_DATA_NAME};
+}
+
+std::string Database::eventName(const int id) const {
+  const auto* names = EventNameScope::current;
+  if (names != nullptr && &names->m_database == this) {
+    if (const auto* draft = names->m_draft; draft != nullptr && draft->contains("id") && draft->at("id") == id) {
+      return eventLabel(*draft);
+    }
+
+    if (const auto* events = names->m_events; events != nullptr) {
+      if (id <= 0 || !events->is_array() || static_cast<std::size_t>(id) >= events->size()) {
+        return std::string{INVALID_DATA_NAME};
+      }
+
+      return eventLabel(events->at(static_cast<std::size_t>(id)));
+    }
+  }
+
+  const auto* map = !mapInfos ? nullptr : mapInfos->currentMap();
+  const auto* object = map != nullptr ? map->event(id) : nullptr;
+  return object != nullptr ? object->name() : std::string{INVALID_DATA_NAME};
 }
 
 Database::~Database() {

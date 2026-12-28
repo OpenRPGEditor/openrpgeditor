@@ -3,6 +3,7 @@
 class CommandRows;
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
+#include <vector>
 
 namespace editor {
 class CommandDocument {
@@ -11,7 +12,9 @@ public:
   ~CommandDocument();
   [[nodiscard]] const CommandRows& rows() const;
 
+  void setEventContext(const nlohmann::ordered_json* events, const nlohmann::ordered_json& draft);
   void load(const nlohmann::ordered_json& list);
+  [[nodiscard]] std::vector<int> refreshEventName(int id);
 
   struct Line {
     int step{};

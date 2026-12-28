@@ -57,6 +57,7 @@
 #include "CommandReferenceTest.hpp"
 #include "Database/Database.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
 
 namespace {
 bool checkRouteScroll(const editor::MapState& map) {
@@ -802,10 +803,65 @@ bool checkEventFrame(editor::EventDialog& dialog) {
   return true;
 }
 
+bool checkEventNames(glacier::dock::WindowManager& windows) {
+  using Json = nlohmann::ordered_json;
+  editor::MapState map;
+  map.document.reset(20, 20, editor::MapDocument::Layer(400));
+  auto harbor = editor::defaultEvent(1, 2, 3);
+  auto beacon = editor::defaultEvent(2, 4, 5);
+  harbor.at("name") = "Harbor";
+  beacon.at("name") = "Beacon";
+  const auto balloon = [](int target) {
+    return Json{{"code", magic_enum::enum_integer(EventCode::Show_Balloon_Icon)}, {"indent", 0}, {"parameters", {target, magic_enum::enum_integer(BalloonIcon::Heart), false}}};
+  };
+  auto& list = harbor.at("pages").at(0).at("list");
+  list.insert(list.begin(), {balloon(1), balloon(2), balloon(30)});
+  beacon.at("pages").at(0).at("list") = list;
+  if (!map.editEvent(1, harbor) || !map.editEvent(2, beacon)) {
+    return false;
+  }
+
+  editor::EventEditors editors;
+  auto* first = editors.create(windows, 1, map, false);
+  auto* second = editors.create(windows, 2, map, false);
+  if (first == nullptr || second == nullptr) {
+    return false;
+  }
+
+  first->dialog.open(harbor, 20, 20);
+  second->dialog.open(beacon, 20, 20);
+  const auto* left = dynamic_cast<editor::CommandView*>(first->dialog.findChild("commands"));
+  auto* right = dynamic_cast<editor::CommandView*>(second->dialog.findChild("commands"));
+  auto* name = dynamic_cast<glacier::LineEdit*>(first->dialog.findChild("name"));
+  if (left == nullptr || right == nullptr || name == nullptr || !left->cellText(1, 1).contains("Beacon, Heart") || !right->cellText(0, 1).contains("Harbor, Heart") ||
+      !left->cellText(2, 1).contains("?, Heart")) {
+    return false;
+  }
+
+  right->setSelectionRange(0, 1);
+  name->setText("Pier");
+  if (!left->cellText(0, 1).contains("Pier, Heart") || !right->cellText(0, 1).contains("Harbor, Heart") || !map.previewEvent(1, first->dialog.event())) {
+    return false;
+  }
+
+  editors.refreshEventName(1);
+  if (!right->cellText(0, 1).contains("Pier, Heart") || !right->isRowSelected(0) || !right->isRowSelected(1) || !map.finishEventPreview(1, false)) {
+    return false;
+  }
+
+  first->dialog.reject();
+  editors.refreshEventName(1);
+  return right->cellText(0, 1).contains("Harbor, Heart") && second->dialog.event() == beacon;
+}
+
 bool checkEventSessions(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
   glacier::dock::WindowManager windows(renderer.device());
   editor::MapState map;
   editor::EventEditors editors;
+  if (!checkEventNames(windows)) {
+    return false;
+  }
+
   auto* first = editors.create(windows, 1, map, false);
   if (first == nullptr) {
     return false;

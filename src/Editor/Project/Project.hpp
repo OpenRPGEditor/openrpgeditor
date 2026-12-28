@@ -805,6 +805,10 @@ public:
     return id;
   }
 
+  [[nodiscard]] const Json& eventRecords() const {
+    return m_events;
+  }
+
   const Json& eventData(int id) const {
     return m_events.at(id);
   }

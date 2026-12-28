@@ -1699,6 +1699,7 @@ int main(int argc, char** argv) {
     const bool extensions = project.extensionsEnabled && editor::projectExtensionsEnabled(project.data.parent_path());
     const auto rollbackEvent = [&, editingId, previousSelection, previousCell] {
       if (canvas.finishEventPreview(editingId, false)) {
+        eventEditors.refreshEventName(editingId);
         updateEvents(previousSelection);
         if (!previousSelection) {
           canvas.eventInput.selected = -1;
@@ -1716,6 +1717,7 @@ int main(int argc, char** argv) {
           canvas.finishEventPreview(editingId, true);
         }
 
+        eventEditors.refreshEventName(editingId);
         updateEvents(editingId);
         canvas.revealEvent(canvas.eventInput.selected);
         notify(Toast::Success, glacier::tr("Event updated. Save the map to write changes."));

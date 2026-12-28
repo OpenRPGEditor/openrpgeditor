@@ -9,6 +9,7 @@
 #include "glacier/widgets/containers/WidgetType.hpp"
 #include "glacier/widgets/views/RowSelection.hpp"
 #include <utility>
+#include <vector>
 
 namespace editor {
 class FoldButton final : public glacier::PushButton {
@@ -174,15 +175,22 @@ public:
     auto& ink = m_ink.back();
     ink.code = code;
     ink.operation = CommandTheme::operation(code);
+    m_icons.back() = std::move(icon);
+    setCommandText(rowCount() - 1, source);
+  }
+
+  void setCommandText(int row, const std::vector<ColorFormatter::Run>& source) {
+    auto& ink = m_ink.at(row);
+    ink.tags.clear();
     auto& runs = ink.runs;
+    runs.clear();
     for (const auto& run : source) {
       ink.tags.push_back(run.rgb);
       runs.push_back({run.text, {}});
     }
 
-    m_icons.back() = std::move(icon);
-    const int row = rowCount() - 1;
     if (runs.empty()) {
+      setCellRuns(row, 1, runs);
       return;
     }
 
@@ -191,11 +199,11 @@ public:
     auto& prefix = runs.front().text;
     prefix.erase(0, prefix.find_first_not_of(' '));
 
-    if (!m_icons.back().isNull() && (prefix.starts_with("◆") || prefix.starts_with("："))) {
+    if (!m_icons.at(row).isNull() && (prefix.starts_with("◆") || prefix.starts_with("："))) {
       prefix.erase(0, 3);
     }
 
-    runs.front().leadingSpace = axis(m_levels[row]) - m_stepWidth - 6 + m_side / 2 + 4 + m_side + 5;
+    runs.front().leadingSpace = axis(m_levels.at(row)) - m_stepWidth - 6 + (m_side / 2) + 4 + m_side + 5;
     setCellRuns(row, 1, runs);
   }
 

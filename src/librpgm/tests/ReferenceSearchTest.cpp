@@ -398,6 +398,27 @@ void comparisons(ReferenceSearch& refs, Event& event, CommonEvent& common) {
   check(refs.getListSize() == 0, "Arithmetic does not assign a map ID");
 }
 
+void eventNames(const Database& db) {
+  using Json = nlohmann::ordered_json;
+  const Json events = Json::array({nullptr, {{"name", "Harbor"}}, nullptr, {{"name", ""}}});
+  const Json draft = {{"id", 1}, {"name", "Pier"}};
+  const auto original = db.eventNameOrId(1);
+  {
+    const Database::EventNameScope map(db, &events, nullptr);
+    check(db.eventNameOrId(-1) == "Player" && db.eventNameOrId(0) == "This Event", "Special character targets keep their labels");
+    check(db.eventNameOrId(1) == "Harbor" && db.eventNameOrId(3) == "#003", "Use the working map and pad unnamed event slots");
+    check(db.eventNameOrId(2) == "?" && db.eventNameOrId(4) == "?", "Skip deleted and missing events");
+    {
+      const Database::EventNameScope editing(db, &events, &draft);
+      check(db.eventNameOrId(1) == "Pier" && db.eventNameOrId(3) == "#003", "Only override the event being edited");
+    }
+
+    check(db.eventNameOrId(1) == "Harbor", "Restore the map after formatting a draft");
+  }
+
+  check(db.eventNameOrId(1) == original, "Restore the database after formatting a map");
+}
+
 void balloonPreview(const Database& db) {
   ShowBalloonIconCommand balloon;
   for (const auto icon : magic_enum::enum_values<BalloonIcon>()) {
@@ -457,6 +478,7 @@ void search(ReferenceSearch& refs) {
   Database db("", "", "");
   locationPreview(db);
   balloonPreview(db);
+  eventNames(db);
   refs.findAllReferences(7, SearchType::State);
   check(refs.totalSize() == 0, "Empty database");
   db.gameConstants.emplace().switches.emplace(7, "Door");

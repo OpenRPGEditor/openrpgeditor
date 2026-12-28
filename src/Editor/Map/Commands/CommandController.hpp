@@ -113,6 +113,19 @@ public:
 
   using Json = EventCommandEditor::Json;
 
+  void setEventContext(const Json* events, const Json& draft) {
+    m_document.setEventContext(events, draft);
+  }
+
+  void refreshEventName(CommandView& view, int id) {
+    for (const int row : m_document.refreshEventName(id)) {
+      const auto it = std::ranges::lower_bound(m_visible, row);
+      if (it != m_visible.end() && *it == row) {
+        view.setCommandText(static_cast<int>(it - m_visible.begin()), m_document.line(row).runs);
+      }
+    }
+  }
+
   void bind(CommandView& view, Json& list, int selected = 0);
   void update(CommandView& view, Json& list, Result result, bool replacing = false);
   void toggle(CommandView& view, Json& list, int visual);

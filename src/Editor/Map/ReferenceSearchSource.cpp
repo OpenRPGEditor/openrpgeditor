@@ -20,6 +20,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <deque>
+#include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -186,7 +187,7 @@ struct Payload {
   }
 
   [[nodiscard]] bool same(const Payload& other) const {
-    return width == other.width && height == other.height && events && other.events && (events == other.events || *events == *other.events);
+    return width == other.width && height == other.height && events && other.events && ReferenceSearchData::sameInput(*events, *other.events);
   }
 };
 
@@ -194,8 +195,8 @@ void loadCommon(CommonEvent& event, int id, const Json& row, bool namesOnly) {
   event.setId(id);
   event.setName(name(row));
   event.setSwitchId(integer(row, "switchId"));
-  if (const int trigger = integer(row, "trigger"); trigger >= 0 && trigger <= static_cast<int>(CommonEventTriggerType::Parallel)) {
-    event.setTrigger(static_cast<CommonEventTriggerType>(trigger));
+  if (const auto trigger = magic_enum::enum_cast<CommonEventTriggerType>(integer(row, "trigger"))) {
+    event.setTrigger(*trigger);
   }
 
   if (!namesOnly) {
@@ -268,11 +269,13 @@ struct ReferenceSearchSource::State {
   [[nodiscard]] std::optional<Payload> local(const ReferenceSearchSource& source, int id) const {
     // A staged value can disappear on undo. Only borrow published transactions.
     if (id == current) {
-      if (source.m_canvas.isModified()) {
-        return Payload::from(source.m_canvas.updated());
+      const auto& canvas = source.m_canvas;
+      if (!canvas.isModified()) {
+        return Payload::from(canvas.source);
       }
 
-      return Payload::from(source.m_canvas.source);
+      // Keep unsaved event positions without serializing all six tile layers.
+      return Payload{.width = integer(canvas.source, "width"), .height = integer(canvas.source, "height"), .events = std::make_shared<const Json>(canvas.updatedEvents())};
     }
 
     if (source.m_staged) {
@@ -376,7 +379,7 @@ struct ReferenceSearchSource::State {
     Json scratch;
     if (source.m_database) {
       if (const auto* edits = source.m_database(file, scratch)) {
-        if (prior && *prior == *edits) {
+        if (prior && ReferenceSearchData::sameInput(*prior, *edits)) {
           return prior;
         }
 
@@ -793,6 +796,6 @@ bool ReferenceSearchSource::isCurrent(const SearchResult& result) const {
   const auto& prior = m_state->cache.at(map).input;
   const int id = result.getEventId();
   return latest && latest->events && id > 0 && static_cast<std::size_t>(id) < latest->events->size() && static_cast<std::size_t>(id) < prior.events->size() && latest->width == prior.width &&
-         latest->height == prior.height && latest->events->at(id) == prior.events->at(id);
+         latest->height == prior.height && ReferenceSearchData::sameInput(latest->events->at(id), prior.events->at(id));
 }
 } // namespace editor

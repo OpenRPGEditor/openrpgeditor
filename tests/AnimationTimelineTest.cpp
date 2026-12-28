@@ -1,4 +1,5 @@
 #include "Editor/Database/AnimationTimeline.hpp"
+#include "Editor/Database/AnimationController.hpp"
 #include "Editor/Database/AnimationDetails.hpp"
 #include "Editor/Database/AnimationEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
@@ -443,6 +444,7 @@ int propertyEditing() {
     return dynamic_cast<editor::AudioPicker*>(animations->activeDialog());
   };
 
+  CHECK(find("Flash 1", "Sound Effect") < 0);
   auto* sound = openSound("Sound 1");
   CHECK(sound && sound->audio().at("name") == "Ping" && view.editingEffects());
   auto* volume = dynamic_cast<glacier::SpinBox*>(sound->findChild("volume"));
@@ -504,6 +506,15 @@ int propertyEditing() {
   CHECK(missing >= 0 && panel->cellText(missing, 1) == "—");
   CHECK(timeline->scrollToProperty(missing) && !panel->editableAt(util::rectCenter(panel->fieldBounds(missing))));
   CHECK(timeline->actions().rows().front().label == "Cell 3" && !pages.isModified());
+  sound = openSound("Flash 2");
+  CHECK(sound != nullptr && sound->audio().at("name").get_ref<const std::string&>().empty() && volume->value() == 100);
+  volume->setValue(25);
+  sound->accept();
+  CHECK(!view.editingEffects() && pages.document() == original && !pages.canUndo());
+  sound = openSound("Flash 2");
+  CHECK(sound != nullptr && volume->value() == 100 && animations->handle({.type = KeyEscape}, view.geometry()));
+  CHECK(!view.editingEffects() && pages.document() == original);
+
   sound = openSound("Sound 3");
   CHECK(sound && sound->audio().at("name") == "Cue");
   auto* pan = dynamic_cast<glacier::SpinBox*>(sound->findChild("pan"));
@@ -537,6 +548,29 @@ int propertyEditing() {
   expected.at(2).at("frames").at(0).at(2).at(1) = -22;
   CHECK(pages.document().dump() == expected.dump());
   CHECK(pages.save() && !pages.isModified() && Json::parse(std::ifstream(file), nullptr, false).dump() == expected.dump());
+
+  editor::record::AnimationController controller(pages);
+  for (const bool absent : {false, true}) {
+    auto source = expected;
+    if (absent) {
+      auto& timing = source.at(2).at("timings").at(1);
+      timing.erase("se");
+      CHECK(pages.set("/2/timings/1", timing));
+    }
+
+    static_cast<void>(controller.select("/2"));
+    CHECK(!controller.beginSound(0, nullptr) && !controller.beginSound(3, nullptr));
+    const auto initial = controller.beginSound(1, nullptr);
+    CHECK(initial && initial->at("name").get_ref<const std::string&>().empty());
+    auto assigned = *initial;
+    assigned.at("name") = "Bell";
+    CHECK(controller.acceptSound(assigned, *initial));
+    auto changed = source;
+    changed.at(2).at("timings").at(1).update(Json{{"se", assigned}});
+    CHECK(pages.document().dump() == changed.dump() && pages.undo() && pages.document().dump() == source.dump());
+    CHECK(pages.undo(true) && pages.document() == changed && pages.undo());
+  }
+
   return 0;
 }
 

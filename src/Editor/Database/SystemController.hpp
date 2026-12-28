@@ -2,8 +2,10 @@
 #define ORE_SYSTEM_CONTROLLER_HPP
 
 #include "Database/Database.hpp"
+#include "Database/EventCommands/ChangeWindowColor.hpp"
 #include "Database/Globals.hpp"
 #include "Database/System.hpp"
+#include "Database/WindowTone.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/StartMaps.hpp"
@@ -794,25 +796,34 @@ public:
     return set(path.to_string(), std::move(next)) ? std::string{} : glacier::tr("Could not update the starting position.");
   }
 
-  using Tone = std::array<int, 3>;
+  using Tone = rpgm::WindowTone;
+
+  [[nodiscard]] static Json toneCommand(const Tone& tone) {
+    const ChangeWindowColorCommand command(0, Json::array({tone}));
+    Json result;
+    command.serialize(result);
+    return result;
+  }
+
+  [[nodiscard]] static Result readToneCommand(const Json& command, Tone& tone) {
+    const Path path("/parameters/0");
+    if (!command.contains(path)) {
+      return Result::Rejected;
+    }
+
+    const auto& channels = command.at(path);
+    const auto value = rpgm::readWindowTone(channels);
+    if (!value || channels.size() != tone.size()) {
+      return Result::InvalidNumber;
+    }
+
+    tone = *value;
+    return Result::Applied;
+  }
 
   [[nodiscard]] std::optional<Tone> windowTone() const {
-    const auto* value = find(Path("/windowTone"));
-    Tone tone{};
-    if (category() != SYSTEM || value == nullptr || !value->is_array() || value->size() < tone.size()) {
-      return std::nullopt;
-    }
-
-    for (std::size_t index = 0; index < tone.size(); ++index) {
-      const auto& channel = value->at(index);
-      if (!channel.is_number_integer() || channel < -255 || channel > 255) {
-        return std::nullopt;
-      }
-
-      tone.at(index) = channel.get<int>();
-    }
-
-    return tone;
+    const auto* channels = find(Path("/windowTone"));
+    return category() == SYSTEM && channels != nullptr ? rpgm::readWindowTone(*channels) : std::nullopt;
   }
 
   [[nodiscard]] std::optional<Tone> requestTone() {
@@ -827,17 +838,13 @@ public:
       return false;
     }
 
-    auto next = document().at("windowTone");
-    for (std::size_t index = 0; index < tone.size(); ++index) {
-      const int channel = tone.at(index);
-      if (channel < -255 || channel > 255) {
-        return false;
-      }
-
-      next.at(index) = channel;
+    const auto* channels = find(Path("/windowTone"));
+    if (channels == nullptr) {
+      return false;
     }
 
-    return set("/windowTone", std::move(next));
+    auto next = rpgm::withWindowTone(*channels, tone);
+    return next && set("/windowTone", std::move(*next));
   }
 
   [[nodiscard]] std::optional<VehicleImage> vehicleImage(std::size_t slot) const {

@@ -1,4 +1,5 @@
 #include "Editor/Database/SystemRecords.hpp"
+#include "Database/EventCode.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/StartMaps.hpp"
 #include "Editor/Database/SystemController.hpp"
@@ -22,6 +23,8 @@
 #include "glacier/widgets/views/TableView.hpp"
 #include <cstddef>
 #include <format>
+#include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <png.h>
 #include <vector>
 
@@ -378,6 +381,12 @@ void exercise(bool mz) {
   require(!controller.acceptTone({0, 0, 0}));
   require(controller.requestTone().has_value() && pages.set("/windowTone/0", 5));
   require(!controller.acceptTone({0, 0, 0}) && pages.document().at("windowTone").at(0) == 5);
+  const auto overflow = std::numeric_limits<Json::number_unsigned_t>::max();
+  require(pages.undo() && pages.set("/windowTone/0", overflow));
+  controller.refresh();
+  editor.refresh();
+  require(!controller.requestTone() && !color->isEnabled() && color->image().isNull());
+  require(pages.document().at("windowTone").front() == overflow);
   require(pages.undo() && pages.set("/windowTone", Json::array({2, 3})));
   editor.refresh();
   require(!color->isEnabled() && color->image().isNull());
@@ -940,6 +949,18 @@ void exercise(bool mz) {
 } // namespace
 
 int main() {
+  using Controller = editor::SystemController;
+  const Controller::Tone original{-255, 0, 255};
+  auto command = Controller::toneCommand(original);
+  require(command.at("code") == magic_enum::enum_integer(EventCode::Change_Window_Color) && command.at("indent") == 0);
+  Controller::Tone selected{};
+  require(Controller::readToneCommand(command, selected) == Controller::Result::Applied && selected == original);
+  for (const auto& invalid : {Json::array({1, 2}), Json::array({1, 2, 3, 4}), Json::array({256, 0, 0}), Json::array({std::numeric_limits<Json::number_unsigned_t>::max(), 0, 0})}) {
+    command.at("parameters").front() = invalid;
+    require(Controller::readToneCommand(command, selected) == Controller::Result::InvalidNumber && selected == original);
+  }
+
+  require(Controller::readToneCommand(Json::object(), selected) == Controller::Result::Rejected);
   exercise(false);
   exercise(true);
 }

@@ -102,6 +102,29 @@ bool checkDefaultTerms(bool mz) {
          commands.back() == "Sell" && messages.contains("victory") && messages.contains("touchUI") == mz && messages.contains("autosave") == mz;
 }
 
+bool checkSystemOptions() {
+  using Json = nlohmann::ordered_json;
+  const auto blank = Json::object();
+  const auto menu = rpgm::systemOption(blank, "/menuCommands/1", false);
+  const auto category = rpgm::systemOption(blank, "/itemCategories/3", true);
+  if (!menu || !menu->enabled || menu->path != "/menuCommands" || menu->toggled != Json::array({true, false, true, true, true, true}) || !category || !category->enabled ||
+      category->path != "/itemCategories" || category->toggled != Json::array({true, true, true, false}) || !blank.empty()) {
+    return false;
+  }
+
+  const auto malformed = Json::parse(R"({"optDisplayTp":1,"menuCommands":{"0":true},"itemCategories":[true,null,false,true,true],"custom":true})", nullptr, false);
+  for (const auto* path : {"/optDisplayTp", "/custom", "/menuCommands/0", "/itemCategories/1", "/itemCategories/4", "/itemCategories/01"}) {
+    if (rpgm::systemOption(malformed, path, true)) {
+      return false;
+    }
+  }
+
+  const auto existing = rpgm::systemOption(malformed, "/itemCategories/2", true);
+  const auto followers = rpgm::systemOption(blank, "/optFollowers", false);
+  return existing && !existing->enabled && existing->path == "/itemCategories/2" && existing->toggled == true && followers && !followers->enabled &&
+         !rpgm::systemOption(blank, "/itemCategories/0", false) && !rpgm::systemOption(blank, "/optAutosave", false);
+}
+
 bool checkSystemFields() {
   using Json = nlohmann::ordered_json;
   const auto blank = Json::object();
@@ -233,8 +256,8 @@ bool checkSignals() {
 } // namespace
 
 int main() {
-  if (!checkSignals() || !checkEncounter() || !checkAttackMotions() || !checkSystemTypes() || !checkDefaultTerms(false) || !checkDefaultTerms(true) || !checkSystemFields() || !checkWindowTone() ||
-      !checkSystemImages() || !checkSystemPositions()) {
+  if (!checkSignals() || !checkEncounter() || !checkAttackMotions() || !checkSystemTypes() || !checkDefaultTerms(false) || !checkDefaultTerms(true) || !checkSystemOptions() || !checkSystemFields() ||
+      !checkWindowTone() || !checkSystemImages() || !checkSystemPositions()) {
     return EXIT_FAILURE;
   }
 

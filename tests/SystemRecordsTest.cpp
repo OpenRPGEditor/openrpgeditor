@@ -198,47 +198,47 @@ void exercise(bool mz) {
 
   click(sections->tabRect(0));
 
-  const auto checkFlag = [&](const char* key) {
+  const auto checkFlag = [&](const char* key, const Json& source) {
     const auto* box = find.operator()<glacier::CheckBox>(key);
-    require(box->isVisible() == document.contains(key));
+    require(box->isVisible() == source.contains(key));
     if (!box->isVisible()) {
       return;
     }
 
-    const bool original = document.at(key).get<bool>();
+    const bool original = source.at(key).get<bool>();
     const auto bounds = box->geometry();
     const auto center = glacier::util::rectCenter(bounds);
     require(area.contains(center) && box->isChecked() == original);
     auto viewport = area;
     viewport.height = center.y - area.y + 2;
     require(editor.handle({.type = MouseDown, .x = center.x, .y = center.y, .button = 1, .leftButtonHeld = true}, viewport));
-    require(box->isPressed() && pages.document() == document);
+    require(box->isPressed() && pages.document() == source);
     require(editor.handle({.type = MouseUp, .x = center.x, .y = bounds.bottom() - 2, .button = 1}, viewport));
-    require(!box->isPressed() && box->isChecked() == original && pages.document() == document && !pages.isModified());
+    require(!box->isPressed() && box->isChecked() == original && pages.document() == source && !pages.isModified());
 
-    auto expected = document;
+    auto expected = source;
     expected.at(key) = !original;
     click(bounds);
     require(pages.document() == expected && box->isChecked() != original && pages.isModified());
-    require(pages.undo() && pages.document() == document);
+    require(pages.undo() && pages.document() == source);
     editor.refresh();
     require(box->isChecked() == original);
     require(pages.undo(true) && pages.document() == expected);
     editor.refresh();
     require(box->isChecked() != original && pages.undo());
     editor.refresh();
-    require(pages.document() == document && !pages.isModified());
+    require(pages.document() == source && !pages.isModified());
     require(editor.handle({.type = KeySpace}, area) && pages.document() == expected);
-    require(pages.undo() && pages.document() == document);
+    require(pages.undo() && pages.document() == source);
     editor.refresh();
   };
 
   for (const auto* key : commonFlags) {
-    checkFlag(key);
+    checkFlag(key, document);
   }
 
   for (const auto* key : extraFlags) {
-    checkFlag(key);
+    checkFlag(key, document);
   }
 
   const auto* player = find.operator()<editor::EllipsisButton>("playerStart");
@@ -1004,6 +1004,51 @@ void exercise(bool mz) {
   pages.setDirectory(blank / "data");
   open(editor::SystemController::SYSTEM);
   const auto empty = pages.document();
+  for (const auto* key : commonFlags) {
+    require(empty.contains(key));
+    checkFlag(key, empty);
+  }
+
+  for (const auto* key : extraFlags) {
+    require(empty.contains(key) == mz);
+    checkFlag(key, empty);
+  }
+
+  const auto* blankTabs = find.operator()<glacier::TabWidget>("sections");
+  click(blankTabs->tabRect(1));
+  if (mz) {
+    const auto* editorTable = find.operator()<glacier::TableView>("editor");
+    auto* advancedTable = find.operator()<glacier::TableView>("advanced");
+    require(editorTable->selectedRow() == 0 && advancedTable->selectedRow() == -1);
+    selectRow(*advancedTable, 0);
+    editor.refresh();
+    require(editorTable->selectedRow() == -1 && advancedTable->selectedRow() == 0);
+  }
+
+  checkGroup("menuCommands", 6, mz ? 2 : 3);
+  if (mz) {
+    checkGroup("itemCategories", 4, 2);
+  }
+
+  auto omitted = empty;
+  omitted.erase("optFollowers");
+  omitted.erase("menuCommands");
+  omitted.erase("itemCategories");
+  require(pages.set("", omitted));
+  editor.refresh();
+  const auto* firstCommand = find.operator()<glacier::CheckBox>("menuCommands/0");
+  require(firstCommand->isChecked() && pages.document() == omitted);
+  click(firstCommand->geometry());
+  require(pages.document().at("menuCommands") == Json::array({false, true, true, true, true, true}));
+  require(pages.undo() && pages.document() == omitted);
+  editor.refresh();
+  click(blankTabs->tabRect(0));
+  const auto* followers = find.operator()<glacier::CheckBox>("optFollowers");
+  require(followers->isVisible() && !followers->isChecked());
+  click(followers->geometry());
+  require(pages.document().at("optFollowers") == true && pages.undo() && pages.document() == omitted);
+  require(pages.undo() && pages.document() == empty && !pages.isModified());
+
   open(editor::SystemController::TERMS);
   const auto& terms = empty.at("terms");
   const auto* termTabs = find.operator()<glacier::TabWidget>("sections");

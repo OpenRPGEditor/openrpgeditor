@@ -1259,6 +1259,13 @@ struct SystemRecords::Impl {
     layoutPage(owner.geometry());
     const auto* listName = page == 0 ? "partyMembers" : "magicSkills";
     auto* first = get<glacier::TableView>(category == SystemController::TERMS ? "messageList" : listName);
+    // Keep the preferred list when populated. Otherwise follow the page, independent of allocation order.
+    const bool needsFallback = first->rowCount() == 0;
+    const auto position = [](const glacier::TableView& table) {
+      const auto bounds = table.geometry();
+      return std::pair{bounds.y, bounds.x};
+    };
+
     for (auto& [table, paths] : rows) {
       if (!visible(table)) {
         continue;
@@ -1270,7 +1277,7 @@ struct SystemRecords::Impl {
         break;
       }
 
-      if (!first->rowCount() && table->rowCount()) {
+      if (needsFallback && table->rowCount() > 0 && (first->rowCount() == 0 || position(*table) < position(*first))) {
         first = table;
       }
     }

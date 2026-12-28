@@ -104,6 +104,34 @@ private:
   return value->get<std::string>();
 }
 
+[[nodiscard]] inline const nlohmann::ordered_json& defaultSystemOptions(bool mz) {
+  using Json = nlohmann::ordered_json;
+  static const Json mv{
+      {"optDisplayTp", true},
+      {"optDrawTitle", true},
+      {"optExtraExp", false},
+      {"optFloorDeath", false},
+      {"optFollowers", true},
+      {"optSideView", false},
+      {"optSlipDeath", false},
+      {"optTransparent", false},
+      // Item, Skill, Equip, Status, Formation, Save.
+      {"menuCommands", Json::array({true, true, true, true, true, true})},
+  };
+  static const Json extended = [] {
+    auto options = mv;
+    options.emplace("optAutosave", true);
+    options.emplace("optKeyItemsNumber", false);
+    options.emplace("optSplashScreen", false);
+    options.emplace("optMessageSkip", false);
+    // Item, Weapon, Armor, Key Item.
+    options.emplace("itemCategories", Json::array({true, true, true, true}));
+    return options;
+  }();
+
+  return mz ? extended : mv;
+}
+
 [[nodiscard]] inline std::optional<bool> systemFlag(const nlohmann::ordered_json& system, std::string_view path) {
   const auto* value = databaseField(system, path);
   if (value == nullptr || !value->is_boolean()) {
@@ -111,5 +139,50 @@ private:
   }
 
   return value->get<bool>();
+}
+
+struct SystemOption {
+  bool enabled;
+  std::string path;
+  nlohmann::ordered_json toggled;
+};
+
+[[nodiscard]] inline std::optional<SystemOption> systemOption(const nlohmann::ordered_json& system, std::string_view path, bool mz) {
+  const auto& defaults = defaultSystemOptions(mz);
+  const auto initial = systemFlag(defaults, path);
+  if (!initial || !system.is_object()) {
+    return std::nullopt;
+  }
+
+  const auto separator = path.find('/', 1);
+  const auto key = path.substr(1, separator - 1);
+  const auto stored = system.find(key);
+  if (stored != system.end()) {
+    if (stored->is_array() != (separator != std::string_view::npos)) {
+      return std::nullopt;
+    }
+
+    const auto flag = systemFlag(system, path);
+    if (!flag) {
+      return std::nullopt;
+    }
+
+    return SystemOption{.enabled = *flag, .path = std::string(path), .toggled = !*flag};
+  }
+
+  // Omitted scalar options are falsy in both engines, even when a new project starts with them on.
+  if (separator == std::string_view::npos) {
+    return SystemOption{.enabled = false, .path = std::string(path), .toggled = true};
+  }
+
+  // Create an absent list in one edit so undo restores the original omission.
+  auto group = defaults.at(key);
+  const auto slot = fieldIndex(path.substr(separator + 1), group.size());
+  if (!slot) {
+    return std::nullopt;
+  }
+
+  group.at(*slot) = !*initial;
+  return SystemOption{.enabled = *initial, .path = std::string(path.substr(0, separator)), .toggled = std::move(group)};
 }
 } // namespace rpgm

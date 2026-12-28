@@ -418,6 +418,7 @@ bool writeBlank(const fs::path& root, const NewProject& project) {
       {"partyMembers", Json::array()},
       {"terms", rpgm::defaultTerms(project.isMZ)},
   };
+  system.update(rpgm::defaultSystemOptions(project.isMZ));
   if (project.isMZ) {
     system.emplace("tileSize", 48);
     system.emplace("advanced", Json{{"screenWidth", 816}, {"screenHeight", 624}, {"uiAreaWidth", 816}, {"uiAreaHeight", 624}});

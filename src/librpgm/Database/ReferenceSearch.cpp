@@ -11,6 +11,8 @@
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
 #include "Database/SearchResult.hpp"
+#include "Database/Troop.hpp"
+#include "Database/Troops.hpp"
 #include <cstddef>
 #include <magic_enum/magic_enum.hpp>
 #include <optional>
@@ -90,6 +92,12 @@ bool matchesCommand(const SearchResult& result, const auto& matches) {
     return common != nullptr && check(common->commands());
   }
 
+  if (result.resultSource() == SearchResult::ResultSource::TroopPage) {
+    const auto* troop = result.getTroop();
+    const int page = result.getPage();
+    return troop != nullptr && page >= 0 && page < std::ssize(troop->pages()) && check(troop->pages().at(page).list());
+  }
+
   const auto* event = result.getEvent();
   const auto* page = event != nullptr ? event->page(result.getPage()) : nullptr;
   return page != nullptr && check(page->list());
@@ -106,6 +114,57 @@ void findCommands(const ReferenceSearchData* data, std::vector<SearchResult>& re
       ++index;
     }
   });
+}
+
+bool matchesCondition(const Troop::Conditions& condition, int id, SearchType type) {
+  return id > 0 && ((type == SearchType::Actor && condition.actorValid() && condition.actorId() == id) || (type == SearchType::Switch && condition.switchValid() && condition.switchId() == id));
+}
+
+void findTroops(const ReferenceSearchData* data, std::vector<SearchResult>& results, int id, SearchType type, const auto& matchesRow) {
+  results.clear();
+  const auto* db = Database::instance();
+  if (!db || (data && data->owner.lock().get() != db) || type == SearchType::Event) {
+    return;
+  }
+
+  const auto* group = data != nullptr ? data->troops.get() : nullptr;
+  if (group == nullptr && db->troops) {
+    group = &*db->troops;
+  }
+
+  if (!group) {
+    return;
+  }
+
+  for (const auto& troop : group->troops()) {
+    if (!troop.isValid() || troop.id() <= 0) {
+      continue;
+    }
+
+    if (type == SearchType::Enemy && id > 0) {
+      int slot = 0;
+      for (const auto& member : troop.members()) {
+        if (member.enemyId() == id) {
+          results.push_back(SearchResult::troopMember(troop.id(), slot));
+        }
+
+        ++slot;
+      }
+    }
+
+    int index = 0;
+    for (const auto& page : troop.pages()) {
+      if (matchesCondition(page.conditions(), id, type)) {
+        results.push_back(SearchResult::troopPage(troop.id(), index));
+      }
+
+      visitMatchingCommands(page.list(), matchesRow, [&](const auto& command, int step) {
+        results.push_back(SearchResult::troopPage(troop.id(), index, command, step));
+      });
+
+      ++index;
+    }
+  }
 }
 
 void findCommonEvents(ReferenceSearchData* data, std::vector<SearchResult>& results, const auto& matches, const auto& matchesRow, SearchResult::CommonField field) {
@@ -216,6 +275,16 @@ bool ReferenceSearch::matches(const SearchResult& result, int id, SearchType typ
   }
 
   switch (result.resultSource()) {
+  case SearchResult::ResultSource::TroopMember: {
+    const auto* troop = result.getTroop();
+    const int slot = result.getDataId();
+    return troop != nullptr && type == SearchType::Enemy && id > 0 && slot >= 0 && slot < std::ssize(troop->members()) && troop->members().at(slot).enemyId() == id;
+  }
+  case SearchResult::ResultSource::TroopPage: {
+    const auto* troop = result.getTroop();
+    const int page = result.getPage();
+    return troop != nullptr && result.getStep() < 0 && page >= 0 && page < std::ssize(troop->pages()) && matchesCondition(troop->pages().at(page).conditions(), id, type);
+  }
   case SearchResult::ResultSource::MapProperty:
     return result.matchesMapProperty(id, type);
   case SearchResult::ResultSource::Event: {
@@ -301,6 +370,10 @@ void ReferenceSearch::findAllReferences(int targetId, SearchType type) {
   attach(m_results);
   searchAllListsByTarget(targetId, type);
   searchAllCommonByTarget(targetId, type);
+  findTroops(m_data.get(), m_troops, targetId, type, [&](auto& command, const IEventCommand* previous) {
+    return matchesTarget(command, previous, targetId, type);
+  });
+  attach(m_troops);
   searchAllEffectsByTarget(targetId, type);
   searchAllTraitsByTarget(targetId, type);
 }
@@ -318,6 +391,10 @@ void ReferenceSearch::findAllReferences(const std::string& text, SearchType type
   attach(m_results);
   searchAllListsByText(text, type);
   searchAllCommonByText(text, type);
+  findTroops(m_data.get(), m_troops, 0, type, [&](auto& command, const IEventCommand*) {
+    return command.hasRowReference(text, type);
+  });
+  attach(m_troops);
 }
 
 void ReferenceSearch::searchAllListsByTarget(int id, SearchType type) {

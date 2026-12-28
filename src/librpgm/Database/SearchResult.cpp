@@ -11,6 +11,7 @@
 #include "Database/JsonInteger.hpp"
 #include "Database/Map.hpp"
 #include "Database/ReferenceCatalogue.hpp"
+#include "Database/Troop.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -396,6 +397,37 @@ CommonEvent* SearchResult::getCommonEvent() const {
   return common ? common->event(m_commonEventId) : nullptr;
 }
 
+SearchResult SearchResult::troopMember(int troopId, int index) {
+  SearchResult result;
+  result.m_resultSource = ResultSource::TroopMember;
+  result.m_parentId = troopId;
+  result.m_dataId = index;
+  return result;
+}
+
+SearchResult SearchResult::troopPage(int troopId, int page, const std::shared_ptr<IEventCommand>& command, int step) {
+  SearchResult result;
+  result.m_resultSource = ResultSource::TroopPage;
+  result.m_parentId = troopId;
+  result.m_page = page;
+  result.m_command = command;
+  result.m_step = step;
+  return result;
+}
+
+const Troop* SearchResult::getTroop() const {
+  if (!isCurrent() || (m_resultSource != ResultSource::TroopMember && m_resultSource != ResultSource::TroopPage)) {
+    return nullptr;
+  }
+
+  if (m_data && m_data->troops) {
+    return m_data->troops->troop(m_parentId);
+  }
+
+  const auto& troops = Database::instance()->troops;
+  return troops ? troops->troop(m_parentId) : nullptr;
+}
+
 SearchResult SearchResult::forNavigation() const {
   if (!m_data) {
     return *this;
@@ -412,6 +444,10 @@ SearchResult SearchResult::forNavigation() const {
       source->maps.insert(*map);
     }
 
+    break;
+  case ResultSource::TroopMember:
+  case ResultSource::TroopPage:
+    source->troops = m_data->troops;
     break;
   case ResultSource::CommonEvent:
     source->commonEvents = m_data->commonEvents;

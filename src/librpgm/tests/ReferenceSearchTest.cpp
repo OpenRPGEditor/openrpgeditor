@@ -488,6 +488,70 @@ void locationPreview(const Database& db) {
   }
 }
 
+void troopReferences() {
+  const auto database = std::make_shared<Database>("", "", "");
+  auto& troop = database->troops.emplace().troops().emplace_back();
+  troop.setValid(true);
+  troop.setId(9);
+  troop.members().emplace_back().setEnemyId(7);
+  troop.members().emplace_back().setEnemyId(7);
+  troop.pages().resize(2);
+  auto& page = troop.pages().back();
+  auto& condition = page.conditions();
+  condition.setEnemyValid(true);
+  condition.setEnemyIndex(7);
+  condition.setActorId(7);
+  condition.setSwitchId(7);
+  condition.setSwitchValid(true);
+  const auto message = std::make_shared<ShowTextCommand>();
+  message->text.emplace_back(std::make_shared<NextTextCommand>())->text = "Raise guard";
+  page.list().push_back(message);
+  const auto script = std::make_shared<ScriptCommand>();
+  script->script = "$gameVariables.value(7)";
+  page.list().push_back(script);
+
+  ReferenceSearch search;
+  const auto& rows = search.getTroops();
+  search.findAllReferences(7, SearchType::Enemy);
+  check(search.totalSize() == 2 && rows.size() == 2 && rows.front().getDataId() == 0 && rows.back().getDataId() == 1, "Troop member slots are independent of enemy conditions");
+  if (rows.size() == 2) {
+    troop.members().pop_back();
+    check(ReferenceSearch::matches(rows.front(), 7, SearchType::Enemy) && !ReferenceSearch::matches(rows.back(), 7, SearchType::Enemy), "Reject deleted troop member");
+  }
+
+  search.findAllReferences(7, SearchType::Actor);
+  check(rows.empty(), "Ignore inactive actor condition");
+  condition.setActorValid(true);
+  search.findAllReferences(7, SearchType::Actor);
+  check(rows.size() == 1 && rows.front().getParentId() == 9 && rows.front().getPage() == 1 && rows.front().getStep() < 0, "Resolve actor condition on second battle page");
+  search.findAllReferences(7, SearchType::Switch);
+  check(rows.size() == 1 && ReferenceSearch::matches(rows.front(), 7, SearchType::Switch), "Resolve enabled troop switch");
+  condition.setSwitchValid(false);
+  check(rows.size() == 1 && !ReferenceSearch::matches(rows.front(), 7, SearchType::Switch), "Reject disabled troop switch");
+
+  search.findAllReferences("guard", SearchType::Text);
+  check(rows.size() == 1 && rows.front().getStep() == 1 && ReferenceSearch::matches(rows.front(), "guard", SearchType::Text), "Resolve attached battle text line");
+  search.findAllReferences(7, SearchType::Variable);
+  check(rows.size() == 1 && rows.front().getStep() == 2 && rows.front().getCommand() == script && ReferenceSearch::matches(rows.front(), 7, SearchType::Variable), "Battle command after continuation");
+  troop.pages().pop_back();
+  check(rows.size() == 1 && !ReferenceSearch::matches(rows.front(), 7, SearchType::Variable), "Reject removed battle page");
+  search.clear();
+  check(rows.empty() && search.totalSize() == 0, "Clear battle references");
+
+  const auto staged = std::make_shared<ReferenceSearchData>();
+  staged->owner = database;
+  staged->troops = std::make_shared<Troops>();
+  auto& draft = staged->troops->troops().emplace_back();
+  draft.setId(9);
+  draft.setValid(true);
+  draft.members().emplace_back().setEnemyId(3);
+  ReferenceSearch pending(staged);
+  pending.findAllReferences(7, SearchType::Enemy);
+  check(pending.getTroops().empty(), "Draft troops replace loaded records");
+  pending.findAllReferences(3, SearchType::Enemy);
+  check(pending.getTroops().size() == 1 && ReferenceSearch::matches(pending.getTroops().front().forNavigation(), 3, SearchType::Enemy), "Navigate within the staged troop snapshot");
+}
+
 void search(ReferenceSearch& refs) {
   Database db("", "", "");
   locationPreview(db);
@@ -701,6 +765,7 @@ int main() {
   ReferenceSearch refs;
   refs.findAllReferences(7, SearchType::Switch);
   check(refs.totalSize() == 0, "Missing database");
+  troopReferences();
   search(refs);
   check(!refs.getEvents().empty() && !refs.getEvents()[0].getEvent() && refs.getEvents()[0].getTile() == -1 && !refs.getCommons().empty() && !refs.getCommons()[0].getCommonEvent(),
         "Stale result after project close");

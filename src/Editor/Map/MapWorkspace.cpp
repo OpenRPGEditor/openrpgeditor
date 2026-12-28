@@ -1220,6 +1220,15 @@ bool MapWorkspace::request(MapBrowser::Action action, int id) {
   return m_impl->request(action, id);
 }
 
+bool MapWorkspace::showMapReference(int mapId, int encounter) {
+  if (!request(Action::Properties, mapId) || !m_impl->properties.isOpen()) {
+    return false;
+  }
+
+  m_impl->properties.selectReference(encounter);
+  return true;
+}
+
 bool MapWorkspace::cut(int id) {
   return request(Action::Cut, id);
 }

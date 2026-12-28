@@ -77,6 +77,8 @@ constexpr std::array TARGETS = {
     Target{.name = trNoop("Armor"), .type = SearchType::Armors},
     Target{.name = trNoop("Equipment ID"), .type = SearchType::Equipment},
     Target{.name = trNoop("Enemy"), .type = SearchType::Enemy},
+    Target{.name = trNoop("Troop"), .type = SearchType::Troop},
+    Target{.name = trNoop("Tileset"), .type = SearchType::Tileset},
     Target{.name = trNoop("State"), .type = SearchType::State},
     Target{.name = trNoop("Animation"), .type = SearchType::Animation},
     Target{.name = trNoop("Picture ID"), .type = SearchType::PictureId},
@@ -201,6 +203,18 @@ ObjectPicker::Objects catalogue(const Database& db, SearchType type) {
   case SearchType::Armors:
     if (db.armors) {
       records(db.armors->armors());
+    }
+
+    break;
+  case SearchType::Troop:
+    if (db.troops) {
+      records(db.troops->troops());
+    }
+
+    break;
+  case SearchType::Tileset:
+    if (db.tilesets) {
+      records(db.tilesets->tilesets());
     }
 
     break;
@@ -395,7 +409,7 @@ void ReferenceSearchDialog::translate() {
   m_type->setItems(std::move(labels));
   m_type->setCurrentIndex(targetIndex(m_target));
   const int kind = m_kind->currentIndex();
-  m_kind->setItems({tr("All types"), tr("Event"), tr("Command"), tr("Common"), tr("Effect"), tr("Trait")});
+  m_kind->setItems({tr("All types"), tr("Event"), tr("Command"), tr("Common"), tr("Effect"), tr("Trait"), tr("Map")});
   m_kind->setCurrentIndex(kind);
   m_kind->setToolTip(tr("Filter by reference type"));
   m_id->setToolTip(tr("Enter a numeric ID"));
@@ -740,6 +754,7 @@ bool ReferenceSearchDialog::finishSearch() {
     }
   };
 
+  add(refs.getMaps(), Kind::MapProperty);
   add(refs.getEvents(), Kind::Event);
   add(refs.getCommands(), Kind::Command);
   add(refs.getCommons(), Kind::Common);
@@ -782,18 +797,22 @@ std::vector<std::string> ReferenceSearchDialog::describe(const SearchResult& res
     }
   }
 
-  if (result.resultSource() == SearchResult::ResultSource::Event) {
+  if (kind == Kind::MapProperty || kind == Kind::Command || kind == Kind::Event) {
     const int map = result.getMapId();
-    const auto* event = result.getEvent();
-    if ((event == nullptr) || (verify && m_target == SearchType::Event && currentMapId() != map)) {
-      return {};
-    }
-
     std::string name;
     if (!verify && m_data && m_data->maps.contains(map)) {
       name = m_data->maps.at(map).name;
     } else {
       name = m_source ? m_source->mapName(map) : db->mapName(map);
+    }
+
+    if (kind == Kind::MapProperty) {
+      return {label, Database::nameAndId(name, map, 3), tr("Map Properties"), {}, number(step), {}, step < 0 ? tr("Tileset") : tr("Encounter")};
+    }
+
+    const auto* event = result.getEvent();
+    if ((event == nullptr) || (verify && m_target == SearchType::Event && currentMapId() != map)) {
+      return {};
     }
 
     const int page = result.getPage();

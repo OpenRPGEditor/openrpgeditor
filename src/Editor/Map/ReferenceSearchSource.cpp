@@ -122,6 +122,7 @@ private:
 struct Payload {
   int width{}, height{};
   std::shared_ptr<const Json> events;
+  ReferenceSearchData::MapLinks links;
 
   static Payload from(const Json& source, const Input& owner = {}) {
     const auto& events = rpgm::mapData::events(source);
@@ -129,11 +130,16 @@ struct Payload {
       return {};
     }
 
-    return {.width = dimension(source, "width"), .height = dimension(source, "height"), .events = owner ? std::shared_ptr<const Json>(owner, &events) : std::make_shared<const Json>(events)};
+    return {
+        .width = dimension(source, "width"),
+        .height = dimension(source, "height"),
+        .events = owner ? std::shared_ptr<const Json>(owner, &events) : std::make_shared<const Json>(events),
+        .links = ReferenceSearchData::MapLinks::read(source),
+    };
   }
 
   [[nodiscard]] bool same(const Payload& other) const {
-    return width == other.width && height == other.height && events && other.events && ReferenceSearchData::sameInput(*events, *other.events);
+    return width == other.width && height == other.height && links == other.links && events && other.events && ReferenceSearchData::sameInput(*events, *other.events);
   }
 };
 
@@ -209,7 +215,12 @@ struct ReferenceSearchSource::State {
       }
 
       // Keep unsaved event positions without serializing all six tile layers.
-      return Payload{.width = dimension(canvas.source, "width"), .height = dimension(canvas.source, "height"), .events = std::make_shared<const Json>(canvas.updatedEvents())};
+      return Payload{
+          .width = dimension(canvas.source, "width"),
+          .height = dimension(canvas.source, "height"),
+          .events = std::make_shared<const Json>(canvas.updatedEvents()),
+          .links = ReferenceSearchData::MapLinks::read(canvas.source),
+      };
     }
 
     if (source.m_staged) {
@@ -252,7 +263,7 @@ struct ReferenceSearchSource::State {
   }
 
   void attach(int id, const Cached& map) {
-    result->maps.emplace(id, ReferenceSearchData::MapData{.name = names.at(id), .width = map.input.width, .height = map.input.height, .events = map.events});
+    result->maps.emplace(id, ReferenceSearchData::MapData{.name = names.at(id), .width = map.input.width, .height = map.input.height, .events = map.events, .links = map.input.links});
     verify.push_back(id);
     ++completed;
   }
@@ -498,6 +509,10 @@ void ReferenceSearchSource::addNames(SearchType type, std::map<int, std::string>
       key = file->file;
     } else if (type == SearchType::CommonEvent) {
       key = rpgm::files::COMMON_EVENTS;
+    } else if (type == SearchType::Troop) {
+      key = rpgm::files::TROOPS;
+    } else if (type == SearchType::Tileset) {
+      key = rpgm::files::TILESETS;
     } else if (type == SearchType::Animation) {
       key = rpgm::files::ANIMATIONS;
     } else if (type == SearchType::Switch || type == SearchType::Variable || type == SearchType::ConditionSwitchOFF) {
@@ -707,6 +722,10 @@ bool ReferenceSearchSource::isCurrent(const SearchResult& result) const {
 
   const auto latest = m_state->latest(*this, map);
   const auto& prior = m_state->cache.at(map).input;
+  if (result.resultSource() == SearchResult::ResultSource::MapProperty) {
+    return latest && latest->links == prior.links;
+  }
+
   const int id = result.getEventId();
   return latest && latest->events && id > 0 && static_cast<std::size_t>(id) < latest->events->size() && static_cast<std::size_t>(id) < prior.events->size() && latest->width == prior.width &&
          latest->height == prior.height && ReferenceSearchData::sameInput(latest->events->at(id), prior.events->at(id));

@@ -71,6 +71,7 @@ private:
     Common,
     Effect,
     Trait,
+    MapProperty,
   };
 
   struct Entry {

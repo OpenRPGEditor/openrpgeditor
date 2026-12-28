@@ -6,6 +6,7 @@
 #include "Database/Effect.hpp"
 #include "Database/Event.hpp"
 #include "Database/Globals.hpp"
+#include "Database/Map.hpp"
 #include "Database/Trait.hpp"
 
 #include <cstddef>
@@ -21,15 +22,24 @@
 #include <vector>
 
 // A search may also use private projections of unsaved editor documents.
-// They contain only event data and never replace the project's editable maps.
+// These snapshots never replace the project's editable maps.
 struct ReferenceSearchData {
   using Events = std::map<int, Event>;
+
+  struct MapLinks {
+    int tileset{};
+    std::vector<int> troops;
+    bool operator==(const MapLinks&) const = default;
+    [[nodiscard]] static MapLinks read(const nlohmann::ordered_json& row);
+    [[nodiscard]] static MapLinks read(const Map& map);
+  };
 
   struct MapData {
     std::string name;
     int width{}, height{};
     // A second query can share a parsed map while the input is unchanged.
     std::shared_ptr<Events> events;
+    MapLinks links;
   };
 
   // A record snapshot contains only the fields required for reference search.
@@ -63,6 +73,7 @@ public:
     Event,
     CommonEvent,
     Special,
+    MapProperty,
   };
 
   // Negative steps distinguish common event metadata from command rows.
@@ -74,6 +85,10 @@ public:
   [[nodiscard]] bool isTrigger() const {
     return m_resultSource == ResultSource::CommonEvent && m_step == magic_enum::enum_integer(CommonField::Trigger);
   }
+
+  // An encounter uses its original row. The tileset belongs to the whole map.
+  [[nodiscard]] static SearchResult mapProperty(int mapId, std::optional<int> encounter);
+  [[nodiscard]] bool matchesMapProperty(int id, SearchType type) const;
 
   explicit SearchResult(int commonId, int step);
   explicit SearchResult(int mapId, int eventId, int pageIndex);
@@ -143,6 +158,7 @@ public:
 
 private:
   friend class ReferenceSearch;
+  SearchResult() = default;
   rpgm::DatabaseGeneration m_generation;
   std::shared_ptr<ReferenceSearchData> m_data;
   ResultSource m_resultSource = ResultSource::Special;

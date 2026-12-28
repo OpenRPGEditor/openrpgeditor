@@ -1,5 +1,7 @@
 #pragma once
+#include "Database/EventCommands/CommandReference.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
 #include <format>
 
 struct BattleProcessingCommand final : IEventCommand {
@@ -15,7 +17,7 @@ struct BattleProcessingCommand final : IEventCommand {
   [[nodiscard]] std::string stringRep(const Database& db, bool colored = true) const override;
 
   BattleProcessType type = BattleProcessType::Direct_designation;
-  int id{1}; // troop id if type == 0; variable id if type == 2
+  int id{1};
   bool canEscape{false};
   bool canLose{false};
 
@@ -24,7 +26,9 @@ struct BattleProcessingCommand final : IEventCommand {
   }
 
   void visitReferences(CommandReference& ref) override {
-    if (type == BattleProcessType::Designation_with_variables) {
+    if (type == BattleProcessType::Direct_designation) {
+      ref.field(SearchType::Troop, id);
+    } else if (type == BattleProcessType::Designation_with_variables) {
       ref.field(SearchType::Variable, id);
     }
   }

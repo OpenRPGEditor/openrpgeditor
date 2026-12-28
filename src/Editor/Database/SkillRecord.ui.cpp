@@ -81,7 +81,7 @@ const ::glacier::LayoutDefinition SKILL_RECORD{
     node9.children.resize(1);
     auto& node10 = node3.children.at(0);
     node10.type = "HBox";
-    node10.height = 31.0F;
+    node10.height = 40.0F;
     node10.spacing = 4.0F;
     node10.padding = 0.0F;
     node10.children.resize(2);
@@ -203,7 +203,7 @@ const ::glacier::LayoutDefinition SKILL_RECORD{
     node30.children.resize(2);
     auto& node31 = node10.children.at(1);
     node31.type = "HBox";
-    node31.width = 110.0F;
+    node31.width = 79.0F;
     node31.spacing = 4.0F;
     node31.padding = 0.0F;
     node31.children.resize(2);
@@ -386,7 +386,8 @@ const ::glacier::LayoutDefinition SKILL_RECORD{
     node68.type = "CheckerboardButton";
     node68.baseClass = "PushButton";
     node68.id = "iconIndex";
-    node68.stretch = 1;
+    node68.width = 40.0F;
+    node68.height = 40.0F;
     auto& node69 = node36.children.at(0);
     node69.text = "MP Cost";
     node69.translatable = true;

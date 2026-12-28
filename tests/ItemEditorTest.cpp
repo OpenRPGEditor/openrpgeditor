@@ -11,6 +11,7 @@
 #include "glacier/render/RenderTypes.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
@@ -88,6 +89,14 @@ int checkScopes(const fs::path& temp) {
   auto* scope = dynamic_cast<glacier::ComboBox*>(panel.findChild("scope"));
   if (scope == nullptr || !panel.load(mvFile) || scope->items().size() != 12 || scope->currentText() != "The User") {
     return 102;
+  }
+
+  const auto* icon = dynamic_cast<const glacier::PushButton*>(panel.findChild("iconPreview"));
+  for (const float height : {520.F, 900.F, 680.F}) {
+    panel.setGeometry({.width = 1040, .height = height});
+    if (icon == nullptr || icon->geometry().width != 40 || icon->geometry().height != icon->geometry().width) {
+      return 116;
+    }
   }
 
   if (!panel.selectItem(2) || scope->items().size() != 13 || scope->currentText() != "#14" || panel.isModified()) {

@@ -64,7 +64,7 @@ const ::glacier::LayoutDefinition STATE_RECORD{
     node7.children.resize(1);
     auto& node8 = node3.children.at(0);
     node8.type = "HBox";
-    node8.height = 31.0F;
+    node8.height = 40.0F;
     node8.spacing = 4.0F;
     node8.padding = 0.0F;
     node8.children.resize(2);
@@ -167,7 +167,7 @@ const ::glacier::LayoutDefinition STATE_RECORD{
     node25.children.resize(2);
     auto& node26 = node8.children.at(1);
     node26.type = "HBox";
-    node26.width = 110.0F;
+    node26.width = 79.0F;
     node26.spacing = 4.0F;
     node26.padding = 0.0F;
     node26.children.resize(2);
@@ -306,7 +306,8 @@ const ::glacier::LayoutDefinition STATE_RECORD{
     node54.type = "CheckerboardButton";
     node54.baseClass = "PushButton";
     node54.id = "iconIndex";
-    node54.stretch = 1;
+    node54.width = 40.0F;
+    node54.height = 40.0F;
     auto& node55 = node37.children.at(0);
     node55.text = "Min Turns";
     node55.translatable = true;

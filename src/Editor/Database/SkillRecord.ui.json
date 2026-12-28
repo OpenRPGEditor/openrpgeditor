@@ -19,7 +19,7 @@
           "children": [
             {
               "type": "HBox",
-              "height": 31,
+              "height": 40,
               "padding": 0,
               "spacing": 4,
               "children": [
@@ -44,7 +44,7 @@
                 },
                 {
                   "type": "HBox",
-                  "width": 110,
+                  "width": 79,
                   "padding": 0,
                   "spacing": 4,
                   "children": [
@@ -58,7 +58,8 @@
                       "type": "CheckerboardButton",
                       "id": "iconIndex",
                       "baseClass": "PushButton",
-                      "stretch": 1
+                      "width": 40,
+                      "height": 40
                     }
                   ]
                 }

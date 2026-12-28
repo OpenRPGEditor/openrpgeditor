@@ -23,7 +23,6 @@
     },
     {
       "type": "HBox",
-      "stretch": 1,
       "padding": 0,
       "spacing": 0,
       "children": [
@@ -37,9 +36,10 @@
           "type": "CheckerboardButton",
           "baseClass": "PushButton",
           "id": "iconPreview",
-          "width": 48,
+          "width": 40,
           "toolTip": "Select an icon",
-          "translatable": true
+          "translatable": true,
+          "height": 40
         },
         {
           "type": "SpinBox",
@@ -47,7 +47,8 @@
           "stretch": 1,
           "max": 999999
         }
-      ]
+      ],
+      "height": 40
     },
     {
       "type": "HBox",

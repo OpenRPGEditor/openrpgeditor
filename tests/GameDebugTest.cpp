@@ -4,7 +4,21 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Editor/Debug/DebugValue.hpp"
+#include "Editor/Debug/GameDebugController.hpp"
+#include "glacier/core/ClipboardManager.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/AbstractButton.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <memory>
+#include <optional>
+#include <string>
 
 #include <charconv>
 #include <chrono>
@@ -25,6 +39,21 @@ struct Project {
 } // namespace
 
 int main(int argc, char** argv) {
+  using Refresh = editor::debug::GameDebugController::Refresh;
+  editor::debug::GameDebugController controller;
+  controller.requestRefresh();
+  controller.requestRefresh();
+  if (controller.takeRefresh({.values = true}) != Refresh{.state = true} || controller.takeRefresh({.values = true}) != Refresh{} || controller.takeRefresh({}) != Refresh{.values = true} ||
+      controller.takeRefresh({}) != Refresh{}) {
+    return 124;
+  }
+
+  controller.requestRefresh();
+  controller.resetRefresh();
+  if (controller.takeRefresh({}) != Refresh{}) {
+    return 125;
+  }
+
   const auto values = editor::debug::Json::array({nullptr, nullptr, {{"__type", "undefined"}}, "2", true, 42});
   if (editor::debug::variable(values, 1) != 0 || editor::debug::variable(values, 2) != 0 || editor::debug::variable(values, 3).is_number() || editor::debug::variable(values, 4).is_number() ||
       editor::debug::variable(values, 5) != 42 || editor::debug::variable(values, 6) != 0) {
@@ -73,6 +102,68 @@ int main(int argc, char** argv) {
     }
   };
 
+  const auto* connect = dynamic_cast<glacier::PushButton*>(panel.findChild("connect"));
+  const auto* refresh = dynamic_cast<glacier::PushButton*>(panel.findChild("refresh"));
+  const auto* clear = dynamic_cast<glacier::PushButton*>(panel.findChild("clear"));
+  const auto* copy = dynamic_cast<glacier::PushButton*>(panel.findChild("copy"));
+  const auto* follow = dynamic_cast<glacier::CheckBox*>(panel.findChild("follow"));
+  const auto* side = dynamic_cast<glacier::TabWidget*>(panel.findChild("side"));
+  const auto* bottom = dynamic_cast<glacier::TabWidget*>(panel.findChild("bottom"));
+  const auto* detail = dynamic_cast<glacier::Label*>(panel.findChild("detail"));
+  const auto* statusLabel = dynamic_cast<glacier::Label*>(panel.findChild("status"));
+  if (connect == nullptr || refresh == nullptr || clear == nullptr || copy == nullptr || follow == nullptr || side == nullptr || bottom == nullptr || detail == nullptr || statusLabel == nullptr) {
+    return 109;
+  }
+
+  const auto cancel = [&](const glacier::AbstractButton& button) {
+    const auto center = glacier::util::rectCenter(button.geometry());
+    panel.handleEvent({.type = MouseDown, .x = center.x, .y = center.y, .button = 1, .leftButtonHeld = true});
+    const bool pressed = button.isPressed();
+    panel.handleEvent({.type = MouseUp, .x = -1, .y = -1, .button = 1, .leftButtonHeld = false});
+    return pressed && !button.isPressed();
+  };
+
+  const auto cycle = [&](bool reverse) {
+    return panel.handleEvent({.type = KeyTab, .shift = reverse, .control = true});
+  };
+
+  for (int index = 0; index < tabs->count(); ++index) {
+    click(tabs->tabRect(index));
+    if (tabs->currentIndex() != index || !cycle(false) || tabs->currentIndex() != (index + 1) % tabs->count() || !cycle(true) || tabs->currentIndex() != index) {
+      return 110;
+    }
+  }
+
+  click(tabs->tabRect(2));
+  panel.setGeometry({.x = 0, .y = 0, .width = 1360, .height = 820});
+  if (side->currentIndex() != 1 || !side->isVisible() || !bottom->isVisible()) {
+    return 111;
+  }
+
+  for (const auto* bar : {side, bottom}) {
+    for (const int index : {0, 1}) {
+      click(bar->tabRect(index));
+      if (bar->currentIndex() != index || !cycle(false) || bar->currentIndex() != 1 - index || !cycle(true) || bar->currentIndex() != index) {
+        return 112;
+      }
+    }
+  }
+
+  const bool previous = follow->isChecked();
+  if (!cancel(*follow) || follow->isChecked() != previous) {
+    return 113;
+  }
+
+  click(follow->geometry());
+  if (follow->isChecked() == previous) {
+    return 114;
+  }
+
+  panel.setGeometry({.x = 0, .y = 0, .width = 900, .height = 600});
+  if (tabs->currentIndex() != 2 || refresh->isEnabled()) {
+    return 115;
+  }
+
   click(tabs->tabRect(1));
   if (properties->rowCount() != 3 || !properties->cellText(2, 1).empty() || properties->cellText(1, 1) != "Lamp" || apply->isEnabled()) {
     return 4;
@@ -89,8 +180,20 @@ int main(int argc, char** argv) {
     return 6;
   }
 
-  port->setText("65536");
-  panel.attach();
+#if ORE_GAME_DEBUGGER
+  click(port->geometry());
+  panel.handleEvent({.type = KeySelectAll});
+  panel.handleEvent({.type = TextInput, .text = "65536"});
+  const std::string statusBefore(statusLabel->text());
+  if (port->text() != "65536" || !cancel(*connect) || statusLabel->text() != statusBefore) {
+    return 116;
+  }
+
+  click(connect->geometry());
+  if (statusLabel->text() == statusBefore) {
+    return 117;
+  }
+#endif
   if (panel.isLive()) {
     return 7;
   }
@@ -180,7 +283,10 @@ int main(int argc, char** argv) {
       return 9;
     }
 
-    panel.attach(number);
+    click(port->geometry());
+    panel.handleEvent({.type = KeySelectAll});
+    panel.handleEvent({.type = TextInput, .text = std::to_string(number)});
+    click(connect->geometry());
     auto until = [&](auto check) {
       for (int i = 0; i < 500; ++i) {
         panel.poll();
@@ -205,6 +311,16 @@ int main(int argc, char** argv) {
       return 10;
     }
 
+    if (!refresh->isEnabled() || !cancel(*refresh) || !cancel(*apply) || !cancel(*copy)) {
+      return 118;
+    }
+
+    click(refresh->geometry());
+    click(copy->geometry());
+    if (detail->text().empty() || glacier::ClipboardManager::instance().text() != detail->text()) {
+      return 119;
+    }
+
     click(apply->geometry());
     if (!until([&] {
           return properties->cellText(0, 2) == "ON";
@@ -220,7 +336,7 @@ int main(int argc, char** argv) {
     }
 
     click(value->geometry());
-    panel.handleEvent({.type = KeyDelete});
+    panel.handleEvent({.type = KeySelectAll});
     panel.handleEvent({.type = TextInput, .text = "42"});
     panel.handleEvent({.type = KeyEnter});
     if (!until([&] {
@@ -294,7 +410,35 @@ int main(int argc, char** argv) {
       return 14;
     }
 
-    panel.detach();
+    panel.setGeometry({.x = 0, .y = 0, .width = 1360, .height = 820});
+    const auto* output = dynamic_cast<glacier::TableView*>(panel.findChild("output"));
+    if (output == nullptr || bottom->currentIndex() != 1 || output->rowCount() < 2) {
+      return 122;
+    }
+
+    if (follow->isChecked()) {
+      click(follow->geometry());
+    }
+
+    click(output->rowRect(output->firstVisibleRow()));
+    click(follow->geometry());
+    if (!follow->isChecked() || output->selectedRow() != output->rowCount() - 1) {
+      return 123;
+    }
+
+    panel.setGeometry({.x = 0, .y = 0, .width = 900, .height = 600});
+    click(tabs->tabRect(5));
+    const int lines = grid->rowCount();
+    if (!cancel(*clear) || grid->rowCount() != lines) {
+      return 120;
+    }
+
+    click(clear->geometry());
+    if (grid->rowCount() != 0 || !cancel(*connect) || !panel.isLive()) {
+      return 121;
+    }
+
+    click(connect->geometry());
     if (panel.isLive() || apply->isEnabled()) {
       return 15;
     }

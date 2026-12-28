@@ -7,13 +7,23 @@
 #include "Editor/Debug/GameDebugPanel.ui.hpp"
 #endif
 #include "Editor/App/Translation.hpp"
+#include "Editor/App/TranslationKey.hpp"
 #include "Editor/Debug/DebugMap.hpp"
 #include "Editor/Debug/DebugState.hpp"
 #include "Editor/Debug/DebugValue.hpp"
+#include "Editor/Debug/GameDebugController.hpp"
 #include "Editor/Scripting/Preview/PreviewGameState.hpp"
 #include "Editor/Scripting/Preview/ScriptPreview.hpp"
 #include "glacier/core/ClipboardManager.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/views/TableView.hpp"
+#include <utility>
 #if ORE_GAME_DEBUGGER
 #include "Editor/Debug/GameInspector.hpp"
 #include "OreInspectorScript.hpp"
@@ -37,16 +47,12 @@ namespace {
 using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
 
-enum Tab {
-  Overview,
-  Switches,
-  Variables,
-  Events,
-  Console,
-  Log
-};
+using Tab = debug::GameDebugController::Tab;
+using enum Tab;
 
-constexpr const char* TITLES[] = {trNoop("Overview"), trNoop("Switches"), trNoop("Variables"), trNoop("Map Events"), trNoop("Console"), trNoop("Event Log")};
+constexpr std::size_t MAX_LOG_LINES = 500;
+constexpr std::size_t MAX_LOG_LINE_BYTES = 4096;
+constexpr std::array TITLES{trNoop("Overview"), trNoop("Switches"), trNoop("Variables"), trNoop("Map Events"), trNoop("Console"), trNoop("Event Log")};
 
 Json read(const std::filesystem::path& path) {
   std::ifstream file(path, std::ios::binary);
@@ -192,12 +198,14 @@ struct GameDebugPanel::Impl {
   bool pendingSelection{};
   bool pendingDump{};
 
-  void updateLog() {
+  void updateLog(bool preserve = false, bool dropped = false) {
     if (!wide) {
       return;
     }
 
     const auto& lines = bottom->currentIndex() == 0 ? console : log;
+    const int first = output->firstVisibleRow();
+    const int previous = output->selectedRow();
     output->clearRows();
     for (auto it = lines.rbegin(); it != lines.rend(); ++it) {
       output->addRow({it->first, it->second});
@@ -205,7 +213,13 @@ struct GameDebugPanel::Impl {
 
     count->setText(glacier::trFormat("{} lines", lines.size()));
     if (follow->isChecked() && !lines.empty()) {
-      output->setSelectedRow(int(lines.size()) - 1);
+      output->setSelectedRow(output->rowCount() - 1);
+    } else if (preserve) {
+      const int offset = dropped ? 1 : 0;
+      const int top = std::max(0, first - offset);
+      output->setSelectedRow(std::max(-1, previous - offset));
+      output->scrollToRow(top);
+      output->scrollToRow(std::min(output->rowCount() - 1, top + output->visibleRowCount() - 1));
     }
   }
 
@@ -258,8 +272,10 @@ struct GameDebugPanel::Impl {
   std::array<bool, 2> valuePending{};
 #endif
 
-  int tab() const {
-    return tabs->currentIndex();
+  debug::GameDebugController controller;
+
+  [[nodiscard]] Tab tab() const {
+    return controller.tab();
   }
 
   [[nodiscard]] const rpgm::DatabaseDocuments::Json& systemField(const char* key) const {
@@ -288,13 +304,14 @@ struct GameDebugPanel::Impl {
   }
 
   void append(Lines& lines, std::string_view kind, std::string_view text) {
-    lines.emplace_front(kind, text.substr(0, 4096));
-    if (lines.size() > 500) {
+    lines.emplace_front(kind, text.substr(0, MAX_LOG_LINE_BYTES));
+    const bool dropped = lines.size() > MAX_LOG_LINES;
+    if (dropped) {
       lines.pop_back();
     }
 
-    if (wide) {
-      updateLog();
+    if (wide && ((bottom->currentIndex() == 0) == (&lines == &console))) {
+      updateLog(true, dropped);
     }
 
     if ((&lines == &console && tab() == Console) || (&lines == &log && tab() == Log)) {
@@ -313,7 +330,7 @@ struct GameDebugPanel::Impl {
     filter->setPlaceholderText(glacier::tr("Filter rows"));
     value->setPlaceholderText(glacier::tr("Number"));
     for (size_t i = 0; i < std::size(TITLES); ++i) {
-      tabs->setTabText(int(i), glacier::tr(i == Events && !live() ? trNoop("Maps") : TITLES[i]));
+      tabs->setTabText(static_cast<int>(i), glacier::tr(static_cast<Tab>(i) == Events && !live() ? trNoop("Maps") : TITLES.at(i)));
     }
 #if !ORE_GAME_DEBUGGER
     connect->setEnabled(false);
@@ -323,6 +340,8 @@ struct GameDebugPanel::Impl {
   }
 
   void offline() {
+    controller.cancelPress();
+    controller.resetRefresh();
     game = std::make_shared<PreviewGameState>();
     events = Json{};
     pendingMap = pendingSelection = pendingDump = false;
@@ -419,7 +438,7 @@ struct GameDebugPanel::Impl {
     properties->clear();
     properties->setHeaders({glacier::tr("ID"), glacier::tr("Name"), glacier::tr("Value")});
     entries.clear();
-    const int index = tab() - Switches;
+    const int index = tab() == Variables ? 1 : 0;
     const auto& remote = liveNames.at(static_cast<std::size_t>(index));
     const auto& labels = remote.is_array() ? remote : systemField(index == 0 ? "switches" : "variables");
     const auto& data = game->values[index];
@@ -541,7 +560,7 @@ struct GameDebugPanel::Impl {
     };
 
     grid->setFirstColumnWidth(wide ? 62 : 100);
-    const int page = tab();
+    const auto page = tab();
     if (page == Overview) {
       grid->setHeaders({glacier::tr("Property"), glacier::tr("Value")});
       grid->setFirstColumnWidth(190);
@@ -650,7 +669,7 @@ struct GameDebugPanel::Impl {
               game->values[i] = result;
             }
 
-            if (tab() == Switches + i) {
+            if (tab() == debug::GameDebugController::propertyTab(i)) {
               dirty = true;
             }
           });
@@ -851,7 +870,7 @@ struct GameDebugPanel::Impl {
       const int index = type == "variable";
       if (game->values[index].is_array()) {
         game->values[index][id.get<int>()] = field(data, "value");
-        if (tab() == Switches + index) {
+        if (tab() == debug::GameDebugController::propertyTab(index)) {
           dirty = true;
         }
       }
@@ -929,7 +948,7 @@ GameDebugPanel::GameDebugPanel()
   m->side->addTab(glacier::tr("Variables"));
   m->side->currentChanged.connect([this](int i) {
     if (m->wide) {
-      m->tabs->setCurrentIndex(i + Switches);
+      m->controller.selectProperty(i);
     }
   });
 
@@ -951,7 +970,15 @@ GameDebugPanel::GameDebugPanel()
   m->value = form.get<glacier::LineEdit>("value");
   m->apply = form.get<glacier::PushButton>("apply");
   m->clear = form.get<glacier::PushButton>("clear");
+  m->controller.bind(*m->tabs, *m->side, *m->bottom, {m->connect, m->refresh, m->clear, m->copy, m->apply, m->follow});
+  m->follow->toggled.connect([this](bool enabled) {
+    if (enabled && m->output->rowCount() > 0) {
+      m->output->setSelectedRow(m->output->rowCount() - 1);
+    }
+  });
+
   m->tabs->currentChanged.connect([this](int) {
+    m->controller.cancelPress();
     m->filter->setText("");
     m->rebuild(true);
   });
@@ -1017,12 +1044,7 @@ GameDebugPanel::GameDebugPanel()
 #if ORE_GAME_DEBUGGER
   m->setupInspector();
   m->refresh->clicked.connect([this] {
-    if (m->wide) {
-      m->requestDump();
-    }
-
-    m->refreshState();
-    m->refreshValues();
+    m->controller.requestRefresh();
   });
 
   m->apply->clicked.connect([this] {
@@ -1053,7 +1075,7 @@ GameDebugPanel::GameDebugPanel()
     m->detail->setVisible(!wide);
     if (changed) {
       m->activePane = nullptr;
-      m->tabs->setCurrentIndex(wide ? Switches + m->side->currentIndex() : Overview);
+      m->controller.setWide(wide);
       m->tree->setLive(wide && m->live());
       m->updateLog();
       m->rebuild(true);
@@ -1166,11 +1188,17 @@ void GameDebugPanel::poll() {
 
   if (m->live()) {
     const auto now = Clock::now();
-    if (now >= m->nextState) {
+    const auto refresh = m->controller.takeRefresh(
+        {.state = m->statePending || m->eventsPending || m->pendingMap || m->pendingSelection, .values = std::ranges::contains(m->valuePending, true), .dump = m->pendingDump});
+    if (refresh.dump) {
+      m->requestDump();
+    }
+
+    if (refresh.state || now >= m->nextState) {
       m->refreshState();
     }
 
-    if (now >= m->nextValues) {
+    if (refresh.values || now >= m->nextValues) {
       m->refreshValues();
     }
   }
@@ -1194,6 +1222,14 @@ bool GameDebugPanel::handleEvent(const glacier::render::InputEvent& e) {
   glacier::FocusChain focus(*this);
   if (e.type == MouseDown && e.button == 1) {
     focus.handleEvent(e);
+  }
+
+  if (e.type == MouseDown) {
+    m->activePane = nullptr;
+  }
+
+  if (m->controller.handle(e, e.type == KeyTab ? focus.current() : nullptr, m->output)) {
+    return true;
   }
 
   const glacier::Vec2 point{e.x, e.y};
@@ -1246,11 +1282,6 @@ bool GameDebugPanel::handleEvent(const glacier::render::InputEvent& e) {
     }
 
     if (e.type == MouseDown && e.button == 1) {
-      if (m->follow->geometry().contains(point)) {
-        m->follow->click();
-        return true;
-      }
-
       for (auto* view : {m->overview, m->output}) {
         if (view->geometry().contains(point)) {
           return view->handleClick(point);
@@ -1286,9 +1317,7 @@ bool GameDebugPanel::handleEvent(const glacier::render::InputEvent& e) {
       return false;
     }
 
-    if (auto* button = dynamic_cast<glacier::PushButton*>(item)) {
-      button->click();
-    } else if (item == m->grid) {
+    if (item == m->grid) {
       m->grid->handleClick(point);
     } else if (item == m->properties) {
       if (!m->properties->handleEvent(e)) {
@@ -1314,42 +1343,13 @@ bool GameDebugPanel::handleEvent(const glacier::render::InputEvent& e) {
     return false;
   }
 
-  if (auto* field = dynamic_cast<glacier::LineEdit*>(current)) {
-    auto text = std::string(field->text());
-    if (e.type == TextInput) {
-      text += e.text;
-    } else if (e.type == KeyCopy || e.type == KeyCut) {
-      if (!glacier::ClipboardManager::instance().setText(text) || e.type == KeyCopy) {
-        return true;
-      }
+  if (e.type == KeyEnter && current == m->port) {
+    attach();
+    return true;
+  }
 
-      text.clear();
-    } else if (e.type == KeyPaste) {
-      text += glacier::ClipboardManager::instance().text().value_or("");
-    } else if (e.type == KeyBackspace && !text.empty()) {
-      auto i = text.size() - 1;
-      while (i && (static_cast<unsigned char>(text[i]) & 0xc0) == 0x80) {
-        --i;
-      }
-
-      text.resize(i);
-    } else if (e.type == KeyDelete) {
-      text.clear();
-    } else if (e.type == KeyEnter) {
-      if (field == m->port) {
-        attach();
-      }
-
-      if (field == m->value) {
-        m->apply->click();
-      }
-
-      return true;
-    } else {
-      return focus.handleEvent(e);
-    }
-
-    field->setText(std::move(text));
+  if (e.type == KeyEnter && current == m->value) {
+    m->apply->click();
     return true;
   }
 

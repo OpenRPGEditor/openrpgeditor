@@ -27,6 +27,24 @@ Json read(const fs::path& file) {
   return Json::parse(std::ifstream(file), nullptr, false);
 }
 
+bool checkEmptyProject(const fs::path& root) {
+  Database database(root.string(), "Game.rpgproject", "1.6");
+  constexpr std::string_view title = "星の海|unused";
+  constexpr std::string_view locale = "ja_JP|unused";
+  database.createEmptyProject(title.substr(0, title.find('|')), locale.substr(0, locale.find('|')));
+  if (!database.system || database.system->gameTitle() != "星の海" || database.system->locale() != "ja_JP") {
+    return false;
+  }
+
+  database.createEmptyProject(database.system->gameTitle(), database.system->locale());
+  if (!database.system || database.system->gameTitle() != "星の海" || database.system->locale() != "ja_JP") {
+    return false;
+  }
+
+  database.createEmptyProject({}, {});
+  return database.system && database.system->gameTitle().empty() && database.system->locale().empty();
+}
+
 bool checkDatabase(const fs::path& root, bool extensions) {
   const auto data = root / "data";
   for (auto name : {"Actors", "Classes", "Skills", "Items", "Weapons", "Armors", "Enemies", "Troops", "States", "MapInfos", "Animations", "Tilesets", "CommonEvents"}) {
@@ -112,6 +130,10 @@ int main() {
   auto second = ProjectFiles::create({.directory = enabled, .version = "RPGMV 1.6.2", .extensionsEnabled = true});
   if (!first || !second || rpgm::projectExtensionsEnabled(*first) || !rpgm::projectExtensionsEnabled(*second) || fs::exists(legacy / "editor", ec)) {
     return 2;
+  }
+
+  if (!checkEmptyProject(legacy) || !checkEmptyProject(enabled)) {
+    return 24;
   }
 
   auto& settings = TransientSettingsManager::instance();

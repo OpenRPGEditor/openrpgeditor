@@ -712,10 +712,13 @@ void Database::createEmptyProject(const std::string_view gameTitle, const std::s
     gameConstants.emplace();
   }
 
+  // The views can refer to the previous System.
+  const std::string title(gameTitle);
+  const std::string language(locale);
   commonEvents.emplace();
   system.emplace();
-  system->setGameTitle(gameTitle.data());
-  system->setLocale(locale.data());
+  system->setGameTitle(title);
+  system->setLocale(language);
   mapInfos.emplace();
   actors.emplace();
   classes.emplace();

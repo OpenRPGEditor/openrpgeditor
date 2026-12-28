@@ -44,6 +44,10 @@ public:
     return m_traits;
   }
 
+  // Recheck the original source row and query before navigating after an edit.
+  [[nodiscard]] static bool matches(const SearchResult& result, int id, SearchType type);
+  [[nodiscard]] static bool matches(const SearchResult& result, const std::string& text, SearchType type);
+
   // The previous row must be adjacent in the serialized command list.
   [[nodiscard]] static bool matchesTarget(IEventCommand& row, const IEventCommand* previous, int id, SearchType type);
   [[nodiscard]] static std::optional<int> comparedConstant(const ConditionalBranchCommand& branch, int variable);

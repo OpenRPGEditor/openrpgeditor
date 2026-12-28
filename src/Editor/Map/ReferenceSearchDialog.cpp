@@ -1,5 +1,4 @@
 #include "Editor/Map/ReferenceSearchDialog.hpp"
-#include "Database/CommandParser.hpp"
 #include "Database/Database.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
@@ -776,23 +775,12 @@ std::vector<std::string> ReferenceSearchDialog::describe(const SearchResult& res
   const auto number = [](int index) {
     return index < 0 ? std::string{} : std::to_string(index + 1);
   };
-  const auto validCommand = [&](const auto& list) {
-    if (!verify) {
-      return step >= 0;
+  if (verify && result.resultSource() != SearchResult::ResultSource::Special) {
+    const bool matches = m_query->isVisible() ? ReferenceSearch::matches(result, std::string(m_query->text()), m_target) : ReferenceSearch::matches(result, m_id->value(), m_target);
+    if (!matches) {
+      return {};
     }
-
-    bool current = false;
-    const IEventCommand* previous = nullptr;
-    CommandParser::visitRows(list, [&](const auto& row, int index) {
-      if (index == step - 1) {
-        previous = row.get();
-      } else if (index == step) {
-        current = row == command;
-      }
-    });
-
-    return current && (m_query->isVisible() ? command->hasRowReference(std::string(m_query->text()), m_target) : ReferenceSearch::matchesTarget(*command, previous, m_id->value(), m_target));
-  };
+  }
 
   if (result.resultSource() == SearchResult::ResultSource::Event) {
     const int map = result.getMapId();
@@ -811,44 +799,21 @@ std::vector<std::string> ReferenceSearchDialog::describe(const SearchResult& res
     const int page = result.getPage();
     std::string reference;
     if (command) {
-      const auto* current = event->page(page);
-      if ((current == nullptr) || !validCommand(current->list())) {
-        return {};
-      }
-
       reference = DecodeEnumName(command->code());
-    } else if (page < 0) {
-      if (verify && !event->name().contains(m_query->text())) {
-        return {};
-      }
-
-      reference = tr("Event name");
     } else {
-      if (verify && !event->isConditionalReference(m_id->value(), m_target).contains(page)) {
-        return {};
-      }
-
-      reference = tr("Page condition");
+      reference = page < 0 ? tr("Event name") : tr("Page condition");
     }
 
     return {label, Database::nameAndId(name, map, 3), Database::eventNameAndId(event), number(page), number(step), std::format("{}, {}", event->x(), event->y()), reference};
   }
 
   if (result.resultSource() == SearchResult::ResultSource::CommonEvent) {
-    auto* event = result.getCommonEvent();
+    const auto* event = result.getCommonEvent();
     if (event == nullptr) {
       return {};
     }
 
-    if (command) {
-      if (!validCommand(event->commands())) {
-        return {};
-      }
-    } else if (verify && !(step == -2 ? event->hasReference(m_id->value(), m_target) : event->hasStringReference(std::string(m_query->text()), m_target))) {
-      return {};
-    }
-
-    const auto description = step == -2 ? tr("Trigger") : tr("Event name");
+    const auto description = result.isTrigger() ? tr("Trigger") : tr("Event name");
     return {
         label, tr("Common events"), Database::nameAndId(event->name(), event->id()), {}, number(step), {}, command ? DecodeEnumName(command->code()) : description,
     };

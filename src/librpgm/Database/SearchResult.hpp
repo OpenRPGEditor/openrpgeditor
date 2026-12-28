@@ -7,6 +7,8 @@
 #include "Database/Globals.hpp"
 #include "Database/Trait.hpp"
 
+#include <cstdint>
+#include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
@@ -52,6 +54,16 @@ public:
     CommonEvent,
     Special,
   };
+
+  // Negative steps distinguish common event metadata from command rows.
+  enum class CommonField : std::int8_t {
+    Trigger = -2,
+    Name = -1,
+  };
+
+  [[nodiscard]] bool isTrigger() const {
+    return m_resultSource == ResultSource::CommonEvent && m_step == magic_enum::enum_integer(CommonField::Trigger);
+  }
 
   explicit SearchResult(int commonId, int step);
   explicit SearchResult(int mapId, int eventId, int pageIndex);

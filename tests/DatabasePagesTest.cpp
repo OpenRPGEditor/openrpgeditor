@@ -11,6 +11,7 @@
 #include "Database/LcfMapping.hpp"
 #include "Database/Locales.hpp"
 #include "Database/ProjectExtensions.hpp"
+#include "Database/SearchResult.hpp"
 #include "Database/Templates.hpp"
 #include <array>
 #include <chrono>
@@ -19,6 +20,7 @@
 #include <fstream>
 #include <ios>
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <optional>
 #include <string>
@@ -246,8 +248,12 @@ bool checkMaximum(const fs::path& data) {
       return false;
     }
 
-    if (category == 11) {
-      if (!pages.hasReference(11, 1, -1) || !pages.hasReference(11, 1, 0) || pages.hasReference(11, 1, 1) || !pages.hasReference(11, 1, -2)) {
+    if (category == editor::DatabasePages::COMMON_EVENTS_CATEGORY) {
+      constexpr auto name = magic_enum::enum_integer(SearchResult::CommonField::Name);
+      constexpr auto trigger = magic_enum::enum_integer(SearchResult::CommonField::Trigger);
+      constexpr int unknown = std::numeric_limits<int>::min();
+      if (!pages.hasReference(category, 1, name) || !pages.hasReference(category, 1, trigger) || pages.hasReference(category, 1, unknown) || !pages.hasReference(category, 1, 0) ||
+          pages.hasReference(category, 1, 1)) {
         return false;
       }
 

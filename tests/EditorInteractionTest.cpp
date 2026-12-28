@@ -557,6 +557,25 @@ int main() {
     item.discard();
     CHECK(!actor.editingOverlay() && !item.isEditingEffect());
     CHECK(!actor.document().isModified() && !item.isModified());
+
+    CHECK(openList(actor, "traits"));
+    const auto replacement = nlohmann::ordered_json::parse(R"([{"code":21,"dataId":1,"value":1.5,"plugin":"keep"}])", nullptr, false);
+    CHECK(actor.document().setTraits(0, replacement));
+    actor.handle(renderer, {.type = KeyEnter}, {});
+    CHECK(!actor.editingOverlay() && actor.document().records().front().traits() == replacement);
+
+    for (std::size_t count = 2; count <= 3; ++count) {
+      CHECK(openList(actor, "traits"));
+      actor.handle(renderer, {.type = KeyEnter}, {});
+      const auto& traits = actor.document().records().front().traits();
+      CHECK(traits.size() == count && traits.front() == replacement.front());
+    }
+
+    actor.undo(false);
+    actor.undo(false);
+    CHECK(actor.document().records().front().traits() == replacement);
+    actor.undo(false);
+    CHECK(!actor.document().isModified());
   }
 
   std::ofstream(dir / "Items.json") << R"([null,{"id":1,"name":"Herb","price":2,"effects":[],"extra":99}])";

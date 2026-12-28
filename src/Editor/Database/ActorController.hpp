@@ -282,8 +282,25 @@ public:
     return m_document.setEquipment(static_cast<std::size_t>(row()), slot, id, static_cast<std::size_t>(count));
   }
 
+  [[nodiscard]] const Json& bindTraits() {
+    const auto& actor = current();
+    m_traitActor = actor.index;
+    m_boundTraits = actor.traits();
+    return m_boundTraits;
+  }
+
   bool setTraits(Json traits) {
-    return row() >= 0 && m_document.setTraits(static_cast<std::size_t>(row()), std::move(traits));
+    // The list submits the entire array, even for a single edited trait.
+    if (row() < 0 || current().index != m_traitActor || current().traits() != m_boundTraits) {
+      return false;
+    }
+
+    if (!m_document.setTraits(static_cast<std::size_t>(row()), std::move(traits))) {
+      return false;
+    }
+
+    m_boundTraits = current().traits();
+    return true;
   }
 
   bool update(Document::Record actor) {
@@ -405,6 +422,8 @@ private:
 
   std::optional<ImageRequest> m_image;
   EquipmentRequest m_pending;
+  std::size_t m_traitActor{};
+  Json m_boundTraits;
   Document m_document;
   CatalogueProvider m_provider;
   std::filesystem::path m_directory;

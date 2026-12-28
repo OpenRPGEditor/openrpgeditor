@@ -7,7 +7,6 @@
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp> // IWYU pragma: keep
 #include <nlohmann/json_fwd.hpp>
-#include <utility>
 
 struct ConditionalBranchCommand final : IEventCommand {
   enum class ButtonState : std::uint8_t {

@@ -8,7 +8,6 @@
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
-#include <utility>
 
 namespace {
 constexpr std::size_t EASING_INDEX = 12;

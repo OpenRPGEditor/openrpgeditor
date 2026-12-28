@@ -5,7 +5,6 @@
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp> // IWYU pragma: keep
 #include <nlohmann/json_fwd.hpp>
-#include <utility>
 
 namespace editor {
 // Sparse MV timings may carry only a sound. Never synthesize a flash for them.

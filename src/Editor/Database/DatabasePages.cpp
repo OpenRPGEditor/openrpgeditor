@@ -9,6 +9,7 @@
 #include "Database/JsonTransaction.hpp"
 #include "Database/LcfMapping.hpp"
 #include "Database/ProjectExtensions.hpp"
+#include "Database/RecordNameChange.hpp"
 #include "Database/ReferenceCatalogue.hpp"
 #include "Database/SearchResult.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
@@ -150,6 +151,7 @@ struct Document {
       return;
     }
 
+    const rpgm::RecordNameBatch batch;
     for (auto slot = first; slot < rows.size(); ++slot) {
       syncName(rows.at(slot), slot);
     }
@@ -225,6 +227,7 @@ struct Document {
       return;
     }
 
+    const rpgm::RecordNameBatch batch;
     if (originalSize && *originalSize < data.size()) {
       for (auto slot = *originalSize; slot < data.size(); ++slot) {
         rpgm::syncRecordName(file, slot, std::nullopt);

@@ -44,7 +44,7 @@ public:
 
   void refreshEventName(int id) {
     if (m_commands != nullptr) {
-      m_commandController.refreshEventName(*m_commands, id);
+      m_commandController.refreshEventName(id);
     }
   }
 

@@ -6,6 +6,7 @@
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/core/Object.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/util/Math.hpp"
@@ -17,6 +18,18 @@
 
 namespace editor {
 void CommandController::bind(CommandView& view, Json& list, int selected) {
+  m_viewDestroyed = view.destroyed.connectScoped([this](glacier::Object*) {
+    m_document.onLineChanged({});
+    m_viewDestroyed.disconnect();
+  });
+
+  m_document.onLineChanged([this, &view](int row) {
+    const auto it = std::ranges::lower_bound(m_visible, row);
+    if (it != m_visible.end() && *it == row) {
+      view.setCommandText(static_cast<int>(it - m_visible.begin()), m_document.line(row).runs);
+    }
+  });
+
   m_folded.clear();
   m_reversed.clear();
   m_document.load(list);

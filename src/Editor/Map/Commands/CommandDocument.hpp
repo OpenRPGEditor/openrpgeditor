@@ -1,6 +1,7 @@
 #pragma once
 #include "Database/ColorFormatter.hpp"
 class CommandRows;
+#include <functional>
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
 #include <vector>
@@ -14,7 +15,8 @@ public:
 
   void setEventContext(const nlohmann::ordered_json* events, const nlohmann::ordered_json& draft);
   void load(const nlohmann::ordered_json& list);
-  [[nodiscard]] std::vector<int> refreshEventName(int id);
+  void refreshEventName(int id);
+  void onLineChanged(std::function<void(int)> update);
 
   struct Line {
     int step{};

@@ -5,6 +5,7 @@
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "glacier/core/Keyboard.hpp"
+#include "glacier/core/Signal.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Math.hpp"
 #include <algorithm>
@@ -117,13 +118,8 @@ public:
     m_document.setEventContext(events, draft);
   }
 
-  void refreshEventName(CommandView& view, int id) {
-    for (const int row : m_document.refreshEventName(id)) {
-      const auto it = std::ranges::lower_bound(m_visible, row);
-      if (it != m_visible.end() && *it == row) {
-        view.setCommandText(static_cast<int>(it - m_visible.begin()), m_document.line(row).runs);
-      }
-    }
+  void refreshEventName(int id) {
+    m_document.refreshEventName(id);
   }
 
   void bind(CommandView& view, Json& list, int selected = 0);
@@ -228,6 +224,7 @@ private:
   void remapFolds(Result result, int delta, bool replacing);
 
   CommandDocument m_document;
+  glacier::ScopedConnection m_viewDestroyed;
   std::vector<int> m_visible;
   std::set<int> m_folded;
 

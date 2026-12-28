@@ -2,9 +2,14 @@
 #include "Database/CommandPairs.hpp"
 #include "Database/CommandParser.hpp"
 #include "Database/CommandRows.hpp"
+#include "Database/Database.hpp"
+#include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/RecordNameChange.hpp"
 #include "Database/TrackedVector.hpp"
+#include "Editor/Map/Commands/CommandController.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "glacier/core/Font.hpp"
@@ -15,6 +20,7 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <print>
 #include <string>
 #include <string_view>
@@ -65,6 +71,61 @@ Json parameters(EventCode code) {
   }
 
   return {"Line"};
+}
+
+bool checkLiveNames() {
+  Database database(".", "", "", false, Database::Purpose::CommandFormatting);
+  database.documents = std::make_shared<rpgm::DatabaseDocuments>("data");
+  const auto animations = rpgm::files::dataFile("data", rpgm::files::ANIMATIONS);
+  const auto events = rpgm::files::dataFile("data", rpgm::files::COMMON_EVENTS);
+  rpgm::syncRecordName(animations, 2, "Spark");
+  const auto effect = command(EventCode::Show_Animation, {0, 2, false});
+  auto nested = effect;
+  nested.at("indent") = 1;
+  auto list = Json::array({effect, command(EventCode::Loop, Json::array()), nested, command(EventCode::Repeat_Above, Json::array()), command(EventCode::Event_Dummy, Json::array())});
+  const auto original = list;
+  editor::CommandController controller;
+  {
+    editor::CommandView view;
+    controller.bind(view, list);
+    if (!view.cellText(0, 1).contains("Spark") || !view.cellText(2, 1).contains("Spark")) {
+      return false;
+    }
+
+    controller.toggle(view, list, 1);
+    const int folded = view.rowCount();
+    view.setSelectionRange(0, 1);
+    rpgm::syncRecordName(events, 2, "Other");
+    if (std::cmp_greater_equal(folded, list.size()) || !view.cellText(0, 1).contains("Spark")) {
+      return false;
+    }
+
+    rpgm::syncRecordName(animations, 2, "Flash");
+    if (view.rowCount() != folded || !view.cellText(0, 1).contains("Flash") || !view.isRowSelected(0) || !view.isRowSelected(1)) {
+      return false;
+    }
+
+    controller.toggle(view, list, 1);
+    if (!view.cellText(2, 1).contains("Flash")) {
+      return false;
+    }
+
+    {
+      const rpgm::RecordNameBatch batch;
+      rpgm::syncRecordName(animations, 2, std::nullopt);
+      rpgm::syncRecordName(animations, 2, "Glow");
+      if (!view.cellText(2, 1).contains("Flash")) {
+        return false;
+      }
+    }
+
+    if (!view.cellText(0, 1).contains("Glow") || !view.cellText(2, 1).contains("Glow")) {
+      return false;
+    }
+  }
+
+  rpgm::syncRecordName(animations, 2, "Spark");
+  return original == list;
 }
 
 bool checkGroup(rpgm::CommandPairs::Pair pair) {
@@ -211,6 +272,10 @@ int main(int argc, char** argv) {
   auto& fonts = glacier::FontManager::current();
   if (argc != 2 || !fonts.registerFont({.family = "M+ 1m", .assetPath = argv[1]})) {
     return 2;
+  }
+
+  if (!checkLiveNames()) {
+    return 8;
   }
 
   if (!checkSpeaker()) {

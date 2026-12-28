@@ -2,10 +2,11 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseGeneration.hpp"
 #include "Database/EditStamp.hpp"
+#include "Database/GameConstants.hpp"
 #include "Database/ProjectExtensions.hpp"
 #include "Database/ProjectFiles.hpp"
+#include "Database/Templates.hpp"
 #include <algorithm>
-#include <limits>
 
 #include "Database/Serializable/FileQueue.hpp"
 
@@ -114,37 +115,6 @@ Database::~Database() {
 namespace {
 using ExtensionJson = nlohmann::ordered_json;
 
-bool integer(const ExtensionJson& value) {
-  return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max();
-}
-
-bool validConstants(const ExtensionJson& object) {
-  const ExtensionJson known = GameConstants{};
-  for (const auto& [key, value] : object.items()) {
-    if (!known.contains(key)) {
-      continue;
-    }
-
-    if (key == "generateJS") {
-      if (!value.is_boolean()) {
-        return false;
-      }
-    } else {
-      if (!value.is_array()) {
-        return false;
-      }
-
-      for (const auto& pair : value) {
-        if (!pair.is_array() || pair.size() != 2 || !integer(pair[0]) || !pair[1].is_string()) {
-          return false;
-        }
-      }
-    }
-  }
-
-  return true;
-}
-
 bool validTopic(const ExtensionJson& topic) {
   for (auto key : {"names", "texts"}) {
     if (!topic.contains(key) || !topic[key].is_array() || !std::ranges::all_of(topic[key], [](const ExtensionJson& text) {
@@ -155,24 +125,6 @@ bool validTopic(const ExtensionJson& topic) {
   }
 
   return topic["names"].size() == topic["texts"].size();
-}
-
-bool validTemplate(const ExtensionJson& entry) {
-  for (auto key : {"name", "note", "commands"}) {
-    if (entry.contains(key) && !entry[key].is_string()) {
-      return false;
-    }
-  }
-
-  if (entry.contains("id") && !integer(entry["id"])) {
-    return false;
-  }
-
-  if (entry.contains("type") && (!integer(entry["type"]) || entry["type"] < 0 || entry["type"] > 3)) {
-    return false;
-  }
-
-  return !entry.contains("parameters") || (entry["parameters"].is_array() && std::ranges::all_of(entry["parameters"], integer));
 }
 
 template <class T>
@@ -359,14 +311,14 @@ void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann:
   locales.emplace();
   locales->loadMap(basePath / "locales/en/Map0001.json");
   emit_signal(localesLoaded());
-  if (m_constantsFile.read(basePath / "data/Constants.json", m_constantsSource) && validConstants(m_constantsSource)) {
+  if (m_constantsFile.read(basePath / "data/Constants.json", m_constantsSource) && rpgm::validConstants(m_constantsSource)) {
     gameConstants = m_constantsSource.get<GameConstants>();
   } else {
     RPGM_WARN("Invalid game constants");
   }
 
   emit_signal(gameConstantsLoaded());
-  templates = readExtension<Templates>(basePath / "data/Templates.json", "templates", validTemplate);
+  templates = readExtension<Templates>(basePath / "data/Templates.json", "templates", rpgm::validTemplate);
   if (!templates) {
     RPGM_WARN("Invalid templates");
   }

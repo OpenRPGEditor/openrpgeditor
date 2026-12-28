@@ -96,24 +96,7 @@ bool valid(const Json& value, Schema schema) {
   case Schema::System:
     return rpgm::validSystem(value);
   case Schema::Constants:
-    for (const auto& group : constants::GROUPS) {
-      const auto* key = group.key;
-      if (!value.contains(key)) {
-        continue;
-      }
-
-      if (!value[key].is_array()) {
-        return false;
-      }
-
-      for (const auto& pair : value[key]) {
-        if (!pair.is_array() || pair.size() != 2 || !pair[0].is_number_integer() || !pair[1].is_string()) {
-          return false;
-        }
-      }
-    }
-
-    return !value.contains("generateJS") || value["generateJS"].is_boolean();
+    return rpgm::validConstants(value);
   case Schema::Mappings:
     for (const auto& group : imports::GROUPS) {
       if (!value.contains(group.key)) {
@@ -147,38 +130,11 @@ bool valid(const Json& value, Schema schema) {
     }
 
     return true;
-  case Schema::Templates:
-    if (!value.contains("templates") || !value["templates"].is_array()) {
-      return false;
-    }
+  case Schema::Templates: {
+    const auto entries = value.find("templates");
+    return entries != value.end() && entries->is_array() && std::ranges::all_of(*entries, rpgm::validTemplate);
+  }
 
-    for (const auto& item : value["templates"]) {
-      if (!item.is_object()) {
-        return false;
-      }
-
-      for (auto* key : {"name", "note", "commands"}) {
-        if (item.contains(key) && !item[key].is_string()) {
-          return false;
-        }
-      }
-
-      if (item.contains("id") && !item["id"].is_number_integer()) {
-        return false;
-      }
-
-      if (item.contains("type") && (!item["type"].is_number_integer() || item["type"] < 0 || item["type"] > 3)) {
-        return false;
-      }
-
-      if (item.contains("parameters") && (!item["parameters"].is_array() || !std::ranges::all_of(item["parameters"], [](const Json& v) {
-            return v.is_number_integer();
-          }))) {
-        return false;
-      }
-    }
-
-    return true;
   case Schema::Documentation:
     if (!value.contains("docs") || !value["docs"].is_array()) {
       return false;

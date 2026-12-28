@@ -1,7 +1,12 @@
 #pragma once
 #include <filesystem>
+#include <nlohmann/json_fwd.hpp>
+#include <system_error>
 
 namespace rpgm {
+[[nodiscard]] bool validConstants(const nlohmann::ordered_json& object);
+[[nodiscard]] bool validTemplate(const nlohmann::ordered_json& entry);
+
 // RPG Maker rewrites the entire project file when saving. Only the presence
 // of this shared project directory opts a project into editor extensions.
 [[nodiscard]] inline bool projectExtensionsEnabled(const std::filesystem::path& project) {

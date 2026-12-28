@@ -856,7 +856,19 @@ void exercise(bool mz) {
     require(pages.document()["advanced"]["fontSize"] == 32);
   }
 
-  open(13);
+  open(editor::SystemController::TYPES);
+  controller.refresh();
+  const auto beforeTypes = pages.document();
+  for (const auto* key : {"partyMembers", "sounds", "menuCommands", "magicSkills", "attackMotions"}) {
+    require(controller.resizeType(key, 0, true) == editor::SystemController::ResizeResult::Rejected);
+  }
+
+  for (const auto* path : {"/elements/0", "/elements/01", "/elements/3", "/elements/1/0", "/partyMembers/1", "/terms/basic/1", "/gameTitle", ""}) {
+    require(!controller.setTypeName(Json::json_pointer(path), "Invalid"));
+  }
+
+  require(pages.document() == beforeTypes);
+
   for (const std::string key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"}) {
     const auto path = "/" + key;
     const auto original = pages.document().at(key);
@@ -865,7 +877,12 @@ void exercise(bool mz) {
     editor.refresh();
     auto* limit = find.operator()<glacier::SpinBox>(key + "Max");
     const auto* resize = find.operator()<glacier::PushButton>(key + "Resize");
-    const auto* list = find.operator()<glacier::TableView>(key);
+    auto* list = find.operator()<glacier::TableView>(key);
+    selectRow(*list, 2);
+    type(key + "Name", "!");
+    require(pages.document().at(key).at(3) == "Last!" && list->cellText(2, 0) == "03  Last!");
+    require(pages.undo() && pages.document().at(key) == entries);
+    editor.refresh();
     limit->setValue(1);
     click(resize->geometry());
     require(pages.document().at(key) == entries && resize->text() == "Confirm removal");

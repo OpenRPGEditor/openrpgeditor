@@ -12,11 +12,13 @@
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Map/Commands/CharacterTargetsPriv.hpp"
 #include "Editor/Map/Commands/CommandReference.hpp"
+#include "Editor/Map/Commands/TroopMemberChoicesPriv.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstddef>
+#include <format>
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
@@ -47,6 +49,10 @@ const Options DIRECTIONS{
 };
 
 } // namespace
+
+void EventFieldController::setTroopMembers(const std::vector<std::string>& names) {
+  m_members = names.empty() ? std::vector<std::string>{} : troopMemberChoices(names);
+}
 
 void EventFieldController::reset() {
   m_targetIndex = 0;
@@ -295,6 +301,35 @@ void EventFieldController::rebuild() {
 
     select(index, label, m_characters.choices(player, args.at(index).get<int>()));
     m_fields.back().literalOptions = true;
+  };
+
+  const auto member = [&](std::size_t index, bool allowEntireTroop) {
+    constexpr int entireTroop = -1;
+    const int minimum = allowEntireTroop || m_code == EventCode::Show_Battle_Animation ? entireTroop : 0;
+    if (m_members.empty() || index >= args.size() || !rpgm::wholeNumber(args.at(index)) || args.at(index) < minimum || args.at(index) > ObjectLimits::UNLIMITED) {
+      reference(index, trNoop("Enemy index"), minimum);
+      return;
+    }
+
+    Options choices;
+    if (allowEntireTroop) {
+      choices.emplace_back(entireTroop, trNoop("Entire Troop"));
+    }
+
+    for (std::size_t slot = 0; slot < m_members.size(); ++slot) {
+      choices.emplace_back(static_cast<int>(slot), m_members.at(slot));
+    }
+
+    const int current = args.at(index).get<int>();
+    if (std::cmp_greater_equal(current, m_members.size())) {
+      choices.emplace_back(current, std::format("#{}", static_cast<long long>(current) + 1));
+    } else if (current == entireTroop && !allowEntireTroop) {
+      // Imported battle animations can use -1 instead of the separate all-enemies flag.
+      choices.emplace_back(entireTroop, trNoop("Entire Troop"));
+    }
+
+    select(index, trNoop("Enemy"), std::move(choices));
+    m_fields.back().troopMember = true;
   };
 
   const auto transferOption = [&](size_t index, const char* label, auto initial, Options options) {
@@ -714,7 +749,7 @@ void EventFieldController::rebuild() {
   case EventCode::Enemy_Appear:
   case EventCode::Enemy_Transform:
   case EventCode::Change_Enemy_TP:
-    field(0, trNoop("Enemy index"), m_code == EventCode::Enemy_Appear || m_code == EventCode::Enemy_Transform ? 0 : -1, 7);
+    member(0, m_code != EventCode::Enemy_Appear && m_code != EventCode::Enemy_Transform);
     if (m_code == EventCode::Change_Enemy_HP || m_code == EventCode::Change_Enemy_MP || m_code == EventCode::Change_Enemy_TP) {
       quantity(1);
     }
@@ -734,8 +769,7 @@ void EventFieldController::rebuild() {
 
     break;
   case EventCode::Show_Battle_Animation: {
-    constexpr int entireTroop = -1;
-    reference(0, trNoop("Enemy index"), entireTroop);
+    member(0, false);
     record(1, trNoop("Animation ID"), Kind::Animation);
     field(2, trNoop("All enemies"));
     break;
@@ -749,7 +783,7 @@ void EventFieldController::rebuild() {
     if (is(0, SubjectComparisonSource::Actor)) {
       record(1, trNoop("Actor ID"), Kind::Actor);
     } else {
-      reference(1, trNoop("Enemy index"), 0);
+      member(1, false);
     }
 
     record(2, trNoop("Skill ID"), Kind::Skill);
@@ -834,8 +868,8 @@ void EventFieldController::rebuild() {
       select(2, trNoop("Comparison"),
              {enumOption(TimerComparisonType::_gteq__del_Greater_than_or_Equal_to, trNoop("At least")), enumOption(TimerComparisonType::_lteq__del_Less_than_or_Equal_to, trNoop("At most"))});
     } else if (type == ConditionType::Actor || type == ConditionType::Enemy) {
-      field(1, type == ConditionType::Actor ? trNoop("Actor ID") : trNoop("Enemy index"), type == ConditionType::Actor ? 1 : 0, type == ConditionType::Actor ? ObjectLimits::UNLIMITED : 7);
       if (type == ConditionType::Actor) {
+        reference(1, trNoop("Actor ID"));
         select(2, trNoop("Test"),
                {
                    enumOption(ActorConditionType::In_The_Party, trNoop("In party")),
@@ -847,6 +881,7 @@ void EventFieldController::rebuild() {
                    enumOption(ActorConditionType::State, trNoop("State")),
                });
       } else {
+        member(1, false);
         select(2, trNoop("Test"), {enumOption(EnemyConditionType::Appeared, trNoop("Appeared")), enumOption(EnemyConditionType::State, trNoop("State"))});
       }
 

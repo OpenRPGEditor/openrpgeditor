@@ -20,6 +20,7 @@
 #include "Editor/Map/Commands/ConditionalForm.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.ui.hpp"
 #include "Editor/Map/Commands/EventCommandField.ui.hpp"
+#include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Editor/Map/Commands/MessageInputForm.hpp"
 #include "Editor/Map/Commands/PluginCommandDialog.hpp"
 #include "Editor/Map/Commands/ShowTextForm.hpp"
@@ -35,6 +36,7 @@
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "Editor/Widgets/WindowSkinPriv.hpp"
 #include "glacier/core/Keyboard.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -43,6 +45,7 @@
 #include <cstddef>
 #include <magic_enum/magic_enum.hpp>
 #include <optional>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -58,6 +61,18 @@ using Json = nlohmann::ordered_json;
 constexpr float SELECTOR_HEADER = 36.F;
 constexpr float MV_SELECTOR_WIDTH = 280.F;
 constexpr float MZ_SELECTOR_WIDTH = 440.F;
+
+bool hideMember(const EventFieldController& controller, const EventFieldController::Field& field, const EventPageExtras* source) {
+  return field.troopMember && !controller.fieldEnabled(field) && (source == nullptr || source->hideDisabledValues());
+}
+
+std::string optionText(const EventFieldController::Field& field, int id, const std::string& label) {
+  if (field.literalOptions || (field.troopMember && id >= 0)) {
+    return label;
+  }
+
+  return glacier::tr(label);
+}
 
 std::optional<AudioCategory> category(EventCode code) {
   switch (code) {
@@ -111,7 +126,7 @@ void EventCommandDialog::updateFields() {
       text = std::to_string(value.get<int64_t>());
       for (const auto& [id, name] : field.options) {
         if (value == id) {
-          text = field.literalOptions ? name : glacier::tr(name);
+          text = optionText(field, id, name);
         }
       }
     }
@@ -119,7 +134,7 @@ void EventCommandDialog::updateFields() {
     std::ranges::replace(text, '\n', ' ');
     auto label = field.key ? field.label : glacier::tr(field.label);
     m_table->setCellText(int(i), 0, label);
-    m_table->setCellText(int(i), 1, text);
+    m_table->setCellText(static_cast<int>(i), 1, hideMember(m_controller, field, m_switchSource) ? std::string{} : text);
   }
 }
 
@@ -143,6 +158,11 @@ void EventCommandDialog::selectField(int row) {
     }
 
     m_bodyLabel->setText(label);
+    if (hideMember(m_controller, field, m_switchSource)) {
+      m_loading = previous;
+      return;
+    }
+
     if (!field.options.empty() || value.is_boolean()) {
       m_options->clear();
       m_options->setVisible(true);
@@ -152,7 +172,7 @@ void EventCommandDialog::selectField(int row) {
         m_options->setCurrentRow(value == true ? 1 : 0);
       } else {
         for (const auto& [id, label] : field.options) {
-          m_options->addItem(field.literalOptions ? label : glacier::tr(label));
+          m_options->addItem(optionText(field, id, label));
           if (value == id) {
             m_options->setCurrentRow(m_options->count() - 1);
           }
@@ -631,6 +651,7 @@ void EventCommandDialog::setRouteContext(const MapState* map, const Json& event,
 }
 
 void EventCommandDialog::setTroopMembers(std::vector<std::string> names) {
+  m_controller.setTroopMembers(names);
   if (m_branch != nullptr) {
     m_branch->setTroopMembers(names);
   }
@@ -849,7 +870,11 @@ void EventCommandDialog::useForm(bool enabled) {
           current = int(names.size());
         }
 
-        names.push_back(field.literalOptions ? name : glacier::tr(name));
+        names.push_back(optionText(field, id, name));
+      }
+
+      if (hideMember(m_controller, field, m_switchSource)) {
+        names.clear();
       }
 
       row.combo->setItems(std::move(names));

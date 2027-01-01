@@ -36,6 +36,7 @@ public:
     std::optional<CommandReference::Kind> record;
     Json defaultValue;
     bool literalOptions{};
+    bool troopMember{};
   };
 
   explicit EventFieldController(Json& command)
@@ -45,6 +46,7 @@ public:
     m_characters.setMap(map, event);
   }
 
+  void setTroopMembers(const std::vector<std::string>& names);
   void reset();
   void load(int code, bool mz = false);
   void select(size_t row, size_t option);
@@ -68,6 +70,7 @@ private:
   std::vector<Field> m_fields;
   bool m_mz{};
   CharacterTargets m_characters;
+  std::vector<std::string> m_members;
   Json m_targetMode;
   Json m_weatherType;
   int m_targetIndex{};

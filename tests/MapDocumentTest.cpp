@@ -1,5 +1,11 @@
 #include "Database/Event.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
 #include "Database/Map.hpp"
+#include "Database/MapEventLinks.hpp"
+#include "Database/MapEventTemplate.hpp"
+#include <magic_enum/magic_enum.hpp>
+#include <utility>
 
 #include <limits>
 #include <nlohmann/json.hpp>
@@ -83,6 +89,54 @@ bool checkReservedSlot() {
   return true;
 }
 
+bool checkTemplateReferences() {
+  const auto page = [](EventCode code, Json parameters) {
+    const Json command{{"code", magic_enum::enum_integer(code)}, {"indent", 0}, {"parameters", std::move(parameters)}};
+    return Json{{"list", Json::array({command})}};
+  };
+
+  const auto exchange = page(EventCode::Set_Event_Location, {2, magic_enum::enum_integer(TransferMode::Exchange_With_Another_Event), 3, 0, magic_enum::enum_integer(Direction::Retain)});
+  const Json observer{{"id", 1}, {"pages", Json::array({exchange})}};
+  const Json custom{{"id", 2}, {"name", "LEVEL"}};
+  const Json automatic{{"id", 3}, {"name", "EV003"}};
+  const Json records = Json::array({nullptr, observer, custom, automatic});
+  const auto original = records.dump();
+  const auto script = page(EventCode::Script, {"custom()"});
+  const auto self = page(EventCode::Show_Animation, {3, 1, false});
+  const auto missing = page(EventCode::Show_Animation, {4, 1, false});
+  const Json event{{"id", 3}, {"pages", Json::array({self, script, missing})}, {"plugin", "retained"}};
+  rpgm::mapData::TemplatePlacement placement{.mapId = 7, .width = 3, .height = 2, .slot = 2, .column = 2, .row = 1, .direction = Direction::Up, .limit = 3};
+  if (placement.prepare(records, event)) {
+    return false;
+  }
+
+  placement.limit = 4;
+  const auto change = placement.prepare(records, event);
+  if (!change || records.dump() != original || change->size != 5 || change->related.size() != 3 || change->issues.size() != 2) {
+    return false;
+  }
+
+  const auto& edits = change->related;
+  const auto& params = edits.at(0).record.at("pages").front().at("list").front().at("parameters");
+  if (edits.at(0).id != 1 || params.at(0) != 3 || params.at(2) != 4 || edits.at(1).id != 3 || edits.at(1).record.at("name") != "LEVEL" || edits.at(2).id != 4 ||
+      edits.at(2).record.at("name") != "EV004") {
+    return false;
+  }
+
+  const auto& inserted = change->inserted;
+  const auto& pages = inserted.at("pages");
+  for (const auto& item : pages) {
+    if (item.at("image").at("direction") != magic_enum::enum_integer(Direction::Up)) {
+      return false;
+    }
+  }
+
+  using Reason = rpgm::MapEventLinks::Reason;
+  return inserted.at("plugin") == "retained" && inserted.at("id") == 2 && inserted.at("x") == 2 && inserted.at("y") == 1 && pages.front().at("list").front().at("parameters").front() == 2 &&
+         pages.at(1).at("list") == script.at("list") && pages.back().at("list").front().at("parameters").front() == 5 && change->issues.front().page == 2 &&
+         change->issues.front().reason == Reason::CustomCommand && change->issues.back().page == 3 && change->issues.back().reason == Reason::MissingTarget;
+}
+
 bool checkEvents() {
   Map map;
   const Json populated = {{"events", Json::array({nullptr, nullptr, Json{{"id", 2}, {"name", "Second"}}})}};
@@ -110,5 +164,5 @@ bool checkEvents() {
 } // namespace
 
 int main() {
-  return checkEvents() && checkInsertion() && checkAliasedTemplate() && checkReservedSlot() ? 0 : 1;
+  return checkTemplateReferences() && checkEvents() && checkInsertion() && checkAliasedTemplate() && checkReservedSlot() ? 0 : 1;
 }

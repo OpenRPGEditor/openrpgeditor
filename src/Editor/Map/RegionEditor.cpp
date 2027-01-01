@@ -13,6 +13,7 @@
 #include <cctype>
 #include <cstddef>
 #include <functional>
+#include <iterator>
 #include <string>
 
 namespace editor {
@@ -150,6 +151,8 @@ bool RegionEditor::open(MapState& map, int selectedRegion) {
   m_loading = true;
   m_form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
   m_filter->setText({});
+  m_filter->clearHistory();
+  m_name->clearHistory();
   m_used->setChecked(false);
   m_status->setText({});
 
@@ -277,7 +280,13 @@ void RegionEditor::filter(bool selectFirst) {
 
 void RegionEditor::select(int row) {
   m_loading = true;
-  m_selected = row >= 0 && row < int(m_ids.size()) ? m_ids[row] : 0;
+  const int region = row >= 0 && row < std::ssize(m_ids) ? m_ids.at(row) : 0;
+  if (region != m_selected) {
+    // Different regions can share a name, so setText may leave the old undo history intact.
+    m_name->clearHistory();
+    m_selected = region;
+  }
+
   m_name->setEnabled(m_selected != 0);
   m_name->setText(m_draft.name(m_selected));
   updateCount();

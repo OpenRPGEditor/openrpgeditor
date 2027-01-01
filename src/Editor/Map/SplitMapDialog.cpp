@@ -58,6 +58,7 @@ SplitMapDialog::SplitMapDialog()
   bindings.bind(m_rows, "rows");
   bindings.bind(m_preview, "preview");
   bindings.bind(m_summary, "summary");
+  bindings.bind(m_warnings, "warnings");
   bindings.bind(m_status, "status");
   bindings.bind(m_footer, "footer");
   bindings.bind(m_buttons.at(ACCEPT), "ok");
@@ -196,6 +197,8 @@ void SplitMapDialog::message(const std::string& text) {
 
 void SplitMapDialog::update() {
   m_warning.clear();
+  m_warnings->setVisible(false);
+  m_warnings->setText({});
   m_pieces.clear();
   using enum Mode;
   if (m_mode == Boxes) {
@@ -237,13 +240,20 @@ void SplitMapDialog::confirm() {
 
   std::string detail;
   if (m_validator && !m_validator(m_pieces, detail)) {
+    update();
     message(detail);
     return;
   }
 
   if (!detail.empty() && detail != m_warning) {
     m_warning = detail;
-    message(trFormat("Press OK again to continue. {}", detail));
+    const auto line = m_warning.find('\n');
+    m_warnings->setVisible(line != std::string::npos);
+    if (line != std::string::npos) {
+      m_warnings->setText(m_warning.substr(line + 1));
+    }
+
+    message(trFormat("Press OK again to continue. {}", m_warning.substr(0, line)));
     return;
   }
 

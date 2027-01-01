@@ -191,6 +191,15 @@
       "height": 22
     },
     {
+      "type": "MultiLineLabel",
+      "id": "warnings",
+      "height": 94,
+      "visible": false,
+      "wordWrap": true,
+      "scrollable": true,
+      "tabStop": true
+    },
+    {
       "type": "Label",
       "id": "status",
       "height": 22

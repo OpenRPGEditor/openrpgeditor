@@ -18,6 +18,7 @@
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/dialogs/DialogButtonBox.hpp"
 #include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp"
 #include "glacier/widgets/display/ToolTip.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
@@ -128,6 +129,7 @@ private:
   MapPieceViewport m_canvas;
   glacier::Vec2 m_pointer{.x = -1, .y = -1};
   Validator m_validator;
+  glacier::MultiLineLabel* m_warnings{};
   std::string m_warning;
   bool m_syncing{};
 #if __has_include("glacier/core/LayoutDirection.hpp")

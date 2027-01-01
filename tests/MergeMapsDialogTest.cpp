@@ -12,6 +12,7 @@
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp"
 #if __has_include("glacier/core/LayoutDirection.hpp")
 #include "glacier/core/LayoutDirection.hpp"
 #endif
@@ -240,6 +241,11 @@ int main() {
   dialog.setValidator([&](const std::vector<MapPlacement>& placements, const std::string& name, std::string& message) {
     require(placements == dialog.placements() && name == "Camp");
     message = ++calls == 1 ? "Blocked" : "Check references";
+    if (calls >= 3) {
+      message += "\n1\n2\n3\n4\n5\n6\n7\n8";
+      message += calls == 3 ? "a" : "b";
+    }
+
     return calls != 1;
   });
 
@@ -251,8 +257,16 @@ int main() {
   send({.type = KeyUp});
   click("ok");
   require(dialog.isOpen() && accepted == 0 && calls == 3);
+  const auto* warnings = dynamic_cast<const glacier::MultiLineLabel*>(control("warnings"));
+  require(warnings != nullptr && warnings->isVisible());
+  const auto cursor = util::rectCenter(warnings->geometry());
+  send({.type = MouseMove, .x = cursor.x, .y = cursor.y});
+  send({.type = MouseWheel, .y = -3});
+  require(warnings->firstVisibleLine() > 0);
   click("ok");
-  require(!dialog.isOpen() && accepted == 1 && calls == 4 && dialog.name() == "Camp" && dialog.placements().back() == MapPlacement{.mapId = 4, .x = -249, .y = 0});
+  require(dialog.isOpen() && accepted == 0 && calls == 4);
+  click("ok");
+  require(!dialog.isOpen() && accepted == 1 && calls == 5 && dialog.name() == "Camp" && dialog.placements().back() == MapPlacement{.mapId = 4, .x = -249, .y = 0});
 
   dialog.setValidator({});
   require(dialog.open(project, document, 0));

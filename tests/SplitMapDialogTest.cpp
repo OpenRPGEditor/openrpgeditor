@@ -10,6 +10,7 @@
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp"
 
 #include <cstdlib>
 #include <memory>
@@ -67,9 +68,10 @@ int main() {
 
   Pieces submitted;
   bool allow = false;
+  std::string report = "Check links";
   dialog.setValidator([&](const Pieces& pieces, std::string& message) {
     submitted = pieces;
-    message = allow ? "Check links" : "Blocked";
+    message = allow ? report : "Blocked";
     return allow;
   });
 
@@ -157,6 +159,21 @@ int main() {
   press(point(7, 3), point(7, 3), 3);
   require(!control("ok")->isEnabled());
   press(point(5.5F, 2.5F), point(9.5F, 3.5F), 1);
+  allow = true;
+  check(boxes);
+  report += "\n1\n2\n3\n4\n5\n6\n7\n8\n9";
+  check(boxes);
+  const auto* warnings = dynamic_cast<const glacier::MultiLineLabel*>(control("warnings"));
+  require(warnings != nullptr && warnings->isVisible());
+  const auto cursor = util::rectCenter(warnings->geometry());
+  send({.type = MouseMove, .x = cursor.x, .y = cursor.y});
+  send({.type = MouseWheel, .y = -3});
+  require(warnings->firstVisibleLine() > 0);
+  report.back() = 'X';
+  check(boxes);
+  allow = false;
+  check(boxes);
+  require(!warnings->isVisible());
   allow = true;
   check(boxes);
   click("ok");

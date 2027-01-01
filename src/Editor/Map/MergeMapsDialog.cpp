@@ -85,6 +85,7 @@ MergeMapsDialog::MergeMapsDialog()
   bindings.bind(m_y, "y");
   bindings.bind(m_preview, "preview");
   bindings.bind(m_settings, "settings");
+  bindings.bind(m_warnings, "warnings");
   bindings.bind(m_status, "status");
   bindings.bind(m_buttonRow, "footer");
   bindings.bind(m_footer.at(ACCEPT), "ok");
@@ -446,6 +447,8 @@ void MergeMapsDialog::message(std::string text) {
 
 void MergeMapsDialog::update() {
   m_warning.clear();
+  m_warnings->setVisible(false);
+  m_warnings->setText({});
   m_bounds = {};
   bool overlap = false;
 
@@ -505,8 +508,14 @@ void MergeMapsDialog::confirm() {
 
   if (!notice.empty() && notice != m_warning) {
     m_warning = std::move(notice);
-    m_settings->setText(m_warning);
-    m_settings->setToolTip(m_warning);
+    const auto line = m_warning.find('\n');
+    m_warnings->setVisible(line != std::string::npos);
+    if (line != std::string::npos) {
+      m_warnings->setText(m_warning.substr(line + 1));
+    }
+
+    m_settings->setText(m_warning.substr(0, line));
+    m_settings->setToolTip(std::string(m_settings->text()));
     message(tr("Press OK again to continue, or Cancel to keep these maps separate."));
     return;
   }

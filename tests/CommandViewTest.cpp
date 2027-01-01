@@ -75,6 +75,42 @@ Json parameters(EventCode code) {
   return {"Line"};
 }
 
+bool checkGameDataLabels() {
+  Database database(".", "", "", false, Database::Purpose::CommandFormatting);
+  database.documents = std::make_shared<rpgm::DatabaseDocuments>("data");
+  database.system.emplace();
+  auto list = Json::array();
+  const auto add = [&](int category, int value, int property) {
+    list.push_back(command(EventCode::Control_Variables,
+                           {1, 2, magic_enum::enum_integer(VariableControlOperation::_set__del_Set), magic_enum::enum_integer(VariableControlOperand::Game_Data), category, value, property}));
+  };
+  constexpr int extension = 947;
+  add(magic_enum::enum_integer(GameDataType::Character), -1, magic_enum::enum_integer(CharacterDataSource::Map_X));
+  add(magic_enum::enum_integer(GameDataType::Last), magic_enum::enum_integer(LastDataSource::Last_Target_Actor_ID), 0);
+  add(magic_enum::enum_integer(GameDataType::Actor), 1, extension);
+  add(magic_enum::enum_integer(GameDataType::Enemy), 0, extension);
+  add(magic_enum::enum_integer(GameDataType::Character), -1, extension);
+  add(magic_enum::enum_integer(GameDataType::Other), extension, 0);
+  add(magic_enum::enum_integer(GameDataType::Last), extension, 0);
+  add(extension, 1, 0);
+  const auto original = list;
+  editor::CommandController controller;
+  editor::CommandView view;
+
+  controller.bind(view, list);
+  if (original != list || view.rowCount() != 8 || !view.cellText(0, 1).contains("Map X") || !view.cellText(1, 1).contains("Last Target Actor ID")) {
+    return false;
+  }
+
+  for (int row = 2; row < view.rowCount(); ++row) {
+    if (!view.cellText(row, 1).contains("#947")) {
+      return false;
+    }
+  }
+
+  return view.cellText(7, 1).contains("Game Data #947");
+}
+
 bool checkSystemLabels() {
   Database database(".", "", "", false, Database::Purpose::CommandFormatting);
   database.documents = std::make_shared<rpgm::DatabaseDocuments>("data");
@@ -318,7 +354,7 @@ int main(int argc, char** argv) {
     return 2;
   }
 
-  if (!checkLiveNames() || !checkSystemLabels()) {
+  if (!checkLiveNames() || !checkSystemLabels() || !checkGameDataLabels()) {
     return 8;
   }
 

@@ -1,8 +1,25 @@
 #include "Database/EventCommands/ControlVariables.hpp"
+#include "Database/ColorFormatter.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCommands/CommandReference.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
 #include "Utils/Translation.hpp"
+#include <algorithm>
+#include <cstddef>
+#include <format>
 #include <magic_enum/magic_enum.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
+
+namespace {
+template <typename Source>
+std::string sourceName(int id) {
+  const auto source = magic_enum::enum_cast<Source>(id);
+  return source ? DecodeEnumName(*source) : std::format("#{}", id);
+}
+} // namespace
 
 ControlVariables::ControlVariables(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
@@ -121,7 +138,7 @@ std::string ControlVariables::stringRep(const Database& db, const bool colored) 
       return variableFormat(varText + " " + Database::theNumberOf(db.armorNameOrId(gameData.value)), colored);
     }
     case GameDataType::Actor: {
-      return variableFormat(varText + " " + Database::AOfB(DecodeEnumName(static_cast<ActorDataSource>(gameData.rawSource)), db.actorNameOrId(gameData.value)), colored);
+      return variableFormat(varText + " " + Database::AOfB(sourceName<ActorDataSource>(gameData.rawSource), db.actorNameOrId(gameData.value)), colored);
     }
     case GameDataType::Enemy: {
       std::string enemyName;
@@ -130,16 +147,16 @@ std::string ControlVariables::stringRep(const Database& db, const bool colored) 
       } else {
         enemyName = db.troopMemberName(m_troopId, gameData.value);
       }
-      return variableFormat(varText + " " + Database::AOfB(DecodeEnumName(static_cast<EnemyDataSource>(gameData.rawSource)), enemyName), colored);
+      return variableFormat(varText + " " + Database::AOfB(sourceName<EnemyDataSource>(gameData.rawSource), enemyName), colored);
     }
     case GameDataType::Character: {
-      return variableFormat(varText + " " + Database::AOfB(DecodeEnumName(static_cast<CharacterDataSource>(gameData.rawSource)), db.eventNameOrId(gameData.value)), colored);
+      return variableFormat(varText + " " + Database::AOfB(sourceName<CharacterDataSource>(gameData.rawSource), db.eventNameOrId(gameData.value)), colored);
     }
     case GameDataType::Party: {
       return variableFormat(varText + " " + rpgm::i18n::trFormat("Actor ID of the party member #{0}", gameData.value + 1), colored);
     }
     case GameDataType::Other: {
-      return variableFormat(varText + " " + DecodeEnumName(static_cast<OtherDataSource>(gameData.value)), colored);
+      return variableFormat(varText + " " + sourceName<OtherDataSource>(gameData.value), colored);
     }
     case GameDataType::Last: {
       const auto selector = magic_enum::enum_cast<LastDataSource>(gameData.value);
@@ -147,6 +164,8 @@ std::string ControlVariables::stringRep(const Database& db, const bool colored) 
       return variableFormat(varText + " " + name, colored);
     }
     }
+
+    return variableFormat(varText + " " + rpgm::i18n::trFormat("Game Data #{0}", magic_enum::enum_integer(gameData.type)), colored);
   }
   case VariableControlOperand::Script:
     std::string tmpScript = script;

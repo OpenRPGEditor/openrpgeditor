@@ -8,9 +8,8 @@ struct MovementRouteStepCommand final : IEventCommand {
   MovementRouteStepCommand() = default;
   explicit MovementRouteStepCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters);
 
-  explicit MovementRouteStepCommand(const std::optional<int>& indent) {
-    setIndent(indent.value());
-  }
+  explicit MovementRouteStepCommand(const std::optional<int>& indent)
+  : IEventCommand(indent) {}
 
   ~MovementRouteStepCommand() override = default;
 
@@ -33,11 +32,12 @@ struct MovementRouteStepCommand final : IEventCommand {
     if (step) {
       result->step = step->clone();
     }
+
     return result;
   }
 
   [[nodiscard]] std::string stringRep(const Database& db, bool colored = true) const override {
-    return step->stringRep(db);
+    return step ? step->stringRep(db, colored) : std::string{};
   }
 };
 

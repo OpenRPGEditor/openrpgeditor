@@ -994,6 +994,51 @@ void eventNames(const Database& db) {
   check(db.eventNameOrId(1) == original, "Restore the database after formatting a map");
 }
 
+void routePreview(const Database& db) {
+  using Json = nlohmann::ordered_json;
+  using magic_enum::enum_integer;
+  const Json step{{"code", enum_integer(EventCode::Move_Right)}, {"indent", nullptr}};
+  const Json stop{{"code", enum_integer(EventCode::Event_Dummy)}, {"parameters", Json::array()}};
+  const Json route{{"list", Json::array({step, stop})}, {"repeat", false}, {"skippable", false}, {"wait", true}};
+  const Json parent{{"code", enum_integer(EventCode::Set_Movement_Route)}, {"indent", 0}, {"parameters", {0, route}}};
+  const Json blank{{"code", enum_integer(EventCode::Movement_Route_Step)}, {"indent", nullptr}, {"parameters", Json::array()}, {"note", "keep"}};
+  auto valid = blank;
+  valid.at("parameters") = Json::array({step, "extra"});
+  const auto input = Json::array({parent, blank, valid});
+  const auto rows = CommandParser{}.parse(input);
+  auto saved = Json::array();
+  CommandParser::serialize(saved, rows);
+  check(saved == input, "Keep empty route rows distinct from stop steps and retain plugin operands");
+
+  TrackedVector<std::shared_ptr<IEventCommand>> parsed;
+  CommandRows::parseList(input, parsed);
+  Json restored = Json::array();
+  CommandParser::serialize(restored, parsed);
+  check(restored == input, "Preserve an empty display row through reference search");
+
+  CommandRows isolated;
+  isolated.parse(Json::array({blank}));
+  check(isolated.command(0) == nullptr, "Reject an empty movement row without its route");
+  auto malformed = blank;
+  malformed.at("parameters") = Json::array({"broken"});
+  isolated.parse(Json::array({parent, malformed}));
+  check(isolated.command(0) == nullptr, "Reject malformed steps even when attached to a route");
+
+  const auto copy = std::dynamic_pointer_cast<SetMovementRouteCommand>(rows.front()->clone());
+  if (!copy || copy->editNodes.size() != 2) {
+    check(false, "Clone both movement display rows");
+    return;
+  }
+
+  const auto plain = copy->stringRep(db, false);
+  copy->editNodes.insert(copy->editNodes.begin(), nullptr);
+  check(copy->stringRep(db, false) == plain && plain.ends_with(DecodeEnumName(EventCode::Move_Right)), "Skip absent rows without hiding later route steps");
+  const MovementRouteStepCommand empty(std::nullopt);
+  Json record;
+  empty.serialize(record);
+  check(record.at("indent").is_null() && record.at("parameters") == Json::array() && empty.stringRep(db).empty(), "Allow an unfinished movement row without a block indent");
+}
+
 void balloonPreview(const Database& db) {
   ShowBalloonIconCommand balloon;
   for (const auto icon : magic_enum::enum_values<BalloonIcon>()) {
@@ -1128,6 +1173,7 @@ void troopReferences() {
 void search(ReferenceSearch& refs) {
   Database db("", "", "");
   locationPreview(db);
+  routePreview(db);
   balloonPreview(db);
   ShowBattleAnimationCommand battle;
   battle.enemy = 4;

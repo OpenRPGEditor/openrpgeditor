@@ -8,6 +8,7 @@
 #include <array>
 #include <magic_enum/magic_enum.hpp>
 #include <utility>
+#include <vector>
 
 struct ControlVariables;
 
@@ -36,9 +37,9 @@ public:
     m_pick->setText(std::move(text));
   }
 
-  glacier::ComboBox* category() const {
-    return m_category;
-  }
+  bool handlePopupEvent(const glacier::render::InputEvent& event);
+  void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme);
+  void hidePopups();
 
   glacier::Signal<> chooseVariable;
   glacier::Signal<> changed;
@@ -46,6 +47,8 @@ public:
 private:
   void select(VariableControlOperand operand);
   void showCategory(GameDataType type);
+  void refreshSources();
+  [[nodiscard]] bool usesValue() const;
 
   struct CategoryDraft {
     int value{};
@@ -54,14 +57,15 @@ private:
 
   std::array<CategoryDraft, magic_enum::enum_count<GameDataType>()> m_categories{};
   GameDataType m_type{GameDataType::Item};
-  bool m_ready{}, m_loading{};
+  bool m_ready{}, m_loading{}, m_mz{};
   VariableControlOperand m_operand{VariableControlOperand::Constant};
   VariableControlOperation m_operation{VariableControlOperation::_set__del_Set};
   std::array<glacier::RadioButton*, magic_enum::enum_integer(VariableControlOperation::_mod__del_Mod) + 1> m_operations{};
   std::array<glacier::RadioButton*, magic_enum::enum_integer(VariableControlOperand::Script) + 1> m_sources{};
   glacier::SpinBox *m_constant{}, *m_id{}, *m_minimum{}, *m_maximum{}, *m_data{}, *m_property{};
   glacier::PushButton* m_pick{};
-  glacier::ComboBox* m_category{};
+  glacier::ComboBox *m_category{}, *m_source{};
+  std::vector<int> m_selectors;
   glacier::ScriptEditor* m_script{};
 };
 } // namespace editor

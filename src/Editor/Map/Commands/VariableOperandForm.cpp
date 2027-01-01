@@ -6,12 +6,17 @@
 #include "Editor/Map/Commands/VariableOperandForm.ui.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
 #include <array>
 #include <cstddef>
 #include <magic_enum/magic_enum.hpp>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace editor {
 
@@ -43,6 +48,7 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
   form.bind(m_maximum, "maximum");
   form.bind(m_category, "category");
   form.bind(m_data, "dataId");
+  form.bind(m_source, "dataSource");
   form.bind(m_property, "propertyId");
   form.bind(m_script, "expression");
   form.bind(m_pick, "chooseVariable");
@@ -112,6 +118,19 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
     changed.emit();
   });
 
+  m_source->currentIndexChanged.connect([this](int index) {
+    if (m_loading || index < 0) {
+      return;
+    }
+
+    const bool manual = std::cmp_equal(index, m_selectors.size());
+    auto* field = usesValue() ? m_data : m_property;
+    field->setVisible(manual);
+    if (!manual) {
+      field->setValue(m_selectors.at(index));
+    }
+  });
+
   m_script->textChanged.connect(notify);
 }
 
@@ -122,6 +141,7 @@ void VariableOperandForm::select(VariableControlOperand operand) {
   m_pick->setEnabled(operand == VariableControlOperand::Variable);
   m_minimum->setEnabled(operand == VariableControlOperand::Random);
   m_maximum->setEnabled(operand == VariableControlOperand::Random);
+  m_source->setEnabled(operand == VariableControlOperand::Game_Data);
   m_category->setEnabled(operand == VariableControlOperand::Game_Data);
   m_data->setEnabled(operand == VariableControlOperand::Game_Data);
   m_property->setEnabled(operand == VariableControlOperand::Game_Data);
@@ -134,10 +154,96 @@ void VariableOperandForm::showCategory(GameDataType type) {
   const auto& data = m_categories.at(magic_enum::enum_integer(type));
   m_data->setValue(data.value);
   m_property->setValue(data.property);
+
+  if (!loading) {
+    refreshSources();
+  }
+
   m_loading = loading;
 }
 
+bool VariableOperandForm::handlePopupEvent(const glacier::render::InputEvent& event) {
+  return m_category->handlePopupEvent(event) || m_source->handlePopupEvent(event);
+}
+
+void VariableOperandForm::renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  for (auto* combo : {m_category, m_source}) {
+    combo->pollPopupEvents();
+    combo->renderPopup(renderer, theme);
+  }
+}
+
+void VariableOperandForm::hidePopups() {
+  m_category->hidePopup();
+  m_source->hidePopup();
+}
+
+bool VariableOperandForm::usesValue() const {
+  return m_type == GameDataType::Other || m_type == GameDataType::Last;
+}
+
+void VariableOperandForm::refreshSources() {
+  m_source->hidePopup();
+  m_data->setVisible(!usesValue());
+  m_property->setVisible(false);
+  const int selector = usesValue() ? m_data->value() : m_property->value();
+  std::vector<std::string> names;
+  m_selectors.clear();
+  int index = -1;
+  const auto populate = [&]<typename Source> {
+    for (const auto source : magic_enum::enum_values<Source>()) {
+      const int id = magic_enum::enum_integer(source);
+      if constexpr (requires { Source::TP; }) {
+        if (!m_mz && source == Source::TP && selector != id) {
+          continue;
+        }
+      }
+
+      if (selector == id) {
+        index = static_cast<int>(names.size());
+      }
+
+      m_selectors.push_back(id);
+      names.push_back(DecodeEnumName(source));
+    }
+  };
+
+  switch (m_type) {
+  case GameDataType::Actor:
+    populate.operator()<ActorDataSource>();
+    break;
+  case GameDataType::Enemy:
+    populate.operator()<EnemyDataSource>();
+    break;
+  case GameDataType::Character:
+    populate.operator()<CharacterDataSource>();
+    break;
+  case GameDataType::Other:
+    populate.operator()<OtherDataSource>();
+    break;
+  case GameDataType::Last:
+    populate.operator()<LastDataSource>();
+    break;
+  default:
+    break;
+  }
+
+  m_source->setVisible(!names.empty());
+  if (!names.empty()) {
+    if (index < 0) {
+      index = static_cast<int>(names.size());
+      m_selectors.push_back(selector);
+      names.push_back("#" + std::to_string(selector));
+    }
+
+    names.push_back(glacier::tr("By ID…"));
+    m_source->setItems(std::move(names));
+    m_source->setCurrentIndex(index);
+  }
+}
+
 void VariableOperandForm::translate(bool mz) {
+  m_mz = mz;
   const bool loading = m_loading;
   m_loading = true;
   const int index = magic_enum::enum_integer(m_type);
@@ -151,6 +257,7 @@ void VariableOperandForm::translate(bool mz) {
   m_category->setCurrentIndex(index);
   m_data->setToolTip(glacier::tr("Data ID"));
   m_property->setToolTip(glacier::tr("Property ID"));
+  refreshSources();
   m_loading = loading;
 }
 

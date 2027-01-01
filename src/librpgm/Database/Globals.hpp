@@ -383,6 +383,7 @@ enum class ActorDataSource {
   trENUM("M.Defense", trENUM("MDefense", M_pe_Defense)),
   trENUM("Agility", Agility),
   trENUM("Luck", Luck),
+  trENUM("TP", TP),
 };
 
 enum class EnemyDataSource {
@@ -396,6 +397,7 @@ enum class EnemyDataSource {
   trENUM("M.Defense", trENUM("MDefense", M_pe_Defense)),
   trENUM("Agility", Agility),
   trENUM("Luck", Luck),
+  trENUM("TP", TP),
 };
 
 enum class CharacterDataSource {

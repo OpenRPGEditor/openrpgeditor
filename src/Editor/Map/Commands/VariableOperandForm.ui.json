@@ -165,19 +165,25 @@
                     {
                       "type": "ComboBox",
                       "id": "category",
-                      "stretch": 2
+                      "stretch": 4
                     },
                     {
                       "type": "SpinBox",
                       "id": "dataId",
                       "height": 30,
-                      "stretch": 1
+                      "width": 82
+                    },
+                    {
+                      "type": "ComboBox",
+                      "id": "dataSource",
+                      "height": 30,
+                      "stretch": 5
                     },
                     {
                       "type": "SpinBox",
                       "id": "propertyId",
                       "height": 30,
-                      "stretch": 1
+                      "width": 74
                     }
                   ],
                   "type": "HBox",

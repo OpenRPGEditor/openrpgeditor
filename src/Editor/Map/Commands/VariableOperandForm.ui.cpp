@@ -136,7 +136,7 @@ const ::glacier::LayoutDefinition VARIABLE_OPERAND_FORM{
     node22.height = 30.0F;
     node22.spacing = 6.0F;
     node22.padding = 0.0F;
-    node22.children.resize(3);
+    node22.children.resize(4);
     auto& node23 = node12.children.at(5);
     node23.type = "ScriptEditor";
     node23.id = "expression";
@@ -157,17 +157,22 @@ const ::glacier::LayoutDefinition VARIABLE_OPERAND_FORM{
     auto& node27 = node22.children.at(0);
     node27.type = "ComboBox";
     node27.id = "category";
-    node27.stretch = 2;
+    node27.stretch = 4;
     auto& node28 = node22.children.at(1);
     node28.type = "SpinBox";
     node28.id = "dataId";
-    node28.stretch = 1;
+    node28.width = 82.0F;
     node28.height = 30.0F;
     auto& node29 = node22.children.at(2);
-    node29.type = "SpinBox";
-    node29.id = "propertyId";
-    node29.stretch = 1;
+    node29.type = "ComboBox";
+    node29.id = "dataSource";
+    node29.stretch = 5;
     node29.height = 30.0F;
+    auto& node30 = node22.children.at(3);
+    node30.type = "SpinBox";
+    node30.id = "propertyId";
+    node30.width = 74.0F;
+    node30.height = 30.0F;
     return root;
   }(),
 };

@@ -590,8 +590,18 @@ std::vector<MapEventLinks::Issue> MapEventLinks::remap(Json& event, int sourceId
   for (std::size_t pageIndex = 0; pageIndex < pages->size(); ++pageIndex) {
     auto& page = pages->at(pageIndex);
     PageLinks links{.local = &*local, .destination = destinationId, .sources = sources, .locate = locate ? &locate : nullptr};
+    Issue custom{.eventId = id, .page = pageIndex + 1, .reason = Reason::CustomCommand};
+    Issue locations{.eventId = id, .page = pageIndex + 1, .reason = Reason::VariableLocation};
+    Issue missing{.eventId = id, .page = pageIndex + 1, .reason = Reason::MissingTarget};
+    Issue indirect{.eventId = id, .page = pageIndex + 1, .reason = Reason::IndirectId};
     if (const auto route = page.find("moveRoute"); route != page.end()) {
-      links.custom = hasScript(*route);
+      if (const auto steps = route->find("list"); steps != route->end() && steps->is_array()) {
+        for (std::size_t index = 0; index < steps->size(); ++index) {
+          if (code(steps->at(index)) == EventCode::Script_del_Movement) {
+            custom.autonomousSteps.push_back(index + 1);
+          }
+        }
+      }
     }
 
     if (const auto list = page.find("list"); list != page.end() && list->is_array()) {
@@ -611,6 +621,28 @@ std::vector<MapEventLinks::Issue> MapEventLinks::remap(Json& event, int sourceId
         links.transfers.emplace();
       }
 
+      // Record each reason once per command, even if both operands of an
+      // exchange are missing. Count continuation rows and gaps as stored.
+      const auto visit = [&](std::size_t index, Json* next) {
+        auto& row = list->at(index);
+        links.remap(code(row), row, next);
+        if (std::exchange(links.custom, false)) {
+          custom.steps.push_back(index + 1);
+        }
+
+        if (std::exchange(links.dynamic, false)) {
+          locations.steps.push_back(index + 1);
+        }
+
+        if (std::exchange(links.unresolved, false)) {
+          missing.steps.push_back(index + 1);
+        }
+
+        if (std::exchange(links.indirect, false)) {
+          indirect.steps.push_back(index + 1);
+        }
+      };
+
       std::size_t first = 0;
       for (std::size_t step = 0; step < list->size(); ++step) {
         auto& branch = list->at(step);
@@ -620,34 +652,22 @@ std::vector<MapEventLinks::Issue> MapEventLinks::remap(Json& event, int sourceId
 
         const auto* source = PageLinks::assignment(*list, step);
         for (; first < step; ++first) {
-          auto& row = list->at(first);
-          links.remap(code(row), row, &row == source ? &branch : nullptr);
+          visit(first, &list->at(first) == source ? &branch : nullptr);
         }
 
-        links.remap(EventCode::Conditional_Branch, branch, nullptr);
+        visit(step, nullptr);
         first = step + 1;
       }
 
       for (; first < list->size(); ++first) {
-        auto& row = list->at(first);
-        links.remap(code(row), row, nullptr);
+        visit(first, nullptr);
       }
     }
 
-    if (links.custom) {
-      issues.push_back({.eventId = id, .page = pageIndex + 1, .reason = Reason::CustomCommand});
-    }
-
-    if (links.dynamic) {
-      issues.push_back({.eventId = id, .page = pageIndex + 1, .reason = Reason::VariableLocation});
-    }
-
-    if (links.unresolved) {
-      issues.push_back({.eventId = id, .page = pageIndex + 1, .reason = Reason::MissingTarget});
-    }
-
-    if (links.indirect) {
-      issues.push_back({.eventId = id, .page = pageIndex + 1, .reason = Reason::IndirectId});
+    for (auto* issue : {&custom, &locations, &missing, &indirect}) {
+      if (!issue->steps.empty() || !issue->autonomousSteps.empty()) {
+        issues.push_back(std::move(*issue));
+      }
     }
   }
 

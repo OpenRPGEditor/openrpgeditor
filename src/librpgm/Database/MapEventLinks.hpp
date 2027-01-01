@@ -40,6 +40,9 @@ public:
     int eventId;
     std::size_t page;
     Reason reason;
+    // One-based source rows. Autonomous movement has its own step numbering.
+    std::vector<std::size_t> steps;
+    std::vector<std::size_t> autonomousSteps;
   };
 
   // Resolve forward references once every destination slot is known.

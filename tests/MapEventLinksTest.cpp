@@ -384,6 +384,27 @@ void scriptsAndPlugins() {
   require(input == before);
 }
 
+void warningSteps() {
+  const auto script = command(magic_enum::enum_integer(EventCode::Script), {"tick()"});
+  const auto continuation = command(magic_enum::enum_integer(EventCode::Next_Script), {"next()"});
+  const auto move = command(magic_enum::enum_integer(EventCode::Move_Right), Json::array());
+  const auto action = command(magic_enum::enum_integer(EventCode::Script_del_Movement), {"tick()"});
+  const auto transfer = command(magic_enum::enum_integer(EventCode::Transfer_Player), {magic_enum::enum_integer(TransferMode::Variable_Designation), 4, 5, 6, 2, 0});
+  const auto exchange = command(magic_enum::enum_integer(EventCode::Set_Event_Location), {12, magic_enum::enum_integer(TransferMode::Exchange_With_Another_Event), 13, 0, 0});
+  const auto query =
+      command(magic_enum::enum_integer(EventCode::Get_Location_Info), {6, magic_enum::enum_integer(TileType::Event_ID), magic_enum::enum_integer(LocationSource::Direct_designation), 2, 1});
+  auto input = event(Json::array({nullptr, script, continuation, transfer, exchange, query, transfer}));
+  input.at("pages").front().emplace("moveRoute", Json{{"list", Json::array({move, action, move, action})}});
+  input.at("pages").push_back({{"moveRoute", {{"list", Json::array({action})}}}});
+  const auto warnings = remap(input);
+  require(warnings.size() == 5);
+  require(warnings.at(0).contains("Map 7, event 2, page 1, steps 2, 3. Autonomous movement (2, 4)."));
+  require(warnings.at(1).contains("page 1, steps 4, 7."));
+  require(warnings.at(2).contains("page 1, step 5."));
+  require(warnings.at(3).contains("page 1, step 6."));
+  require(warnings.at(4).contains("page 2. Autonomous movement (1)."));
+}
+
 void malformedAndOpaque() {
   auto input = event(Json::array({
       nullptr,
@@ -437,6 +458,7 @@ int main() {
   missingCharacters();
   idComparisons();
   scriptsAndPlugins();
+  warningSteps();
   malformedAndOpaque();
   unresolvedLocations();
 }

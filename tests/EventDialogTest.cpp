@@ -174,6 +174,62 @@ bool checkRouteScroll(const editor::MapState& map) {
   return key(Key::Equal) && preview.visibleArea().width < fitted.width && preview.handle({.type = MouseWheel, .y = -1}) && at(9.5F, 10.5F) && key(Key::Minus) && at(9.5F, 9.5F);
 }
 
+bool checkDestinationDrafts() {
+  using Json = nlohmann::ordered_json;
+  const auto code = magic_enum::enum_integer(EventCode::Set_Event_Location);
+  const auto direct = magic_enum::enum_integer(TransferMode::Direct);
+  const auto variables = magic_enum::enum_integer(TransferMode::Variable_Designation);
+  const auto exchange = magic_enum::enum_integer(TransferMode::Exchange_With_Another_Event);
+  const auto down = magic_enum::enum_integer(Direction::Down);
+  for (const bool mz : {false, true}) {
+    Json row;
+    editor::EventFieldController fields(row);
+    for (const auto& original : {Json{2, exchange, 3}, Json{2, exchange, 3, nullptr}, Json{2, static_cast<double>(exchange), 3.0, nullptr, down, "extra"}}) {
+      row = Json{{"code", code}, {"parameters", original}, {"plugin", true}};
+      const auto before = row.dump();
+      fields.reset();
+      fields.load(code, mz);
+      auto& args = row.at("parameters");
+      if (fields.fields().size() != 4 || row.dump() != before) {
+        return false;
+      }
+
+      fields.select(1, direct);
+      if (fields.fields().size() != 5 || args.at(3) != 0 || !fields.edit(2, "0") || !fields.edit(3, "8")) {
+        return false;
+      }
+
+      fields.select(1, variables);
+      if (args.at(2) != 1 || args.at(3) != 8 || !fields.edit(2, "7") || !fields.edit(3, "9")) {
+        return false;
+      }
+
+      fields.select(1, exchange);
+      if (row.dump() != before) {
+        return false;
+      }
+
+      fields.select(1, variables);
+      if (args.at(2) != 7 || args.at(3) != 9) {
+        return false;
+      }
+
+      fields.select(1, direct);
+      if (args.at(2) != 0 || args.at(3) != 8 || !fields.edit(0, "6")) {
+        return false;
+      }
+
+      fields.select(4, 1);
+      fields.select(1, exchange);
+      if (args.at(0) != 6 || args.at(2) != 3 || args.at(4) != down || (original.size() == 3 ? args.at(3) != 0 : !args.at(3).is_null()) || (original.size() > 5 && args.back() != "extra")) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
 bool checkImportedFields() {
   using Json = nlohmann::ordered_json;
   constexpr auto balloon = magic_enum::enum_integer(EventCode::Show_Balloon_Icon);
@@ -2426,6 +2482,11 @@ int main() {
   }
 
   map.tiles.flags = {0};
+  if (!checkDestinationDrafts()) {
+    std::println(stderr, "Set Event Location lost a destination draft");
+    return EXIT_FAILURE;
+  }
+
   if (!checkImportedFields()) {
     std::println(stderr, "Imported command fields lost their values or extensions");
     return EXIT_FAILURE;

@@ -72,10 +72,14 @@ void EventFieldController::select(size_t row, size_t option) {
     return;
   }
 
-  if (field.index == args.size() && !field.defaultValue.is_null()) {
+  if (field.index >= args.size() && !field.defaultValue.is_null()) {
     if (field.defaultValue.is_boolean() && option == 1) {
       args.push_back(true);
     } else if (option < field.options.size() && field.options.at(option).first != field.defaultValue) {
+      if (m_code == EventCode::Set_Event_Location && args.size() == 3) {
+        args.push_back(0);
+      }
+
       args.push_back(field.options.at(option).first);
     }
 
@@ -150,6 +154,48 @@ void EventFieldController::select(size_t row, size_t option) {
         args.push_back(initial);
       } else {
         args.at(4) = initial;
+      }
+    }
+
+    rebuild();
+    return;
+  }
+
+  constexpr size_t destination = 1;
+  if (m_code == EventCode::Set_Event_Location && field.index == destination) {
+    if (value == next || !validCommandParameters(magic_enum::enum_integer(m_code), args)) {
+      return;
+    }
+
+    // Store the mode and its operands together. Target, facing and plugin fields are shared.
+    constexpr size_t facing = 4;
+    const auto first = args.begin() + destination;
+    const auto last = args.size() > facing ? args.begin() + facing : args.end();
+    m_operands.insert_or_assign(std::tuple{m_code, 0, field.index, value.get<int>()}, Json(first, last));
+    const auto saved = m_operands.find({m_code, 0, field.index, next});
+    if (saved != m_operands.end()) {
+      const auto& draft = saved->second;
+      const bool pad = draft.size() == 2 && last != args.end();
+      const auto start = args.erase(first, last);
+      args.insert(start, draft.begin(), draft.end());
+      if (pad) {
+        args.insert(args.begin() + facing - 1, Json(0));
+      }
+    } else {
+      value = next;
+      if (args.size() == 3) {
+        args.push_back(0);
+      } else if (args.at(3).is_null()) {
+        args.at(3) = 0;
+      }
+
+      if (next == magic_enum::enum_integer(TransferMode::Variable_Designation)) {
+        for (size_t index = field.index + 1; index < facing; ++index) {
+          auto& operand = args.at(index);
+          if (operand < 1 || operand > ObjectLimits::UNLIMITED) {
+            operand = 1;
+          }
+        }
       }
     }
 
@@ -366,15 +412,20 @@ void EventFieldController::rebuild() {
                enumOption(TransferMode::Direct, trNoop("Direct")),
                enumOption(TransferMode::Variable_Designation, trNoop("Variables")),
                enumOption(TransferMode::Exchange_With_Another_Event, trNoop("Exchange")),
-           },
-           2);
+           });
     if (is(1, TransferMode::Exchange_With_Another_Event)) {
       reference(2, trNoop("Exchange with event"), 0);
     } else {
       coordinates(2, is(1, TransferMode::Variable_Designation));
     }
 
-    select(4, trNoop("Direction"), DIRECTIONS);
+    if (args.size() < 5 && validCommandParameters(magic_enum::enum_integer(m_code), args)) {
+      m_fields.push_back(
+          {.index = 4, .label = trNoop("Direction"), .low = 0, .high = 0, .options = DIRECTIONS, .key = {}, .component = {}, .defaultValue = magic_enum::enum_integer(Direction::Retain)});
+    } else {
+      select(4, trNoop("Direction"), DIRECTIONS);
+    }
+
     break;
   }
   case EventCode::Scroll_Map:
@@ -958,7 +1009,7 @@ const Json& EventFieldController::fieldValue(const Field& field) const {
     return m_targetMode;
   }
 
-  if (!field.defaultValue.is_null() && field.index == m_command.get().at("parameters").size()) {
+  if (!field.defaultValue.is_null() && field.index >= m_command.get().at("parameters").size()) {
     return field.defaultValue;
   }
 

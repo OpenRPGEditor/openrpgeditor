@@ -319,7 +319,7 @@ void customSlots() {
   };
 
   auto gate = event(1, 0, 0);
-  gate.at("pages").push_back({{"list", Json::array({animation(3), animation(42), animation(0), animation(-1)})}});
+  gate.at("pages").push_back({{"list", Json::array({animation(3), animation(42), animation(2), animation(41), animation(0), animation(-1)})}});
   auto west = strip({0});
   auto east = strip({0});
   west.at("events") = Json::array({nullptr, gate, nullptr, event(3, 0, 0)});
@@ -334,7 +334,14 @@ void customSlots() {
   require(events.size() == 43 && events.at(0).is_null() && events.at(3).is_null() && events.at(41).is_null());
   require(events.at(1).at("x") == 1 && events.at(2).at("x") == 0 && events.at(42).at("id") == 42);
   const auto& commands = events.at(2).at("pages").at(0).at("list");
-  require(commands == Json::array({animation(42), animation(43), animation(0), animation(-1)}) && !fixture.warnings.empty());
+  require(commands == Json::array({animation(42), animation(43), animation(43), animation(41), animation(0), animation(-1)}) && !fixture.warnings.empty());
+
+  // Without automatic assignments even the lowest destination can be a gap.
+  left.eventSlots = {{1, 8}, {3, 42}};
+  right.eventSlots = {{3, 2}};
+  require(fixture.compose({left, right}));
+  const auto& manual = fixture.result.at("events").at(8).at("pages").front().at("list");
+  require(manual == Json::array({animation(42), animation(43), animation(43), animation(41), animation(0), animation(-1)}));
 
   left.eventSlots = {{1, 3}, {3, 1}};
   right.eventSlots.clear();

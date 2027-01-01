@@ -10,6 +10,8 @@
 #include <vector>
 
 namespace rpgm {
+class MergeEventSlots;
+
 class MapEventLinks {
 public:
   struct Source {
@@ -46,6 +48,7 @@ public:
   };
 
   // Resolve forward references once every destination slot is known.
-  [[nodiscard]] static std::vector<Issue> remap(nlohmann::ordered_json& event, int sourceId, int destinationId, std::span<const Source> sources, const Locate& locate = {});
+  [[nodiscard]] static std::vector<Issue> remap(nlohmann::ordered_json& event, int sourceId, int destinationId, std::span<const Source> sources, const Locate& locate = {},
+                                                const MergeEventSlots* slots = nullptr);
 };
 } // namespace rpgm

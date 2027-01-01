@@ -15,6 +15,7 @@
 #include "Database/EventCommands/TransferPlayer.hpp"
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
+#include "Database/MergeEventSlots.hpp"
 #include "Database/QueryVariablesPriv.hpp"
 #include "Database/ReferenceSearch.hpp"
 
@@ -178,6 +179,7 @@ struct PageLinks {
   int destination{};
   std::span<const Source> sources;
   const MapEventLinks::Locate* locate{};
+  const MergeEventSlots* slots{};
   bool custom{}, dynamic{}, unresolved{}, indirect{};
   std::optional<TransferVariables> transfers;
 
@@ -296,6 +298,10 @@ struct PageLinks {
 
     if (local->denseEventCount > 0) {
       return id <= local->denseEventCount && local->denseEventCount < std::numeric_limits<int>::max() ? local->denseEventCount + 1 : id;
+    }
+
+    if (slots != nullptr) {
+      return slots->missingTarget(id);
     }
 
     int highest{};
@@ -576,7 +582,7 @@ struct PageLinks {
 };
 } // namespace
 
-std::vector<MapEventLinks::Issue> MapEventLinks::remap(Json& event, int sourceId, int destinationId, std::span<const Source> sources, const Locate& locate) {
+std::vector<MapEventLinks::Issue> MapEventLinks::remap(Json& event, int sourceId, int destinationId, std::span<const Source> sources, const Locate& locate, const MergeEventSlots* slots) {
   std::vector<Issue> issues;
   const auto local = std::ranges::find(sources, sourceId, &Source::mapId);
   const auto pages = event.find("pages");
@@ -589,7 +595,7 @@ std::vector<MapEventLinks::Issue> MapEventLinks::remap(Json& event, int sourceId
 
   for (std::size_t pageIndex = 0; pageIndex < pages->size(); ++pageIndex) {
     auto& page = pages->at(pageIndex);
-    PageLinks links{.local = &*local, .destination = destinationId, .sources = sources, .locate = locate ? &locate : nullptr};
+    PageLinks links{.local = &*local, .destination = destinationId, .sources = sources, .locate = locate ? &locate : nullptr, .slots = slots};
     Issue custom{.eventId = id, .page = pageIndex + 1, .reason = Reason::CustomCommand};
     Issue locations{.eventId = id, .page = pageIndex + 1, .reason = Reason::VariableLocation};
     Issue missing{.eventId = id, .page = pageIndex + 1, .reason = Reason::MissingTarget};

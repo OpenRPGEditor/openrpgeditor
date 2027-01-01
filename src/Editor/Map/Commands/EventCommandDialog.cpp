@@ -1,5 +1,6 @@
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Database/CommandSequence.hpp"
+#include "Database/CommandValidation.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommandDraft.hpp"
 #include "Database/EventCommands/ControlSelfSwitch.hpp"
@@ -45,7 +46,6 @@
 #include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include <algorithm>
 #include <format>
-#include <limits>
 #include <memory>
 
 namespace editor {
@@ -398,8 +398,12 @@ EventCommandDialog::EventCommandDialog()
   });
 
   m_route.accepted.connect([this] {
-    m_draft.parameters().at(0) = m_route.target();
-    m_draft.parameters().at(1) = m_route.route();
+    auto& args = m_draft.parameters();
+    if (args.front() != m_route.target()) {
+      args.front() = m_route.target();
+    }
+
+    args.at(1) = m_route.route();
     submit();
   });
 
@@ -1215,12 +1219,15 @@ void EventCommandDialog::populate() {
   refreshPlugins();
   m_loading = true;
   const Json args = std::as_const(m_draft).parameters();
-  if (m_draft.type() == EventCode::Set_Movement_Route && args.is_array() && args.size() >= 2 && args.at(0).is_number_integer() && args.at(0) >= -1 && args.at(0) <= std::numeric_limits<int>::max() &&
-      args.at(1).is_object() && (!args.at(1).contains("list") || args.at(1).at("list").is_array())) {
-    m_loading = false;
-    m_route.setMZ(m_mz);
-    m_route.open(args.at(1), args.at(0).get<int>());
-    return;
+  if (m_draft.type() == EventCode::Set_Movement_Route) {
+    if (const auto target = rpgm::movementRouteTarget(args)) {
+      m_route.setMZ(m_mz);
+      m_route.open(args.at(1), target);
+      if (m_route.isOpen()) {
+        m_loading = false;
+        return;
+      }
+    }
   }
 
   const bool branch = m_draft.type() == EventCode::Conditional_Branch && m_branch->load(args, m_switchSource, m_mz);

@@ -23,6 +23,8 @@
 #include "Database/MapEvents.hpp"
 #include "Database/PictureEasing.hpp"
 #include "Database/TrackedVector.hpp"
+#include <algorithm>
+#include <array>
 #include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <memory>
@@ -73,6 +75,25 @@ bool checkInventoryEdit() {
   auto saved = Json::array();
   CommandParser::serialize(saved, commands);
   return saved == record();
+}
+
+bool checkRouteTargets() {
+  using Json = nlohmann::ordered_json;
+  constexpr auto code = magic_enum::enum_integer(EventCode::Set_Movement_Route);
+  const Json stop{{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}, {"parameters", Json::array()}};
+  const Json route{{"list", Json::array({stop})}};
+  for (const auto& target : {Json(-1.0), Json(0.0), Json(1), Json(1.0)}) {
+    const Json args = Json::array({target, route, "extension"});
+    if (!validCommandParameters(code, args) || rpgm::movementRouteTarget(args) != target.get<int>()) {
+      return false;
+    }
+  }
+
+  const std::array invalid{Json(-2), Json(1.5), Json(4294967296ULL), Json("1"), Json(true), Json(nullptr)};
+  return std::ranges::all_of(invalid, [&](const Json& target) {
+    const Json args = Json::array({target, route});
+    return !validCommandParameters(code, args) && !rpgm::movementRouteTarget(args);
+  });
 }
 
 bool checkImportedMessage() {
@@ -290,6 +311,11 @@ bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, Event
 int main() {
   if (!checkInventoryEdit<ChangeGoldCommand>() || !checkInventoryEdit<ChangeItemsCommand>() || !checkInventoryEdit<ChangeWeaponsCommand>() || !checkInventoryEdit<ChangeArmorsCommand>()) {
     std::println(stderr, "Inventory edit changed plugin operands");
+    return EXIT_FAILURE;
+  }
+
+  if (!checkRouteTargets()) {
+    std::println(stderr, "Movement route target validation failed");
     return EXIT_FAILURE;
   }
 

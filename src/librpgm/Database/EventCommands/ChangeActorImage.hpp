@@ -20,9 +20,9 @@ struct ChangeActorImageCommand final : IEventCommand {
 
   int actor{1};
   std::string charPicture;
-  int charIndex;
+  int charIndex{0};
   std::string facePicture;
-  int faceIndex;
+  int faceIndex{0};
   std::string battlerPicture;
 
   [[nodiscard]] std::vector<std::string> stringValues() const override {

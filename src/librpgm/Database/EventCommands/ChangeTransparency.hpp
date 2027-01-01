@@ -1,5 +1,6 @@
 #pragma once
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
 #include <format>
 
 struct ChangeTransparencyCommand final : IEventCommand {
@@ -18,5 +19,5 @@ struct ChangeTransparencyCommand final : IEventCommand {
     return std::make_shared<ChangeTransparencyCommand>(*this);
   }
 
-  ValueControl transparency;
+  ValueControl transparency{ValueControl::ON};
 };

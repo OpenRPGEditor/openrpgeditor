@@ -5,9 +5,14 @@
 #include "Database/CommandValidation.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommandDraft.hpp"
+#include "Database/EventCommands/ChangeActorImage.hpp"
 #include "Database/EventCommands/ChangeArmors.hpp"
 #include "Database/EventCommands/ChangeGold.hpp"
 #include "Database/EventCommands/ChangeItems.hpp"
+#include "Database/EventCommands/ChangeMapDisplayName.hpp"
+#include "Database/EventCommands/ChangeMenuAccess.hpp"
+#include "Database/EventCommands/ChangeTransparency.hpp"
+#include "Database/EventCommands/ChangeVehicleImage.hpp"
 #include "Database/EventCommands/ChangeWeapons.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/ControlVariables.hpp"
@@ -437,6 +442,17 @@ bool checkPageEdits() {
   return page != stopped && stopped != page;
 }
 
+template <typename Command>
+bool checkDefaults(bool mz, const nlohmann::ordered_json& expected) {
+  const Command command;
+  auto args = nlohmann::ordered_json::array();
+  command.serializeParameters(args);
+  rpgm::EventCommandDraft draft;
+  draft.open(nlohmann::ordered_json::object());
+  const auto code = magic_enum::enum_integer(command.code());
+  return args == expected && draft.select(code, mz) && draft.parameters() == args && validCommandParameters(code, args);
+}
+
 bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, EventCode alternate, bool mz) {
   using Json = nlohmann::ordered_json;
   const auto code = magic_enum::enum_integer(initial.code());
@@ -580,6 +596,14 @@ int main() {
   }
 
   for (const bool mz : {false, true}) {
+    if (!checkDefaults<ChangeActorImageCommand>(mz, {1, "", 0, "", 0, ""}) || !checkDefaults<ChangeVehicleImageCommand>(mz, {magic_enum::enum_integer(VehicleType::Boat), "", 0}) ||
+        !checkDefaults<ChangeMenuAccessCommand>(mz, {magic_enum::enum_integer(AccessMode::Disable)}) || !checkDefaults<ChangeMapNameDisplayCommand>(mz, {magic_enum::enum_integer(ValueControl::ON)}) ||
+        !checkDefaults<ChangeTransparencyCommand>(mz, {magic_enum::enum_integer(ValueControl::ON)}) || !checkDefaults<SetWeatherEffectCommand>(mz, {"none", 0, 0, false}) ||
+        !checkDefaults<TintScreenCommand>(mz, {{0, 0, 0, 0}, 60, false})) {
+      std::println(stderr, "Command defaults differ from the editor draft");
+      return EXIT_FAILURE;
+    }
+
     WaitCommand wait;
     wait.duration = 60;
     if (!checkDraft(WaitCommand{}, wait, EventCode::Move_Picture, mz)) {

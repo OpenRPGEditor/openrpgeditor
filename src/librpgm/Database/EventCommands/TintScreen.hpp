@@ -26,5 +26,5 @@ struct TintScreenCommand final : IEventCommand {
   } color;
 
   int duration = 60;
-  bool waitForCompletion;
+  bool waitForCompletion{false};
 };

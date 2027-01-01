@@ -20,8 +20,8 @@ struct SetWeatherEffectCommand final : IEventCommand {
     return std::make_shared<SetWeatherEffectCommand>(*this);
   }
 
-  WeatherEffect effect;
-  int power;
-  int duration;
-  bool waitForCompletion;
+  WeatherEffect effect{WeatherEffect::None};
+  int power{0};
+  int duration{0};
+  bool waitForCompletion{false};
 };

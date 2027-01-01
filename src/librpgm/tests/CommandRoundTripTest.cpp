@@ -95,9 +95,13 @@ bool checkImportedLocations() {
     return saved == input && !validCommandParameters(code, fractional);
   };
 
-  return check(EventCode::Transfer_Player, {0.0, 2.0, 0.0, 17.0, 6.0, 1.0, "extra"}) && check(EventCode::Set_Vehicle_Location, {1.0, 0.0, 2.0, 0.0, 17.0}) &&
-         check(EventCode::Set_Event_Location, {1.0, 0.0, 3.0, 4.0, 2.0}) && check(EventCode::Show_Animation, {1.0, 2.0, false}) && check(EventCode::Show_Balloon_Icon, {1.0, 4.0, false, "extra"}) &&
-         check(EventCode::Get_Location_Info, {3.0, 6.0, 0.0, 0.0, 17.0}) && check(EventCode::Get_Location_Info, {3.0, 6.0, 2.0, 1.0, nullptr, "extra"});
+  const auto exchange = magic_enum::enum_integer(TransferMode::Exchange_With_Another_Event);
+  const auto move = EventCode::Set_Event_Location;
+  return check(move, {1, exchange, 2}) && check(move, {1, exchange, 2, nullptr}) && check(move, {1, exchange, 2, nullptr, magic_enum::enum_integer(Direction::Down), "extra"}) &&
+         check(move, {1, magic_enum::enum_integer(TransferMode::Direct), 3, 4}) && check(EventCode::Transfer_Player, {0.0, 2.0, 0.0, 17.0, 6.0, 1.0, "extra"}) &&
+         check(EventCode::Set_Vehicle_Location, {1.0, 0.0, 2.0, 0.0, 17.0}) && check(EventCode::Set_Event_Location, {1.0, 0.0, 3.0, 4.0, 2.0}) && check(EventCode::Show_Animation, {1.0, 2.0, false}) &&
+         check(EventCode::Show_Balloon_Icon, {1.0, 4.0, false, "extra"}) && check(EventCode::Get_Location_Info, {3.0, 6.0, 0.0, 0.0, 17.0}) &&
+         check(EventCode::Get_Location_Info, {3.0, 6.0, 2.0, 1.0, nullptr, "extra"});
 }
 
 bool checkRouteTargets() {

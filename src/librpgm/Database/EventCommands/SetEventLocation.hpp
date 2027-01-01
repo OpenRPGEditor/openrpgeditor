@@ -33,4 +33,10 @@ struct SetEventLocationCommand final : IEventCommand {
   int x{0};
   int y{0};
   Direction direction = Direction::Retain;
+
+private:
+  // Exchange ignores Y. Preserve the original padding and optional facing on round trips.
+  bool m_omitY{};
+  bool m_nullY{};
+  bool m_omitDirection{};
 };

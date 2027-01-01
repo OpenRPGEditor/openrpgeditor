@@ -424,8 +424,18 @@ namespace rpgm {
     return has({Integer, Integer, Integer, Integer, Boolean});
   case EventCode::Get_Location_Info:
     return has({Whole, Whole, Whole, Whole}) && (parameters.at(2) == magic_enum::enum_integer(LocationSource::Character) || (parameters.size() >= 5 && rpgm::wholeNumber(parameters.at(4))));
-  case EventCode::Set_Vehicle_Location:
   case EventCode::Set_Event_Location:
+    if (!has({Whole, Whole, Whole}) || (parameters.size() > 4 && !rpgm::wholeNumber(parameters.at(4)))) {
+      return false;
+    }
+
+    if (parameters.at(1) == magic_enum::enum_integer(TransferMode::Exchange_With_Another_Event)) {
+      return parameters.size() == 3 || parameters.at(3).is_null() || rpgm::wholeNumber(parameters.at(3));
+    }
+
+    return parameters.size() >= 4 && rpgm::wholeNumber(parameters.at(3)) &&
+           (parameters.size() >= 5 || parameters.at(1) == magic_enum::enum_integer(TransferMode::Direct) || parameters.at(1) == magic_enum::enum_integer(TransferMode::Variable_Designation));
+  case EventCode::Set_Vehicle_Location:
     return has({Whole, Whole, Whole, Whole, Whole});
   case EventCode::Change_MP:
   case EventCode::Change_TP:

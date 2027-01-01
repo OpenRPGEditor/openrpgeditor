@@ -331,7 +331,9 @@ struct PageLinks {
     command.remapReferences(SearchType::Event, eventIds());
     params.at(0) = characterTarget(target, command.event);
     params.at(2) = command.mode == TransferMode::Exchange_With_Another_Event ? characterTarget(other, command.x) : command.x;
-    params.at(3) = command.y;
+    if (command.mode == TransferMode::Direct) {
+      params.at(3) = command.y;
+    }
   }
 
   // A missing event must remain absent even if another placement claims its ID.
@@ -549,7 +551,7 @@ struct PageLinks {
 
     switch (kind) {
     case EventCode::Transfer_Player:
-      if (integerPrefix(params, 6)) {
+      if (validCommandParameters(magic_enum::enum_integer(kind), params)) {
         TransferPlayerCommand command(std::nullopt, params);
         transfer(command, params, 1);
       }
@@ -560,14 +562,14 @@ struct PageLinks {
 
       break;
     case EventCode::Set_Vehicle_Location:
-      if (integerPrefix(params, 5)) {
+      if (validCommandParameters(magic_enum::enum_integer(kind), params)) {
         SetVehicleLocationCommand command(std::nullopt, params);
         transfer(command, params, 2);
       }
 
       break;
     case EventCode::Set_Event_Location:
-      if (integerPrefix(params, 5)) {
+      if (validCommandParameters(magic_enum::enum_integer(kind), params)) {
         placeEvent(params);
       }
 
@@ -606,14 +608,14 @@ struct PageLinks {
       custom |= !params.empty() && code(params.at(0)) == EventCode::Script_del_Movement;
       break;
     case EventCode::Show_Animation:
-      if (integerPrefix(params, 2) && params.size() >= 3 && params.at(2).is_boolean()) {
+      if (validCommandParameters(magic_enum::enum_integer(kind), params)) {
         ShowAnimationCommand command(std::nullopt, params);
         character(command, command.character, params.at(0));
       }
 
       break;
     case EventCode::Show_Balloon_Icon:
-      if (integerPrefix(params, 2) && params.size() >= 3 && params.at(2).is_boolean()) {
+      if (validCommandParameters(magic_enum::enum_integer(kind), params)) {
         ShowBalloonIconCommand command(std::nullopt, params);
         character(command, command.id, params.at(0));
       }

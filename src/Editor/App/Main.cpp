@@ -13,9 +13,11 @@
 #include "Editor/Database/StartMaps.hpp"
 #include "Editor/Database/TileFlags.hpp"
 #include "Editor/Map/Checkerboard.hpp"
+#include "Editor/Map/Commands/CommandMenu.hpp"
 #include "Editor/Map/DungeonGenerator.hpp"
 #include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Map/EventMapInput.hpp"
+#include "Editor/Map/EventTemplatePlacement.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/MapGrid.hpp"
 #include "Editor/Map/MapPaintInput.hpp"
@@ -33,6 +35,7 @@
 #include "glacier/core/Resource.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/util/Math.hpp"
+#include "glacier/widgets/bars/MenuBar.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -199,6 +202,10 @@ public:
   bool prisonMode = true;
   editor::EventMapInput eventInput;
   glacier::Signal<int> eventMoved;
+  glacier::Signal<int, const InputEvent&> eventContext;
+  glacier::MenuBar eventMenu;
+  editor::EventTemplatePlacement eventPlacement;
+  bool placementInMap{};
 
   void revealEvent(int row) {
     if (row < 0 || row >= int(actors.size())) {
@@ -396,6 +403,12 @@ public:
     }
 
     if (events) {
+      constexpr int secondaryButton = 3;
+      if (inside && e.type == MouseDown && e.button == secondaryButton && eventInput.dragRow < 0) {
+        eventContext.emit(index, e);
+        return;
+      }
+
       if (eventInput.dragRow >= 0) {
         if (e.type == MouseMove && e.leftButtonHeld == false) {
           eventInput.dragRow = -1;
@@ -494,6 +507,10 @@ protected:
     viewport.render(renderer, theme);
     layoutZoom();
     zoomOverlay.render(renderer, theme, geometry());
+    eventMenu.renderOpenPopup(renderer, theme);
+    if (placementInMap) {
+      eventPlacement.render(renderer, theme);
+    }
   }
 
   void paintMap(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
@@ -1212,6 +1229,15 @@ int main(int argc, char** argv) {
     edit->addAction(action);
   }
 
+  auto& placement = canvas.eventPlacement;
+  glacier::Action insertTemplate(trNoop("Insert Event Template..."));
+  glacier::Action saveTemplate(trNoop("Save as Template..."));
+  edit->addAction(&insertTemplate);
+  edit->addAction(&saveTemplate);
+  auto* templates = canvas.eventMenu.addMenu("");
+  templates->addAction(&insertTemplate);
+  templates->addAction(&saveTemplate);
+
   auto* mode = menu.addMenu(trNoop("&Mode"));
   for (auto* action : {&openMap, &eventMode, &regionMode, &tiles}) {
     mode->addAction(action);
@@ -1617,16 +1643,8 @@ int main(int argc, char** argv) {
     return forward ? mapWorkspace.canRedo() && !canvas.isModified() : mapWorkspace.canUndo();
   };
 
-  const auto restoreHistory = [&](bool forward) {
-    if (databaseActive) {
-      databaseEditor.undo(forward);
-    } else if (treeHistory(forward)) {
-      if (forward) {
-        mapWorkspace.redo();
-      } else {
-        mapWorkspace.undo();
-      }
-    } else if (localHistory(forward)) {
+  const auto restoreMapHistory = [&](bool forward) {
+    if (localHistory(forward)) {
       if (canvas.events) {
         updateEvents(canvas.undoEvent(forward));
       } else {
@@ -1644,6 +1662,20 @@ int main(int argc, char** argv) {
           canvas.painting.painter.undo();
         }
       }
+    }
+  };
+
+  const auto restoreHistory = [&](bool forward) {
+    if (databaseActive) {
+      databaseEditor.undo(forward);
+    } else if (treeHistory(forward)) {
+      if (forward) {
+        mapWorkspace.redo();
+      } else {
+        mapWorkspace.undo();
+      }
+    } else {
+      restoreMapHistory(forward);
     }
   };
 
@@ -1754,6 +1786,81 @@ int main(int argc, char** argv) {
 
   newEvent.triggered.connect([&](bool) {
     openEvent(true);
+  });
+
+  const auto canUseTemplates = [&] {
+    return hasProject() && canvas.events && canvas.prisonMode && project.extensionsEnabled && !eventEditors.isOpen() && !placement.isOpen();
+  };
+
+  const auto canPlace = [&](int cell) {
+    return canUseTemplates() && cell >= 0 && canvas.document.width > 0 && cell / canvas.document.width < canvas.document.height &&
+           canvas.eventAt(cell % canvas.document.width, cell / canvas.document.width) < 0;
+  };
+
+  canvas.eventContext.connect([&](int cell, const InputEvent& event) {
+    if (!canUseTemplates() || cell < 0 || canvas.document.width <= 0 || cell >= canvas.document.count) {
+      return;
+    }
+
+    const int row = canvas.eventAt(cell % canvas.document.width, cell / canvas.document.width);
+    if (row < 0) {
+      canvas.eventInput.selected = -1;
+      eventList.setSelectedRow(-1);
+    } else if (row != canvas.eventInput.selected) {
+      return;
+    }
+
+    canvas.eventInput.cursorCell = cell;
+    insertTemplate.setEnabled(row < 0);
+    saveTemplate.setEnabled(row >= 0);
+    editor::CommandMenu::popup(canvas.eventMenu, event, {}, canvas.viewport.view());
+  });
+
+  const auto openTemplate = [&](bool save) {
+    const int cell = canvas.eventInput.cursorCell;
+    if (save ? !canUseTemplates() || selectedId() <= 0 : !canPlace(cell)) {
+      return;
+    }
+
+    const auto extensions = databaseEditor.eventExtensions(canvas.entry.id);
+    if (extensions.templates) {
+      const bool grouped = current.checked.at(Pref::GroupedObjects);
+      if (save) {
+        placement.save(canvas, canvas.eventInput.selected, extensions.templates(), grouped);
+      } else {
+        placement.open(canvas, cell, extensions.templates(), grouped);
+      }
+
+      canvas.placementInMap = placement.isOpen() && docks.hasNativeFloatingWindow(&mapDock) && !mapDock.isMinimized();
+      if (canvas.placementInMap) {
+        docks.floatingWindowFor(&mapDock)->requestFocus();
+      }
+    }
+  };
+
+  insertTemplate.triggered.connect([&](bool) {
+    openTemplate(false);
+  });
+
+  saveTemplate.triggered.connect([&](bool) {
+    openTemplate(true);
+  });
+
+  placement.saved.connect([&] {
+    notify(Toast::Success, glacier::tr("Event template saved."));
+  });
+
+  placement.failed.connect([&](const std::string& error) {
+    notify(Toast::Warning, error);
+  });
+
+  placement.inserted.connect([&](int id, const std::vector<std::string>& warnings) {
+    updateEvents(id);
+    eventList.scrollToRow(canvas.eventInput.selected);
+    canvas.revealEvent(canvas.eventInput.selected);
+    for (const auto& warning : warnings) {
+      notify(Toast::Warning, warning);
+    }
   });
 
   removeEvent.triggered.connect([&](bool) {
@@ -3127,7 +3234,17 @@ int main(int argc, char** argv) {
   };
 
   auto content = [&](glacier::dock::DockWidget* source, const InputEvent& e) {
-    if (!hasProject()) {
+    if (!hasProject() || placement.isOpen()) {
+      return;
+    }
+
+    if (source == &mapDock && editor::CommandMenu::dispatch(canvas.eventMenu, e)) {
+      return;
+    }
+
+    if (source == &mapDock && (e.type == InputEventType::KeyUndo || e.type == InputEventType::KeyRedo)) {
+      databaseActive = false;
+      restoreMapHistory(e.type == InputEventType::KeyRedo);
       return;
     }
 
@@ -3335,7 +3452,7 @@ int main(int argc, char** argv) {
     }
 #endif
     return lcfDialog.isOpen() || runtimeDialog.isOpen() || downloadDialog.isOpen() || mapWorkspace.isOpen() || referenceSearch.isOpen() || errors.isOpen() || gitDialog.isOpen() ||
-           regionEditor.isOpen() || eventEditors.embedded() != nullptr || package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen() || newProject.isOpen();
+           placement.isOpen() || regionEditor.isOpen() || eventEditors.embedded() != nullptr || package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen() || newProject.isOpen();
   };
 
   appExit.inspect = [&] {
@@ -3423,6 +3540,8 @@ int main(int argc, char** argv) {
     const bool editingEvents = hasProject() && !databaseActive && canvas.events && canvas.prisonMode;
     editEvent.setEnabled(editingEvents && selectedId() > 0);
     removeEvent.setEnabled(editingEvents && selectedId() > 0);
+    insertTemplate.setEnabled(editingEvents && canPlace(canvas.eventInput.cursorCell));
+    saveTemplate.setEnabled(editingEvents && canUseTemplates() && selectedId() > 0);
     newEvent.setEnabled(editingEvents && canvas.eventInput.cursorCell >= 0 && selectedId() == 0);
     refreshDocumentActions();
     if (!hasProject()) {
@@ -3471,6 +3590,14 @@ int main(int argc, char** argv) {
         continue;
       }
 #endif
+
+      if (placement.isOpen()) {
+        if (!canvas.placementInMap) {
+          placement.handle(event, viewport);
+        }
+
+        continue;
+      }
 
       if (regionEditor.isOpen()) {
         regionEditor.handle(renderer, event, viewport);
@@ -3559,6 +3686,10 @@ int main(int argc, char** argv) {
         continue;
       }
 
+      if (!mapDock.isFloating() && editor::CommandMenu::dispatch(canvas.eventMenu, event)) {
+        continue;
+      }
+
       if (mapBrowser.menuOpen() && !maps.isFloating() && mapBrowser.handle(event)) {
         continue;
       }
@@ -3629,6 +3760,17 @@ int main(int argc, char** argv) {
 
     const bool interrupt = databaseEditor.checkingReferences() || appExit.active() || editorModal() || choosing;
     const bool modal = interrupt || eventEditors.isOpen();
+    if (placement.isOpen() && canvas.placementInMap && !appExit.active()) {
+      docks.pollFloatingWindowEvents([&](glacier::dock::DockWidget* source, const InputEvent& event) {
+        if (source == &mapDock && placement.isOpen()) {
+          placement.handle(event, canvas.geometry());
+        }
+      });
+
+      // A minimized or redocked map can no longer host the active dialog.
+      canvas.placementInMap = placement.isOpen() && docks.hasNativeFloatingWindow(&mapDock) && !mapDock.isMinimized();
+    }
+
     if (!interrupt && eventEditors.isOpen()) {
       docks.pollFloatingWindowEvents(navigateEvents);
     }
@@ -3696,6 +3838,10 @@ int main(int argc, char** argv) {
     }
 
     eventEditors.render(renderer, theme);
+    if (!canvas.placementInMap) {
+      placement.render(renderer, theme);
+    }
+
     if (regionEditor.isOpen()) {
       regionEditor.layout(viewport);
       regionEditor.render(renderer, theme);
@@ -3767,7 +3913,7 @@ int main(int argc, char** argv) {
       tools.renderFloating(renderer, theme);
     }
 
-    if (appExit.active()) {
+    if (appExit.active() || (placement.isOpen() && !canvas.placementInMap)) {
       // A transient dock can stay above its parent even when the parent has focus.
       // The regular floating pass restores only visible, non-minimized docks on cancel.
       for (const auto* dock : {&mapPanel, &maps, &properties, &mapDock, &databaseDock}) {

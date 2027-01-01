@@ -4,7 +4,14 @@
 #include "Database/TileHelper.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <magic_enum/magic_enum.hpp>
+#include <optional>
+#include <vector>
 
 TilePainter::TilePainter(Map& map, std::function<void(int x, int y)> changed)
 : m_map(map)
@@ -198,20 +205,170 @@ std::vector<TilePainter::Cell> TilePainter::ellipseCells(const int x0, const int
   return cells;
 }
 
-std::vector<TilePainter::Cell> TilePainter::floodCells(const Map& map, const int x, const int y, const bool regions) {
-  const int width = map.width();
-  const int height = map.height();
-  if (x < 0 || y < 0 || x >= width || y >= height) {
+std::vector<TilePainter::Cell> TilePainter::floodCells(const Map& map, const int tileX, const int tileY, const bool regions) {
+  const Grid grid{
+      .width = map.width(),
+      .height = map.height(),
+      .read =
+          [&map](int column, int row, int layer) {
+            return map.tileAt(column, row, layer);
+          },
+  };
+  return grid.floodCells(tileX, tileY, regions ? std::optional{REGION_LAYER} : std::nullopt);
+}
+
+namespace {
+template <typename Match>
+std::vector<TilePainter::Cell> connectedCells(int width, int height, int tileX, int tileY, const Match& sameAs) {
+  enum class Mark : std::uint8_t {
+    Unseen,
+    Boundary,
+    Selected,
+  };
+
+  const auto index = [&](int column, int row) {
+    return (static_cast<std::size_t>(row) * width) + column;
+  };
+
+  struct Run {
+    int left;
+    int right;
+    int row;
+    int direction;
+  };
+
+  struct Bounds {
+    int first;
+    int last;
+  };
+
+  std::vector<Bounds> bounds(height, {.first = width, .last = -1});
+
+  // Byte storage allows a bulk clear even when optimizing for size.
+  constexpr auto unseen = magic_enum::enum_integer(Mark::Unseen);
+  constexpr auto selected = magic_enum::enum_integer(Mark::Selected);
+  constexpr auto boundary = magic_enum::enum_integer(Mark::Boundary);
+  std::vector<std::uint8_t> marks(static_cast<std::size_t>(width) * height, unseen);
+  std::vector<Run> pending;
+  std::vector<Run> current;
+  std::size_t count{};
+  int top = tileY;
+  int bottom = tileY;
+
+  const auto select = [&](int column, int row) {
+    auto& mark = marks.at(index(column, row));
+    if (mark != unseen) {
+      return false;
+    }
+
+    mark = sameAs(column, row) ? selected : boundary;
+    return mark == selected;
+  };
+
+  const auto enqueue = [&](int left, int right, int row, int direction) {
+    const int next = row + direction;
+    if (next >= 0 && next < height) {
+      pending.push_back({.left = left, .right = right, .row = next, .direction = direction});
+    }
+  };
+
+  // Claim an entire horizontal run before visiting the rows above and below.
+  const auto extend = [&](int column, int row) {
+    int first = column;
+    int last = column;
+    while (first > 0 && select(first - 1, row)) {
+      --first;
+    }
+
+    while (last + 1 < width && select(last + 1, row)) {
+      ++last;
+    }
+
+    count += static_cast<std::size_t>(last - first + 1);
+    auto& range = bounds.at(row);
+    range.first = std::min(range.first, first);
+    range.last = std::max(range.last, last);
+    top = std::min(top, row);
+    bottom = std::max(bottom, row);
+    return Bounds{.first = first, .last = last};
+  };
+
+  marks.at(index(tileX, tileY)) = selected;
+  const auto initial = extend(tileX, tileY);
+  enqueue(initial.first, initial.last, tileY, -1);
+  enqueue(initial.first, initial.last, tileY, 1);
+
+  while (!pending.empty()) {
+    current.clear();
+    current.swap(pending);
+
+    for (const auto& run : current) {
+      for (int column = run.left; column <= run.right; ++column) {
+        if (!select(column, run.row)) {
+          continue;
+        }
+
+        const auto span = extend(column, run.row);
+        enqueue(span.first, span.last, run.row, run.direction);
+
+        // Only the parts beyond the previous run can reach new cells behind us.
+        if (span.first < run.left) {
+          enqueue(span.first, run.left - 1, run.row, -run.direction);
+        }
+
+        if (span.last > run.right) {
+          enqueue(run.right + 1, span.last, run.row, -run.direction);
+        }
+
+        column = span.last;
+      }
+    }
+  }
+
+  // Emit the selected rows in map order without sorting every tile in a large fill.
+  std::vector<TilePainter::Cell> cells;
+  cells.reserve(count);
+  for (int row = top; row <= bottom; ++row) {
+    const auto& range = bounds.at(row);
+    for (int column = range.first; column <= range.last; ++column) {
+      if (marks.at(index(column, row)) == selected) {
+        cells.push_back({.x = column, .y = row});
+      }
+    }
+  }
+
+  return cells;
+}
+} // namespace
+
+std::vector<TilePainter::Cell> TilePainter::Grid::floodCells(int tileX, int tileY, std::optional<int> plane) const {
+  if (!read || tileX < 0 || tileY < 0 || tileX >= width || tileY >= height || (plane && (*plane < 0 || *plane > REGION_LAYER || *plane == SHADOW_LAYER))) {
     return {};
   }
 
-  const auto sameAs = [&map, regions, x, y](const int otherX, const int otherY) {
-    if (regions) {
-      return map.tileAt(otherX, otherY, REGION_LAYER) == map.tileAt(x, y, REGION_LAYER);
-    }
+  // Layer offsets use signed cell indices.
+  if (width > std::numeric_limits<int>::max() / height) {
+    return {};
+  }
 
-    for (int layer = 0; layer < 4; ++layer) {
-      if (!TileHelper::isSameKindTile(map.tileAt(otherX, otherY, layer), map.tileAt(x, y, layer))) {
+  const int start = plane.value_or(0);
+  const int end = plane ? start + 1 : SHADOW_LAYER;
+  std::array<int, REGION_LAYER + 1> seed{};
+  for (int layer = start; layer < end; ++layer) {
+    seed.at(layer) = read(tileX, tileY, layer);
+  }
+
+  if (plane && (*plane == REGION_LAYER || !TileHelper::isAutoTile(seed.at(start)))) {
+    const int target = seed.at(start);
+    return connectedCells(width, height, tileX, tileY, [&](int column, int row) {
+      return read(column, row, start) == target;
+    });
+  }
+
+  const auto sameAs = [&](int column, int row) {
+    for (int layer = start; layer < end; ++layer) {
+      const int tile = read(column, row, layer);
+      if (tile != seed.at(layer) && !TileHelper::isSameKindTile(tile, seed.at(layer))) {
         return false;
       }
     }
@@ -219,32 +376,5 @@ std::vector<TilePainter::Cell> TilePainter::floodCells(const Map& map, const int
     return true;
   };
 
-  std::vector<Cell> cells;
-  std::vector<bool> seen(static_cast<size_t>(width) * height);
-  std::vector<Cell> pending{{x, y}};
-  seen[static_cast<size_t>(y) * width + x] = true;
-  while (!pending.empty()) {
-    const Cell cell = pending.back();
-    pending.pop_back();
-    cells.push_back(cell);
-    for (const auto& [dx, dy] : {std::pair{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
-      const int nextX = cell.x + dx;
-      const int nextY = cell.y + dy;
-      if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height || seen[static_cast<size_t>(nextY) * width + nextX]) {
-        continue;
-      }
-
-      seen[static_cast<size_t>(nextY) * width + nextX] = true;
-      if (sameAs(nextX, nextY)) {
-        pending.push_back({nextX, nextY});
-      }
-    }
-  }
-
-  // Row by row, as the other shapes are
-  std::ranges::sort(cells, [](const Cell& a, const Cell& b) {
-    return a.y != b.y ? a.y < b.y : a.x < b.x;
-  });
-
-  return cells;
+  return connectedCells(width, height, tileX, tileY, sameAs);
 }

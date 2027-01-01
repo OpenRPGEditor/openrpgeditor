@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <magic_enum/magic_enum.hpp>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -28,7 +30,7 @@ constexpr unsigned PENDING = 0x40;
 constexpr unsigned UPDATE_MASK = 0x0f;
 
 int plane(Mode mode) {
-  return static_cast<int>(mode) - 1;
+  return magic_enum::enum_integer(mode) - magic_enum::enum_integer(Mode::Layer1);
 }
 
 bool validTile(int tile) {
@@ -486,49 +488,29 @@ void TilePainter::reshape() {
 }
 
 void TilePainter::fill(int first) {
-  const int start = m_mode == Mode::Automatic ? 0 : plane(m_mode);
-  const int end = m_mode == Mode::Automatic ? SHADOW : start + 1;
-  std::vector<int> queue{first};
-  m_marks.at(first) = VISITED;
-  const auto visit = [&](int index) {
-    if ((m_marks.at(index) & VISITED) != 0) {
-      return;
-    }
-
-    m_marks.at(index) = VISITED;
-    for (int layerIndex = start; layerIndex < end; ++layerIndex) {
-      const auto& cells = m_layers.get().at(layerIndex).cells();
-      if (!TileHelper::isSameKindTile(cells.at(first), cells.at(index))) {
-        return;
-      }
-    }
-
-    queue.push_back(index);
+  const ::TilePainter::Grid grid{
+      .width = m_width,
+      .height = m_height,
+      .read =
+          [&](int column, int row, int layer) {
+            return m_layers.get().at(layer).cells().at((row * m_width) + column);
+          },
   };
+  const auto selected = m_mode == Mode::Automatic ? std::nullopt : std::optional{plane(m_mode)};
+  const auto cells = grid.floodCells(first % m_width, first / m_width, selected);
+  m_preview.changes.reserve(cells.size());
 
-  // Discover the original connected component before applying the brush.
-  std::size_t next = 0;
-  while (next < queue.size()) {
-    const int index = queue.at(next++);
-    if (index % m_width != 0) {
-      visit(index - 1);
+  // A manual fill selects one tile kind. Ordinary tiles never need neighbor updates.
+  if (selected && !TileHelper::isAutoTile(m_brush) && !TileHelper::isAutoTile(m_layers.get().at(*selected).cells().at(first))) {
+    for (const auto& [column, row] : cells) {
+      write(*selected, (row * m_width) + column, m_brush);
     }
 
-    if ((index + 1) % m_width != 0) {
-      visit(index + 1);
-    }
-
-    if (index >= m_width) {
-      visit(index - m_width);
-    }
-
-    if (index + m_width < m_count) {
-      visit(index + m_width);
-    }
+    return;
   }
 
-  for (const int index : queue) {
-    paint(index, m_brush, false);
+  for (const auto& [column, row] : cells) {
+    paint((row * m_width) + column, m_brush, false);
   }
 }
 

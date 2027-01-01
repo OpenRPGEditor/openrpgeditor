@@ -149,25 +149,25 @@ public:
 
     auto values = Color::parameters(m_type, record::field(m_selected->value(), "parameters"));
     values.at(channel) = std::clamp(value, Color::minimum(m_type, channel), Color::MAXIMUM);
-    return m_selected->set("parameters", std::move(values));
+    return setField("parameters", std::move(values));
   }
 
   bool setName(std::string_view name) {
-    return current() && m_selected->set("name", std::string(name));
+    return current() && setField("name", std::string(name));
   }
 
   bool setNote(std::string_view note) {
-    return current() && m_selected->set("note", std::string(note));
+    return current() && setField("note", std::string(note));
   }
 
   void load() {
-    // Keep the document identity without registering a new field watch for each keystroke.
     const auto owner = m_selected->pages.watchField(Json::json_pointer("/templates")).document.lock();
     m_document = std::shared_ptr<const Json>(owner, &m_selected->pages.document());
     const auto& item = m_selected->value();
     m_type = typeOf(item);
     m_id = record::integer(item, "id");
     m_path = m_selected->path;
+    m_watch = m_selected->pages.watchRecord(m_path);
     m_list = nullptr;
     m_source.clear();
     m_commands = {};
@@ -222,7 +222,7 @@ public:
       return false;
     }
 
-    if (!m_selected->set("commands", *next)) {
+    if (!setField("commands", *next)) {
       m_commands = rpgm::TemplateCommands(m_type, m_source);
       return false;
     }
@@ -233,6 +233,15 @@ public:
   }
 
 private:
+  bool setField(std::string_view key, Json value) {
+    if (!m_selected->set(key, std::move(value))) {
+      return false;
+    }
+
+    m_watch = m_selected->pages.watchRecord(m_path);
+    return true;
+  }
+
   [[nodiscard]] bool currentDocument() const {
     const auto document = m_document.lock();
     return document && m_selected->pages.category() == CATEGORY && document.get() == &m_selected->pages.document();
@@ -240,7 +249,7 @@ private:
 
   [[nodiscard]] bool current() const {
     const auto& item = m_selected->value();
-    return m_path == m_selected->path && currentDocument() && item.is_object() && typeOf(item) == m_type && record::integer(item, "id") == m_id;
+    return m_watch.valid() && m_path == m_selected->path && currentDocument() && item.is_object() && typeOf(item) == m_type && record::integer(item, "id") == m_id;
   }
 
   static Type typeOf(const Json& item) {
@@ -249,6 +258,7 @@ private:
 
   record::Selection* m_selected;
   std::weak_ptr<const Json> m_document;
+  DatabasePages::RecordWatch m_watch;
   Type m_type{};
   int m_id{};
   std::string m_path;

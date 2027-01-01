@@ -429,6 +429,86 @@ void playerMarker(render::Renderer& renderer) {
   require(!refresh(1, 2, 3) && canvas.eventRow(1) == 0);
 }
 
+void directEventPositions(render::Renderer& renderer) {
+  for (const bool useWorkspace : {false, true}) {
+    Fixture fixture(renderer);
+    auto& canvas = fixture.canvas;
+    const auto save = [&] {
+      return useWorkspace ? fixture.workspace.save() : !canvas.save().hasErrors();
+    };
+
+    auto& actor = canvas.actors.at(canvas.eventRow(1));
+    actor.x = 4;
+    actor.y = 3;
+    require(canvas.isModified() && canvas.mapDataModified());
+    actor.x = 1;
+    actor.y = 2;
+    require(!canvas.isModified());
+
+    actor.x = 4;
+    actor.y = 3;
+    require(save() && !canvas.isModified());
+    const auto saved = fixture.project.documents->find(canvas.path);
+    require(saved != nullptr && saved->value() == canvas.updated() && readData(canvas.path) == saved->value());
+    const auto& event = saved->value().at("events").at(1);
+    require(event.at("x") == 4 && event.at("y") == 3);
+    canvas.actors.at(canvas.eventRow(1)).x = 5;
+    require(canvas.regions.setName(7, "North") && save() && !canvas.isModified());
+    const auto moved = fixture.project.documents->find(canvas.path);
+    require(moved != nullptr && moved->value() == canvas.updated() && moved->value().at("events").at(1).at("x") == 5);
+    require(canvas.regions.setName(7, "East") && save() && !canvas.isModified());
+    require(fixture.project.documents->find(canvas.path) == moved);
+    require(readData(fixture.regions / "Regions001.json").at("regions").at("7").at("name") == "East");
+
+    editor::Project reopened;
+    require(!reopened.open(fixture.root).hasErrors());
+    editor::MapState loaded;
+    require(!loaded.load(reopened, reopened.maps.front()).hasErrors());
+    require(!loaded.isModified() && loaded.updated() == moved->value() && loaded.regions.name(7) == "East");
+
+    auto external = moved->value();
+    external.at("plugin").at("keep") = false;
+    writeData(canvas.path, external);
+    require(canvas.regions.setName(7, "South") && !save() && canvas.regions.isModified());
+    require(readData(canvas.path) == external);
+    require(readData(fixture.regions / "Regions001.json").at("regions").at("7").at("name") == "East");
+  }
+}
+
+void regionHistory(render::Renderer& renderer) {
+  Fixture fixture(renderer);
+  auto& workspace = fixture.workspace;
+  auto& canvas = fixture.canvas;
+  auto& tree = fixture.tree;
+  const auto original = fixture.project.documents->find(canvas.path);
+  require(original != nullptr && tree.move(4, 1, editor::MapTreeDocument::Drop::Into));
+  fixture.browser.changed.emit();
+  require(workspace.undo() && workspace.canRedo());
+
+  canvas.document.applyStroke({{0, 23}}, "Paint");
+  require(canvas.mapDataModified() && !workspace.canRedo() && !workspace.redo());
+  require(canvas.document.cells().front() == 23 && tree.canRedo());
+  canvas.document.undo();
+
+  canvas.layers.front().applyStroke({{1, 42}}, "Tile");
+  require(!workspace.canRedo() && !workspace.redo());
+  canvas.layers.front().undo();
+
+  require(canvas.moveEvent(canvas.eventRow(1), 4, 3) && !workspace.canRedo() && !workspace.redo());
+  require(canvas.undoEvent() == 1 && workspace.canRedo());
+  require(canvas.regions.setName(7, "Pines") && canvas.regions.setColor(7, 0xff8844));
+  require(workspace.isModified() && !canvas.mapDataModified() && workspace.capture() && workspace.canRedo());
+  require(workspace.request(Action::Delete, 4) && workspace.isOpen() && !workspace.canRedo() && !workspace.redo());
+  fixture.send({.type = KeyEscape});
+  require(!workspace.isOpen() && workspace.canRedo() && workspace.redo());
+  require(canvas.entry.id == 1 && canvas.regions.name(7) == "Pines" && canvas.regions.canUndo());
+  require(workspace.save() && !workspace.isModified() && fixture.project.documents->find(canvas.path) == original);
+  require(readData(canvas.path) == original->value());
+  const auto saved = readData(fixture.regions / "Regions001.json");
+  const auto& region = saved.at("regions").at("7");
+  require(region.at("name") == "Pines" && region.at("color") == 0xff8844);
+}
+
 void saveAcrossMaps(render::Renderer& renderer) {
   Fixture fixture(renderer);
   auto& workspace = fixture.workspace;
@@ -895,6 +975,8 @@ int main() {
   importEvents(renderer);
   startReferences(renderer);
   playerMarker(renderer);
+  directEventPositions(renderer);
+  regionHistory(renderer);
   saveAcrossMaps(renderer);
   saveWithOpenDraft(renderer);
   searchMaps(renderer);

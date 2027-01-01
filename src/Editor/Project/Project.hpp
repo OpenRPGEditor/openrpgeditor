@@ -276,6 +276,44 @@ private:
   Json m_events = Json::array();
   std::optional<EventPreviewPages> m_gamePages;
   bool m_eventsModified{};
+
+  // Event coordinates can be edited directly. Compare against the last
+  // checkpoint without walking the JSON records on each frame.
+  struct EventPosition {
+    int id;
+    int x;
+    int y;
+  };
+
+  std::vector<EventPosition> m_savedPositions;
+
+  void checkpointPositions() {
+    m_savedPositions.clear();
+    m_savedPositions.reserve(actors.size());
+    for (const auto& actor : actors) {
+      if (actor.id != 0) {
+        m_savedPositions.push_back({.id = actor.id, .x = actor.x, .y = actor.y});
+      }
+    }
+  }
+
+  [[nodiscard]] bool positionsModified() const {
+    auto saved = m_savedPositions.begin();
+    for (const auto& actor : actors) {
+      if (actor.id == 0) {
+        continue;
+      }
+
+      if (saved == m_savedPositions.end() || saved->id != actor.id || saved->x != actor.x || saved->y != actor.y) {
+        return true;
+      }
+
+      ++saved;
+    }
+
+    return saved != m_savedPositions.end();
+  }
+
   std::map<int, EventChange> m_previews;
   std::size_t m_committedEventCount{};
   std::deque<EventChange> m_eventUndo;
@@ -667,6 +705,7 @@ public:
       decodeEvent(int(actors.size()) - 1, int(i), event);
     }
 
+    checkpointPositions();
     resetMotion();
     if (!loadTileset(project, true)) {
       diagnostics.error("Invalid tileset");
@@ -969,8 +1008,12 @@ public:
     return projectExtensionsEnabled(projectRoot()) && regions.open(regionFile(), entry.id);
   }
 
+  [[nodiscard]] bool mapDataModified() const {
+    return m_eventsModified || document.isModified() || std::ranges::any_of(layers, &MapDocument::isModified) || positionsModified();
+  }
+
   [[nodiscard]] bool isModified() const {
-    return regions.isModified() || m_eventsModified || document.isModified() || std::ranges::any_of(layers, &MapDocument::isModified);
+    return regions.isModified() || mapDataModified();
   }
 
   [[nodiscard]] Json updatedEvents() const {
@@ -1015,6 +1058,7 @@ public:
     m_events = rpgm::mapData::events(next);
     source = std::move(next);
     m_eventsModified = false;
+    checkpointPositions();
     document.checkpoint();
     for (auto& layer : layers) {
       layer.checkpoint();

@@ -105,8 +105,8 @@ glacier::DiagnosticBag MapState::save() {
     }
   }
 
-  auto next = updated();
-  if (metadata == nullptr || next != source) {
+  if (metadata == nullptr || mapDataModified()) {
+    auto next = updated();
     auto bytes = next.dump(-1, ' ', false, Json::error_handler_t::replace);
     rpgm::AtomicFile output(path);
     if (Json::parse(bytes, nullptr, false) != next || !output.stageChecked(bytes, input->source())) {

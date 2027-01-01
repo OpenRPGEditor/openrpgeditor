@@ -2,6 +2,7 @@
 #include "Database/Audio.hpp"
 #include "Database/CommandPairs.hpp"
 #include "Database/CommandParser.hpp"
+#include "Database/CommandPreset.hpp"
 #include "Database/CommandRows.hpp"
 #include "Database/CommandSequence.hpp"
 #include "Database/EventCode.hpp"
@@ -11,6 +12,8 @@
 #include "Database/SystemFields.hpp"
 #include "Database/SystemImages.hpp"
 #include "Database/SystemPositions.hpp"
+#include "Database/Template.hpp"
+#include "Database/Templates.hpp"
 #include "Database/WindowTone.hpp"
 #include "Utils/SignalSlot.hpp"
 #include "Utils/Translation.hpp"
@@ -18,6 +21,7 @@
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 
+#include <cstddef>
 #include <cstdlib>
 #include <limits>
 #include <string>
@@ -235,6 +239,42 @@ bool checkEncounter() {
   return !encounter.isModified() && encounter.troopId() == 2 && encounter.weight() == 0 && encounter.regionSet().empty();
 }
 
+bool checkCommandPresets() {
+  using Json = nlohmann::ordered_json;
+  using Type = Template::TemplateType;
+  const Json sparse = {{"name", "Greeting"}, {"commands", "[]"}};
+  const Json event = {{"type", Type::Event}, {"name", "Door"}, {"commands", "{}"}};
+  const Json command = {{"type", Type::Command}, {"name", "Second"}, {"commands", "draft"}};
+  Json document = {{"templates", Json::array({sparse, event, command})}};
+  auto templates = document.get<Templates>();
+  const auto typed = rpgm::commandPresets(templates);
+  if (templates.templateList(Type::Command).size() != 2 || templates.templateList(Type::Event).size() != 1) {
+    return false;
+  }
+
+  auto& entries = document.at("templates");
+  entries.push_back(Json{{"name", "Invalid"}, {"type", false}, {"commands", "[]"}});
+  entries.push_back(Json{{"name", "Invalid"}, {"commands", Json::array()}});
+  const auto published = rpgm::commandPresets(document);
+  entries.clear();
+  document.get_to(templates);
+  if (!templates.templateList(Type::Command).empty() || !templates.templateList(Type::Event).empty()) {
+    return false;
+  }
+
+  if (!rpgm::commandPresets(document).empty() || published.size() != 2 || typed.size() != published.size()) {
+    return false;
+  }
+
+  for (std::size_t index = 0; index < published.size(); ++index) {
+    if (published.at(index).name != typed.at(index).name || published.at(index).commands != typed.at(index).commands) {
+      return false;
+    }
+  }
+
+  return published.front().name == "Greeting" && published.back().commands == "draft";
+}
+
 bool checkSignals() {
   VolumeListener listener;
   Audio audio;
@@ -256,6 +296,10 @@ bool checkSignals() {
 } // namespace
 
 int main() {
+  if (!checkCommandPresets()) {
+    return EXIT_FAILURE;
+  }
+
   if (!checkSignals() || !checkEncounter() || !checkAttackMotions() || !checkSystemTypes() || !checkDefaultTerms(false) || !checkDefaultTerms(true) || !checkSystemOptions() || !checkSystemFields() ||
       !checkWindowTone() || !checkSystemImages() || !checkSystemPositions()) {
     return EXIT_FAILURE;

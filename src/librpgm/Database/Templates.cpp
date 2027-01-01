@@ -1,7 +1,9 @@
 #include "Database/Templates.hpp"
 
+#include "Database/CommandPreset.hpp"
 #include "Database/IModifiable.hpp"
 #include "Database/ProjectExtensions.hpp"
+#include "Database/Template.hpp"
 #include "Database/TemplateCommands.hpp"
 #include "Database/TemplateRecords.hpp"
 #include "Utils/AtomicFile.hpp"
@@ -16,15 +18,19 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
-void to_json(nlohmann::ordered_json& j, const Templates& templ) {
-  j = {
+void to_json(nlohmann::ordered_json& document, const Templates& templ) {
+  document = {
       {"templates", templ.templates},
   };
 }
 
-void from_json(const nlohmann::ordered_json& j, Templates& templ) {
-  templ.templates = j.value("templates", templ.templates);
+void from_json(const nlohmann::ordered_json& document, Templates& templ) {
+  if (const auto entries = document.find("templates"); entries != document.end()) {
+    entries->get_to(templ.templates);
+    templ.m_filteredCache.clear();
+  }
 }
 
 Templates Templates::load(const std::filesystem::path& path) {
@@ -62,6 +68,42 @@ void Templates::forEachChild(const std::function<void(IModifiable&)>& visit) {
 }
 
 namespace rpgm {
+namespace {
+void appendPreset(std::vector<CommandPreset>& presets, const Template& record) {
+  if (record.type() == Template::TemplateType::Command) {
+    presets.push_back({.name = record.name(), .commands = record.commands()});
+  }
+}
+} // namespace
+
+std::vector<CommandPreset> commandPresets(const nlohmann::ordered_json& document) {
+  std::vector<CommandPreset> presets;
+  const auto entries = document.find("templates");
+  if (entries == document.end() || !entries->is_array()) {
+    return presets;
+  }
+
+  for (const auto& entry : *entries) {
+    if (!validTemplate(entry) || !entry.contains("name") || !entry.contains("commands")) {
+      continue;
+    }
+
+    // Use the same defaults as Templates::load for sparse records.
+    appendPreset(presets, entry.get<Template>());
+  }
+
+  return presets;
+}
+
+std::vector<CommandPreset> commandPresets(const Templates& templates) {
+  std::vector<CommandPreset> presets;
+  for (const auto& record : templates.templates) {
+    appendPreset(presets, record);
+  }
+
+  return presets;
+}
+
 std::optional<std::string_view> TemplateRecords::eventName(const Json& records, int slot) {
   if (!records.is_array() || slot <= 0 || std::cmp_greater(slot, records.size())) {
     return {};

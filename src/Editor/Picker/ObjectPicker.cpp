@@ -73,6 +73,7 @@ bool ObjectPicker::loadForm() {
 
   bind(m_search, "search");
   bind(m_clear, "clearSearch");
+  bind(m_groupObjects, "groupObjects");
   bind(m_groups, "ranges");
   bind(m_results, "objects");
   bind(m_editing, "editing");
@@ -103,6 +104,11 @@ ObjectPicker::ObjectPicker()
   m_results->setSortingEnabled(true);
   m_results->sortRequested.connect([this](int, glacier::TableView::SortOrder) {
     showGroup(m_groups->selectedRow());
+  });
+
+  m_groupObjects->setCheckable(true);
+  m_groupObjects->clicked.connect([this] {
+    filter();
   });
 
   m_clear->clicked.connect([this] {
@@ -198,7 +204,7 @@ void ObjectPicker::open(std::string title, Objects objects, int current, bool gr
   m_changeMaximum->setVisible(true);
   m_maximum->setEnabled(true);
   m_selected = m_initial = current;
-  m_grouped = grouped;
+  m_groupObjects->setChecked(grouped);
   m_objects = std::move(objects);
   m_commit = std::move(commit);
   if (m_commit && !m_objects.empty() && (m_objects.begin()->first != 1 || m_objects.rbegin()->first != int(m_objects.size()))) {
@@ -313,6 +319,7 @@ void ObjectPicker::translate() {
   m_buttons[1]->setText(glacier::tr("Cancel"));
   m_buttons[2]->setText(glacier::tr("Apply"));
   m_clear->setText(glacier::tr("Clear"));
+  m_groupObjects->setText(glacier::trFormat("Groups of {}", GROUP_SIZE));
   m_nameLabel->setText(m_editingMaximum ? glacier::tr("Maximum") : glacier::tr("Name"));
   m_changeMaximum->setText(m_editingMaximum ? glacier::tr("Set Maximum") : glacier::tr("Change Maximum…"));
 }
@@ -473,7 +480,10 @@ void ObjectPicker::filter() {
   m_rebuilding = true;
   m_ranges.clear();
   m_groups->clearRows();
-  const bool grouped = m_grouped && m_search->text().empty();
+  const bool searching = !m_search->text().empty();
+  m_groupObjects->setEnabled(!searching);
+  m_groupObjects->setToolTip(searching ? glacier::tr("Clear the search to switch views.") : glacier::tr("Switch between a flat list and groups of IDs."));
+  const bool grouped = m_groupObjects->isChecked() && !searching;
   m_groups->setVisible(grouped);
   int group = 0;
   if (grouped) {

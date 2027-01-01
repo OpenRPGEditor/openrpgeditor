@@ -81,7 +81,6 @@ private:
   std::vector<int> m_ids;
   int m_selected{};
   int m_initial{};
-  bool m_grouped{};
   bool m_rebuilding{};
   bool m_ready{};
   bool m_dirty{};
@@ -96,6 +95,7 @@ private:
   glacier::LineEdit* m_maximum{};
   glacier::PushButton* m_changeMaximum{};
   glacier::PushButton* m_clear{};
+  glacier::PushButton* m_groupObjects{};
   glacier::PushButton* m_pressed{};
   glacier::LineEdit* m_search{};
   glacier::TableView* m_groups{};

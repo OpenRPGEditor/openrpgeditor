@@ -17,6 +17,12 @@
           "id": "clearSearch",
           "text": "Clear",
           "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "groupObjects",
+          "text": "Groups of 20",
+          "translatable": true
         }
       ]
     },

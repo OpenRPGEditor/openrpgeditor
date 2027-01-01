@@ -194,13 +194,30 @@ bool trackDestinations(const Json& before, const Json& after, const MapSplitLink
       return false;
     }
 
-    if (candidates.size() != 1) {
-      return false;
+    // Identical rows are interchangeable only when every one points to
+    // the same remote tile. A local row has no anchor. Check each group once.
+    const auto& firstRow = previous.front().position;
+    if (firstRow != entry->first) {
+      if (!anchors.contains(firstRow)) {
+        return false;
+      }
+
+      continue;
     }
 
-    const auto& next = candidates.front().position;
-    if (next != entry->first) {
-      changes.emplace(entry->first, next);
+    const auto& tile = entry->second;
+    auto candidate = candidates.begin();
+    for (const auto& row : previous) {
+      const auto anchor = anchors.find(row.position);
+      if (anchor == anchors.end() || anchor->second.mapId != tile.mapId || anchor->second.x != tile.x || anchor->second.y != tile.y) {
+        return false;
+      }
+
+      if (row.position != candidate->position) {
+        changes.emplace(row.position, candidate->position);
+      }
+
+      ++candidate;
     }
   }
 

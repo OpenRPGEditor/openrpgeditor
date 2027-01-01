@@ -394,9 +394,10 @@ namespace rpgm {
   case EventCode::Recover_All:
   case EventCode::Enemy_Transform:
     return has({Integer, Integer});
-  case EventCode::Change_Party_Member:
   case EventCode::Show_Animation:
   case EventCode::Show_Balloon_Icon:
+    return has({Whole, Whole, Boolean});
+  case EventCode::Change_Party_Member:
   case EventCode::Change_Class:
   case EventCode::Show_Battle_Animation:
     return has({Integer, Integer, Boolean});
@@ -422,9 +423,10 @@ namespace rpgm {
   case EventCode::Change_Enemy_HP:
     return has({Integer, Integer, Integer, Integer, Boolean});
   case EventCode::Get_Location_Info:
-    return has({Integer, Integer, Integer, Integer}) && (parameters.at(2) == magic_enum::enum_integer(LocationSource::Character) || (parameters.size() >= 5 && fitsInt(parameters.at(4))));
+    return has({Whole, Whole, Whole, Whole}) && (parameters.at(2) == magic_enum::enum_integer(LocationSource::Character) || (parameters.size() >= 5 && rpgm::wholeNumber(parameters.at(4))));
   case EventCode::Set_Vehicle_Location:
   case EventCode::Set_Event_Location:
+    return has({Whole, Whole, Whole, Whole, Whole});
   case EventCode::Change_MP:
   case EventCode::Change_TP:
     return has({Integer, Integer, Integer, Integer, Integer});
@@ -433,6 +435,7 @@ namespace rpgm {
   case EventCode::Change_Level:
     return has({Integer, Integer, Integer, Integer, Integer, Boolean});
   case EventCode::Transfer_Player:
+    return has({Whole, Whole, Whole, Whole, Whole, Whole});
   case EventCode::Change_Parameter:
     return has({Integer, Integer, Integer, Integer, Integer, Integer});
   default:

@@ -9,6 +9,7 @@
 #include "Database/EventCommands/ScrollingText.hpp"
 #include "Database/EventCommands/Wait.hpp"
 #include "Database/Globals.hpp"
+#include "Database/JsonInteger.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
@@ -103,7 +104,7 @@ void EventCommandDialog::updateFields() {
       text = lines(value);
     } else if (value.is_boolean()) {
       text = value == true ? glacier::tr("Yes") : glacier::tr("No");
-    } else if (value.is_number_integer()) {
+    } else if (rpgm::wholeNumber(value)) {
       text = std::to_string(value.get<int64_t>());
       for (const auto& [id, name] : field.options) {
         if (value == id) {
@@ -134,7 +135,7 @@ void EventCommandDialog::selectField(int row) {
     m_bodyLabel->setEnabled(editable);
     m_bodyLabel->setVisible(true);
     auto label = field.key ? field.label : glacier::tr(field.label);
-    if (value.is_number_integer() && field.options.empty()) {
+    if (rpgm::wholeNumber(value) && field.options.empty()) {
       label += std::format("  ({} – {})", field.low, field.high);
     }
 
@@ -1453,7 +1454,7 @@ void EventCommandDialog::translate() {
     if (row >= 0) {
       const auto& field = m_controller.fields().at(row);
       auto label = field.key ? field.label : glacier::tr(field.label);
-      if (m_controller.fieldValue(field).is_number_integer() && field.options.empty()) {
+      if (rpgm::wholeNumber(m_controller.fieldValue(field)) && field.options.empty()) {
         label += std::format("  ({} – {})", field.low, field.high);
       }
 
@@ -1726,7 +1727,7 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
 
   if (auto* input = dynamic_cast<glacier::ScriptEditor*>(focus.current()); input && (event.type != KeyTab || input->completionVisible())) {
     if (((isMessage() && m_message->singleLine(input)) ||
-         (!m_direct && m_mode == Mode::Fields && m_table->selectedRow() >= 0 && m_controller.fieldValue(m_controller.fields().at(m_table->selectedRow())).is_number_integer())) &&
+         (!m_direct && m_mode == Mode::Fields && m_table->selectedRow() >= 0 && rpgm::wholeNumber(m_controller.fieldValue(m_controller.fields().at(m_table->selectedRow()))))) &&
         event.type == KeyEnter) {
       focus.handleEvent({.type = KeyTab});
       return;
@@ -1828,7 +1829,7 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
     bool direct = !m_controller.fields().empty() && m_controller.fields().size() <= 13 && m_table->isEnabled();
     for (const auto& field : m_controller.fields()) {
       const auto& value = m_controller.fieldValue(field);
-      if (value.is_array() || (value.is_number_integer() && (value < field.low || value > field.high) && field.options.empty())) {
+      if (value.is_array() || (rpgm::wholeNumber(value) && (value < field.low || value > field.high) && field.options.empty())) {
         direct = false;
       }
 

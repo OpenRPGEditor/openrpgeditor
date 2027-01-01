@@ -65,6 +65,7 @@ add_library(ore_project STATIC
     Editor/Map/Commands/CommandDocument.cpp
     Editor/Map/Commands/EventCommands.cpp
     Editor/Map/Commands/EventLocale.cpp
+    Editor/Map/EventTemplateSave.cpp
     Editor/Map/EventLocaleDialog.cpp
     Editor/Map/Tilemap/MapTiles.cpp
     Editor/Map/Tilemap/MapTileset.cpp

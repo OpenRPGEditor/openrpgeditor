@@ -1,0 +1,50 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 5,
+  "children": [
+    {
+      "type": "Label",
+      "text": "Template Name:",
+      "translatable": true,
+      "buddy": "templateName",
+      "height": 22
+    },
+    {
+      "type": "LineEdit",
+      "id": "templateName",
+      "height": 29
+    },
+    {
+      "type": "MultiLineLabel",
+      "id": "status",
+      "wordWrap": true,
+      "scrollable": true,
+      "stretch": 1
+    },
+    {
+      "type": "HBox",
+      "id": "footer",
+      "padding": 0,
+      "spacing": 6,
+      "height": 40,
+      "children": [
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "ok",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

@@ -3,6 +3,8 @@
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventDialog.hpp"
+#include "Editor/Map/EventExtensions.hpp"
+#include "Editor/Map/EventTemplateSave.hpp"
 #include "glacier/core/Application.hpp"
 #include "glacier/core/LayoutDirection.hpp"
 #include "glacier/core/Translation.hpp"
@@ -13,6 +15,7 @@
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
@@ -103,6 +106,165 @@ bool checkLocaleKeys() {
   return page == expected && model.localeKeyCount() == 0 && !model.insertLocaleKeys("", names).empty();
 }
 
+bool checkTemplateButtons() {
+  constexpr Rect viewport{.width = 820, .height = 720};
+  editor::EventTemplateSave dialog;
+  const auto* ok = dynamic_cast<glacier::PushButton*>(dialog.findChild("ok"));
+  const auto* cancel = dynamic_cast<glacier::PushButton*>(dialog.findChild("cancel"));
+  const auto* status = dynamic_cast<glacier::MultiLineLabel*>(dialog.findChild("status"));
+  if (ok == nullptr || cancel == nullptr || status == nullptr) {
+    return false;
+  }
+
+  const auto original = editor::defaultEvent(7, 2, 8);
+  int attempts{};
+  int destination{-1};
+  std::string label;
+  Json saved;
+  const auto save = [&](int slot, std::string_view name, const Json& event) {
+    ++attempts;
+    if (attempts == 1) {
+      return std::string{"Retry save"};
+    }
+
+    destination = slot;
+    label = name;
+    saved = event;
+    return std::string{};
+  };
+
+  const auto open = [&] {
+    auto draft = original;
+    if (!dialog.open({.names = {{0, "New template"}, {5, "Gate"}}, .save = save}, draft, false)) {
+      return false;
+    }
+
+    draft.at("name") = "Later edit";
+    dialog.handle({.type = TextInput, .text = "Gate"}, viewport);
+    dialog.handle({.type = KeyEnter}, viewport);
+    return dialog.isOpen() && status->text().empty();
+  };
+
+  const auto dragAway = [&](const glacier::PushButton& button) {
+    const auto point = glacier::util::rectCenter(button.geometry());
+    dialog.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, viewport);
+    if (!button.isPressed() || !dialog.isOpen() || attempts != 0) {
+      return false;
+    }
+
+    dialog.handle({.type = MouseMove, .x = 1, .y = 1, .leftButtonHeld = true}, viewport);
+    dialog.handle({.type = MouseUp, .x = 1, .y = 1, .button = 1}, viewport);
+    return !button.isPressed() && dialog.isOpen() && attempts == 0;
+  };
+
+  if (!open() || !dragAway(*ok) || !dragAway(*cancel)) {
+    return false;
+  }
+
+  click(dialog, *cancel, viewport);
+  if (dialog.active() || dialog.result() != DialogCode::Rejected || attempts != 0 || !open()) {
+    return false;
+  }
+
+  dialog.handle({.type = KeySelectAll}, viewport);
+  dialog.handle({.type = TextInput, .text = "Garden gate"}, viewport);
+  click(dialog, *ok, viewport);
+  if (!dialog.isOpen() || attempts != 1 || status->text() != "Retry save") {
+    return false;
+  }
+
+  dialog.handle({.type = MouseMove}, viewport);
+  click(dialog, *ok, viewport);
+  return !dialog.active() && dialog.result() == DialogCode::Accepted && attempts == 2 && destination == 5 && label == "Garden gate" && saved == original;
+}
+
+bool checkTemplateSave() {
+  constexpr Rect viewport{.width = 1440, .height = 1000};
+  auto event = editor::defaultEvent(7, 2, 8);
+  event.at("pages").push_back(editor::defaultEventPage());
+  event.at("pages").at(1).emplace("plugin", "custom");
+  editor::EventDialog dialog;
+  int writes{};
+  int destination{-1};
+  Json saved;
+  std::string label;
+  const auto save = [&](int slot, std::string_view title, const Json& draft) {
+    label = title;
+    ++writes;
+    destination = slot;
+    saved = draft;
+    return std::string{};
+  };
+
+  dialog.configureExtensions({
+      .templates =
+          [&] {
+            return editor::EventExtensions::TemplateTarget{.names = {{0, "New Event Template 6"}, {2, "Chest"}, {5, "Gate"}}, .save = save};
+          },
+  });
+  dialog.open(event, 20, 20);
+  const auto* button = dynamic_cast<glacier::PushButton*>(dialog.findChild("saveEventTemplate"));
+  if (button == nullptr || button->isVisible() || button->isEnabled()) {
+    return false;
+  }
+
+  dialog.open(event, 20, 20, true);
+  dialog.handle({.type = MouseMove}, viewport);
+  const auto* name = dynamic_cast<glacier::Widget*>(dialog.findChild("name"));
+  if (!button->isVisible() || !button->isEnabled() || name == nullptr) {
+    return false;
+  }
+
+  click(dialog, *name, viewport);
+  dialog.handle({.type = KeySelectAll}, viewport);
+  dialog.handle({.type = TextInput, .text = "Draft"}, viewport);
+  const auto draft = dialog.event();
+  if (draft.at("name") != "Draft") {
+    return false;
+  }
+
+  click(dialog, *button, viewport);
+  if (dialog.selectReference(1, -1)) {
+    return false;
+  }
+
+  dialog.handle({.type = KeyEscape}, viewport);
+  if (writes != 0 || !dialog.isOpen() || dialog.event() != draft) {
+    return false;
+  }
+
+  click(dialog, *button, viewport);
+  dialog.handle({.type = TextInput, .text = "Gate"}, viewport);
+  dialog.handle({.type = KeyEnter}, viewport);
+  if (writes != 0 || !dialog.isOpen()) {
+    return false;
+  }
+
+  dialog.handle({.type = KeyEnter}, viewport);
+  if (writes != 1 || destination != 5 || label != "Gate" || saved != draft || !dialog.isOpen()) {
+    return false;
+  }
+
+  click(dialog, *button, viewport);
+  dialog.handle({.type = KeyEnter}, viewport);
+  dialog.handle({.type = KeyEscape}, viewport);
+  if (writes != 1 || dialog.event() != draft) {
+    return false;
+  }
+
+  click(dialog, *button, viewport);
+  dialog.handle({.type = KeyEnter}, viewport);
+  dialog.handle({.type = KeySelectAll}, viewport);
+  dialog.handle({.type = TextInput, .text = "Garden gate"}, viewport);
+  dialog.handle({.type = KeyEnter}, viewport);
+  if (writes != 2 || destination != 0 || label != "Garden gate" || saved != draft || dialog.event() != draft) {
+    return false;
+  }
+
+  dialog.handle({.type = KeyUndo}, viewport);
+  return dialog.event() == event && saved == draft;
+}
+
 bool checkLocaleInsertion() {
   constexpr glacier::Rect viewport{.width = 1440, .height = 1000};
   auto event = editor::defaultEvent(7, 2, 8);
@@ -173,6 +335,10 @@ int main() {
   const glacier::Application application("Event locale test");
   if (!checkLocaleKeys()) {
     return 14;
+  }
+
+  if (!checkTemplateSave() || !checkTemplateButtons()) {
+    return 20;
   }
 
   if (!checkLocaleInsertion()) {

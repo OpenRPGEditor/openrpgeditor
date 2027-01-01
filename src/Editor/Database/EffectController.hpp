@@ -4,7 +4,7 @@
 #include "Database/ReferenceCatalogue.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordSelection.hpp"
-#include <memory>
+#include <format>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -27,11 +27,10 @@ public:
     }
 
     const bool reset = !matches(selected, watch) || m_catalogue != source;
-    m_document = watch.document;
     m_path = selected.path;
     m_catalogue = source;
     m_id = integer(object, "id");
-    m_original = field(object, source->field());
+    readList(selected);
     return reset;
   }
 
@@ -61,16 +60,21 @@ public:
       return false;
     }
 
-    m_original = field(selected.value(), fieldName());
+    readList(selected);
     return true;
   }
 
 private:
-  [[nodiscard]] bool matches(const Selection& selected, const DatabasePages::RecordWatch& watch) const {
-    return watch.valid() && watch.document.lock() == m_document.lock() && m_path == selected.path && selected.value().is_object() && integer(selected.value(), "id") == m_id;
+  void readList(const Selection& selected) {
+    m_original = field(selected.value(), fieldName());
+    m_watch = hasList() ? selected.pages.watchList(std::format("{}/{}", selected.path, fieldName())) : selected.pages.watchRecord(selected.path);
   }
 
-  std::weak_ptr<const void> m_document;
+  [[nodiscard]] bool matches(const Selection& selected, const DatabasePages::RecordWatch& watch) const {
+    return m_watch.valid() && watch.valid() && watch.document.lock() == m_watch.document.lock() && m_path == selected.path && selected.value().is_object() && integer(selected.value(), "id") == m_id;
+  }
+
+  DatabasePages::RecordWatch m_watch;
   std::string m_path;
   const rpgm::references::Catalogue* m_catalogue{};
   int m_id{};

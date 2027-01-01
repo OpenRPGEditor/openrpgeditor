@@ -7,6 +7,7 @@
 #include "Database/EventCommands/SetWeatherEffect.hpp"
 #include "Database/EventCommands/ShopProcessing.hpp"
 #include "Database/Globals.hpp"
+#include "Database/JsonInteger.hpp"
 #include "Database/PictureEasing.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Map/Commands/CommandReference.hpp"
@@ -104,7 +105,7 @@ void EventFieldController::select(size_t row, size_t option) {
     return;
   }
 
-  if (!value.is_number_integer()) {
+  if (!rpgm::wholeNumber(value)) {
     return;
   }
 
@@ -162,7 +163,7 @@ void EventFieldController::select(size_t row, size_t option) {
   const size_t limit = std::min(args.size(), first + field.dependents);
   for (size_t index = first; index < limit; ++index) {
     auto& operand = args.at(index);
-    if (!operand.is_number_integer()) {
+    if (!rpgm::wholeNumber(operand)) {
       continue;
     }
 
@@ -217,7 +218,7 @@ void EventFieldController::rebuild() {
     }
 
     const auto& value = args.at(index);
-    if (!value.is_number_integer() && !value.is_string() && !value.is_boolean()) {
+    if (!rpgm::wholeNumber(value) && !value.is_string() && !value.is_boolean()) {
       return;
     }
 
@@ -244,7 +245,7 @@ void EventFieldController::rebuild() {
 
     if (args.size() > index) {
       const auto& value = args.at(index);
-      const bool known = value.is_number_integer() && std::ranges::any_of(options, [&](const auto& option) {
+      const bool known = rpgm::wholeNumber(value) && std::ranges::any_of(options, [&](const auto& option) {
                            return value == option.first;
                          });
 
@@ -332,7 +333,7 @@ void EventFieldController::rebuild() {
       const auto& color = args.at(offset);
       constexpr std::array labels{trNoop("Red"), trNoop("Green"), trNoop("Blue"), trNoop("Gray")};
       for (size_t index = 0; index < color.size() && index < 4; ++index) {
-        if (color.at(index).is_number_integer()) {
+        if (rpgm::wholeNumber(color.at(index))) {
           m_fields.push_back({
               .index = offset,
               .label = index == magic_enum::enum_integer(ColorTone::Gray) && m_code == EventCode::Flash_Screen ? trNoop("Intensity") : labels.at(index),
@@ -717,7 +718,7 @@ void EventFieldController::rebuild() {
         enumOption(ConditionType::Weapon, trNoop("Weapon")),       enumOption(ConditionType::Armor, trNoop("Armor")),       enumOption(ConditionType::Button, trNoop("Button")),
         enumOption(ConditionType::Script, trNoop("Script")),       enumOption(ConditionType::Vehicle, trNoop("Vehicle")),
     };
-    if (args.empty() || !args.at(0).is_number_integer() || args.at(0) < magic_enum::enum_integer(ConditionType::Switch) || args.at(0) > magic_enum::enum_integer(ConditionType::Vehicle)) {
+    if (args.empty() || !rpgm::wholeNumber(args.at(0)) || args.at(0) < magic_enum::enum_integer(ConditionType::Switch) || args.at(0) > magic_enum::enum_integer(ConditionType::Vehicle)) {
       break;
     }
 
@@ -900,7 +901,7 @@ void EventFieldController::rebuild() {
 }
 
 bool EventFieldController::hasSlider(const Field& field) const {
-  if (!fieldValue(field).is_number_integer()) {
+  if (!rpgm::wholeNumber(fieldValue(field))) {
     return false;
   }
 
@@ -939,7 +940,7 @@ CommandReference::Source EventFieldController::recordSource(CommandReference::Ki
   CommandReference::Source source{.kind = kind};
   if (m_code == EventCode::Change_Equipment) {
     const auto& args = m_command.get().at("parameters");
-    if (args.size() >= 2 && args.at(0).is_number_integer() && args.at(1).is_number_integer()) {
+    if (args.size() >= 2 && rpgm::wholeNumber(args.at(0)) && rpgm::wholeNumber(args.at(1))) {
       source.actor = args.at(0).get<int>();
       source.slot = args.at(1).get<int>();
     }
@@ -1008,7 +1009,9 @@ bool EventFieldController::edit(size_t row, std::string_view text) {
       return false;
     }
 
-    value = number;
+    if (value != number) {
+      value = number;
+    }
   }
 
   return true;
@@ -1022,7 +1025,7 @@ std::string EventFieldController::error() const {
   const auto& args = m_command.get().at("parameters");
   for (const auto& field : m_fields) {
     const auto& value = fieldValue(field);
-    if (!fieldEnabled(field) || !value.is_number_integer()) {
+    if (!fieldEnabled(field) || !rpgm::wholeNumber(value)) {
       continue;
     }
 
@@ -1043,7 +1046,7 @@ std::string EventFieldController::error() const {
     }
 
     for (size_t index = 1; index <= 2 && index < args.size(); ++index) {
-      if (args.at(index).is_number_integer() && args.at(index) >= static_cast<int>(args.at(0).size())) {
+      if (rpgm::wholeNumber(args.at(index)) && args.at(index) >= static_cast<int>(args.at(0).size())) {
         return trNoop("Choice index exceeds the number of choices.");
       }
     }

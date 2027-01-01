@@ -6,6 +6,7 @@
 #include "Editor/Map/Commands/ConditionalForm.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
+#include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Editor/Map/Commands/MovementRoutePreview.hpp"
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Map/EventDefaults.hpp"
@@ -171,6 +172,34 @@ bool checkRouteScroll(const editor::MapState& map) {
 
   send(MouseMove, glacier::util::rectCenter(fitted));
   return key(Key::Equal) && preview.visibleArea().width < fitted.width && preview.handle({.type = MouseWheel, .y = -1}) && at(9.5F, 10.5F) && key(Key::Minus) && at(9.5F, 9.5F);
+}
+
+bool checkImportedFields() {
+  using Json = nlohmann::ordered_json;
+  constexpr auto balloon = magic_enum::enum_integer(EventCode::Show_Balloon_Icon);
+  constexpr auto location = magic_enum::enum_integer(EventCode::Get_Location_Info);
+  for (const bool mz : {false, true}) {
+    Json row{{"code", balloon}, {"parameters", {1.0, 4.0, false, "extra"}}};
+    editor::EventFieldController fields(row);
+    fields.load(balloon, mz);
+    const auto original = row.dump();
+    if (fields.fields().size() != 3 || !fields.edit(0, "1") || row.dump() != original || !fields.edit(0, "2") || row.at("parameters").dump() != Json::array({2, 4.0, false, "extra"}).dump()) {
+      return false;
+    }
+
+    row = Json{{"code", location}, {"parameters", {3.0, 6.0, 0.0, 1.0, 2.0, "extra"}}};
+    fields.load(location, mz);
+    if (fields.fields().size() != 5) {
+      return false;
+    }
+
+    fields.select(2, 1);
+    if (row.at("parameters").at(2) != magic_enum::enum_integer(LocationSource::Designation_with_variables) || row.at("parameters").back() != "extra") {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 bool checkImportedConditions() {
@@ -2397,6 +2426,11 @@ int main() {
   }
 
   map.tiles.flags = {0};
+  if (!checkImportedFields()) {
+    std::println(stderr, "Imported command fields lost their values or extensions");
+    return EXIT_FAILURE;
+  }
+
   if (!checkImportedConditions()) {
     std::println(stderr, "Imported conditional fields did not round-trip");
     return EXIT_FAILURE;

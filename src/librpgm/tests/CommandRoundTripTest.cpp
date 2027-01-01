@@ -77,6 +77,29 @@ bool checkInventoryEdit() {
   return saved == record();
 }
 
+bool checkImportedLocations() {
+  using Json = nlohmann::ordered_json;
+  const auto check = [](EventCode type, const Json& args) {
+    const int code = magic_enum::enum_integer(type);
+    if (!validCommandParameters(code, args)) {
+      return false;
+    }
+
+    const Json input = Json::array({{{"code", code}, {"indent", 0}, {"parameters", args}, {"plugin", true}}});
+    TrackedVector<std::shared_ptr<IEventCommand>> commands;
+    CommandRows::parseList(input, commands);
+    auto saved = Json::array();
+    CommandParser::serialize(saved, commands);
+    auto fractional = args;
+    fractional.front() = 1.5;
+    return saved == input && !validCommandParameters(code, fractional);
+  };
+
+  return check(EventCode::Transfer_Player, {0.0, 2.0, 0.0, 17.0, 6.0, 1.0, "extra"}) && check(EventCode::Set_Vehicle_Location, {1.0, 0.0, 2.0, 0.0, 17.0}) &&
+         check(EventCode::Set_Event_Location, {1.0, 0.0, 3.0, 4.0, 2.0}) && check(EventCode::Show_Animation, {1.0, 2.0, false}) && check(EventCode::Show_Balloon_Icon, {1.0, 4.0, false, "extra"}) &&
+         check(EventCode::Get_Location_Info, {3.0, 6.0, 0.0, 0.0, 17.0}) && check(EventCode::Get_Location_Info, {3.0, 6.0, 2.0, 1.0, nullptr, "extra"});
+}
+
 bool checkRouteTargets() {
   using Json = nlohmann::ordered_json;
   constexpr auto code = magic_enum::enum_integer(EventCode::Set_Movement_Route);
@@ -311,6 +334,11 @@ bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, Event
 int main() {
   if (!checkInventoryEdit<ChangeGoldCommand>() || !checkInventoryEdit<ChangeItemsCommand>() || !checkInventoryEdit<ChangeWeaponsCommand>() || !checkInventoryEdit<ChangeArmorsCommand>()) {
     std::println(stderr, "Inventory edit changed plugin operands");
+    return EXIT_FAILURE;
+  }
+
+  if (!checkImportedLocations()) {
+    std::println(stderr, "Imported location or animation fields changed during parsing");
     return EXIT_FAILURE;
   }
 

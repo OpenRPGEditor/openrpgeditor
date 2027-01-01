@@ -3,6 +3,7 @@
 #include "Editor/Map/RegionDefinitions.hpp"
 #include "glacier/Glacier.hpp"
 #include <cstdint>
+#include <optional>
 
 namespace editor {
 struct MapState;
@@ -32,6 +33,7 @@ private:
   void updateCount();
   void filter(bool selectFirst = true);
   void select(int row);
+  [[nodiscard]] std::optional<std::uint32_t> inputColor() const;
   void updateColor();
   void refresh();
   void commit(bool jump);
@@ -45,6 +47,7 @@ private:
   glacier::Label* m_count{};
   glacier::Label* m_status{};
   glacier::Widget* m_sample{};
+  std::optional<glacier::Color> m_preview;
   glacier::PushButton* m_clear{};
   glacier::PushButton* m_reset{};
   glacier::PushButton* m_jump{};

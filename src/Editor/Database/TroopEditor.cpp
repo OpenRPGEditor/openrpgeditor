@@ -410,6 +410,16 @@ struct TroopEditor::Impl {
     return true;
   }
 
+  [[nodiscard]] std::vector<std::string> memberNames() const {
+    std::vector<std::string> names;
+    names.reserve(static_cast<std::size_t>(formation.size()));
+    for (int slot = 0; slot < formation.size(); ++slot) {
+      names.push_back(nameOf(formation.member(slot).enemyId()));
+    }
+
+    return names;
+  }
+
   void storeMembers() {
     if (!commitMember()) {
       return;
@@ -788,6 +798,10 @@ bool TroopEditor::selectReference(const SearchResult& result) {
 
 record::RecordCommands* TroopEditor::commandList() const {
   return m->events.get();
+}
+
+std::vector<std::string> TroopEditor::memberNames() const {
+  return m->memberNames();
 }
 
 void TroopEditor::refresh() {

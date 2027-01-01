@@ -868,6 +868,10 @@ void DatabasePageEditor::editCommand(std::string path, int row, bool insert) {
   m_command = std::make_unique<EventCommandDialog>();
   m_command->setMZ(m_mz);
   m_command->setPluginEditors(m_pluginEditors);
+  if (m_panel == m_troops) {
+    m_command->setTroopMembers(m_troops->memberNames());
+  }
+
   m_command->setCommitHandler([this, transaction, encoded](const auto& command, rpgm::CommandSequence::Edit edit) {
     using enum EventCommandDialog::CommitResult;
     if (!m_open || (encoded && m_panel != m_templates)) {

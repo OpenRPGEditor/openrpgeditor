@@ -168,6 +168,12 @@
                       "stretch": 4
                     },
                     {
+                      "type": "ComboBox",
+                      "id": "dataTarget",
+                      "height": 30,
+                      "stretch": 6
+                    },
+                    {
                       "type": "SpinBox",
                       "id": "dataId",
                       "height": 30,

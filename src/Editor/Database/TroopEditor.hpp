@@ -5,6 +5,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 class SearchResult;
 
@@ -21,6 +22,7 @@ public:
 
   explicit TroopEditor(DatabasePages& pages, ActorNames names = {});
   ~TroopEditor() override;
+  [[nodiscard]] std::vector<std::string> memberNames() const;
   void refresh();
   [[nodiscard]] bool selectReference(const SearchResult& result);
   void setRecord(std::string path);

@@ -7,6 +7,7 @@
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
+#include "Editor/Project/Project.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
@@ -111,6 +112,88 @@ inline bool testCommandReferences() {
         return false;
       }
     }
+  }
+
+  {
+    editor::MapState map;
+    map.checkpoint({{"events", Json::array({nullptr, {{"name", "Guard"}}, nullptr, {{"name", "Door"}}})}});
+    map.actors = {{.id = 0}, {.id = 1}, {.id = 3}};
+    form.setRouteContext(&map, {{"id", 1}, {"name", "Sentinel"}}, {});
+    form.setTroopMembers({"Bat", "Ogre"});
+    const auto openTarget = [&](GameDataType type, int value) {
+      const auto args = Json::array({
+          1,
+          1,
+          magic_enum::enum_integer(VariableControlOperation::_set__del_Set),
+          magic_enum::enum_integer(VariableControlOperand::Game_Data),
+          magic_enum::enum_integer(type),
+          value,
+          0,
+          "extra",
+      });
+      form.open({{"code", magic_enum::enum_integer(EventCode::Control_Variables)}, {"parameters", args}});
+      form.layout(viewport);
+    };
+
+    openTarget(GameDataType::Character, -1);
+    auto* target = dynamic_cast<glacier::ComboBox*>(form.findChild("dataTarget"));
+    auto* number = dynamic_cast<glacier::SpinBox*>(form.findChild("dataId"));
+    if (target == nullptr || number == nullptr || !target->isVisible() || number->isVisible() || target->currentText() != "Player") {
+      return false;
+    }
+
+    target->setCurrentIndex(1);
+    if (target->currentText() != "This Event" || form.command().at("parameters").at(5) != 0) {
+      return false;
+    }
+
+    target->setCurrentIndex(2);
+    if (!target->currentText().contains("Sentinel") || form.command().at("parameters").at(5) != 1) {
+      return false;
+    }
+
+    target->setCurrentIndex(3);
+    if (!target->currentText().contains("Door") || form.command().at("parameters").at(5) != 3) {
+      return false;
+    }
+
+    openTarget(GameDataType::Character, 2);
+    if (!number->isVisible() || number->value() != 2 || form.command().at("parameters").at(5) != 2) {
+      return false;
+    }
+
+    openTarget(GameDataType::Enemy, 1);
+    if (target->currentText() != "#2 Ogre") {
+      return false;
+    }
+
+    target->setCurrentIndex(0);
+    if (target->currentText() != "#1 Bat" || form.command().at("parameters").at(5) != 0) {
+      return false;
+    }
+
+    openTarget(GameDataType::Party, 1);
+    if (!target->currentText().contains("Member #2")) {
+      return false;
+    }
+
+    openTarget(GameDataType::Party, 123);
+    if (!number->isVisible() || number->value() != 123) {
+      return false;
+    }
+
+    number->setValue(500);
+    if (form.command().at("parameters").at(5) != 500 || form.command().at("parameters").back() != "extra") {
+      return false;
+    }
+
+    target->setCurrentIndex(0);
+    if (number->isVisible() || form.command().at("parameters").at(5) != 0) {
+      return false;
+    }
+
+    form.setRouteContext(nullptr, {}, {});
+    form.setTroopMembers({});
   }
 
   open({4, 1, 0});

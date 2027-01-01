@@ -945,7 +945,13 @@ inline bool testEventCommandForm() {
 
   const auto actor = form.command();
   category->setCurrentIndex(magic_enum::enum_integer(GameDataType::Enemy));
-  if (data->value() != 0 || property->value() != 0 || !enterNumber(*data, 2)) {
+  auto* dataTarget = dynamic_cast<glacier::ComboBox*>(form.findChild("dataTarget"));
+  if (dataTarget == nullptr || !dataTarget->isVisible() || data->isVisible()) {
+    return false;
+  }
+
+  dataTarget->setCurrentIndex(static_cast<int>(dataTarget->items().size()) - 1);
+  if (!data->isVisible() || data->value() != 0 || property->value() != 0 || !enterNumber(*data, 2)) {
     return false;
   }
 

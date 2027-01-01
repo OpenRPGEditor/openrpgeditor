@@ -65,9 +65,8 @@ public:
     m_pluginEditors = std::move(editors);
   }
 
-  void setRouteContext(const MapState* map, const nlohmann::ordered_json& event, const nlohmann::ordered_json& page) {
-    m_route.setContext(map, event, page);
-  }
+  void setRouteContext(const MapState* map, const nlohmann::ordered_json& event, const nlohmann::ordered_json& page);
+  void setTroopMembers(std::vector<std::string> names);
 
   void setSwitchSource(EventPageExtras* source) {
     m_switchSource = source;

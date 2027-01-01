@@ -154,7 +154,9 @@ int main() {
   find.operator()<glacier::SpinBox>("green")->setValue(-53);
   require(records[0]["name"] == "Tint" && records[0]["note"] == "Note" && records[0]["parameters"][1] == -53);
   require(pages.set("/templates/0/parameters", Json::array({127, -53, -42, 250, 733})));
-  host.refresh();
+  auto* red = find.operator()<glacier::SpinBox>("red");
+  red->setValue(25);
+  require(red->value() == 127 && records.front().at("parameters").front() == 127);
   type->setCurrentIndex(2);
   require(records.at(0).at("type") == 3);
   const auto* green = find.operator()<glacier::SpinBox>("green");

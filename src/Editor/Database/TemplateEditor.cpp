@@ -82,7 +82,12 @@ TemplateEditor::TemplateEditor(DatabasePages& pages)
   });
 
   m_form.edit("name")->textChanged.connect([this](std::string_view value) {
-    if (m_sync || !m_controller.setName(value)) {
+    if (m_sync) {
+      return;
+    }
+
+    if (!m_controller.setName(value)) {
+      refresh(m_index);
       return;
     }
 
@@ -101,8 +106,8 @@ TemplateEditor::TemplateEditor(DatabasePages& pages)
   });
 
   m_form.get<glacier::TextEdit>("note")->textChanged.connect([this](std::string_view value) {
-    if (!m_sync) {
-      static_cast<void>(m_controller.setNote(value));
+    if (!m_sync && !m_controller.setNote(value)) {
+      refresh(m_index);
     }
   });
 
@@ -125,8 +130,8 @@ TemplateEditor::TemplateEditor(DatabasePages& pages)
 
   for (std::size_t channel = 0; channel < CHANNELS.size(); ++channel) {
     m_form.spin(CHANNELS.at(channel))->valueChanged.connect([this, channel](int value) {
-      if (!m_sync) {
-        static_cast<void>(m_controller.setChannel(channel, value));
+      if (!m_sync && !m_controller.setChannel(channel, value)) {
+        refresh(m_index);
       }
     });
   }
@@ -190,17 +195,22 @@ void TemplateEditor::refresh(int reveal) {
 }
 
 void TemplateEditor::changeType(int index) {
-  if (index >= 0 && std::cmp_less(index, TYPES.size()) && m_controller.setType(TYPES.at(static_cast<std::size_t>(index)))) {
+  if (index < 0 || std::cmp_greater_equal(index, TYPES.size())) {
+    return;
+  }
+
+  if (m_controller.setType(TYPES.at(static_cast<std::size_t>(index)))) {
     show();
+  } else {
+    refresh(m_index);
   }
 }
 
 void TemplateEditor::show() {
   m_sync = true;
   m_record.path = m_index < 0 ? "" : std::format("/templates/{}", m_index);
-  m_controller.load();
-  const auto& item = m_record.value();
-  const bool valid = item.is_object();
+  const auto item = m_controller.load();
+  const bool valid = item.has_value();
   const auto type = m_controller.type();
   const bool event = type == Type::Event;
   const bool color = Color::supports(type);
@@ -213,10 +223,10 @@ void TemplateEditor::show() {
   m_form.layout->widget("tone")->setVisible(valid && color);
   m_form.layout->widget("spacer")->setVisible(!valid || color);
   if (valid) {
-    m_form.edit("name")->setText(record::text(item, "name"));
+    m_form.edit("name")->setText(item->name());
     auto* const note = m_form.get<glacier::TextEdit>("note");
     note->clearHistory();
-    note->setText(record::text(item, "note"));
+    note->setText(item->note());
     auto* types = m_form.get<glacier::ComboBox>("type");
     types->setItems(event ? std::vector<std::string>{glacier::tr("Event")} : std::vector<std::string>{glacier::tr("Command"), glacier::tr("Tint"), glacier::tr("Flash")});
     types->setEnabled(!event);
@@ -226,7 +236,7 @@ void TemplateEditor::show() {
       for (std::size_t channel = 0; channel < CHANNELS.size(); ++channel) {
         auto* spin = m_form.spin(CHANNELS.at(channel));
         spin->setRange(Color::minimum(type, channel), Color::MAXIMUM);
-        spin->setValue(record::number(record::at(record::field(item, "parameters"), channel)));
+        spin->setValue(channel < item->parameters().size() ? item->parameters().at(channel) : 0);
       }
     } else {
       m_form.layout->widget("pages")->setVisible(event);

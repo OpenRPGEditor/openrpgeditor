@@ -385,14 +385,20 @@ bool checkTemplateIds(const fs::path& root) {
 
   editor::record::Selection selected{.pages = pages, .category = Controller::CATEGORY, .path = "/templates/0"};
   Controller controller(selected);
-  controller.load();
+  if (!controller.load()) {
+    return false;
+  }
+
   if (controller.add("Second") != 1 || controller.records().front() != original || controller.records().back().at("id") != 1) {
     return false;
   }
 
   const auto imported = controller.records();
   selected.path = "/templates/1";
-  controller.load();
+  if (!controller.load()) {
+    return false;
+  }
+
   if (controller.remove(1) != 0 || controller.records().front().at("id") != 1 || controller.records().front().at("plugin") != "retained" || !pages.undo() || controller.records() != imported ||
       !pages.undo()) {
     return false;
@@ -416,7 +422,8 @@ bool checkTemplateWatch(const fs::path& root) {
   }
 
   const Json first = Template(1, "First", "", Controller::Type::Command, "[]", {});
-  const Json second = Template(2, "Second", "", Controller::Type::Command, "[]", {});
+  Json second = Template(2, "Second", "", Controller::Type::Tint, "[]", {12, 42, 700, -17, 733});
+  second.emplace("plugin", "retained");
   std::ofstream(data / editor::extensionFiles::TEMPLATES) << Json{{"templates", Json::array({first, second})}};
   editor::DatabasePages pages;
   pages.setDirectory(data);
@@ -427,8 +434,14 @@ bool checkTemplateWatch(const fs::path& root) {
   editor::record::Selection selected{.pages = pages, .category = Controller::CATEGORY, .path = "/templates/0"};
   Controller view(selected);
   Controller other(selected);
-  view.load();
-  other.load();
+  if (!view.load()) {
+    return false;
+  }
+
+  if (!other.load()) {
+    return false;
+  }
+
   if (!view.selectPage(0) || !pages.set("/templates/1/name", "Unrelated") || !view.setName("First edit") || !view.setNote("Saved")) {
     return false;
   }
@@ -442,8 +455,24 @@ bool checkTemplateWatch(const fs::path& root) {
     return false;
   }
 
-  view.load();
-  return view.setName("Reloaded") && selected.value().at("note") == "Saved";
+  if (!view.load()) {
+    return false;
+  }
+
+  if (!view.setName("Reloaded") || selected.value().at("note") != "Saved") {
+    return false;
+  }
+
+  selected.path = "/templates/1";
+  if (!view.load()) {
+    return false;
+  }
+
+  if (!view.setChannel(1, -32) || selected.value().at("parameters") != Json::array({12, -32, 700, -17, 733}) || !view.setType(Controller::Type::Flash)) {
+    return false;
+  }
+
+  return selected.value().at("parameters") == Json::array({12, 0, 255, 0, 733}) && selected.value().at("plugin") == "retained";
 }
 
 bool checkEventTemplates(const fs::path& root) {

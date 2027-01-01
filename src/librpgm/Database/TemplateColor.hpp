@@ -2,6 +2,7 @@
 #define RPGM_DATABASE_TEMPLATE_COLOR_HPP
 
 #include "Database/Template.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
@@ -21,6 +22,20 @@ public:
 
   [[nodiscard]] static constexpr int minimum(Type type, std::size_t channel) {
     return type == Type::Tint && channel < CHANNELS - 1 ? -MAXIMUM : 0;
+  }
+
+  // A single edit must not normalize the other imported channels.
+  [[nodiscard]] static Json edited(Type type, Json values, std::size_t channel, int value) {
+    if (!supports(type) || channel >= CHANNELS || (!values.is_null() && !values.is_array())) {
+      return nullptr;
+    }
+
+    while (values.size() < CHANNELS) {
+      values.push_back(0);
+    }
+
+    values.at(channel) = std::clamp(value, minimum(type, channel), MAXIMUM);
+    return values;
   }
 
   // Keep extension parameters beyond the engine's four color channels.

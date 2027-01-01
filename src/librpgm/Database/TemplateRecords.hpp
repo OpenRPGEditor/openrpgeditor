@@ -1,7 +1,9 @@
 #pragma once
 
 #include "Database/JsonInteger.hpp"
+#include "Database/ProjectExtensions.hpp"
 #include "Database/Template.hpp"
+#include "Database/TemplateColor.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <limits>
@@ -19,6 +21,28 @@ class TemplateRecords {
   using Type = Template::TemplateType;
 
 public:
+  [[nodiscard]] static std::optional<Template> read(const Json& item) {
+    if (!validTemplate(item)) {
+      return {};
+    }
+
+    return item.get<Template>();
+  }
+
+  [[nodiscard]] static Json converted(Json item, Type type) {
+    if (!validTemplate(item) || (item.contains("type") && item.at("type") == Type::Event) || (type != Type::Command && !TemplateColor::supports(type))) {
+      return nullptr;
+    }
+
+    item.update(Json{{"type", type}});
+    if (TemplateColor::supports(type)) {
+      auto values = TemplateColor::parameters(type, item.value("parameters", Json::array()));
+      item.update(Json{{"parameters", std::move(values)}});
+    }
+
+    return item;
+  }
+
   // Slots are one-based positions in the complete document, independent of imported IDs.
   [[nodiscard]] static std::optional<std::string_view> eventName(const Json& records, int slot);
   [[nodiscard]] static Json readEvent(const Json& records, int slot);

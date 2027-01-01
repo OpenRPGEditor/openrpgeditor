@@ -278,6 +278,28 @@ int main() {
   editMessage()->click();
   entries.at(1).at("list").at(1).at("parameters").front() = "Second";
   require(stored == event.dump());
+
+  // Refreshing the panel must not transfer an open dialog to a replacement
+  // with the same ID, page and command list.
+  require(pages.undo());
+  host.refresh();
+  page->setCurrentIndex(1);
+  auto* stale = editMessage();
+  auto replacement = pages.document().at("templates").at(1);
+  replacement.at("name") = "Imported gate";
+  require(pages.set("/templates/1", replacement));
+  host.refresh();
+  page->setCurrentIndex(1);
+  if (host.commandEditor() != nullptr && host.commandEditor()->isOpen()) {
+    stale->click();
+  }
+
+  require(pages.document().at("templates").at(1) == replacement);
+  auto* active = editMessage();
+  require(pages.set("/templates/0/name", "Other template"));
+  active->click();
+  require(pages.document().at("templates").at(1).at("commands") == event.dump());
+
   require(pages.set("/templates/1/commands", "{bad"));
   host.refresh();
   require(!list->isVisible() && pages.document()["templates"][1]["commands"] == "{bad");

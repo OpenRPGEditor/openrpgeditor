@@ -349,21 +349,37 @@ void EventCommandDraft::update(const IEventCommand& command) {
   }
 }
 
+bool EventCommandDraft::setControlRange(int first, int last) {
+  if ((type() != EventCode::Control_Switches && type() != EventCode::Control_Variables) || first < 1 || last < 1 || !validCommandParameters(code(), std::as_const(*this).parameters())) {
+    return false;
+  }
+
+  auto& args = parameters();
+  // Keep imported whole decimals intact when only the other endpoint changes.
+  if (args.at(0) != first) {
+    args.at(0) = first;
+  }
+
+  if (args.at(1) != last) {
+    args.at(1) = last;
+  }
+
+  return first <= last;
+}
+
 void EventCommandDraft::setSwitch(ValueControl value) {
   const auto& args = std::as_const(*this).parameters();
   if (!validCommandParameters(code(), args)) {
     return;
   }
 
-  const auto setValue = [&](auto command) {
+  if (type() == EventCode::Control_Switches) {
+    constexpr auto operation = 2;
+    parameters().at(operation) = value;
+  } else if (type() == EventCode::Control_Self_Switch) {
+    ControlSelfSwitchCommand command(std::nullopt, args);
     command.turnOff = value;
     update(command);
-  };
-
-  if (type() == EventCode::Control_Switches) {
-    setValue(ControlSwitches(std::nullopt, args));
-  } else if (type() == EventCode::Control_Self_Switch) {
-    setValue(ControlSelfSwitchCommand(std::nullopt, args));
   }
 }
 

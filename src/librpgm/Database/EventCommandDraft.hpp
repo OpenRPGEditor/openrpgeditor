@@ -32,6 +32,7 @@ public:
   [[nodiscard]] bool hasValidParameters(int maxId) const;
   [[nodiscard]] bool validRandomRange() const;
   void setTimer(TimerControl control, int minutes, int seconds);
+  [[nodiscard]] bool setControlRange(int first, int last);
   void setSwitch(ValueControl value);
   void update(const IEventCommand& command);
 

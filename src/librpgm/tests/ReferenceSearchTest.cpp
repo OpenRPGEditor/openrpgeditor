@@ -571,9 +571,17 @@ void variableDestinations(ReferenceSearch& refs, Event& event) {
   refs.searchAllListsByTarget(509, SearchType::Map);
   check(refs.getListSize() == 1 && refs.getCommands().front().getCommand() == vehicle, "Resolve a vehicle destination from its map variable");
 
-  const auto range = std::make_shared<ControlVariables>(*assign);
-  range->start = 156;
-  range->end = 158;
+  const auto set = magic_enum::enum_integer(VariableControlOperation::_set__del_Set);
+  const auto constant = magic_enum::enum_integer(VariableControlOperand::Constant);
+  const auto code = magic_enum::enum_integer(EventCode::Control_Variables);
+  TrackedVector<std::shared_ptr<IEventCommand>> parsed;
+  CommandRows::parseList(Json::array({{{"code", code}, {"indent", 0}, {"parameters", {156.0, 158.0, set, constant, 509.0}}}}), parsed);
+  const auto range = parsed.empty() ? nullptr : std::dynamic_pointer_cast<ControlVariables>(parsed.front());
+  check(range != nullptr, "Parse the imported assignment before checking both transfer destinations");
+  if (!range) {
+    return;
+  }
+
   list.at(0) = range;
   list.push_back(transfer);
   for (const int variable : {155, 156, 157, 158, 159}) {

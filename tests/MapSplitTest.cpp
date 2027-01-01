@@ -128,7 +128,7 @@ int main() {
   const auto ship = magic_enum::enum_integer(VehicleType::Ship);
   auto route = Json::array({
       command(EventCode::Control_Variables, {21, 21, set, constant, 7}),
-      command(EventCode::Control_Variables, {22, 23, set, constant, 1}),
+      command(EventCode::Control_Variables, {22.0, 23.0, set, constant, 1.0}),
       command(EventCode::Set_Vehicle_Location, {ship, variable, 21, 22, 23}),
       command(EventCode::Transfer_Player, {variable, 21, 22, 23, 2, 0, "retain"}),
   });

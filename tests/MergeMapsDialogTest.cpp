@@ -18,7 +18,7 @@
 #include "glacier/core/LayoutDirection.hpp"
 #endif
 
-#include "Editor/Map/MapPlacement.hpp"
+#include "Database/MapPlacement.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include <chrono>
@@ -39,12 +39,12 @@ namespace {
 namespace render = glacier::render;
 namespace util = glacier::util;
 using editor::MapOperations;
-using editor::MapPlacement;
 using editor::MapTreeDocument;
 using editor::MergeMapsDialog;
 using editor::Project;
 using glacier::JsonLayout;
 using glacier::Label;
+using rpgm::MapPlacement;
 
 using glacier::Rect;
 using Json = MapOperations::Json;
@@ -257,12 +257,12 @@ int main() {
   send({.type = KeySelectAll, .control = true});
   send({.type = TextInput, .text = "-"});
   send({.type = TextInput, .text = "251"});
-  require(!ready() && text("dimensions") == "257 × 5 tiles");
+  require(ready() && text("dimensions") == "257 × 5 tiles");
   send({.type = KeyUp});
   require(ready() && text("dimensions") == "256 × 5 tiles");
   click("y");
   send({.type = TextInput, .text = "253"});
-  require(!ready() && text("dimensions") == "256 × 257 tiles");
+  require(!ready() && text("dimensions") == "256 × 257 tiles" && text("status").contains(std::to_string(rpgm::mapData::MAX_CELLS)));
   click("y");
   send({.type = KeySelectAll, .control = true});
   send({.type = TextInput, .text = "0"});

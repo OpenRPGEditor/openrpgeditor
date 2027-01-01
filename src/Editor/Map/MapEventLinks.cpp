@@ -1,8 +1,8 @@
 #include "Editor/Map/MapAssembly.hpp"
 
 #include "Database/MapEventLinks.hpp"
+#include "Database/MapPlacement.hpp"
 #include "Editor/Map/MapEventWarningsPriv.hpp"
-#include "Editor/Map/MapPlacement.hpp"
 #include "glacier/core/Translation.hpp"
 #include <cstddef>
 #include <optional>
@@ -27,7 +27,8 @@ std::string stepList(std::span<const std::size_t> rows) {
 }
 } // namespace
 
-void MapAssembly::remapEvent(Json& event, const MapPlacement& source, int destinationId, const std::vector<Source>& transformedPlacements, std::vector<std::string>& warnings, const Locate& locate) {
+void MapAssembly::remapEvent(Json& event, const rpgm::MapPlacement& source, int destinationId, const std::vector<Source>& transformedPlacements, std::vector<std::string>& warnings,
+                             const Locate& locate) {
   using Links = rpgm::MapEventLinks;
   Links::Locate lookup;
   if (locate) {

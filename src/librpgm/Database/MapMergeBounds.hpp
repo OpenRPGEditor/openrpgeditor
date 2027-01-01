@@ -1,14 +1,15 @@
-#ifndef ORE_MAP_MERGE_BOUNDS_HPP
-#define ORE_MAP_MERGE_BOUNDS_HPP
+#pragma once
 
 #include "Database/MapData.hpp"
-#include "Editor/Map/MapPlacement.hpp"
+#include "Database/MapPlacement.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <optional>
+#include <utility>
 
-namespace editor {
+namespace rpgm {
 // Tile edges are half-open. A map may start at INT_MAX before normalization.
 struct MapMergeBounds {
   using Edge = std::int64_t;
@@ -58,7 +59,7 @@ struct MapMergeBounds {
   }
 
   [[nodiscard]] bool fits() const {
-    return width <= rpgm::mapData::STANDARD_SIDE && height <= rpgm::mapData::STANDARD_SIDE;
+    return std::in_range<int>(width) && std::in_range<int>(height) && mapData::validDimensions(static_cast<int>(width), static_cast<int>(height));
   }
 
   [[nodiscard]] MapPlacement adjacent(int id, int columns, int rows, Range horizontal, Range vertical) const {
@@ -74,24 +75,39 @@ struct MapMergeBounds {
     // Prefer the usual right or lower edge. If no side fits the output
     // dimensions, leave the maps separate so the user can reposition them.
     const std::array sides{Offset{.x = right(), .y = top}, Offset{.x = left, .y = bottom()}, Offset{.x = left - columns, .y = top}, Offset{.x = left, .y = top - rows}};
-    for (const bool requireFit : {true, false}) {
-      for (const auto& side : sides) {
-        if (!horizontal.contains(side.x) || !vertical.contains(side.y)) {
-          continue;
-        }
+    std::optional<MapPlacement> fallback;
+    std::optional<MapPlacement> extended;
+    for (const auto& side : sides) {
+      if (!horizontal.contains(side.x) || !vertical.contains(side.y)) {
+        continue;
+      }
 
-        const MapPlacement position{.mapId = id, .x = static_cast<int>(side.x), .y = static_cast<int>(side.y)};
-        auto combined = *this;
-        combined.include(from(position, columns, rows));
-        if (!requireFit || combined.fits()) {
-          return position;
-        }
+      const MapPlacement position{.mapId = id, .x = static_cast<int>(side.x), .y = static_cast<int>(side.y)};
+      auto combined = *this;
+      combined.include(from(position, columns, rows));
+      if (!fallback) {
+        fallback = position;
+      }
+
+      if (!combined.fits()) {
+        continue;
+      }
+
+      // Prefer standard dimensions when several orientations are possible.
+      if (combined.width <= mapData::STANDARD_SIDE && combined.height <= mapData::STANDARD_SIDE) {
+        return position;
+      }
+
+      if (!extended) {
+        extended = position;
       }
     }
 
-    return {.mapId = id, .x = horizontal.maximum, .y = static_cast<int>(top)};
+    if (extended) {
+      return *extended;
+    }
+
+    return fallback.value_or(MapPlacement{.mapId = id, .x = horizontal.maximum, .y = static_cast<int>(top)});
   }
 };
-} // namespace editor
-
-#endif
+} // namespace rpgm

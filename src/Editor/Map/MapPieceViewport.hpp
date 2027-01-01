@@ -1,7 +1,7 @@
 #ifndef ORE_MAP_PIECE_VIEWPORT_HPP
 #define ORE_MAP_PIECE_VIEWPORT_HPP
 
-#include "Editor/Map/MapMergeBounds.hpp"
+#include "Database/MapMergeBounds.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -21,7 +21,7 @@ public:
     m_scroll.layout({}, 0, 0);
   }
 
-  void layout(glacier::Rect frame, const MapMergeBounds& bounds) {
+  void layout(glacier::Rect frame, const rpgm::MapMergeBounds& bounds) {
     const float width = static_cast<float>(bounds.width) + (MARGIN * 2);
     const float height = static_cast<float>(bounds.height) + (MARGIN * 2);
     const bool fit = !zoomed();
@@ -45,7 +45,7 @@ public:
     }
   }
 
-  bool handle(const glacier::render::InputEvent& event, glacier::Vec2 pointer, glacier::Rect frame, const MapMergeBounds& bounds, int nativeSize) {
+  bool handle(const glacier::render::InputEvent& event, glacier::Vec2 pointer, glacier::Rect frame, const rpgm::MapMergeBounds& bounds, int nativeSize) {
     using enum glacier::render::InputEventType;
     if (event.type != MouseWheel || event.shift || event.y == 0) {
       return m_scroll.handle(event, pointer);

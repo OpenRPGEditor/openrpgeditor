@@ -4,9 +4,9 @@
 #include "Database/EventCode.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/MapData.hpp"
+#include "Database/MapPlacement.hpp"
 #include "Database/MergeEventSlots.hpp"
 #include "Editor/Map/MapOperations.hpp"
-#include "Editor/Map/MapPlacement.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Editor/Project/Project.hpp"
 #include <magic_enum/magic_enum.hpp>
@@ -32,9 +32,9 @@ namespace {
 using editor::Json;
 using editor::MapAssembly;
 using editor::MapOperations;
-using editor::MapPlacement;
 using editor::MapTreeDocument;
 using editor::Project;
+using rpgm::MapPlacement;
 
 constexpr std::size_t REGION_PLANE = 5;
 constexpr int MAX_REGION = 255;
@@ -367,6 +367,23 @@ void customSlots() {
   invalid(3, 2);
 }
 
+void importedDimensions() {
+  const auto half = MapOperations::create(135, 110);
+  Fixture fixture{half, half};
+  require(fixture.compose({place(1, -135, 0), place(2, 0, 0)}));
+  require(fixture.result.at("width") == 270 && fixture.result.at("height") == 110);
+
+  const auto tall = MapOperations::create(110, 135);
+  Fixture portrait{tall, tall};
+  require(portrait.compose({place(1, 0, 0), place(2, 0, 135)}));
+  require(portrait.result.at("width") == 110 && portrait.result.at("height") == 270);
+
+  Fixture boundary{strip({1}), strip({2})};
+  require(boundary.compose({place(1, 0, 0), place(2, 511, 127)}));
+  const auto previous = boundary.result;
+  require(!boundary.compose({place(1, 0, 0), place(2, 512, 127)}) && boundary.result == previous);
+}
+
 void boundaries() {
   auto invalidEvent = strip({1});
   invalidEvent.at("events") = Json::array({nullptr, nullptr, event(7, 0, 0)});
@@ -391,8 +408,8 @@ void boundaries() {
   fails({place(1, 0, 0), place(1, 2, 0)});
   fails({place(1, 0, 0), place(2, 1, 0)});
   fails({place(1, minimum, 0), place(2, maximum, 0)});
-  fails({place(1, 0, 0), place(2, 254, 0)});
-  fails({place(1, 0, 0), place(2, 0, rpgm::mapData::STANDARD_SIDE)});
+  fails({place(1, 0, 0), place(2, rpgm::mapData::MAX_CELLS, 0)});
+  fails({place(1, 0, 0), place(2, 0, rpgm::mapData::MAX_CELLS)});
 
   for (const int id : {3, 4, 5, 6}) {
     fails({place(1, 0, 0), place(id, 2, 0)});
@@ -415,6 +432,7 @@ int main() {
   largeDestination();
   warningSource();
   customSlots();
+  importedDimensions();
   boundaries();
   return 0;
 }

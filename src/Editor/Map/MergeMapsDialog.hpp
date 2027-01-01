@@ -1,9 +1,9 @@
 #ifndef ORE_MERGE_MAPS_DIALOG_HPP
 #define ORE_MERGE_MAPS_DIALOG_HPP
 
-#include "Editor/Map/MapMergeBounds.hpp"
+#include "Database/MapMergeBounds.hpp"
+#include "Database/MapPlacement.hpp"
 #include "Editor/Map/MapPieceViewport.hpp"
-#include "Editor/Map/MapPlacement.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 
@@ -38,27 +38,27 @@ class MapTreeDocument;
 
 class MergeMapsDialog final : public glacier::Dialog {
 public:
-  using Validator = std::function<bool(const std::vector<MapPlacement>&, const std::string& name, std::string& message)>;
+  using Validator = std::function<bool(const std::vector<rpgm::MapPlacement>&, const std::string& name, std::string& message)>;
 
   MergeMapsDialog();
   [[nodiscard]] bool open(const Project& project, MapTreeDocument& document, int initialMapId);
   void layout(glacier::Rect area);
   void handle(const glacier::render::InputEvent& event, glacier::Rect area);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
-  [[nodiscard]] std::vector<MapPlacement> placements() const;
+  [[nodiscard]] std::vector<rpgm::MapPlacement> placements() const;
   [[nodiscard]] std::string name() const;
   void setValidator(Validator validator);
 
 private:
   struct Part {
-    MapPlacement position;
+    rpgm::MapPlacement position;
     int width{}, height{};
     std::string badge;
     std::optional<MergeTilePreview> tiles;
     std::size_t overlapCount{};
 
-    [[nodiscard]] MapMergeBounds bounds() const {
-      return MapMergeBounds::from(position, width, height);
+    [[nodiscard]] rpgm::MapMergeBounds bounds() const {
+      return rpgm::MapMergeBounds::from(position, width, height);
     }
   };
 
@@ -71,7 +71,7 @@ private:
   struct Drag {
     View view;
     glacier::Vec2 start;
-    MapPlacement original;
+    rpgm::MapPlacement original;
   };
 
   [[nodiscard]] std::string eventLabel(const MergeEventController::Entry& entry) const;

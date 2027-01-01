@@ -1,12 +1,12 @@
 #pragma once
 
-#include "Editor/Map/MapMergeBounds.hpp"
+#include "Database/MapMergeBounds.hpp"
 #include <optional>
 
 namespace editor {
 class MergePlacementController {
 public:
-  [[nodiscard]] const MapMergeBounds& bounds() const {
+  [[nodiscard]] const rpgm::MapMergeBounds& bounds() const {
     return m_bounds;
   }
 
@@ -42,8 +42,8 @@ public:
 private:
   // Only pairs involving the edited map can change. Count contacts so moving
   // one map away does not clear an overlap between two other maps.
-  void update(auto& parts, auto& changed, std::optional<MapMergeBounds> previous, std::optional<MapMergeBounds> current) {
-    m_bounds = current.value_or(MapMergeBounds{});
+  void update(auto& parts, auto& changed, std::optional<rpgm::MapMergeBounds> previous, std::optional<rpgm::MapMergeBounds> current) {
+    m_bounds = current.value_or(rpgm::MapMergeBounds{});
     m_overlaps = false;
     changed.overlapCount = 0;
     for (auto& part : parts) {
@@ -66,7 +66,7 @@ private:
     }
   }
 
-  MapMergeBounds m_bounds;
+  rpgm::MapMergeBounds m_bounds;
   bool m_overlaps{};
 };
 } // namespace editor

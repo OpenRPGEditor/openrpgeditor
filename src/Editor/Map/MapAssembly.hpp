@@ -1,6 +1,7 @@
 #ifndef ORE_MAP_MAPASSEMBLY_HPP
 #define ORE_MAP_MAPASSEMBLY_HPP
 
+#include "Database/MapEventLinks.hpp"
 #include "Editor/Map/MapPlacement.hpp"
 
 #include <cstdint>
@@ -9,7 +10,6 @@
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 namespace editor {
@@ -27,14 +27,7 @@ public:
   using Regions = std::map<int, Region>;
   using MapRegions = std::map<int, Regions>;
 
-  struct Source {
-    int mapId{}, x{}, y{};
-    std::unordered_map<int, int> eventIds;
-    // Only reassigned regions appear here. ID zero always stays unassigned.
-    std::unordered_map<int, int> regionIds;
-    // Only dense assignments use the fast range check for missing references.
-    int denseEventCount{};
-  };
+  using Source = rpgm::MapEventLinks::Source;
 
   // On failure only error is changed. Successful source offsets are relative
   // to the upper-left tile of the finished map.

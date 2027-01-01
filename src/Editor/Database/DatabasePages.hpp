@@ -2,6 +2,7 @@
 
 #include "Editor/Database/DatabaseCategory.hpp"
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -73,6 +74,17 @@ public:
     }
   };
 
+  // Keys are one-based positions in the unfiltered template document. Zero appends.
+  struct EventTemplates {
+    Names names;
+    std::size_t count{};
+    RecordWatch watch;
+  };
+
+  [[nodiscard]] EventTemplates eventTemplates();
+  [[nodiscard]] Json readEventTemplate(const EventTemplates& choices, int slot);
+  bool saveEventTemplate(const EventTemplates& choices, int slot, std::string_view name, const Json& event);
+
   [[nodiscard]] RecordWatch watchRecord(std::string_view pointer) const;
 
   // Bind a raw field to its record, or to its document for non-record pages.
@@ -97,16 +109,24 @@ public:
   bool save();
   [[nodiscard]] bool stage(rpgm::DatabaseSave& batch);
   bool saveConstants();
+  bool saveTemplates();
   bool generateConstants();
   [[nodiscard]] std::map<int, std::string> constantNames(std::string_view key) const;
   bool reload();
   void discard();
 
 private:
+  enum class SaveScope : std::uint8_t {
+    All,
+    Constants,
+    Templates,
+  };
+
   [[nodiscard]] RecordWatch watchSlot(std::size_t slot) const;
   bool stageConstants(rpgm::DatabaseSave& batch);
-  bool stagePages(rpgm::DatabaseSave& batch, bool onlyConstants);
-  bool saveImpl(bool onlyConstants);
+  bool stagePages(rpgm::DatabaseSave& batch, SaveScope scope);
+  bool selectEventTemplate(const EventTemplates& choices, int slot);
+  bool saveImpl(SaveScope scope);
   struct State;
   std::unique_ptr<State> m;
 };

@@ -12,6 +12,7 @@
 #include "Database/RecordNameChange.hpp"
 #include "Database/ReferenceCatalogue.hpp"
 #include "Database/SearchResult.hpp"
+#include "Database/TemplateRecords.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
@@ -704,6 +705,88 @@ const DatabasePages::Json* DatabasePages::commonEvents() {
   });
 }
 
+DatabasePages::EventTemplates DatabasePages::eventTemplates() {
+  return m->preserveSelection([&] {
+    EventTemplates choices;
+    if (!select(TEMPLATES_CATEGORY)) {
+      return choices;
+    }
+
+    const auto& records = document().at("templates");
+    if (std::cmp_greater(records.size(), INT_MAX)) {
+      m->fail(tr("Too many templates."));
+      return choices;
+    }
+
+    choices.count = records.size();
+    choices.watch = watchSlot(0);
+    for (int index = 0; std::cmp_less(index, choices.count); ++index) {
+      const int slot = index + 1;
+      if (const auto name = rpgm::TemplateRecords::eventName(records, slot)) {
+        choices.names.emplace(slot, *name);
+      }
+    }
+
+    return choices;
+  });
+}
+
+bool DatabasePages::selectEventTemplate(const EventTemplates& choices, int slot) {
+  if (!select(TEMPLATES_CATEGORY)) {
+    return false;
+  }
+
+  if (!choices.watch.valid() || choices.watch.document.lock() != m->documents.at(m->file)) {
+    return m->fail(tr("The template list has changed. Choose a template again."));
+  }
+
+  if (slot == 0) {
+    return true;
+  }
+
+  const auto& records = document().at("templates");
+  if (!rpgm::TemplateRecords::eventName(records, slot)) {
+    return m->fail(tr("Invalid event template."));
+  }
+
+  return true;
+}
+
+DatabasePages::Json DatabasePages::readEventTemplate(const EventTemplates& choices, int slot) {
+  return m->preserveSelection([&] -> Json {
+    if (slot == 0 || !selectEventTemplate(choices, slot)) {
+      return nullptr;
+    }
+
+    auto event = rpgm::TemplateRecords::readEvent(document().at("templates"), slot);
+    if (event.is_null()) {
+      m->fail(tr("Invalid event template."));
+    }
+
+    return event;
+  });
+}
+
+bool DatabasePages::saveEventTemplate(const EventTemplates& choices, int slot, std::string_view name, const Json& event) {
+  return m->preserveSelection([&] {
+    if (!selectEventTemplate(choices, slot)) {
+      return false;
+    }
+
+    const auto& records = document().at("templates");
+    if (slot == 0 && std::cmp_greater_equal(records.size(), INT_MAX)) {
+      return m->fail(tr("Too many templates."));
+    }
+
+    auto item = rpgm::TemplateRecords::eventRecord(records, slot, name, event);
+    if (item.is_null()) {
+      return m->fail(tr("Invalid event template."));
+    }
+
+    return set(slot == 0 ? "/templates/-" : std::format("/templates/{}", slot - 1), std::move(item));
+  });
+}
+
 bool DatabasePages::replaceCommonEvent(int id, const Json& before, const Json& after) {
   return m->preserveSelection([&] {
     if (!select(COMMON_EVENTS_CATEGORY)) {
@@ -1064,16 +1147,20 @@ bool DatabasePages::generateConstants() {
 }
 
 bool DatabasePages::save() {
-  return saveImpl(false);
+  return saveImpl(SaveScope::All);
 }
 
 bool DatabasePages::saveConstants() {
-  return saveImpl(true);
+  return saveImpl(SaveScope::Constants);
 }
 
-bool DatabasePages::saveImpl(bool onlyConstants) {
+bool DatabasePages::saveTemplates() {
+  return saveImpl(SaveScope::Templates);
+}
+
+bool DatabasePages::saveImpl(SaveScope scope) {
   rpgm::DatabaseSave batch;
-  if (!stagePages(batch, onlyConstants)) {
+  if (!stagePages(batch, scope)) {
     return false;
   }
 
@@ -1085,14 +1172,14 @@ bool DatabasePages::saveImpl(bool onlyConstants) {
 }
 
 bool DatabasePages::stage(rpgm::DatabaseSave& batch) {
-  return stagePages(batch, false);
+  return stagePages(batch, SaveScope::All);
 }
 
-bool DatabasePages::stagePages(rpgm::DatabaseSave& batch, bool onlyConstants) {
+bool DatabasePages::stagePages(rpgm::DatabaseSave& batch, SaveScope scope) {
   m->error.clear();
   for (const auto& [path, draft] : m->documents) {
     const auto& page = *draft;
-    if (!page.modified() || (onlyConstants && page.schema != Schema::Constants)) {
+    if (!page.modified() || (scope == SaveScope::Constants && page.schema != Schema::Constants) || (scope == SaveScope::Templates && page.schema != Schema::Templates)) {
       continue;
     }
 

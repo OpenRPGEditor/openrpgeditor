@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Database/DatabaseField.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/JsonInteger.hpp"
 #include "Database/Template.hpp"
@@ -29,6 +30,30 @@ public:
     }
   }
 
+  [[nodiscard]] static bool validEvent(const Json& event) {
+    if ((event.contains("id") && !fitsInt(event.at("id"))) || (event.contains("name") && !event.at("name").is_string()) || (event.contains("note") && !event.at("note").is_string())) {
+      return false;
+    }
+
+    const auto pages = event.find("pages");
+    return pages != event.end() && pages->is_array() && !pages->empty() && std::ranges::all_of(*pages, [](const Json& page) {
+             const auto rows = page.find("list");
+             return rows != page.end() && valid(*rows) && (!page.contains("image") || page.at("image").is_object());
+           });
+  }
+
+  [[nodiscard]] static std::optional<std::string> encodeEvent(const Json& event) {
+    if (!validEvent(event)) {
+      return {};
+    }
+
+    return encode(event);
+  }
+
+  [[nodiscard]] const Json* event() const {
+    return m_type == Type::Event && validEvent(m_data) ? &m_data : nullptr;
+  }
+
   [[nodiscard]] int pageCount() const {
     const auto pages = m_data.find("pages");
     return m_type == Type::Event && pages != m_data.end() && pages->is_array() ? static_cast<int>(pages->size()) : 0;
@@ -54,16 +79,34 @@ public:
       return {};
     }
 
-    if (m_type == Type::Command) {
-      m_data = rows;
-    } else {
-      m_data.at("pages").at(static_cast<std::size_t>(page)).at("list") = rows;
+    auto payload = encode(rows);
+    if (!payload) {
+      return {};
     }
 
+    if (m_type == Type::Command) {
+      m_data = rows;
+      return payload;
+    }
+
+    m_data.at("pages").at(static_cast<std::size_t>(page)).at("list") = rows;
     return m_data.dump();
   }
 
 private:
+  [[nodiscard]] static std::optional<std::string> encode(const Json& value) {
+    if (!storableField(value)) {
+      return {};
+    }
+
+    auto payload = value.dump(-1, ' ', false, Json::error_handler_t::replace);
+    if (Json::parse(payload, nullptr, false) != value) {
+      return {};
+    }
+
+    return payload;
+  }
+
   [[nodiscard]] const Json* commands(int page) const {
     if (m_type == Type::Command) {
       return &m_data;

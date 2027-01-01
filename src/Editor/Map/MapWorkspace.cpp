@@ -57,16 +57,29 @@ bool painting(const MapState& canvas) {
   return canvas.document.editing() || std::ranges::any_of(canvas.layers, &MapDocument::editing);
 }
 
+std::string warningCount(std::size_t count) {
+  return count == 1 ? tr("One warning.") : trFormat("{} warnings.", count);
+}
+
+std::string warningDetails(const std::vector<std::string>& warnings) {
+  std::string detail;
+  for (const auto& warning : warnings) {
+    if (!detail.empty()) {
+      detail += '\n';
+    }
+
+    detail += warning;
+  }
+
+  return detail;
+}
+
 std::string warningSummary(const std::vector<std::string>& warnings) {
   if (warnings.empty()) {
     return {};
   }
 
-  if (warnings.size() == 1) {
-    return warnings.front();
-  }
-
-  return trFormat("{} warnings. {}", warnings.size(), warnings.front());
+  return warningCount(warnings.size()) + '\n' + warningDetails(warnings);
 }
 
 // The clipboard stores exactly the two MV/MZ objects. Only links back to

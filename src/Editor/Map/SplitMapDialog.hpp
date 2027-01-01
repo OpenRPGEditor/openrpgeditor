@@ -16,6 +16,7 @@
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/dialogs/DialogButtonBox.hpp"
 #include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include <cstdint>
 
@@ -93,6 +94,7 @@ private:
   std::vector<MapSplit::Rect> m_rectangles, m_pieces;
   std::optional<Gesture> m_drag;
   glacier::Vec2 m_pointer{.x = -1, .y = -1};
+  glacier::MultiLineLabel* m_warnings{};
   std::string m_warning;
 };
 } // namespace editor

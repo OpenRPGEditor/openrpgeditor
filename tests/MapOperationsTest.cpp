@@ -1,4 +1,5 @@
 #include "Editor/Map/MapOperations.hpp"
+#include "Database/MapTransform.hpp"
 
 #include <limits>
 
@@ -68,6 +69,22 @@ int main() {
   bad[1]["name"] = false;
   if (Operations::pasted(bad) || !Operations::edit(map, {{"width", std::numeric_limits<std::uint64_t>::max()}}).is_null()) {
     return 9;
+  }
+
+  auto imported = rpgm::mapData::resizeMap(map, 270, 110);
+  if (!rpgm::mapData::validMap(imported) || !Operations::resize(map, 270, 110).is_null() || !rpgm::mapData::resizeMap(map, 270, 256).is_null()) {
+    return 10;
+  }
+
+  imported.erase("events");
+  auto renamed = Operations::edit(imported, {{"displayName", "Imported"}});
+  if (renamed.is_null() || renamed.contains("events") || renamed.at("data") != imported.at("data") || renamed.at("displayName") != "Imported") {
+    return 11;
+  }
+
+  imported.at("data").back() = -1;
+  if (!Operations::edit(imported, {{"displayName", "Invalid"}}).is_null() || !rpgm::mapData::shiftMap(imported, 1, 1).is_null()) {
+    return 12;
   }
 
   return 0;

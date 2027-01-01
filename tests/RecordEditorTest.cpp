@@ -24,6 +24,7 @@
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
+#include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
@@ -606,12 +607,35 @@ int main(int argc, char* const* argv) {
   require(drop["kind"] == 3 && drop["dataId"] == 17 && drop["denominator"] == 9 && drop["plugin"] == 42);
   click("edit");
   require(spin("hpStart")->value() == 29 && spin("hpEnd")->value() == 85);
+  const auto slider = [&](std::string_view id) {
+    return find.operator()<glacier::Slider>(id);
+  };
+
+  const auto dragToCenter = [&](std::string_view id) {
+    const auto* control = slider(id);
+    const auto knob = glacier::util::rectCenter(control->knobRect());
+    const auto center = glacier::util::rectCenter(control->trackRect());
+    require(bounds.contains(knob) && bounds.contains(center));
+    view.handle({.type = MouseDown, .x = knob.x, .y = knob.y, .button = 1}, bounds);
+    view.handle({.type = MouseMove, .x = center.x, .y = center.y, .button = 1, .leftButtonHeld = true}, bounds);
+    view.handle({.type = MouseUp, .x = center.x, .y = center.y, .button = 1}, bounds);
+  };
+
+  require(slider("hpStartSlider")->value() == 29 && slider("hpEndSlider")->value() == 85);
+  dragToCenter("hpStartSlider");
+  require(spin("hpStart")->value() == 50 && spin("hpEnd")->value() == 85);
   spin("hpStart")->setValue(90);
+  require(slider("hpEndSlider")->value() == 90);
   require(spin("hpEnd")->value() == 90);
   spin("hpEnd")->setValue(45);
   require(spin("hpStart")->value() == 45);
   click("mp");
   require(!spin("hpStart")->isEnabled() && spin("mpStart")->isEnabled());
+  require(!slider("hpEndSlider")->isEnabled() && slider("mpStartSlider")->isEnabled());
+  dragToCenter("hpEndSlider");
+  require(spin("hpEnd")->value() == 45);
+  dragToCenter("mpEndSlider");
+  require(spin("mpEnd")->value() == 50);
   spin("mpEnd")->setValue(30);
   spin("mpStart")->setValue(70);
   require(spin("mpEnd")->value() == 70);
@@ -762,7 +786,7 @@ int main(int argc, char* const* argv) {
     require(pages.set("/1/actions/0", original));
     view.refresh();
     click("edit");
-    spin(field)->setValue(33);
+    slider(std::format("{}Slider", field))->setValue(33);
     click("accept");
     const auto& saved = record().at("actions").front();
     require(saved.at("conditionParam1") == low && saved.at("conditionParam2") == high);

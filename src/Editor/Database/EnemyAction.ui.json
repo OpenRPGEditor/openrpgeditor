@@ -114,9 +114,17 @@
               "translatable": true
             },
             {
+              "type": "Slider",
+              "id": "hpStartSlider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "stretch": 1
+            },
+            {
               "type": "SpinBox",
-              "stretch": 1,
-              "id": "hpStart"
+              "id": "hpStart",
+              "width": 72
             },
             {
               "type": "Label",
@@ -125,9 +133,17 @@
               "translatable": true
             },
             {
+              "type": "Slider",
+              "id": "hpEndSlider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "stretch": 1
+            },
+            {
               "type": "SpinBox",
-              "stretch": 1,
-              "id": "hpEnd"
+              "id": "hpEnd",
+              "width": 72
             },
             {
               "type": "Label",
@@ -151,9 +167,17 @@
               "translatable": true
             },
             {
+              "type": "Slider",
+              "id": "mpStartSlider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "stretch": 1
+            },
+            {
               "type": "SpinBox",
-              "stretch": 1,
-              "id": "mpStart"
+              "id": "mpStart",
+              "width": 72
             },
             {
               "type": "Label",
@@ -162,9 +186,17 @@
               "translatable": true
             },
             {
+              "type": "Slider",
+              "id": "mpEndSlider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "stretch": 1
+            },
+            {
               "type": "SpinBox",
-              "stretch": 1,
-              "id": "mpEnd"
+              "id": "mpEnd",
+              "width": 72
             },
             {
               "type": "Label",
@@ -275,5 +307,55 @@
     }
   ],
   "padding": 0,
-  "spacing": 6
+  "spacing": 6,
+  "connections": [
+    [
+      "hpStartSlider",
+      "valueChanged",
+      "hpStart",
+      "setValue"
+    ],
+    [
+      "hpStart",
+      "valueChanged",
+      "hpStartSlider",
+      "setValue"
+    ],
+    [
+      "hpEndSlider",
+      "valueChanged",
+      "hpEnd",
+      "setValue"
+    ],
+    [
+      "hpEnd",
+      "valueChanged",
+      "hpEndSlider",
+      "setValue"
+    ],
+    [
+      "mpStartSlider",
+      "valueChanged",
+      "mpStart",
+      "setValue"
+    ],
+    [
+      "mpStart",
+      "valueChanged",
+      "mpStartSlider",
+      "setValue"
+    ],
+    [
+      "mpEndSlider",
+      "valueChanged",
+      "mpEnd",
+      "setValue"
+    ],
+    [
+      "mpEnd",
+      "valueChanged",
+      "mpEndSlider",
+      "setValue"
+    ]
+  ]
 }

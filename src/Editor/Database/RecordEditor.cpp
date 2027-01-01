@@ -18,6 +18,7 @@
 #include "Editor/Widgets/CheckerboardButton.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
+#include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #if ORE_COMPILE_LAYOUTS
@@ -851,6 +852,10 @@ struct RecordEditor::Impl {
       for (const auto* id : {fields.first, fields.second}) {
         if (id != nullptr) {
           action.layout->widget(id)->setEnabled(enabled);
+
+          if (auto* slider = action.get<glacier::Slider>(std::format("{}Slider", id))) {
+            slider->setEnabled(enabled);
+          }
         }
       }
     }
@@ -915,8 +920,17 @@ struct RecordEditor::Impl {
       const int limit = turn ? std::numeric_limits<int>::max() : 100;
       const int defaultEnd = turn ? 0 : 100;
       const bool selectedType = fields.type == item.condition;
-      setImportedValue(*action.spin(fields.first), selectedType ? item.first : 0, 0, limit);
-      setImportedValue(*action.spin(fields.second), selectedType ? item.second : defaultEnd, 0, limit);
+      const auto setEndpoint = [&](const char* id, int value) {
+        if (!turn) {
+          auto* slider = action.get<glacier::Slider>(std::format("{}Slider", id));
+          slider->setRange(static_cast<float>(glacier::util::min(0, value)), static_cast<float>(glacier::util::max(limit, value)));
+        }
+
+        setImportedValue(*action.spin(id), value, 0, limit);
+      };
+
+      setEndpoint(fields.first, selectedType ? item.first : 0);
+      setEndpoint(fields.second, selectedType ? item.second : defaultEnd);
     }
 
     syncing = false;

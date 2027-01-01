@@ -1,5 +1,6 @@
 #include "Editor/Map/Commands/VariableOperandForm.hpp"
 #include "Database/EventCommandDraft.hpp"
+#include "Database/EventCommands/ControlVariables.hpp"
 #include "Database/Globals.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/Commands/VariableOperandForm.ui.hpp"
@@ -9,12 +10,10 @@
 #include <array>
 #include <cstddef>
 #include <magic_enum/magic_enum.hpp>
-#include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <utility>
 
 namespace editor {
-using Json = nlohmann::ordered_json;
 
 VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
 : glacier::Widget(parent) {
@@ -63,7 +62,7 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
   for (size_t i = 0; i < operations.size(); ++i) {
     m_operations.at(i)->toggled.connect([this, i](bool checked) {
       if (checked) {
-        m_operation = static_cast<VariableControlOperation>(i);
+        m_operation = magic_enum::enum_values<VariableControlOperation>().at(i);
         if (!m_loading) {
           changed.emit();
         }
@@ -74,7 +73,7 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
   for (size_t i = 0; i < sources.size(); ++i) {
     m_sources.at(i)->toggled.connect([this, i](bool checked) {
       if (checked) {
-        select(static_cast<VariableControlOperand>(i));
+        select(magic_enum::enum_values<VariableControlOperand>().at(i));
         if (!m_loading) {
           changed.emit();
         }
@@ -130,68 +129,53 @@ void VariableOperandForm::translate(bool mz) {
   m_loading = loading;
 }
 
-void VariableOperandForm::load(const Json& args, bool named, bool mz) {
+void VariableOperandForm::load(const ControlVariables& command, bool named, bool mz) {
   m_loading = true;
-  m_operation = static_cast<VariableControlOperation>(args.at(2).get<int>());
-  select(static_cast<VariableControlOperand>(args.at(3).get<int>()));
-  m_operations.at(static_cast<std::size_t>(m_operation))->setChecked(true);
-  m_sources.at(static_cast<std::size_t>(m_operand))->setChecked(true);
+  m_operation = command.operation;
+  select(command.operand);
+  m_operations.at(magic_enum::enum_integer(m_operation))->setChecked(true);
+  m_sources.at(magic_enum::enum_integer(m_operand))->setChecked(true);
   m_pick->setVisible(named);
   m_id->setVisible(!named);
-  m_constant->setValue(m_operand == VariableControlOperand::Constant ? args.at(4).get<int>() : 0);
-  m_id->setValue(m_operand == VariableControlOperand::Variable ? args.at(4).get<int>() : 1);
-  m_minimum->setValue(m_operand == VariableControlOperand::Random ? args.at(4).get<int>() : 0);
-  m_maximum->setValue(m_operand == VariableControlOperand::Random ? args.at(5).get<int>() : 0);
-  translate(mz || (m_operand == VariableControlOperand::Game_Data && args.at(4) == rpgm::EventCommandDraft::LAST_CATEGORY));
-  m_category->setCurrentIndex(m_operand == VariableControlOperand::Game_Data ? args.at(4).get<int>() : magic_enum::enum_integer(GameDataType::Item));
-  m_data->setValue(m_operand == VariableControlOperand::Game_Data ? args.at(5).get<int>() : 1);
-  m_property->setValue(m_operand == VariableControlOperand::Game_Data ? args.at(6).get<int>() : 0);
+  m_constant->setValue(command.constant);
+  m_id->setValue(m_operand == VariableControlOperand::Variable ? command.variable : 1);
+  m_minimum->setValue(command.random.min);
+  m_maximum->setValue(command.random.max);
+  const bool gameData = m_operand == VariableControlOperand::Game_Data;
+  const auto category = gameData ? command.gameData.type : GameDataType::Item;
+  translate(mz || category == GameDataType::Last);
+  m_category->setCurrentIndex(magic_enum::enum_integer(category));
+  m_data->setValue(gameData ? command.gameData.value : 1);
+  m_property->setValue(command.gameData.rawSource);
   ore::script::configureGameScript(*m_script, mz);
-  m_script->setText(m_operand == VariableControlOperand::Script ? args.at(4).get<std::string>() : std::string{});
+  m_script->setText(command.script);
   m_loading = false;
 }
 
-void VariableOperandForm::write(Json& args) const {
-  // Replace only the active operand. Preserve any trailing plugin fields.
-  const auto length = [](VariableControlOperand mode) {
-    constexpr size_t commonFields = 4;
-    if (mode == VariableControlOperand::Random) {
-      return commonFields + 2;
-    }
-
-    if (mode == VariableControlOperand::Game_Data) {
-      return commonFields + 3;
-    }
-
-    return commonFields + 1;
-  };
-
-  Json next = Json::array({args.at(0), args.at(1), magic_enum::enum_integer(m_operation), magic_enum::enum_integer(m_operand)});
+ControlVariables VariableOperandForm::command() const {
+  ControlVariables result;
+  result.operation = m_operation;
+  result.operand = m_operand;
   switch (m_operand) {
   case VariableControlOperand::Constant:
-    next.push_back(m_constant->value());
+    result.constant = m_constant->value();
     break;
   case VariableControlOperand::Variable:
-    next.push_back(m_id->value());
+    result.variable = m_id->value();
     break;
   case VariableControlOperand::Random:
-    next.push_back(m_minimum->value());
-    next.push_back(m_maximum->value());
+    result.random = {.min = m_minimum->value(), .max = m_maximum->value()};
     break;
   case VariableControlOperand::Game_Data:
-    next.push_back(m_category->currentIndex());
-    next.push_back(m_data->value());
-    next.push_back(m_property->value());
+    result.gameData.type = magic_enum::enum_values<GameDataType>().at(m_category->currentIndex());
+    result.gameData.value = m_data->value();
+    result.gameData.rawSource = m_property->value();
     break;
   case VariableControlOperand::Script:
-    next.push_back(std::string(m_script->text()));
+    result.script = m_script->text();
     break;
   }
 
-  for (size_t i = length(static_cast<VariableControlOperand>(args.at(3).get<int>())); i < args.size(); ++i) {
-    next.push_back(args.at(i));
-  }
-
-  args = std::move(next);
+  return result;
 }
 } // namespace editor

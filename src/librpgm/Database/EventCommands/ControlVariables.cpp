@@ -2,6 +2,7 @@
 #include "Database/Database.hpp"
 #include "Database/Globals.hpp"
 #include "Utils/Translation.hpp"
+#include <magic_enum/magic_enum.hpp>
 
 ControlVariables::ControlVariables(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
@@ -139,6 +140,11 @@ std::string ControlVariables::stringRep(const Database& db, const bool colored) 
     }
     case GameDataType::Other: {
       return variableFormat(varText + " " + DecodeEnumName(static_cast<OtherDataSource>(gameData.value)), colored);
+    }
+    case GameDataType::Last: {
+      const auto selector = magic_enum::enum_cast<LastDataSource>(gameData.value);
+      const auto name = selector ? DecodeEnumName(*selector) : rpgm::i18n::trFormat("Last #{0}", gameData.value);
+      return variableFormat(varText + " " + name, colored);
     }
     }
   }

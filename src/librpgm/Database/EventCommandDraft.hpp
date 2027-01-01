@@ -9,6 +9,7 @@
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 
+struct ControlVariables;
 class IEventCommand;
 
 namespace rpgm {
@@ -17,7 +18,7 @@ class EventCommandDraft final {
 
 public:
   // MZ appends Last after the shared MV game data categories.
-  static constexpr int LAST_CATEGORY = magic_enum::enum_integer(GameDataType::Other) + 1;
+  static constexpr int LAST_CATEGORY = magic_enum::enum_integer(GameDataType::Last);
 
   [[nodiscard]] Json& record() {
     return m_record;
@@ -33,6 +34,7 @@ public:
   [[nodiscard]] bool validRandomRange() const;
   void setTimer(TimerControl control, int minutes, int seconds);
   [[nodiscard]] bool setControlRange(int first, int last);
+  void setVariableOperand(const ControlVariables& command);
   void setSwitch(ValueControl value);
   void update(const IEventCommand& command);
 

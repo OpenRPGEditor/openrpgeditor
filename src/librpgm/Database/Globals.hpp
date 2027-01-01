@@ -358,6 +358,16 @@ enum class GameDataType {
   trENUM("Character", Character),
   trENUM("Party", Party),
   trENUM("Other", Other),
+  trENUM("Last", Last),
+};
+
+enum class LastDataSource : std::uint8_t {
+  trENUM("Last Used Skill ID", Last_Used_Skill_ID),
+  trENUM("Last Used Item ID", Last_Used_Item_ID),
+  trENUM("Last Subject Actor ID", Last_Subject_Actor_ID),
+  trENUM("Last Subject Enemy Index", Last_Subject_Enemy_Index),
+  trENUM("Last Target Actor ID", Last_Target_Actor_ID),
+  trENUM("Last Target Enemy Index", Last_Target_Enemy_Index),
 };
 
 enum class ActorDataSource {

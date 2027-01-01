@@ -10,6 +10,7 @@
 #include "Database/EventCommands/ChangeItems.hpp"
 #include "Database/EventCommands/ChangeWeapons.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
+#include "Database/EventCommands/ControlVariables.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/EventCommands/MovePicture.hpp"
 #include "Database/EventCommands/SelectItem.hpp"
@@ -77,6 +78,49 @@ bool checkInventoryEdit() {
   auto saved = Json::array();
   CommandParser::serialize(saved, commands);
   return saved == record();
+}
+
+bool checkVariableOperands() {
+  using Json = nlohmann::ordered_json;
+  const auto parameters = [](const ControlVariables& command) {
+    auto args = Json::array();
+    command.serializeParameters(args);
+    args.at(0) = 2.0;
+    args.at(1) = 4.0;
+    args.push_back({{"plugin", {"first", true, 7}}});
+    args.push_back(nullptr);
+    return args;
+  };
+
+  ControlVariables command;
+  command.constant = -8;
+  command.variable = 19;
+  command.random = {.min = 5, .max = 12};
+  command.gameData = {.type = GameDataType::Actor, .value = 1, .rawSource = magic_enum::enum_integer(ActorDataSource::Max_HP)};
+  command.script = "Math.PI";
+  rpgm::EventCommandDraft draft;
+  for (const auto source : magic_enum::enum_values<VariableControlOperand>()) {
+    command.operand = source;
+    command.operation = VariableControlOperation::_set__del_Set;
+    const auto row = Json{{"code", magic_enum::enum_integer(command.code())}, {"parameters", parameters(command)}};
+    for (const auto destination : magic_enum::enum_values<VariableControlOperand>()) {
+      draft.open(row);
+      command.operation = VariableControlOperation::_pl__del_Add;
+      command.operand = destination;
+      draft.setVariableOperand(command);
+      if (draft.parameters().dump() != parameters(command).dump()) {
+        return false;
+      }
+    }
+  }
+
+  command.operand = VariableControlOperand::Game_Data;
+  command.gameData = {.type = GameDataType::Last, .value = magic_enum::enum_integer(LastDataSource::Last_Target_Actor_ID)};
+  auto args = parameters(command);
+  args.at(5) = static_cast<double>(command.gameData.value);
+  draft.open({{"code", magic_enum::enum_integer(command.code())}, {"parameters", args}});
+  draft.setVariableOperand(command);
+  return draft.parameters().dump() == args.dump();
 }
 
 bool checkControlRanges() {
@@ -420,6 +464,11 @@ bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, Event
 int main() {
   if (!checkInventoryEdit<ChangeGoldCommand>() || !checkInventoryEdit<ChangeItemsCommand>() || !checkInventoryEdit<ChangeWeaponsCommand>() || !checkInventoryEdit<ChangeArmorsCommand>()) {
     std::println(stderr, "Inventory edit changed plugin operands");
+    return EXIT_FAILURE;
+  }
+
+  if (!checkVariableOperands()) {
+    std::println(stderr, "Variable edits changed the range, operand or plugin fields");
     return EXIT_FAILURE;
   }
 

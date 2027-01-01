@@ -812,6 +812,7 @@ int main() {
   frame(objects);
   auto* results = child<glacier::TableView>(objects, "objects");
   CHECK(results && results->firstVisibleRow() == 0);
+  CHECK(results->sortColumn() == 0 && results->sortOrder() == glacier::TableView::SortOrder::Ascending);
   const auto* query = child<glacier::LineEdit>(objects, "search");
   CHECK(query != nullptr && query->isFocused());
   objects.handle({.type = TextInput, .text = "Entry 1"});
@@ -871,6 +872,27 @@ int main() {
     objects.handle(event);
   };
 
+  const auto sortBy = [&](int column) {
+    const auto bounds = results->geometry();
+    const float left = column == 0 ? bounds.x : bounds.x + results->columnWidth(0);
+    click(browseObjects, {.x = left, .y = bounds.y, .width = results->columnWidth(column), .height = results->rowRect(results->firstVisibleRow()).y - bounds.y});
+  };
+
+  objects.open("Items", {{0, "None"}, {7, "Amber"}, {9999, "Staff"}, {10000, "Amber"}}, 10000, false);
+  frame(objects);
+  sortBy(0);
+  CHECK(results->cellText(0, 0) == "10000" && results->cellText(3, 0) == "0000" && objects.selectedId() == 10000);
+  sortBy(1);
+  CHECK(results->cellText(0, 0) == "0007" && results->selectedRow() == 1 && objects.selectedId() == 10000);
+  sortBy(1);
+  CHECK(results->cellText(0, 1) == "Staff" && results->selectedRow() == 3);
+  browseObjects({.type = TextInput, .text = "Amber"});
+  frame(objects);
+  CHECK(results->rowCount() == 2 && results->selectedRow() == 1 && objects.selectedId() == 10000);
+  browseObjects({.type = KeyUp});
+  browseObjects({.type = KeyEnter});
+  CHECK(!objects.isOpen() && objects.selectedId() == 7 && objects.result() == glacier::DialogCode::Accepted);
+
   auto* ranges = child<glacier::TableView>(objects, "ranges");
   auto* clearQuery = child<glacier::PushButton>(objects, "clearSearch");
   auto* rename = child<glacier::LineEdit>(objects, "objectName");
@@ -918,6 +940,12 @@ int main() {
   click(browseObjects, rename->geometry());
   browseObjects({.type = TextInput, .text = "New name"});
   CHECK(results->cellText(19, 1) == "New name" && labels[20] == "Gate 20");
+  sortBy(1);
+  CHECK(objects.selectedId() == 20 && results->rowCount() == 20 && rename->text() == "New name");
+  sortBy(1);
+  CHECK(results->selectedRow() == 0 && objects.selectedId() == 20 && results->cellText(0, 1) == "New name");
+  sortBy(0);
+  CHECK(results->selectedRow() == 19 && objects.selectedId() == 20);
   CHECK(cancelsPress(*resize, browseObjects));
   click(browseObjects, resize->geometry());
   frame(objects);

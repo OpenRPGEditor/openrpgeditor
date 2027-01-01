@@ -3,9 +3,9 @@
 #include "Database/Globals.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/MapEventTemplate.hpp"
+#include "Database/MergeEventSlots.hpp"
 #include "Editor/Logging/Log.hpp"
 #include "Editor/Map/MapEventWarningsPriv.hpp"
-#include "Editor/Map/MergeEventSlots.hpp"
 #include "Editor/Map/RegionDefinitions.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/Project.hpp"
@@ -56,7 +56,7 @@ bool MapState::insertEventTemplate(Json event, int slot, int column, int row, Di
       .column = column,
       .row = row,
       .direction = direction,
-      .limit = ObjectLimits(path.parent_path()).maximum("events", MergeEventSlots::MAX_MANUAL_SLOT),
+      .limit = ObjectLimits(path.parent_path()).maximum("events", rpgm::MergeEventSlots::MAX_MANUAL_SLOT),
   };
   auto staged = placement.prepare(m_events, std::move(event));
   if (!staged) {

@@ -2,11 +2,11 @@
 
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
+#include "Database/MergeEventSlots.hpp"
 #include "Database/TemplateCommands.hpp"
 #include "Editor/Map/EventExtensions.hpp"
 #include "Editor/Map/EventTemplateDialog.hpp"
 #include "Editor/Map/EventTemplateSave.hpp"
-#include "Editor/Map/MergeEventSlots.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/Project.hpp"
 #include "Editor/Project/ProjectExtensions.hpp"
@@ -121,7 +121,7 @@ void EventTemplatePlacement::choose(int slot) {
     }
   }
 
-  const int limit = ObjectLimits(m_path.parent_path()).maximum("events", MergeEventSlots::MAX_MANUAL_SLOT);
+  const int limit = ObjectLimits(m_path.parent_path()).maximum("events", rpgm::MergeEventSlots::MAX_MANUAL_SLOT);
   EventTemplateDialog::Properties defaults{.slot = m_map->nextEventId(), .name = event.value("name", ""), .note = event.value("note", ""), .direction = direction};
   if (defaults.slot > limit) {
     failed.emit(tr("No free event IDs are available."));

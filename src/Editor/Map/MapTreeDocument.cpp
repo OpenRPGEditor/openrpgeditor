@@ -568,6 +568,10 @@ const Json* MapTreeDocument::map(int id) {
   return &source->value();
 }
 
+int MapTreeDocument::eventLimit() const {
+  return m->ready() ? ObjectLimits(m->project->data).maximum("events", 0) : 0;
+}
+
 int MapTreeDocument::nextId() const {
   const auto ids = nextIds(1);
   return ids.empty() ? 0 : ids.front();

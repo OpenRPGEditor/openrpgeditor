@@ -1,10 +1,10 @@
 #include "Editor/Map/MapAssembly.hpp"
 #include "Database/MapData.hpp"
+#include "Database/MergeEventSlots.hpp"
 #include "Editor/Map/MapMergeBounds.hpp"
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/MapPlacement.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
-#include "Editor/Map/MergeEventSlots.hpp"
 #include "glacier/core/Translation.hpp"
 
 #include <algorithm>
@@ -296,7 +296,7 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
   std::set<int> seen;
   std::vector<Input> inputs;
   std::vector<Source> transformed;
-  MergeEventSlots slots;
+  rpgm::MergeEventSlots slots(document.eventLimit());
   int covered = 0;
   bool settingsDiffer = false;
 
@@ -364,7 +364,7 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
       input.painted.insert(it->get<int>());
     }
 
-    if (!slots.reserve(position, *map)) {
+    if (!slots.reserve(position.eventSlots, *map)) {
       return fail(trFormat("Map {} has an invalid or duplicate event slot.", position.mapId));
     }
   }
@@ -379,20 +379,14 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
     source.x = static_cast<int>(position.x - bounds.left);
     source.y = static_cast<int>(position.y - bounds.top);
 
-    for (const auto& event : rpgm::mapData::events(*inputs.at(index).map)) {
-      if (event.is_null()) {
-        continue;
-      }
-
-      const int original = event.at("id").get<int>();
-      const int destination = slots.assign(position, original);
-      if (destination == 0) {
-        return fail(tr("Too many events for one map."));
-      }
-
-      source.eventIds.emplace(original, destination);
-      highest = std::max(highest, destination);
+    const auto record = [&](const rpgm::MergeEventSlots::Assignment& slot) {
+      source.eventIds.emplace(slot.original, slot.destination);
+      highest = std::max(highest, slot.destination);
       ++eventCount;
+    };
+
+    if (!slots.assignMap(position.eventSlots, *inputs.at(index).map, record)) {
+      return fail(tr("Too many events for one map."));
     }
   }
 

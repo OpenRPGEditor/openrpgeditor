@@ -1,4 +1,5 @@
 #include "Editor/Map/MergeMapsDialog.hpp"
+#include "Editor/Map/MapAssembly.hpp"
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Editor/Project/Project.hpp"
@@ -18,13 +19,19 @@
 #endif
 
 #include "Editor/Map/MapPlacement.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
+#include <chrono>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <print>
 #include <source_location>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -53,7 +60,9 @@ void require(bool condition, const std::source_location where = std::source_loca
 int main() {
   using enum render::InputEventType;
   Project project;
-  project.data = "merge-dialog/data";
+  namespace fs = std::filesystem;
+  const fs::path root = "merge-dialog-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+  project.data = root / "data";
   project.tileSize = 48;
   project.editMapId = 1;
   constexpr int largeId = 10003;
@@ -140,6 +149,18 @@ int main() {
   add("West");
   send({.type = KeyEscape});
   require(dialog.isOpen() && dialog.placements().size() == 1);
+  auto malformed = MapOperations::create(6, 4);
+  malformed.at("events") = Json::array({nullptr, {{"id", 2}, {"x", 0}, {"y", 0}, {"pages", Json::array()}}});
+  publish(rpgm::files::mapName(9), malformed);
+  require(document.map(9) != nullptr);
+  add("Invalid");
+  require(dialog.isOpen() && !ready() && dialog.placements().size() == 1 && text("status").contains("map 9"));
+
+  malformed.at("events").at(1).erase("id");
+  publish(rpgm::files::mapName(9), malformed);
+  add("Invalid");
+  require(dialog.isOpen() && !ready() && dialog.placements() == std::vector<MapPlacement>{{.mapId = 1}} && text("status").contains("map 9"));
+
   add("Lake");
   require(!ready() && dialog.placements().size() == 1 && text("status").contains("tileset"));
   click("ok");
@@ -346,12 +367,37 @@ int main() {
   require(dialog.open(project, document, 1));
   dialog.layout(area);
   add("East");
-  const auto assign = [&] {
+  const auto verifySlots = [&](int guard, int archer, int selected) {
+    const auto* slot = dynamic_cast<const glacier::SpinBox*>(control("slot"));
+    require(slot != nullptr && slot->value() == selected);
+    const auto* event = dynamic_cast<const glacier::PushButton*>(control("event"));
+    require(event && event->text().ends_with(selected == guard ? "Guard" : "Archer"));
+    Json result;
+    std::string error;
+    std::vector<std::string> warnings;
+    require(editor::MapAssembly::compose(document, dialog.placements(), 2, result, error, warnings));
+    const auto& events = result.at("events");
+    require(events.at(guard).at("name") == "Guard" && events.at(guard).at("id") == guard);
+    require(events.at(archer).at("name") == "Archer" && events.at(archer).at("id") == archer);
+  };
+
+  const auto assign = [&](std::string value = "42") {
     click("slot");
     send({.type = KeySelectAll, .control = true});
-    send({.type = TextInput, .text = "42"});
+    send({.type = TextInput, .text = std::move(value)});
     click("assign");
   };
+  verifySlots(1, 2, 2);
+  assign("1");
+  verifySlots(2, 1, 1);
+  click("auto");
+  verifySlots(1, 2, 2);
+  assign();
+  verifySlots(1, 42, 42);
+  click("remove");
+  require(dialog.placements().size() == 1);
+  add("East");
+  verifySlots(1, 2, 2);
   assign();
   require(dialog.placements().back().eventSlots.at(3) == 42 && control("auto")->isEnabled());
   click("event");
@@ -359,6 +405,7 @@ int main() {
   send({.type = KeyEnter});
   assign();
   require(dialog.placements().front().eventSlots.empty() && text("status").contains("Archer"));
+  verifySlots(1, 42, 1);
   click("event");
   send({.type = TextInput, .text = "Archer"});
   send({.type = KeyEnter});
@@ -383,6 +430,48 @@ int main() {
   pan(frame.right() - 6, center.y, frame.right() - 6, center.y + 42);
   click("ok");
   require(!dialog.isOpen() && dialog.placements().back().eventSlots.at(3) == 42);
+  const auto config = root / "oreconfig";
+  const auto file = config / "config.json";
+  std::error_code error;
+  require(fs::create_directory(root, error) && fs::create_directory(config, error));
+  const auto openWithLimit = [&](int limit) {
+    std::ofstream output(file);
+    output << Json{{"objectLimits", {{"events", limit}}}};
+    output.close();
+    require(output.good() && dialog.open(project, document, 1));
+    dialog.layout(area);
+    add("East");
+    const auto* slot = dynamic_cast<const glacier::SpinBox*>(control("slot"));
+    require(slot != nullptr && slot->maximum() == limit);
+  };
+
+  const auto rejectMerge = [&](const std::vector<MapPlacement>& placements) {
+    Json result;
+    std::string reason;
+    std::vector<std::string> warnings;
+    require(!editor::MapAssembly::compose(document, placements, 2, result, reason, warnings));
+    require(!reason.empty() && result.is_null());
+  };
+
+  openWithLimit(1);
+  rejectMerge(dialog.placements());
+  const auto* picker = dynamic_cast<const glacier::PushButton*>(control("event"));
+  require(picker != nullptr && picker->text() == "Event limit exceeded");
+  require(!ready() && !control("assign")->isEnabled() && text("status").contains("Too many events"));
+  click("remove");
+  require(control("assign")->isEnabled());
+  click("cancel");
+  openWithLimit(2);
+  require(ready() && control("assign")->isEnabled());
+  assign();
+  require(ready() && dialog.placements().back().eventSlots.at(3) == 2);
+  verifySlots(1, 2, 2);
+  auto invalid = dialog.placements();
+  invalid.back().eventSlots.at(3) = 3;
+  rejectMerge(invalid);
+  click("cancel");
+  require(fs::remove(file, error) && fs::remove(config, error) && fs::remove(root, error));
+
   require(document.undo() && document.undo());
   require(document.isModified() && document.undo() && !document.isModified());
   return 0;

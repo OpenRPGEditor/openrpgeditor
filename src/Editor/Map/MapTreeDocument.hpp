@@ -51,6 +51,7 @@ public:
   bool setCurrent(int id);
   [[nodiscard]] const Json* info(int id) const;
   [[nodiscard]] const Json* map(int id);
+  [[nodiscard]] int eventLimit() const;
   bool capture(const MapState& canvas);
   bool load(MapState& target, int id);
   bool reload(const MapState& canvas, MapState& replacement);

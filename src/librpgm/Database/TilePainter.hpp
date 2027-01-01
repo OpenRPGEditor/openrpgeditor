@@ -3,6 +3,7 @@
 #include "Database/AutotileUpdater.hpp"
 
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <vector>
@@ -69,6 +70,9 @@ public:
    */
   void fill(const std::vector<Cell>& cells, const Stamp& stamp, int originX, int originY);
   void erase(const std::vector<Cell>& cells);
+  // Replace the four-connected region at a row-major offset in a single layer.
+  static bool floodRegion(std::vector<std::uint16_t>& regions, int width, int first, std::uint16_t value);
+
   void fillRegion(const std::vector<Cell>& cells, int region);
 
   /**

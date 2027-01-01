@@ -218,18 +218,14 @@ std::vector<TilePainter::Cell> TilePainter::floodCells(const Map& map, const int
 }
 
 namespace {
-template <typename Match>
-std::vector<TilePainter::Cell> connectedCells(int width, int height, int tileX, int tileY, const Match& sameAs) {
-  enum class Mark : std::uint8_t {
-    Unseen,
-    Boundary,
-    Selected,
-  };
+struct RowBounds {
+  int first;
+  int last;
+};
 
-  const auto index = [&](int column, int row) {
-    return (static_cast<std::size_t>(row) * width) + column;
-  };
-
+// The seed is already claimed. Each successful claim must exclude that cell from later visits.
+template <typename Claim, typename Visit>
+void visitConnectedRuns(int width, int height, int tileX, int tileY, const Claim& select, const Visit& visit) {
   struct Run {
     int left;
     int right;
@@ -237,33 +233,8 @@ std::vector<TilePainter::Cell> connectedCells(int width, int height, int tileX, 
     int direction;
   };
 
-  struct Bounds {
-    int first;
-    int last;
-  };
-
-  std::vector<Bounds> bounds(height, {.first = width, .last = -1});
-
-  // Byte storage allows a bulk clear even when optimizing for size.
-  constexpr auto unseen = magic_enum::enum_integer(Mark::Unseen);
-  constexpr auto selected = magic_enum::enum_integer(Mark::Selected);
-  constexpr auto boundary = magic_enum::enum_integer(Mark::Boundary);
-  std::vector<std::uint8_t> marks(static_cast<std::size_t>(width) * height, unseen);
   std::vector<Run> pending;
   std::vector<Run> current;
-  std::size_t count{};
-  int top = tileY;
-  int bottom = tileY;
-
-  const auto select = [&](int column, int row) {
-    auto& mark = marks.at(index(column, row));
-    if (mark != unseen) {
-      return false;
-    }
-
-    mark = sameAs(column, row) ? selected : boundary;
-    return mark == selected;
-  };
 
   const auto enqueue = [&](int left, int right, int row, int direction) {
     const int next = row + direction;
@@ -284,16 +255,10 @@ std::vector<TilePainter::Cell> connectedCells(int width, int height, int tileX, 
       ++last;
     }
 
-    count += static_cast<std::size_t>(last - first + 1);
-    auto& range = bounds.at(row);
-    range.first = std::min(range.first, first);
-    range.last = std::max(range.last, last);
-    top = std::min(top, row);
-    bottom = std::max(bottom, row);
-    return Bounds{.first = first, .last = last};
+    visit(first, last, row);
+    return RowBounds{.first = first, .last = last};
   };
 
-  marks.at(index(tileX, tileY)) = selected;
   const auto initial = extend(tileX, tileY);
   enqueue(initial.first, initial.last, tileY, -1);
   enqueue(initial.first, initial.last, tileY, 1);
@@ -324,6 +289,50 @@ std::vector<TilePainter::Cell> connectedCells(int width, int height, int tileX, 
       }
     }
   }
+}
+
+template <typename Match>
+std::vector<TilePainter::Cell> connectedCells(int width, int height, int tileX, int tileY, const Match& sameAs) {
+  enum class Mark : std::uint8_t {
+    Unseen,
+    Boundary,
+    Selected,
+  };
+
+  const auto index = [&](int column, int row) {
+    return (static_cast<std::size_t>(row) * width) + column;
+  };
+
+  std::vector<RowBounds> bounds(height, {.first = width, .last = -1});
+
+  // Byte storage allows a bulk clear even when optimizing for size.
+  constexpr auto unseen = magic_enum::enum_integer(Mark::Unseen);
+  constexpr auto selected = magic_enum::enum_integer(Mark::Selected);
+  constexpr auto boundary = magic_enum::enum_integer(Mark::Boundary);
+  std::vector<std::uint8_t> marks(static_cast<std::size_t>(width) * height, unseen);
+  std::size_t count{};
+  int top = tileY;
+  int bottom = tileY;
+
+  const auto select = [&](int column, int row) {
+    auto& mark = marks.at(index(column, row));
+    if (mark != unseen) {
+      return false;
+    }
+
+    mark = sameAs(column, row) ? selected : boundary;
+    return mark == selected;
+  };
+
+  marks.at(index(tileX, tileY)) = selected;
+  visitConnectedRuns(width, height, tileX, tileY, select, [&](int first, int last, int row) {
+    count += static_cast<std::size_t>(last - first + 1);
+    auto& range = bounds.at(row);
+    range.first = std::min(range.first, first);
+    range.last = std::max(range.last, last);
+    top = std::min(top, row);
+    bottom = std::max(bottom, row);
+  });
 
   // Emit the selected rows in map order without sorting every tile in a large fill.
   std::vector<TilePainter::Cell> cells;
@@ -340,6 +349,32 @@ std::vector<TilePainter::Cell> connectedCells(int width, int height, int tileX, 
   return cells;
 }
 } // namespace
+
+bool TilePainter::floodRegion(std::vector<std::uint16_t>& regions, int width, int first, std::uint16_t value) {
+  if (width <= 0 || first < 0 || static_cast<std::size_t>(first) >= regions.size() || regions.size() > std::numeric_limits<int>::max() || regions.size() % static_cast<std::size_t>(width) != 0) {
+    return false;
+  }
+
+  const auto target = regions.at(first);
+  if (target == value) {
+    return false;
+  }
+
+  // The replacement ID doubles as the visited mark. No cell list or scratch layer is needed.
+  const auto claim = [&](int column, int row) {
+    auto& cell = regions.at((row * width) + column);
+    if (cell != target) {
+      return false;
+    }
+
+    cell = value;
+    return true;
+  };
+
+  regions.at(first) = value;
+  visitConnectedRuns(width, static_cast<int>(regions.size()) / width, first % width, first / width, claim, [](int, int, int) {});
+  return true;
+}
 
 std::vector<TilePainter::Cell> TilePainter::Grid::floodCells(int tileX, int tileY, std::optional<int> plane) const {
   if (!read || tileX < 0 || tileY < 0 || tileX >= width || tileY >= height || (plane && (*plane < 0 || *plane > REGION_LAYER || *plane == SHADOW_LAYER))) {

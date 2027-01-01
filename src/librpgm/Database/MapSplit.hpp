@@ -28,6 +28,10 @@ public:
     EventLimit,
   };
 
+  // Return a shared snapshot for all sibling pieces, or null if a destination
+  // cannot be identified safely after editing the event.
+  [[nodiscard]] static std::shared_ptr<const MapSplitLinks> updatedLinks(const Json& before, const Json& after, const std::shared_ptr<const MapSplitLinks>& origin);
+
   // Preserve sparse event IDs. A zero limit leaves the source IDs unrestricted.
   // Maps and issues are published together only after every piece succeeds.
   [[nodiscard]] static Error compose(const Json& source, int sourceId, const std::vector<Rect>& pieces, const std::vector<int>& ids, std::vector<Json>& maps, std::vector<MapEventLinks::Issue>& issues,

@@ -722,7 +722,7 @@ struct MapWorkspace::Impl {
 
     std::vector<Json> maps;
     std::vector<std::string> warnings;
-    if (!MapSplit::compose(*source, target, pieces, childIds, maps, summary, warnings)) {
+    if (!MapSplit::compose(*source, target, pieces, childIds, maps, summary, warnings, tree.eventLimit())) {
       return false;
     }
 

@@ -114,6 +114,12 @@ public:
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
 private:
+  enum class PickerTarget : std::uint8_t {
+    Destination,
+    Variable,
+    GameData,
+  };
+
   enum class Mode {
     Text,
     Message,
@@ -232,7 +238,7 @@ private:
   VariableOperandForm* m_variables{};
   ConditionalForm* m_branch{};
   MessageInputForm* m_input{};
-  bool m_operandPicker{};
+  PickerTarget m_pickerTarget{PickerTarget::Destination};
   glacier::Widget* m_operation{};
   glacier::Widget* m_selfTarget{};
   glacier::ComboBox* m_letter{};

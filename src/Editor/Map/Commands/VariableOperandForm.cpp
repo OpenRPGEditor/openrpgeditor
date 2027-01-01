@@ -3,22 +3,42 @@
 #include "Database/EventCommands/ControlVariables.hpp"
 #include "Database/Globals.hpp"
 #include "Editor/App/FormBindings.hpp"
+#include "Editor/Map/Commands/CommandReference.hpp"
 #include "Editor/Map/Commands/VariableOperandForm.ui.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/layout/SizePolicy.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include <array>
 #include <cstddef>
 #include <magic_enum/magic_enum.hpp>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace editor {
+
+namespace {
+std::optional<CommandReference::Kind> recordKind(GameDataType type) {
+  switch (type) {
+  case GameDataType::Item:
+    return CommandReference::Kind::Item;
+  case GameDataType::Weapon:
+    return CommandReference::Kind::Weapon;
+  case GameDataType::Armor:
+    return CommandReference::Kind::Armor;
+  case GameDataType::Actor:
+    return CommandReference::Kind::Actor;
+  default:
+    return std::nullopt;
+  }
+}
+} // namespace
 
 VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
 : glacier::Widget(parent) {
@@ -48,6 +68,7 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
   form.bind(m_maximum, "maximum");
   form.bind(m_category, "category");
   form.bind(m_data, "dataId");
+  form.bind(m_dataPicker, "dataIdPicker");
   form.bind(m_source, "dataSource");
   form.bind(m_property, "propertyId");
   form.bind(m_script, "expression");
@@ -57,6 +78,7 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
   }
 
   m_ready = true;
+  m_dataPicker->setSizePolicy(glacier::SizePolicy::ignored());
   m_script->setSizePolicy(glacier::SizePolicy::ignored());
   for (auto* spin : {m_constant, m_minimum, m_maximum}) {
     spin->setRange(-99999999, 99999999);
@@ -86,6 +108,10 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
       }
     });
   }
+
+  m_dataPicker->clicked.connect([this] {
+    chooseData.emit();
+  });
 
   m_pick->clicked.connect([this] {
     chooseVariable.emit();
@@ -143,6 +169,7 @@ void VariableOperandForm::select(VariableControlOperand operand) {
   m_maximum->setEnabled(operand == VariableControlOperand::Random);
   m_source->setEnabled(operand == VariableControlOperand::Game_Data);
   m_category->setEnabled(operand == VariableControlOperand::Game_Data);
+  m_dataPicker->setEnabled(operand == VariableControlOperand::Game_Data);
   m_data->setEnabled(operand == VariableControlOperand::Game_Data);
   m_property->setEnabled(operand == VariableControlOperand::Game_Data);
   m_script->setEnabled(operand == VariableControlOperand::Script);
@@ -182,9 +209,32 @@ bool VariableOperandForm::usesValue() const {
   return m_type == GameDataType::Other || m_type == GameDataType::Last;
 }
 
+void VariableOperandForm::openDataPicker(ObjectPicker& picker, bool grouped) const {
+  if (const auto kind = recordKind(m_type)) {
+    CommandReference::open(picker, {.kind = *kind}, m_data->value(), grouped);
+  }
+}
+
+void VariableOperandForm::acceptData(int id) {
+  if (const auto kind = recordKind(m_type); kind && CommandReference::contains({.kind = *kind}, id)) {
+    m_data->setValue(id);
+  }
+
+  refreshRecord();
+}
+
+void VariableOperandForm::refreshRecord() {
+  const auto kind = recordKind(m_type);
+  const auto name = kind ? CommandReference::caption({.kind = *kind}, m_data->value()) : std::nullopt;
+  m_dataPicker->setVisible(name.has_value());
+  m_dataPicker->setText(name.value_or(std::string{}));
+  m_dataPicker->setToolTip(name.value_or(std::string{}));
+  m_data->setVisible(!usesValue() && !name);
+}
+
 void VariableOperandForm::refreshSources() {
   m_source->hidePopup();
-  m_data->setVisible(!usesValue());
+  refreshRecord();
   m_property->setVisible(false);
   const int selector = usesValue() ? m_data->value() : m_property->value();
   std::vector<std::string> names;

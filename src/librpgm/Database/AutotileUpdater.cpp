@@ -15,7 +15,18 @@ constexpr unsigned LOOK_LEFT = 0x10U | 0x01U | 0x08U;
 constexpr unsigned LOOK_UP = 0x20U | 0x01U | 0x02U;
 constexpr unsigned LOOK_RIGHT = 0x40U | 0x02U | 0x04U;
 constexpr unsigned LOOK_DOWN = 0x80U | 0x04U | 0x08U;
+constexpr unsigned WALL_LEFT = 0x10U;
+constexpr unsigned WALL_RIGHT = 0x40U;
 constexpr int SHADOW_LAYER = 4;
+
+bool castsShadow(const AutotileUpdater::Read& read, int tileX, int tileY) {
+  return tileX > 0 && tileY > 0 && TileHelper::isShadowingTile(read(tileX - 1, tileY, 0)) && TileHelper::isShadowingTile(read(tileX - 1, tileY - 1, 0));
+}
+
+// Preserve manual quarters outside the brush when the wall still casts the same shadow.
+bool shadowChanged(const AutotileUpdater::Read& before, const AutotileUpdater::Read& current, int tileX, int tileY) {
+  return !before || castsShadow(before, tileX, tileY) != castsShadow(current, tileX, tileY);
+}
 
 unsigned axisMask(int coordinate, int start, int end, unsigned forward, unsigned backward) {
   if (coordinate < start) {
@@ -65,13 +76,21 @@ int AutotileUpdater::read(int tileX, int tileY, int layer) const {
   return isValid(tileX, tileY) ? m_read(tileX, tileY, layer) : -1;
 }
 
+void AutotileUpdater::updateAround(int tileX, int tileY, int layer) {
+  updateAround(tileX, tileY, layer, {});
+}
+
+void AutotileUpdater::updateInRect(int left, int top, int rectWidth, int rectHeight, int layer) {
+  updateInRect(left, top, rectWidth, rectHeight, layer, {});
+}
+
 void AutotileUpdater::updateAll() {
   for (int layer = 0; layer < SHADOW_LAYER; ++layer) {
     updateInRect(0, 0, width(), height(), layer);
   }
 }
 
-void AutotileUpdater::updateInRect(int left, int top, int rectWidth, int rectHeight, int layer) {
+void AutotileUpdater::updateInRect(int left, int top, int rectWidth, int rectHeight, int layer, const Read& before) {
   if (!m_read || !m_write || rectWidth <= 0 || rectHeight <= 0 || layer < 0 || layer >= SHADOW_LAYER) {
     return;
   }
@@ -92,29 +111,45 @@ void AutotileUpdater::updateInRect(int left, int top, int rectWidth, int rectHei
     const unsigned vertical = axisMask(tileY, top, bottom, LOOK_DOWN, LOOK_UP);
     for (int tileX = std::max(0, left - 1); tileX <= lastX; ++tileX) {
       const unsigned horizontal = axisMask(tileX, left, right, LOOK_RIGHT, LOOK_LEFT);
-      update(tileX, tileY, layer, horizontal & vertical);
+      // A shadow depends only on its own ground, the tile to its left and the tile above that one.
+      const bool painted = tileX >= left && tileX < right && tileY >= top && tileY < bottom;
+      const bool adjacent = (tileX == right && tileY >= top) || (tileY == bottom && tileX > left);
+      const bool shadow = layer == 0 && (painted || (adjacent && shadowChanged(before, m_read, tileX, tileY)));
+      updateTile(tileX, tileY, layer, horizontal & vertical, shadow);
     }
   }
+
+  extendWallJoins(left, top, right, bottom, layer, before);
 }
 
-void AutotileUpdater::updateAround(int tileX, int tileY, int layer) {
-  if (!isValid(tileX, tileY)) {
+void AutotileUpdater::updateAround(int tileX, int tileY, int layer, const Read& before) {
+  if (!m_read || !m_write || layer < 0 || layer >= SHADOW_LAYER || !isValid(tileX, tileY)) {
     return;
   }
 
+  const auto adjacent = [&](int row) {
+    return layer == 0 && tileX + 1 < width() && row < height() && shadowChanged(before, m_read, tileX + 1, row);
+  };
+
   // Keep point edits in brush order, with the painted cell reported first.
-  update(tileX, tileY, layer, ALL);
-  update(tileX, tileY - 1, layer, LOOK_DOWN);
-  update(tileX - 1, tileY, layer, LOOK_RIGHT);
-  update(tileX, tileY + 1, layer, LOOK_UP);
-  update(tileX + 1, tileY, layer, LOOK_LEFT);
-  update(tileX + 1, tileY - 1, layer, LOOK_DOWN & LOOK_LEFT);
-  update(tileX - 1, tileY - 1, layer, LOOK_DOWN & LOOK_RIGHT);
-  update(tileX - 1, tileY + 1, layer, LOOK_UP & LOOK_RIGHT);
-  update(tileX + 1, tileY + 1, layer, LOOK_UP & LOOK_LEFT);
+  updateTile(tileX, tileY, layer, ALL, true);
+  updateTile(tileX, tileY - 1, layer, LOOK_DOWN, false);
+  updateTile(tileX - 1, tileY, layer, LOOK_RIGHT, false);
+  updateTile(tileX, tileY + 1, layer, LOOK_UP, false);
+  updateTile(tileX + 1, tileY, layer, LOOK_LEFT, adjacent(tileY));
+  updateTile(tileX + 1, tileY - 1, layer, LOOK_DOWN & LOOK_LEFT, false);
+  updateTile(tileX - 1, tileY - 1, layer, LOOK_DOWN & LOOK_RIGHT, false);
+  updateTile(tileX - 1, tileY + 1, layer, LOOK_UP & LOOK_RIGHT, false);
+  updateTile(tileX + 1, tileY + 1, layer, LOOK_UP & LOOK_LEFT, adjacent(tileY + 1));
+  extendWallJoins(tileX, tileY, tileX + 1, tileY + 1, layer, before);
 }
 
 void AutotileUpdater::update(int tileX, int tileY, int layer, unsigned flags) {
+  const unsigned sources = WALL_LEFT | (LOOK_LEFT & LOOK_UP);
+  updateTile(tileX, tileY, layer, flags, (flags & sources) != 0);
+}
+
+void AutotileUpdater::updateTile(int tileX, int tileY, int layer, unsigned flags, bool refreshShadow) {
   flags &= ALL;
   if (flags == 0 || !m_read || !m_write || layer < 0 || layer >= SHADOW_LAYER || !isValid(tileX, tileY)) {
     return;
@@ -125,7 +160,7 @@ void AutotileUpdater::update(int tileX, int tileY, int layer, unsigned flags) {
   if (TileHelper::isFloorTypeAutotile(tile)) {
     shaped = floorTypeTile(tileX, tileY, layer, flags, tile);
   } else if (TileHelper::isWallTypeAutotile(tile)) {
-    shaped = wallTypeTile(tileX, tileY, layer, flags, tile);
+    shaped = wallTypeTile(tileX, tileY, layer, flags | WALL_LEFT | WALL_RIGHT, tile, wallSpan(tileX, tileY, layer, tile));
   } else if (TileHelper::isWaterfallTypeAutotile(tile)) {
     shaped = waterfallTypeTile(tileX, tileY, layer, flags, tile);
   }
@@ -134,7 +169,7 @@ void AutotileUpdater::update(int tileX, int tileY, int layer, unsigned flags) {
     m_write(tileX, tileY, layer, shaped);
   }
 
-  if (layer == 0 && (flags & LOOK_LEFT) != 0) {
+  if (layer == 0 && refreshShadow) {
     updateShadow(tileX, tileY);
   }
 }
@@ -144,7 +179,7 @@ void AutotileUpdater::updateShadow(int tileX, int tileY) {
     return;
   }
 
-  const bool shaded = TileHelper::isGroundTile(m_read(tileX, tileY, 0)) && TileHelper::isShadowingTile(read(tileX - 1, tileY, 0)) && TileHelper::isShadowingTile(read(tileX - 1, tileY - 1, 0));
+  const bool shaded = TileHelper::isGroundTile(m_read(tileX, tileY, 0)) && castsShadow(m_read, tileX, tileY);
   // Only the four low bits describe shadow quarters. MZ can store other data here.
   const int previous = m_read(tileX, tileY, SHADOW_LAYER);
   const int next = static_cast<int>((static_cast<unsigned>(previous) & ~0x0fU) | (shaded ? 5U : 0U));
@@ -170,20 +205,73 @@ int AutotileUpdater::floorTypeTile(const int tileX, const int tileY, const int l
   return TileHelper::makeAutoTileId(kind, newShape);
 }
 
-int AutotileUpdater::wallTypeTile(int tileX, int tileY, int layer, unsigned flags, int tileId) const {
+AutotileUpdater::WallSpan AutotileUpdater::wallSpan(int tileX, int tileY, int layer, int tileId) const {
+  WallSpan span{.first = tileY, .last = tileY};
+  while (TileHelper::isSameKindTile(read(tileX, span.first - 1, layer), tileId)) {
+    --span.first;
+  }
+
+  while (TileHelper::isSameKindTile(read(tileX, span.last + 1, layer), tileId)) {
+    ++span.last;
+  }
+
+  return span;
+}
+
+void AutotileUpdater::extendWallJoins(int left, int top, int right, int bottom, int layer, const Read& before) {
+  // A changed endpoint can split or join every row in a wall. Find each
+  // run once and preserve vertical edges, unrelated sides and manual shadows.
+  const auto extend = [&](int column, int edge, int step, unsigned sides) {
+    const int tile = read(column, edge, layer);
+    if (!TileHelper::isWallTypeAutotile(tile) || !TileHelper::isSameKindTile(tile, read(column, edge + step, layer))) {
+      return;
+    }
+
+    const auto span = wallSpan(column, edge, layer, tile);
+    if ((column < left || column >= right) && span.first < top - 1 && span.last > bottom) {
+      return;
+    }
+
+    const AutotileUpdater original(width(), height(), before, {});
+    const auto oldSpan = before ? original.wallSpan(column, edge, layer, tile) : span;
+    for (int row = edge + step; row >= span.first && row <= span.last; row += step) {
+      const int previous = m_read(column, row, layer);
+      int next = wallTypeTile(column, row, layer, sides, previous, span);
+      if (before && previous != next) {
+        const int prior = original.wallTypeTile(column, row, layer, sides, previous, oldSpan);
+        // A wall shape has one bit per edge. Replace only the edges whose
+        // automatic state changed, leaving any other manual choices intact.
+        const auto automatic = static_cast<unsigned>(TileHelper::getAutoTileShape(next));
+        const auto painted = static_cast<unsigned>(TileHelper::getAutoTileShape(previous));
+        const unsigned changed = static_cast<unsigned>(TileHelper::getAutoTileShape(prior)) ^ automatic;
+        const unsigned shape = (painted & ~changed) | (automatic & changed);
+        next = TileHelper::makeAutoTileId(TileHelper::getAutoTileKind(previous), static_cast<int>(shape));
+      }
+
+      if (previous != next) {
+        m_write(column, row, layer, next);
+      }
+    }
+  };
+
+  const int last = std::min(right, width() - 1);
+  for (int column = std::max(0, left - 1); column <= last; ++column) {
+    const unsigned sides = axisMask(column, left, right, WALL_RIGHT, WALL_LEFT) & (WALL_LEFT | WALL_RIGHT);
+    if (top > 1) {
+      extend(column, top - 1, -1, sides);
+    }
+
+    if (bottom < height() - 1) {
+      extend(column, bottom, 1, sides);
+    }
+  }
+}
+
+int AutotileUpdater::wallTypeTile(int tileX, int tileY, int layer, unsigned flags, int tileId, WallSpan span) const {
+  const auto [first, last] = span;
   const auto matches = [&](int column, int row) {
     return TileHelper::isSameKindTile(read(column, row, layer), tileId);
   };
-
-  int first = tileY;
-  int last = tileY;
-  while (matches(tileX, first - 1)) {
-    --first;
-  }
-
-  while (matches(tileX, last + 1)) {
-    ++last;
-  }
 
   // Align neighboring columns at both ends of the vertical run. A wall
   // face also blends into a taller wall or roof behind the entire span.
@@ -202,15 +290,13 @@ int AutotileUpdater::wallTypeTile(int tileX, int tileY, int layer, unsigned flag
     });
   };
 
-  // A change above or below can also change the height of the run, so
-  // both horizontal joins must be reconsidered even for a vertical edit.
-  unsigned direction = static_cast<unsigned>(TileHelper::wallShapeToDir(TileHelper::getAutoTileShape(tileId))) & ~(flags | 0x10U | 0x40U);
-  if (!joins(tileX - 1)) {
-    direction |= 0x10U;
+  unsigned direction = static_cast<unsigned>(TileHelper::wallShapeToDir(TileHelper::getAutoTileShape(tileId))) & ~flags;
+  if ((flags & WALL_LEFT) != 0 && !joins(tileX - 1)) {
+    direction |= WALL_LEFT;
   }
 
-  if (!joins(tileX + 1)) {
-    direction |= 0x40U;
+  if ((flags & WALL_RIGHT) != 0 && !joins(tileX + 1)) {
+    direction |= WALL_RIGHT;
   }
 
   direction |= directionBit(tileX, tileY - 1, tileId, layer, flags & 0x20U, true);

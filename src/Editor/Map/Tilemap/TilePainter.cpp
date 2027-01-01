@@ -24,6 +24,7 @@ constexpr std::size_t MAX_HISTORY_CELLS = 1U << 20U;
 constexpr std::size_t MAX_GESTURES = 128;
 constexpr unsigned VISITED = 0x10;
 constexpr unsigned CAST_SHADOW = 0x20;
+constexpr unsigned PENDING = 0x40;
 constexpr unsigned UPDATE_MASK = 0x0f;
 
 int plane(Mode mode) {
@@ -328,6 +329,7 @@ void TilePainter::paint(int index, int tile, bool erase) {
 
     if ((m_marks.at(index) & UPDATE_MASK) == 0) {
       m_updates.push_back(index);
+      m_marks.at(index) |= PENDING;
     }
 
     m_marks.at(index) |= 1U << static_cast<unsigned>(layerIndex);
@@ -413,6 +415,15 @@ void TilePainter::reshape() {
           write(layerIndex, (tileY * m_width) + tileX, tile);
         }
       });
+
+  // Only the current batch needs its pre-edit tiles. Earlier parts of a
+  // pencil stroke are already joined and become the baseline for this drag.
+  const AutotileUpdater::Read before = [&](int tileX, int tileY, int layerIndex) {
+    const int index = (tileY * m_width) + tileX;
+    const int slot = (m_marks.at(index) & PENDING) != 0 ? m_slots.at((layerIndex * m_count) + index) : -1;
+    return slot < 0 ? m_layers.get().at(layerIndex).cells().at(index) : m_preview.changes.at(slot).before;
+  };
+
   // All raw writes are visible before joining tiles. Coalesce dense areas
   // without enclosing holes in fills and sparse plugin stamps.
   for (const int index : m_updates) {
@@ -460,11 +471,15 @@ void TilePainter::reshape() {
       }
 
       if (left == right && top == bottom) {
-        updater.updateAround(index % m_width, tileY, layerIndex);
+        updater.updateAround(index % m_width, tileY, layerIndex, before);
       } else {
-        updater.updateInRect(left % m_width, top, right - left + 1, bottom - top + 1, layerIndex);
+        updater.updateInRect(left % m_width, top, right - left + 1, bottom - top + 1, layerIndex, before);
       }
     }
+  }
+
+  for (const int index : m_updates) {
+    m_marks.at(index) &= ~PENDING;
   }
 
   m_updates.clear();

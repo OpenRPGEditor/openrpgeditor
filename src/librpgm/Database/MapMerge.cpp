@@ -274,7 +274,7 @@ void copyTiles(const Input& input, const Source& source, Json::array_t& output, 
 }
 } // namespace
 
-MapMerge::Result MapMerge::compose(const std::vector<MapPlacement>& placements, int destinationMapId, const Lookup& lookup, int eventLimit, const MapRegions& definitions) {
+MapMerge::Result MapMerge::compose(const std::vector<MapPlacement>& placements, int destinationMapId, const Lookup& lookup, int eventLimit, const MapRegions& definitions, const Origins& origins) {
   if (placements.size() < 2) {
     return {.error = Error::TooFewMaps};
   }
@@ -389,6 +389,29 @@ MapMerge::Result MapMerge::compose(const std::vector<MapPlacement>& placements, 
     }
   }
 
+  // A source slot identifies an event across siblings of the same split only.
+  // Keep the returned per-map slot tables local to each placement.
+  std::map<const MapSplitLinks*, MapEventLinks::Rejoin> groups;
+  std::vector<const MapEventLinks::Rejoin*> links(inputs.size());
+  for (std::size_t index = 0; index < transformed.size(); ++index) {
+    const auto& source = transformed.at(index);
+    const auto origin = origins.find(source.mapId);
+    if (origin == origins.end() || !origin->second) {
+      continue;
+    }
+
+    auto& group = groups[origin->second.get()];
+    group.origin = origin->second.get();
+    group.pieces.emplace(source.mapId, index);
+    for (const auto& entry : source.eventIds) {
+      if (!group.eventIds.insert(entry).second) {
+        return {.error = Error::InvalidSlot, .mapId = source.mapId};
+      }
+    }
+
+    links.at(index) = &group;
+  }
+
   const auto width = static_cast<int>(bounds.width);
   const auto height = static_cast<int>(bounds.height);
 
@@ -431,7 +454,7 @@ MapMerge::Result MapMerge::compose(const std::vector<MapPlacement>& placements, 
       event = original;
       event.at("x") = original.at("x").get<int>() + source.x;
       event.at("y") = original.at("y").get<int>() + source.y;
-      auto issues = MapEventLinks::remap(event, source.mapId, destinationMapId, transformed, {}, &slots);
+      auto issues = MapEventLinks::remap(event, source.mapId, destinationMapId, transformed, {}, &slots, nullptr, links.at(index));
       for (auto& issue : issues) {
         eventIssues.push_back({.mapId = source.mapId, .issue = std::move(issue)});
       }

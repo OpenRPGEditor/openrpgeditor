@@ -8,6 +8,10 @@
 #include <string>
 #include <vector>
 
+namespace rpgm {
+struct MapSplitLinks;
+}
+
 namespace editor {
 struct Project;
 struct MapState;
@@ -27,6 +31,7 @@ public:
     int id{};
     Json info;
     Json map;
+    std::shared_ptr<const rpgm::MapSplitLinks> origin;
   };
 
   MapTreeDocument();
@@ -51,6 +56,7 @@ public:
   bool setCurrent(int id);
   [[nodiscard]] const Json* info(int id) const;
   [[nodiscard]] const Json* map(int id);
+  [[nodiscard]] std::shared_ptr<const rpgm::MapSplitLinks> splitOrigin(int id) const;
   [[nodiscard]] int eventLimit() const;
   bool capture(const MapState& canvas);
   bool load(MapState& target, int id);

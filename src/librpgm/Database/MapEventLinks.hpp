@@ -3,14 +3,17 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <span>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
 namespace rpgm {
 class MergeEventSlots;
+struct MapSplitLinks;
 
 class MapEventLinks {
 public:
@@ -27,6 +30,12 @@ public:
     int mapId{};
     int x{};
     int y{};
+  };
+
+  struct Rejoin {
+    const MapSplitLinks* origin{};
+    std::unordered_map<int, int> eventIds;
+    std::unordered_map<int, std::size_t> pieces;
   };
 
   using Locate = std::function<std::optional<Tile>(int, int)>;
@@ -50,5 +59,13 @@ public:
   // Resolve forward references once every destination slot is known.
   [[nodiscard]] static std::vector<Issue> remap(nlohmann::ordered_json& event, int sourceId, int destinationId, std::span<const Source> sources, const Locate& locate = {},
                                                 const MergeEventSlots* slots = nullptr);
+  [[nodiscard]] static std::vector<Issue> remap(nlohmann::ordered_json& event, int sourceId, int destinationId, std::span<const Source> sources, const Locate& locate, const MergeEventSlots* slots,
+                                                MapSplitLinks* split, const Rejoin* rejoin);
+};
+
+// Only pieces sharing this snapshot may resolve one another's event slots.
+struct MapSplitLinks {
+  using Command = std::tuple<int, std::size_t, std::size_t>;
+  std::map<Command, MapEventLinks::Tile> destinations;
 };
 } // namespace rpgm

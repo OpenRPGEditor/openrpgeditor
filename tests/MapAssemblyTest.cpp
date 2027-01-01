@@ -8,6 +8,7 @@
 #include "Database/MapPlacement.hpp"
 #include "Database/MergeEventSlots.hpp"
 #include "Editor/Map/MapOperations.hpp"
+#include "Editor/Map/MapSplit.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Editor/Project/Project.hpp"
 #include <magic_enum/magic_enum.hpp>
@@ -110,6 +111,46 @@ void modelMerge() {
   require(invalid.map.is_null() && invalid.sources.empty());
   require(Merge::compose(parts, 1, lookup).error == Merge::Error::InvalidDestination);
   require(Merge::compose(parts, DEFAULT_DESTINATION, {}).error == Merge::Error::InvalidSource);
+}
+
+void rejoinPieces() {
+  auto original = MapOperations::create(6, 1);
+  auto actor = event(1, 5, 0);
+  const auto animation = magic_enum::enum_integer(EventCode::Show_Animation);
+  const auto location = magic_enum::enum_integer(EventCode::Set_Event_Location);
+  const auto commands = Json::array({Json{{"code", animation}, {"parameters", {2, 1, false}}, {"indent", 0}}, Json{{"code", location}, {"parameters", {2, 0, 1, 0, 2}}, {"indent", 0}}});
+  actor.at("pages") = Json::array({Json{{"list", commands}}});
+  original.at("events") = Json::array({nullptr, actor, event(2, 1, 0)});
+  Fixture fixture{original};
+  auto& tree = fixture.tree;
+  const auto ids = tree.nextIds(2);
+  require(ids.size() == 2);
+  std::vector<Json> maps;
+  std::shared_ptr<const rpgm::MapSplitLinks> origin;
+  require(editor::MapSplit::compose(original, 1, {{.x = 3, .width = 3, .height = 1}, {.width = 3, .height = 1}}, ids, maps, fixture.error, fixture.warnings, 0, &origin));
+  require(origin && !fixture.warnings.empty());
+  require(tree.insertBatch(
+      1, {{.id = ids.front(), .info = {{"name", "East"}}, .map = maps.front(), .origin = origin}, {.id = ids.back(), .info = {{"name", "West"}}, .map = maps.back(), .origin = origin}}));
+  require(tree.undo() && !tree.splitOrigin(ids.front()));
+  require(tree.redo() && tree.splitOrigin(ids.front()) == origin);
+  auto east = place(ids.front(), 0, 0);
+  auto west = place(ids.back(), 3, 0);
+  west.eventSlots.emplace(2, 9);
+  require(fixture.compose({east, west}) && fixture.warnings.empty());
+  const auto& list = fixture.result.at("events").at(1).at("pages").at(0).at("list");
+  require(list.front().at("parameters").front() == 9);
+  require(list.back().at("parameters") == Json::array({9, 0, 4, 0, 2}));
+
+  // A different map using the same slot must never acquire the target.
+  auto unrelated = place(1, 3, 0);
+  unrelated.eventSlots.emplace(2, 9);
+  require(fixture.compose({east, unrelated}) && !fixture.warnings.empty());
+  const auto& unresolved = fixture.result.at("events").at(1).at("pages").at(0).at("list");
+  require(unresolved.front().at("parameters").front() != 9 && unresolved.back().at("parameters").at(2) == 1);
+  auto changed = maps.front();
+  changed.at("events").at(1).at("pages").front().at("list").clear();
+  require(tree.edit(ids.front(), Json::object(), changed) && !tree.splitOrigin(ids.front()));
+  require(tree.undo() && tree.splitOrigin(ids.front()) == origin);
 }
 
 void planesAndEvents() {
@@ -447,6 +488,7 @@ void boundaries() {
 
 int main() {
   modelMerge();
+  rejoinPieces();
   planesAndEvents();
   sharedEncounters();
   regions();

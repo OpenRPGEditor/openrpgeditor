@@ -722,7 +722,8 @@ struct MapWorkspace::Impl {
 
     std::vector<Json> maps;
     std::vector<std::string> warnings;
-    if (!MapSplit::compose(*source, target, pieces, childIds, maps, summary, warnings, tree.eventLimit())) {
+    std::shared_ptr<const rpgm::MapSplitLinks> origin;
+    if (!MapSplit::compose(*source, target, pieces, childIds, maps, summary, warnings, tree.eventLimit(), &origin)) {
       return false;
     }
 
@@ -741,7 +742,7 @@ struct MapWorkspace::Impl {
     for (std::size_t index = 0; index < childIds.size(); ++index) {
       const int id = childIds.at(index);
       const auto label = trFormat("{} · Part {}", base, index + 1);
-      children.push_back({.id = id, .info = MapOperations::info(id, target, 0, label), .map = std::move(maps.at(index))});
+      children.push_back({.id = id, .info = MapOperations::info(id, target, 0, label), .map = std::move(maps.at(index)), .origin = origin});
       if (definitions.empty()) {
         continue;
       }

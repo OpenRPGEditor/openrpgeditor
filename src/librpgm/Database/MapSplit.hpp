@@ -2,6 +2,7 @@
 
 #include "Database/MapEventLinks.hpp"
 #include <cstdint>
+#include <memory>
 #include <nlohmann/json_fwd.hpp>
 #include <vector>
 
@@ -30,6 +31,6 @@ public:
   // Preserve sparse event IDs. A zero limit leaves the source IDs unrestricted.
   // Maps and issues are published together only after every piece succeeds.
   [[nodiscard]] static Error compose(const Json& source, int sourceId, const std::vector<Rect>& pieces, const std::vector<int>& ids, std::vector<Json>& maps, std::vector<MapEventLinks::Issue>& issues,
-                                     int eventLimit = 0);
+                                     int eventLimit = 0, std::shared_ptr<const rpgm::MapSplitLinks>* origin = nullptr);
 };
 } // namespace rpgm

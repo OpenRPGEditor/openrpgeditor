@@ -1,10 +1,11 @@
 #include "Editor/Map/Commands/CommandPicker.hpp"
 #include <magic_enum/magic_enum.hpp>
 
+#include "Database/CommandPreset.hpp"
 #include "Database/Database.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/EventCode.hpp"
-#include "Database/Template.hpp"
+#include "Database/Globals.hpp" // IWYU pragma: keep (EventCode range for magic_enum)
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Database/ExtensionFiles.hpp"
@@ -86,22 +87,23 @@ constexpr std::array TABS{
 };
 
 int commandCode(std::string_view id) {
+  constexpr auto invalid = magic_enum::enum_integer(EventCode::Event_Dummy);
   constexpr std::string_view prefix = "command";
   if (!id.starts_with(prefix) || id.size() != prefix.size() + 3) {
-    return 0;
+    return invalid;
   }
 
   id.remove_prefix(prefix.size());
   int code{};
   for (const char digit : id) {
     if (digit < '0' || digit > '9') {
-      return 0;
+      return invalid;
     }
 
     code = (code * 10) + (digit - '0');
   }
 
-  return code >= magic_enum::enum_integer(EventCode::Show_Text) && code <= MZ_PLUGIN ? code : 0;
+  return code >= magic_enum::enum_integer(EventCode::Show_Text) && code <= MZ_PLUGIN && magic_enum::enum_contains<EventCode>(code) ? code : invalid;
 }
 } // namespace
 
@@ -233,29 +235,13 @@ void CommandPicker::loadPresets() {
 
   if (const auto& documents = database->documents) {
     if (const auto input = documents->find(documents->directory() / extensionFiles::TEMPLATES)) {
-      const auto& root = input->value();
-      const auto entries = root.find("templates");
-      if (entries != root.end() && entries->is_array()) {
-        for (const auto& entry : *entries) {
-          const auto type = entry.find("type");
-          const auto name = entry.find("name");
-          const auto commands = entry.find("commands");
-          if (type != entry.end() && *type == static_cast<int>(Template::TemplateType::Command) && name != entry.end() && name->is_string() && commands != entry.end() && commands->is_string()) {
-            m_presets.push_back({.name = name->get<std::string>(), .commands = commands->get<std::string>()});
-          }
-        }
-      }
-
+      m_presets = rpgm::commandPresets(input->value());
       return;
     }
   }
 
   if (database->templates) {
-    for (const auto& entry : database->templates->templates) {
-      if (entry.type() == Template::TemplateType::Command) {
-        m_presets.push_back({.name = entry.name(), .commands = entry.commands()});
-      }
-    }
+    m_presets = rpgm::commandPresets(*database->templates);
   }
 }
 

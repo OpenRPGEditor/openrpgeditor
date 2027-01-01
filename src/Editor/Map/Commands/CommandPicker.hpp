@@ -1,10 +1,12 @@
 #ifndef ORE_EDITOR_MAP_COMMANDS_COMMAND_PICKER_HPP
 #define ORE_EDITOR_MAP_COMMANDS_COMMAND_PICKER_HPP
 
+#include "Database/CommandPreset.hpp"
 #include "glacier/core/Signal.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
@@ -33,14 +35,9 @@ public:
   glacier::Signal<const nlohmann::ordered_json&> presetSelected;
 
 private:
-  struct Preset {
-    std::string name;
-    std::string commands;
-  };
-
   void loadPresets();
   void updatePresets(int invalid = 0);
-  std::vector<Preset> m_presets;
+  std::vector<rpgm::CommandPreset> m_presets;
   glacier::ComboBox* m_preset{};
   bool m_showPresets{};
 

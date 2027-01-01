@@ -14,13 +14,11 @@
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/dialogs/DialogButtonBox.hpp"
-#include <algorithm>
 #include <cmath>
-#include <cstddef>
 #include <format>
-#include <iterator>
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -33,9 +31,9 @@ using glacier::trFormat;
 namespace {
 constexpr int ACCEPT = magic_enum::enum_integer(glacier::DialogRole::Accept);
 constexpr int REJECT = magic_enum::enum_integer(glacier::DialogRole::Reject);
+constexpr int LEFT_BUTTON = 1;
+constexpr int RIGHT_BUTTON = 3;
 constexpr float HANDLE = 6.F;
-// Bound the number of new files probed and staged in one undo transaction.
-constexpr std::size_t BATCH_SIZE = 256;
 } // namespace
 
 SplitMapDialog::SplitMapDialog()
@@ -111,7 +109,7 @@ SplitMapDialog::SplitMapDialog()
     reject();
   });
   finished.connect([this](glacier::DialogCode) {
-    m_drag.reset();
+    m_split.cancelDrag();
     m_image.reset();
     m_tiles = {};
   });
@@ -141,11 +139,10 @@ bool SplitMapDialog::open(MapTreeDocument& document, int id) {
   m_pointer = {.x = -1, .y = -1};
   m_columns->setRange(1, m_width);
   m_rows->setRange(1, m_height);
-  for (const auto mode : {Mode::Boxes, Mode::Grid, Mode::Cuts}) {
-    m_mode = mode;
-    reset();
-  }
-
+  m_split.open(m_width, m_height);
+  m_columns->setValue((m_width + 1) / 2);
+  m_rows->setValue((m_height + 1) / 2);
+  m_verticalAxis = m_width >= m_height;
   select(Mode::Cuts);
   setOpen(true);
   return true;
@@ -172,19 +169,13 @@ void SplitMapDialog::axis(bool vertical) {
 
 void SplitMapDialog::reset() {
   if (m_mode == Mode::Cuts) {
-    m_x = {0, m_width};
-    m_y = {0, m_height};
+    m_split.resetCuts();
     axis(m_width >= m_height);
-    if (m_verticalAxis) {
-      m_x.insert(m_width / 2);
-    } else {
-      m_y.insert(m_height / 2);
-    }
   } else if (m_mode == Mode::Grid) {
     m_columns->setValue((m_width + 1) / 2);
     m_rows->setValue((m_height + 1) / 2);
   } else {
-    m_rectangles.clear();
+    m_split.clearBoxes();
   }
 
   update();
@@ -199,47 +190,41 @@ void SplitMapDialog::update() {
   m_warning.clear();
   m_warnings->setVisible(false);
   m_warnings->setText({});
-  m_pieces.clear();
+  m_split.rebuild(m_mode, m_columns->previewValue(), m_rows->previewValue());
+
   using enum Mode;
   if (m_mode == Boxes) {
-    m_pieces = m_rectangles;
     message(tr("Drag to draw pieces. Right-click to remove. The original map keeps any gaps."));
   } else if (m_mode == Grid) {
-    const int width = m_columns->previewValue();
-    const int height = m_rows->previewValue();
-    for (int top = 0; top < m_height && m_pieces.size() <= BATCH_SIZE; top += height) {
-      for (int left = 0; left < m_width && m_pieces.size() <= BATCH_SIZE; left += width) {
-        m_pieces.push_back({.x = left, .y = top, .width = std::min(width, m_width - left), .height = std::min(height, m_height - top)});
-      }
-    }
-
     message(tr("Set the size in tiles. Edge pieces shrink to fit. The original map stays intact."));
   } else {
-    for (auto row = m_y.begin(); row != m_y.end() && std::next(row) != m_y.end() && m_pieces.size() <= BATCH_SIZE; ++row) {
-      for (auto column = m_x.begin(); column != m_x.end() && std::next(column) != m_x.end() && m_pieces.size() <= BATCH_SIZE; ++column) {
-        m_pieces.push_back({.x = *column, .y = *row, .width = *std::next(column) - *column, .height = *std::next(row) - *row});
-      }
-    }
-
     message(tr("Click to add a cut. Drag to move it. Right-click to remove. The original map stays intact."));
   }
 
-  const bool excessive = m_pieces.size() > BATCH_SIZE;
+  const auto count = m_split.pieces().size();
+  const bool excessive = count > SplitMapController::BATCH_SIZE;
   if (excessive) {
-    message(trFormat("Create at most {} maps per split. Increase the piece size or remove cuts.", BATCH_SIZE));
+    message(trFormat("Create at most {} maps per split. Increase the piece size or remove cuts.", SplitMapController::BATCH_SIZE));
   }
 
-  m_summary->setText(excessive ? tr("Too many pieces") : trFormat("{} pieces", m_pieces.size()));
-  m_buttons.at(ACCEPT)->setEnabled(!excessive && m_pieces.size() >= 2);
+  m_summary->setText(excessive ? tr("Too many pieces") : trFormat("{} pieces", count));
+  m_buttons.at(ACCEPT)->setEnabled(!excessive && count >= 2);
+}
+
+void SplitMapDialog::syncGrid() {
+  if (m_mode == Mode::Grid && m_split.gridChanged(m_columns->previewValue(), m_rows->previewValue())) {
+    update();
+  }
 }
 
 void SplitMapDialog::confirm() {
+  syncGrid();
   if (!m_buttons.at(ACCEPT)->isEnabled()) {
     return;
   }
 
   std::string detail;
-  if (m_validator && !m_validator(m_pieces, detail)) {
+  if (m_validator && !m_validator(m_split.pieces(), detail)) {
     update();
     message(detail);
     return;
@@ -290,7 +275,7 @@ bool SplitMapDialog::inside() const {
 
 int SplitMapDialog::closest(bool vertical) const {
   const auto delta = m_pointer - m_canvas.origin();
-  const auto& cuts = vertical ? m_x : m_y;
+  const auto& cuts = m_split.cuts(vertical);
   float distance = HANDLE;
   int best = 0;
   for (const auto cut : cuts) {
@@ -309,90 +294,22 @@ int SplitMapDialog::closest(bool vertical) const {
 }
 
 void SplitMapDialog::press(int button) {
-  if (m_mode == Mode::Grid || !inside()) {
+  if (m_mode == Mode::Grid || !inside() || (button != LEFT_BUTTON && button != RIGHT_BUTTON)) {
     return;
   }
 
-  if (m_mode == Mode::Boxes) {
-    const auto tile = point(false);
-    if (button == 3) {
-      std::erase_if(m_rectangles, [tile](const auto& part) {
-        return tile.x >= part.x && tile.x < part.x + part.width && tile.y >= part.y && tile.y < part.y + part.height;
-      });
-    } else if (button == 1 && m_rectangles.size() < BATCH_SIZE) {
-      m_drag = Gesture{.start = tile};
-      m_rectangles.push_back({.x = tile.x, .y = tile.y, .width = 1, .height = 1});
-    }
-  } else {
-    bool vertical = m_verticalAxis;
-    int cut = closest(vertical);
+  bool vertical = m_verticalAxis;
+  int cut = 0;
+  if (m_mode == Mode::Cuts) {
+    cut = closest(vertical);
     if (cut == 0 && closest(!vertical) != 0) {
       vertical = !vertical;
       cut = closest(vertical);
     }
-
-    auto& cuts = vertical ? m_x : m_y;
-    if (button == 3) {
-      if (cut != 0) {
-        cuts.erase(cut);
-      }
-    } else if (button == 1) {
-      const auto tile = point(true);
-      const int at = cut != 0 ? cut : std::clamp(vertical ? tile.x : tile.y, 1, (vertical ? m_width : m_height) - 1);
-      if (cut == 0 && cuts.size() > BATCH_SIZE) {
-        return;
-      }
-
-      cuts.insert(at);
-      m_drag = Gesture{.start = tile, .vertical = vertical, .original = cut, .current = at};
-    }
   }
 
-  update();
-}
-
-void SplitMapDialog::drag(Point tile) {
-  if (!m_drag) {
-    return;
-  }
-
-  if (m_mode == Mode::Boxes) {
-    tile.x = std::clamp(tile.x, 0, m_width - 1);
-    tile.y = std::clamp(tile.y, 0, m_height - 1);
-    const auto start = m_drag->start;
-    m_rectangles.back() = {.x = std::min(tile.x, start.x), .y = std::min(tile.y, start.y), .width = std::abs(tile.x - start.x) + 1, .height = std::abs(tile.y - start.y) + 1};
-  } else {
-    auto& cuts = m_drag->vertical ? m_x : m_y;
-    const auto current = cuts.find(m_drag->current);
-    const int at = std::clamp(m_drag->vertical ? tile.x : tile.y, *std::prev(current) + 1, *std::next(current) - 1);
-    if (at == m_drag->current) {
-      return;
-    }
-
-    cuts.erase(current);
-    cuts.insert(at);
-    m_drag->current = at;
-  }
-
-  update();
-}
-
-void SplitMapDialog::cancelDrag() {
-  if (!m_drag) {
-    return;
-  }
-
-  if (m_mode == Mode::Boxes) {
-    m_rectangles.pop_back();
-  } else {
-    auto& cuts = m_drag->vertical ? m_x : m_y;
-    cuts.erase(m_drag->current);
-    if (m_drag->original != 0) {
-      cuts.insert(m_drag->original);
-    }
-  }
-
-  m_drag.reset();
+  const auto action = button == RIGHT_BUTTON ? SplitMapController::Action::Remove : SplitMapController::Action::Place;
+  m_split.press(action, point(m_mode == Mode::Cuts), vertical, cut);
   update();
 }
 
@@ -410,25 +327,16 @@ void SplitMapDialog::handle(const render::InputEvent& event, glacier::Rect area)
     m_pointer = {.x = -1, .y = -1};
   }
 
-  if (m_drag) {
+  if (m_split.gesture()) {
     if (event.type == KeyEscape || event.type == FocusLost || (event.type == MouseMove && event.leftButtonHeld == false)) {
-      cancelDrag();
-    } else if (event.type == MouseMove || (event.type == MouseUp && event.button == 1)) {
-      drag(point(m_mode == Mode::Cuts));
-      if (event.type == MouseUp) {
-        if (m_mode == Mode::Boxes) {
-          const auto& box = m_rectangles.back();
-          const bool conflict = std::any_of(m_rectangles.begin(), std::prev(m_rectangles.end()), [&box](const auto& other) {
-            return box.x < other.x + other.width && other.x < box.x + box.width && box.y < other.y + other.height && other.y < box.y + box.height;
-          });
-          if (conflict) {
-            cancelDrag();
-            message(tr("Rectangles cannot overlap."));
-            return;
-          }
-        }
-
-        m_drag.reset();
+      m_split.cancelDrag();
+      update();
+    } else if (event.type == MouseMove || (event.type == MouseUp && event.button == LEFT_BUTTON)) {
+      m_split.drag(point(m_mode == Mode::Cuts));
+      const bool conflict = event.type == MouseUp && !m_split.finishDrag();
+      update();
+      if (conflict) {
+        message(tr("Rectangles cannot overlap."));
       }
     }
 
@@ -450,10 +358,9 @@ void SplitMapDialog::handle(const render::InputEvent& event, glacier::Rect area)
     return;
   }
 
-  const bool editing = m_columns->isFocused() || m_rows->isFocused();
   const bool handled = m_form->handleEvent(event);
-  if (editing && handled && (event.type == TextInput || event.type == KeyDelete || event.type == KeyBackspace)) {
-    update();
+  if (handled && isOpen()) {
+    syncGrid();
   }
 
   if (!handled && event.type == KeyEscape) {
@@ -489,11 +396,11 @@ void SplitMapDialog::render(render::Renderer& renderer, const glacier::Theme& th
   const bool hover = inside() && m_mode != Mode::Grid;
   const int column = hover && m_mode == Mode::Cuts ? closest(true) : 0;
   const int row = hover && m_mode == Mode::Cuts ? closest(false) : 0;
-  if (hover || m_drag) {
+  if (hover || m_split.gesture()) {
     using Shape = glacier::Cursor::Shape;
     auto shape = Shape::Crosshair;
-    if (m_mode == Mode::Cuts && (m_drag || column != 0 || row != 0)) {
-      const bool vertical = m_drag ? m_drag->vertical : column != 0;
+    if (m_mode == Mode::Cuts && (m_split.gesture() || column != 0 || row != 0)) {
+      const bool vertical = m_split.gesture() ? m_split.gesture()->vertical : column != 0;
       shape = vertical ? Shape::ResizeHorizontal : Shape::ResizeVertical;
     }
 
@@ -501,7 +408,7 @@ void SplitMapDialog::render(render::Renderer& renderer, const glacier::Theme& th
   }
 
   int part = 0;
-  for (const auto& piece : m_pieces) {
+  for (const auto& piece : m_split.pieces()) {
     ++part;
     const glacier::Rect block{
         .x = origin.x + (static_cast<float>(piece.x) * scale),
@@ -531,7 +438,7 @@ void SplitMapDialog::render(render::Renderer& renderer, const glacier::Theme& th
 
   if (m_mode == Mode::Cuts) {
     const auto line = [&](bool vertical, int cut) {
-      const bool grabbed = m_drag && m_drag->vertical == vertical && m_drag->current == cut;
+      const bool grabbed = m_split.gesture() && m_split.gesture()->vertical == vertical && m_split.gesture()->current == cut;
       const bool active = grabbed || (vertical ? column : row) == cut;
       const float at = (vertical ? map.x : map.y) + (static_cast<float>(cut) * scale);
       const glacier::Vec2 start = vertical ? glacier::Vec2{.x = at, .y = map.y} : glacier::Vec2{.x = map.x, .y = at};
@@ -539,13 +446,13 @@ void SplitMapDialog::render(render::Renderer& renderer, const glacier::Theme& th
       renderer.drawLine(start, end, palette.surface, active ? 5 : 3);
       renderer.drawLine(start, end, active ? palette.accentHover : palette.textPrimary, grabbed ? 3 : 1);
     };
-    for (const int cut : m_x) {
+    for (const int cut : m_split.cuts(true)) {
       if (cut > 0 && cut < m_width) {
         line(true, cut);
       }
     }
 
-    for (const int cut : m_y) {
+    for (const int cut : m_split.cuts(false)) {
       if (cut > 0 && cut < m_height) {
         line(false, cut);
       }

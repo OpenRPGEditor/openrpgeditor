@@ -117,7 +117,23 @@ int main() {
     return Vec2{.x = center.x + ((column - 8) * tile), .y = center.y + ((row - 6) * tile)};
   };
 
-  check({{.x = 0, .y = 0, .width = 8, .height = 12}, {.x = 8, .y = 0, .width = 8, .height = 12}});
+  const Pieces halves{{.x = 0, .y = 0, .width = 8, .height = 12}, {.x = 8, .y = 0, .width = 8, .height = 12}};
+  check(halves);
+
+  // The pointer can miss the grab radius and still snap to the existing cut.
+  constexpr float snapOffset = 9;
+  const auto end = point(6, 6);
+  for (const auto start : {Vec2{.x = center.x + snapOffset, .y = center.y}, point(4, 6)}) {
+    for (const auto cancel : {KeyEscape, FocusLost, MouseMove}) {
+      send({.type = MouseMove, .x = start.x, .y = start.y});
+      send({.type = MouseDown, .x = start.x, .y = start.y, .button = 1});
+      send({.type = MouseMove, .x = end.x, .y = end.y, .leftButtonHeld = true});
+      send({.type = cancel, .x = end.x, .y = end.y, .leftButtonHeld = false});
+      send({.type = MouseUp, .x = end.x, .y = end.y, .button = 1});
+      check(halves);
+    }
+  }
+
   send({.type = MouseMove, .x = center.x, .y = center.y});
   send({.type = MouseWheel, .y = 3});
   press(center, {.x = center.x - 96, .y = center.y}, 1);
@@ -134,21 +150,40 @@ int main() {
   check({{.x = 0, .y = 0, .width = 16, .height = 5}, {.x = 0, .y = 5, .width = 16, .height = 7}});
   click("vertical");
   press(point(6, 4), point(6, 4), 1);
-  check({{.x = 0, .y = 0, .width = 6, .height = 5}, {.x = 6, .y = 0, .width = 10, .height = 5}, {.x = 0, .y = 5, .width = 6, .height = 7}, {.x = 6, .y = 5, .width = 10, .height = 7}});
+  const Pieces cuts{{.x = 0, .y = 0, .width = 6, .height = 5}, {.x = 6, .y = 0, .width = 10, .height = 5}, {.x = 0, .y = 5, .width = 6, .height = 7}, {.x = 6, .y = 5, .width = 10, .height = 7}};
+  check(cuts);
 
   click("grid");
-  check({{.x = 0, .y = 0, .width = 8, .height = 6}, {.x = 8, .y = 0, .width = 8, .height = 6}, {.x = 0, .y = 6, .width = 8, .height = 6}, {.x = 8, .y = 6, .width = 8, .height = 6}});
+  const Pieces grid{{.x = 0, .y = 0, .width = 8, .height = 6}, {.x = 8, .y = 0, .width = 8, .height = 6}, {.x = 0, .y = 6, .width = 8, .height = 6}, {.x = 8, .y = 6, .width = 8, .height = 6}};
+  check(grid);
   const auto type = [&](const char* id, const char* value) {
     click(id);
     send({.type = KeySelectAll, .control = true});
     send({.type = TextInput, .text = value});
   };
 
+  type("columns", "4");
+  send({.type = KeyEscape});
+  check(grid);
+  type("rows", "3");
+  send({.type = KeyEscape});
+  check(grid);
+
   type("columns", "10");
   type("rows", "7");
   check({{.x = 0, .y = 0, .width = 10, .height = 7}, {.x = 10, .y = 0, .width = 6, .height = 7}, {.x = 0, .y = 7, .width = 10, .height = 5}, {.x = 10, .y = 7, .width = 6, .height = 5}});
 
+  click("reset");
+  check(grid);
+  click("cuts");
+  check(cuts);
+  click("reset");
+  check(halves);
+
   click("boxes");
+  require(!control("ok")->isEnabled());
+  press(point(4.5F, 5.5F), point(1.5F, 2.5F), 1);
+  click("reset");
   require(!control("ok")->isEnabled());
   press(point(4.5F, 5.5F), point(1.5F, 2.5F), 1);
   press(point(3.5F, 4.5F), point(6.5F, 7.5F), 1);

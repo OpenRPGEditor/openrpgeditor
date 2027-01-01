@@ -5,6 +5,7 @@
 #include "Editor/Map/MapPieceViewport.hpp"
 #include "Editor/Map/MapSplit.hpp"
 #include "Editor/Map/MergeTilePreview.hpp"
+#include "Editor/Map/SplitMapController.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
@@ -18,11 +19,9 @@
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/display/MultiLineLabel.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
-#include <cstdint>
 
 #include <functional>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -45,22 +44,8 @@ public:
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
 private:
-  enum class Mode : std::uint8_t {
-    Cuts,
-    Grid,
-    Boxes,
-  };
-
-  struct Point {
-    int x{}, y{};
-  };
-
-  struct Gesture {
-    Point start;
-    bool vertical{};
-    int original{};
-    int current{};
-  };
+  using Mode = SplitMapController::Mode;
+  using Point = SplitMapController::Point;
 
   void select(Mode mode);
   void axis(bool vertical);
@@ -69,8 +54,7 @@ private:
   void confirm();
   void message(const std::string& text);
   void place();
-  void cancelDrag();
-  void drag(Point tile);
+  void syncGrid();
   [[nodiscard]] Point point(bool rounded) const;
   [[nodiscard]] int closest(bool vertical) const;
   [[nodiscard]] bool inside() const;
@@ -90,9 +74,7 @@ private:
   Mode m_mode{Mode::Cuts};
   bool m_ready{}, m_verticalAxis{};
   int m_width{}, m_height{};
-  std::set<int> m_x, m_y;
-  std::vector<MapSplit::Rect> m_rectangles, m_pieces;
-  std::optional<Gesture> m_drag;
+  SplitMapController m_split;
   glacier::Vec2 m_pointer{.x = -1, .y = -1};
   glacier::MultiLineLabel* m_warnings{};
   std::string m_warning;

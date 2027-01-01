@@ -11,9 +11,12 @@
 #include <cstdint>
 #include <string>
 
+#include <algorithm>
 #include <array>
 #include <initializer_list>
+#include <magic_enum/magic_enum.hpp>
 #include <utility>
+#include <vector>
 
 namespace {
 using editor::MapDocument;
@@ -292,6 +295,495 @@ int fills() {
   const auto& cells = branches.layers.at(0).cells();
   if (!brush.begin(2, Tool::Fill) || !brush.commit() || cells != after || !brush.undo() || cells != before || !brush.redo() || cells != after) {
     return 43;
+  }
+
+  return 0;
+}
+
+int pluginWrites() {
+  constexpr auto source = R"(
+    class StampTool : MapTool {
+      string name() const override { return "Stamp"; }
+      bool needsSelection() const override { return false; }
+
+      void begin(MapStroke@ stroke) override {
+        stroke.drawTile(0, 0, 1, 16);
+        stroke.setShadow(1, 1, true);
+        stroke.setShadow(0, 0, false);
+        stroke.setRegion(0, 0, 23);
+        stroke.setRegion(-1, 0, 11);
+        stroke.setShadow(-1, 0, true);
+        stroke.drawTile(stroke.mapWidth, 0, 3, 4);
+      }
+
+      void end(MapStroke@ stroke) override {
+        if (stroke.x == 2) {
+          stroke.drawTile(0, 0, 4, 42);
+        }
+
+        if (stroke.hasShadow(1, 1) && !stroke.hasShadow(0, 0) && stroke.tileAt(0, 0, 5) == 23 && stroke.tileAt(0, 0, 1) == 16) {
+          stroke.setRegion(1, 0, 24);
+          stroke.drawTile(1, 0, 2, 42);
+        }
+      }
+    }
+
+    class StampPlugin : EditorPlugin {
+      void onLoad() override { editor::addMapTool("stamp", StampTool()); }
+    }
+  )";
+
+  ore::script::PluginUi panel;
+  editor::PluginBrush::Tools::Tool tool;
+  if (!panel.loadScript(source) || !panel.describeTool("stamp", tool)) {
+    return 103;
+  }
+
+  using enum glacier::render::InputEventType;
+  const Cell initial{A5, 9, 8, 7, 0x9001};
+  Fixture map(3, 1, initial);
+  auto& painter = map.painter;
+  painter.setMode(Mode::Layer4);
+  MapDocument regions;
+  regions.reset(3, 1, {4, 4, 4});
+  editor::PluginBrush brush;
+  brush.bindMap(map.layers, regions);
+  brush.bindPainter(painter, regions);
+  brush.select(&panel, tool);
+  const auto stroke = [&](int index, bool region) {
+    auto& layer = region ? regions : map.layers.front();
+    brush.handle({.type = MouseDown, .button = 1}, index, layer, -1, region);
+    brush.handle({.type = MouseUp, .button = 1}, index, layer, -1, region);
+  };
+
+  const auto stamped = [&] {
+    return map.cell(0) == Cell{A5, 16, 8, 7, 0x9008} && map.cell(1) == Cell{A5, 9, 42, 7, 0x9001} && map.cell(2) == initial && regions.cells() == MapDocument::Layer{23, 24, 4};
+  };
+
+  brush.handle({.type = MouseDown, .button = 1}, 0, regions, -1, true);
+  brush.cancel();
+  if (regions.isModified() || painter.isModified() || painter.canUndo() || regions.canUndo()) {
+    return 104;
+  }
+
+  // A script can depend on every map plane, including an inactive one
+  // replaced by a document of the same size and contents.
+  for (const bool region : {false, true}) {
+    auto& active = region ? regions : map.layers.front();
+    for (int plane = 0; plane <= ::TilePainter::REGION_LAYER; ++plane) {
+      auto& replaced = plane == ::TilePainter::REGION_LAYER ? regions : map.layers.at(plane);
+      brush.handle({.type = MouseDown, .button = 1}, 0, active, -1, region);
+      replaced.reset(replaced.width, replaced.height, replaced.cells());
+      brush.handle({.type = MouseUp, .button = 1}, 0, active, -1, region);
+      if (regions.isModified() || painter.isModified() || brush.drawing() || regions.canUndo() || painter.canUndo()) {
+        return 110;
+      }
+    }
+  }
+
+  stroke(0, false);
+  if (!stamped() || !painter.undo() || regions.isModified() || painter.isModified() || !painter.canRestoreRegion(true)) {
+    return 105;
+  }
+
+  stroke(2, true);
+  if (regions.isModified() || painter.isModified() || !painter.canRedo()) {
+    return 106;
+  }
+
+  painter.restoreRegion(true);
+  if (!stamped() || !painter.canRestoreRegion(false)) {
+    return 107;
+  }
+
+  regions.applyStroke({{2, 31}}, "Region");
+  if (painter.canUndo() || painter.undo() || regions.cells().back() != 31) {
+    return 108;
+  }
+
+  painter.restoreRegion(false);
+  painter.restoreRegion(false);
+  if (regions.isModified() || painter.isModified() || !painter.redo() || !stamped()) {
+    return 109;
+  }
+
+  if (!painter.undo()) {
+    return 111;
+  }
+
+  regions.applyStroke({{2, 31}}, "Separate");
+  if (painter.redo() || painter.canRestoreRegion(true) || regions.cells().back() != 31 || map.cell(0) != initial) {
+    return 112;
+  }
+
+  brush.handle({.type = MouseDown, .button = 1}, 0, regions, -1, true);
+  if (!brush.drawing() || !panel.loadScript(source) || brush.drawing() || brush.selected()) {
+    return 113;
+  }
+
+  brush.handle({.type = MouseUp, .button = 1}, 0, regions, -1, true);
+  if (map.cell(0) != initial || regions.cells() != MapDocument::Layer{4, 4, 31}) {
+    return 114;
+  }
+
+  return 0;
+}
+
+int islandQuery() {
+  constexpr auto source = R"(
+    class Island : MapTool {
+      string name() const override { return "Island"; }
+
+      void hover(MapStroke@ stroke) override {
+        stroke.setPreview(stroke.floodCells(stroke.x, stroke.y));
+      }
+
+      void end(MapStroke@ stroke) override {
+        if (stroke.tileAt(-1, 0, 0) != 0 || stroke.tileAt(stroke.mapWidth, 0, 0) != 0 ||
+            stroke.tileAt(0, 0, 6) != 0 || stroke.tileAt(0, 0, -1) != 0 ||
+            stroke.hasShadow(-1, 0) || stroke.floodCells(-1, 0).length() != 0) {
+          return;
+        }
+
+        if (stroke.tileAt(0, 0, 5) != 4 || !stroke.hasShadow(1, 1) || stroke.hasShadow(0, 0)) {
+          return;
+        }
+
+        auto island = stroke.floodCells(stroke.x, stroke.y);
+        if (island.length() != 0 && island[0].x == 0 && island[0].y == 0) {
+          stroke.paint(island, stroke.x, stroke.y);
+        }
+      }
+    }
+
+    class IslandPlugin : EditorPlugin {
+      void onLoad() override { editor::addMapTool("island", Island()); }
+    }
+  )";
+
+  ore::script::PluginUi panel;
+  editor::PluginBrush::Tools::Tool tool;
+  if (!panel.loadScript(source) || !panel.describeTool("island", tool)) {
+    return 94;
+  }
+
+  Fixture map(3, 2, {A2, 0, 0, 0, 0});
+  map.put(0, {A2, A2 + 47, A1, A1, A2, A2});
+  map.put(3, {0, 0, 0, 0, 1, 0});
+  map.put(4, {8, 0, 0, 0, 0, 0});
+  MapDocument regions;
+  regions.reset(3, 2, {4, 4, 5, 5, 4, 5});
+  editor::PluginBrush brush;
+  brush.bindMap(map.layers, regions);
+  brush.select(&panel, tool);
+  brush.applyTiles = [&](const MapDocument::Stroke& cells, const std::string& label, bool exact) {
+    map.painter.stamp(cells, label, exact);
+  };
+
+  const auto fill = [&](MapDocument& layer, bool region) {
+    using enum glacier::render::InputEventType;
+    brush.handle({.type = MouseDown, .button = 1}, 0, layer, 17, region);
+    brush.handle({.type = MouseUp, .button = 1}, 0, layer, 17, region);
+  };
+
+  map.painter.setBrush(17);
+  fill(map.layers.front(), false);
+  if (map.layers.at(3).cells() != MapDocument::Layer{17, 17, 0, 0, 1, 0} || !map.painter.undo()) {
+    return 95;
+  }
+
+  brush.bindPainter(map.painter, regions);
+  using enum glacier::render::InputEventType;
+  const auto preview = [&] {
+    brush.handle({.type = MouseMove}, 0, map.layers.front(), 17, false);
+    std::vector<int> cells;
+    brush.preview(17, [&](int column, int row, int) {
+      cells.push_back((row * map.layers.front().width) + column);
+    });
+    return cells;
+  };
+
+  if (preview() != std::vector<int>{0, 1}) {
+    return 118;
+  }
+
+  // Switch layers without moving the pointer.
+  for (const auto mode : {Mode::Layer1, Mode::Layer2, Mode::Layer3, Mode::Layer4}) {
+    map.painter.setMode(mode);
+    const auto layer = magic_enum::enum_integer(mode) - magic_enum::enum_integer(Mode::Layer1);
+    const auto hovered = preview();
+    if (!map.painter.begin(0, Tool::Fill) || !map.painter.commit()) {
+      return 119;
+    }
+
+    const auto expected = map.layers.at(layer).cells();
+    if (!map.painter.undo()) {
+      return 120;
+    }
+
+    // Autotiling can adjust neighbors outside the brush footprint.
+    std::vector<int> painted;
+    for (int index = 0; index < map.layers.front().count; ++index) {
+      if (expected.at(index) == map.painter.brush()) {
+        painted.push_back(index);
+      }
+    }
+
+    if (hovered != painted || preview() != painted) {
+      return 121;
+    }
+
+    fill(map.layers.front(), false);
+    if (map.layers.at(layer).cells() != expected || !map.painter.undo() || map.painter.isModified()) {
+      return 122;
+    }
+  }
+
+  brush.handle({.type = MouseDown, .button = 1}, 0, map.layers.front(), 17, false);
+  map.painter.setMode(Mode::Automatic);
+  brush.handle({.type = MouseUp, .button = 1}, 0, map.layers.front(), 17, false);
+  if (map.painter.isModified() || brush.drawing() || preview() != std::vector<int>{0, 1}) {
+    return 123;
+  }
+
+  // The query sees unsaved changes on all four layers. Region connectivity is independent.
+  map.layers.at(3).applyStroke({{4, 0}}, "Open path");
+  fill(map.layers.front(), false);
+  if (map.layers.at(3).cells() != MapDocument::Layer{17, 17, 0, 0, 17, 17}) {
+    return 96;
+  }
+
+  fill(regions, true);
+  return regions.cells() == MapDocument::Layer{17, 17, 5, 5, 17, 5} ? 0 : 97;
+}
+
+int pendingReads() {
+  constexpr auto source = R"(
+    class Boundary : MapTool {
+      void end(MapStroke@ stroke) override {
+        stroke.paint(stroke.lineCells(1, 0, 1, 0), 1, 0);
+        auto island = stroke.floodCells(0, 0);
+        stroke.paint(island, 0, 0);
+      }
+    }
+
+    class BoundaryPlugin : EditorPlugin {
+      void onLoad() override { editor::addMapTool("boundary", Boundary()); }
+    }
+  )";
+
+  ore::script::PluginUi panel;
+  editor::PluginBrush::Tools::Tool tool;
+  if (!panel.loadScript(source) || !panel.describeTool("boundary", tool)) {
+    return 124;
+  }
+
+  Fixture map(3, 1, {A5, 0, 0, 0, 0});
+  MapDocument regions;
+  regions.reset(3, 1, {4, 4, 4});
+  editor::PluginBrush brush;
+  brush.bindMap(map.layers, regions);
+  brush.bindPainter(map.painter, regions);
+  brush.select(&panel, tool);
+
+  const auto fill = [&](MapDocument& layer, bool region) {
+    using enum glacier::render::InputEventType;
+    brush.handle({.type = MouseDown, .button = 1}, 0, layer, 17, region);
+    brush.handle({.type = MouseUp, .button = 1}, 0, layer, 17, region);
+  };
+
+  map.painter.setBrush(17);
+  for (const auto mode : {Mode::Layer4, Mode::Layer3, Mode::Layer2, Mode::Layer1, Mode::Automatic}) {
+    map.painter.setMode(mode);
+    const auto plane = map.painter.selectedLayer().value_or(3);
+    const auto& layer = map.layers.at(plane);
+    const auto original = layer.cells();
+    const auto last = original.back();
+    fill(map.layers.front(), false);
+    if (layer.cells() != MapDocument::Layer{17, 17, last} || !map.painter.undo() || map.painter.isModified() || layer.cells() != original) {
+      return 125;
+    }
+
+    if (!map.painter.redo() || layer.cells() != MapDocument::Layer{17, 17, last} || !map.painter.undo() || map.painter.isModified()) {
+      return 170;
+    }
+  }
+
+  using enum glacier::render::InputEventType;
+  map.painter.setMode(Mode::Layer2);
+  brush.handle({.type = MouseDown, .button = 1}, 0, map.layers.front(), 17, false);
+  map.painter.setMode(Mode::Layer3);
+  brush.handle({.type = MouseUp, .button = 1}, 0, map.layers.front(), 17, false);
+  if (brush.drawing() || map.painter.isModified() || !map.painter.canRedo()) {
+    return 171;
+  }
+
+  fill(regions, true);
+  return regions.cells() == MapDocument::Layer{17, 17, 4} ? 0 : 126;
+}
+
+int mixedPreview() {
+  constexpr auto source = R"(
+    class MixedPreview : MapTool {
+      void begin(MapStroke@ stroke) override {
+        stroke.paint(stroke.lineCells(0, 0, 1, 0), 0, 0);
+      }
+
+      void move(MapStroke@ stroke) override {
+        stroke.setShadow(4, 0, true);
+        if (stroke.tileAt(0, 0, 0) == 17) {
+          stroke.drawTile(1, 0, 0, 22);
+        }
+      }
+    }
+
+    class PreviewPlugin : EditorPlugin {
+      void onLoad() override { editor::addMapTool("preview", MixedPreview()); }
+    }
+  )";
+
+  ore::script::PluginUi panel;
+  editor::PluginBrush::Tools::Tool tool;
+  if (!panel.loadScript(source) || !panel.describeTool("preview", tool)) {
+    return 127;
+  }
+
+  Fixture map(3, 1, {A5, 0, 0, 0, 0});
+  MapDocument regions;
+  regions.reset(3, 1, {4, 4, 4});
+  editor::PluginBrush brush;
+  brush.bindMap(map.layers, regions);
+  brush.bindPainter(map.painter, regions);
+  brush.select(&panel, tool);
+  map.painter.setMode(Mode::Layer1);
+  map.painter.setBrush(17);
+
+  const auto preview = [&] {
+    std::vector<std::pair<int, int>> marks;
+    brush.preview(17, [&](int column, int, int value) {
+      marks.emplace_back(column, value);
+    });
+    std::ranges::sort(marks);
+    return marks;
+  };
+
+  using enum glacier::render::InputEventType;
+  auto& ground = map.layers.front();
+  for (const bool cancel : {true, false}) {
+    brush.handle({.type = MouseDown, .button = 1}, 0, ground, 17, false);
+    if (preview() != std::vector{std::pair{0, 17}, std::pair{1, 17}}) {
+      return 128;
+    }
+
+    brush.handle({.type = MouseMove, .leftButtonHeld = true}, 2, ground, 17, false);
+    if (preview() != std::vector{std::pair{0, 17}, std::pair{1, 22}} || map.painter.isModified()) {
+      return 129;
+    }
+
+    if (cancel) {
+      brush.cancel();
+      if (map.painter.canUndo() || !preview().empty()) {
+        return 130;
+      }
+    } else {
+      brush.handle({.type = MouseUp, .button = 1}, 2, ground, 17, false);
+    }
+  }
+
+  if (!preview().empty() || ground.cells() != MapDocument::Layer{17, 22, A5} || map.layers.at(4).cells().back() != 1) {
+    return 131;
+  }
+
+  return map.painter.undo() && !map.painter.isModified() && !map.painter.canUndo() ? 0 : 132;
+}
+
+int repeatedPluginErase() {
+  constexpr auto source = R"(
+    class Eraser : MapTool {
+      bool needsSelection() const override { return false; }
+
+      void begin(MapStroke@ stroke) override {
+        stroke.erase(stroke.lineCells(0, 0, 0, 0));
+        stroke.setShadow(2, 0, true);
+        stroke.drawTile(1, 0, 1, 16);
+      }
+
+      void end(MapStroke@ stroke) override {
+        stroke.erase(stroke.lineCells(0, 0, 0, 0));
+        stroke.setRegion(0, 0, stroke.tileAt(0, 0, 2));
+      }
+    }
+
+    class EraserPlugin : EditorPlugin {
+      void onLoad() override { editor::addMapTool("eraser", Eraser()); }
+    }
+  )";
+
+  ore::script::PluginUi panel;
+  editor::PluginBrush::Tools::Tool tool;
+  if (!panel.loadScript(source) || !panel.describeTool("eraser", tool)) {
+    return 181;
+  }
+
+  using enum glacier::render::InputEventType;
+  const Cell initial{A5, 9, 8, 7, 0};
+  Fixture map(2, 1, initial);
+  MapDocument regions;
+  regions.reset(2, 1, {4, 4});
+  editor::PluginBrush brush;
+  brush.bindMap(map.layers, regions);
+  brush.bindPainter(map.painter, regions);
+  brush.select(&panel, tool);
+  brush.handle({.type = MouseDown, .button = 1}, 0, map.layers.front(), -1, false);
+  brush.handle({.type = MouseUp, .button = 1}, 0, map.layers.front(), -1, false);
+  if (regions.cells().front() != 8 || map.cell(0) != Cell{A5, 9, 8, 0, 0} || map.cell(1) != Cell{A5, 16, 8, 7, 1}) {
+    return 182;
+  }
+
+  if (!map.painter.undo() || map.cell(0) != initial || map.cell(1) != initial || regions.isModified() || !map.painter.redo() || regions.cells().front() != 8) {
+    return 183;
+  }
+
+  return 0;
+}
+
+int pluginShadow() {
+  constexpr auto source = R"(
+    class Wall : MapTool {
+      void end(MapStroke@ stroke) override {
+        stroke.paint(stroke.lineCells(0, 1, 0, 1), 0, 1);
+        stroke.setShadow(3, 2, true);
+        stroke.setShadow(2, 3, false);
+      }
+    }
+
+    class WallPlugin : EditorPlugin {
+      void onLoad() override { editor::addMapTool("wall", Wall()); }
+    }
+  )";
+
+  ore::script::PluginUi panel;
+  editor::PluginBrush::Tools::Tool tool;
+  if (!panel.loadScript(source) || !panel.describeTool("wall", tool)) {
+    return 184;
+  }
+
+  using enum glacier::render::InputEventType;
+  Fixture wall(3, 3, {0, 0, 0, 0, 0xa00a});
+  wall.put(0, {A3, 0, 0, 0, A5, 0, 0, 0, 0});
+  wall.painter.setBrush(A3);
+  MapDocument regions;
+  regions.reset(3, 3, MapDocument::Layer(9));
+  editor::PluginBrush brush;
+  brush.bindMap(wall.layers, regions);
+  brush.bindPainter(wall.painter, regions);
+  brush.select(&panel, tool);
+  brush.handle({.type = MouseDown, .button = 1}, 3, wall.layers.front(), A3, false);
+  brush.handle({.type = MouseUp, .button = 1}, 3, wall.layers.front(), A3, false);
+  // The wall casts 0101. Explicit top-right and bottom-left edits yield 0011.
+  constexpr auto shadow = ::TilePainter::SHADOW_LAYER;
+  if (wall.cell(4).at(shadow) != 0xa003 || !wall.painter.undo() || wall.cell(4).at(shadow) != 0xa00a || !wall.painter.redo() || wall.cell(4).at(shadow) != 0xa003) {
+    return 185;
   }
 
   return 0;
@@ -725,7 +1217,10 @@ int groundShadows() {
 } // namespace
 
 int main() {
-  for (auto check : {automatic, autotiles, groundShadows, roofJoins, selectedLayers, previews, fills, pluginOrder, shadowsAndPlugins, savedState, importedMaps, pointerStrokes, invalidInputs}) {
+  for (auto check : {
+           automatic,    autotiles,           groundShadows, roofJoins,   selectedLayers,    previews,   fills,        pluginWrites,   islandQuery,   pendingReads,
+           mixedPreview, repeatedPluginErase, pluginShadow,  pluginOrder, shadowsAndPlugins, savedState, importedMaps, pointerStrokes, invalidInputs,
+       }) {
     if (const int error = check()) {
       return error;
     }

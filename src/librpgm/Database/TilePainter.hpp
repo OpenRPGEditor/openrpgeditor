@@ -30,10 +30,15 @@ public:
   };
 
   // Read a map or a set of live layers without materializing another Map.
+  static unsigned shadowBit(int quarterX, int quarterY);
+
   struct Grid {
     int width{};
     int height{};
     AutotileUpdater::Read read;
+
+    [[nodiscard]] int tileAt(int tileX, int tileY, int layer) const;
+    [[nodiscard]] bool hasShadow(int quarterX, int quarterY) const;
 
     // Omit the plane to match all four tile layers. Regions match by exact ID.
     [[nodiscard]] std::vector<Cell> floodCells(int tileX, int tileY, std::optional<int> plane = std::nullopt) const;

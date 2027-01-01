@@ -1,12 +1,14 @@
 #ifndef ORE_TILE_PAINTER_HPP
 #define ORE_TILE_PAINTER_HPP
 
+#include "Database/TilePainter.hpp"
 #include "Editor/Map/MapDocument.hpp"
 
 #include <array>
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -34,6 +36,7 @@ public:
     return m_mode;
   }
 
+  [[nodiscard]] std::optional<int> selectedLayer() const;
   void setWorld(bool world);
   void setBrush(int tile);
 
@@ -50,6 +53,23 @@ public:
   bool drag(int index);
   bool beginShadow(int quarterX, int quarterY, bool erase = false);
   bool dragShadow(int quarterX, int quarterY);
+
+  using TileStack = std::array<int, ::TilePainter::SHADOW_LAYER>;
+
+  // A script reads raw brush placements before the stroke joins neighboring autotiles.
+  void previewBrush(TileStack& tiles, int tile) const;
+
+  struct Write {
+    int index{};
+    std::optional<int> layer;
+    int value{};
+    unsigned shadowMask{0xfU};
+  };
+
+  void bindRegions(MapDocument& regions);
+  bool applyWrites(const std::vector<Write>& writes, const MapDocument::Stroke& regions, std::string label, bool exact, bool regionMode);
+  [[nodiscard]] bool canRestoreRegion(bool forward) const;
+  void restoreRegion(bool forward);
   bool stamp(const MapDocument::Stroke& cells, std::string label, bool exact = false);
   [[nodiscard]] bool editing() const;
   bool commit();
@@ -74,6 +94,7 @@ private:
   struct Gesture {
     std::vector<Change> changes;
     std::string label;
+    std::uint64_t link{};
   };
 
   using History = std::deque<Gesture>;
@@ -83,7 +104,9 @@ private:
   void publish();
   void restorePreview();
   bool restore(History& from, History& to, bool forward);
-  void paint(int index, int tile, bool erase);
+  void paint(int index, int tile, bool erase, std::optional<int> layer = std::nullopt);
+  [[nodiscard]] bool paired(const History& history, bool forward) const;
+  void placeBrush(int tile, bool erase, bool sampled, const auto& read, const auto& set) const;
   void reshape();
   void fill(int first);
   void rectangle(int last);
@@ -109,6 +132,7 @@ private:
   std::vector<int> m_slots;
   std::vector<std::uint8_t> m_marks;
   std::vector<int> m_updates;
+  MapDocument* m_regions{};
   Gesture m_preview;
   History m_undo, m_redo;
 };

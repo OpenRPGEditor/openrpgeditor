@@ -231,11 +231,11 @@ public:
   bool events = true;
   using Tool = editor::MapDocument::Tool;
   Tool tool = Tool::Pencil;
-  editor::PluginBrush pluginBrush;
   int layerIndex = 5;
   int brush = 1;
 
   editor::MapPaintInput painting{layers};
+  editor::PluginBrush pluginBrush;
 
   [[nodiscard]] bool editing() const {
     return painting.painter.editing() || document.editing() || pluginBrush.drawing();
@@ -263,7 +263,7 @@ public:
 
   MapCanvas() {
     pluginBrush.bindMap(layers, document);
-    pluginBrush.bindPainter(painting.painter, [this] {
+    pluginBrush.bindPainter(painting.painter, document, [this] {
       batchedMap.clear();
     });
 
@@ -1628,7 +1628,7 @@ int main(int argc, char** argv) {
     }
 
     if (canvas.layerIndex == 5) {
-      return forward ? canvas.document.canRedo() : canvas.document.canUndo();
+      return canvas.painting.painter.canRestoreRegion(forward);
     }
 
     return forward ? canvas.painting.painter.canRedo() : canvas.painting.painter.canUndo();
@@ -1650,11 +1650,7 @@ int main(int argc, char** argv) {
         canvas.regionOverlay.cancel();
         canvas.cancelStroke();
         if (canvas.layerIndex == 5) {
-          if (forward) {
-            canvas.document.redo();
-          } else {
-            canvas.document.undo();
-          }
+          canvas.painting.painter.restoreRegion(forward);
         } else if (forward) {
           canvas.painting.painter.redo();
         } else {

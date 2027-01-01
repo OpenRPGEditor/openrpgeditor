@@ -1,7 +1,12 @@
 #include "Editor/Scripting/Plugins/PluginMapTools.hpp"
 
+#include "Database/TileHelper.hpp"
+#include "Database/TilePainter.hpp"
 #include <angelscript.h>
+#include <magic_enum/magic_enum.hpp>
+#include <optional>
 #include <scriptarray/scriptarray.h>
+#include <utility>
 
 #include <algorithm>
 #include <array>
@@ -63,6 +68,58 @@ public:
   auto get() const {
     using Value = decltype(m_stroke->*Field);
     return active() ? m_stroke->*Field : std::remove_reference_t<Value>{};
+  }
+
+  [[nodiscard]] int tileAt(int tileX, int tileY, int layer) const {
+    return active() ? grid().tileAt(tileX, tileY, layer) : 0;
+  }
+
+  [[nodiscard]] bool hasShadow(int quarterX, int quarterY) const {
+    return active() && grid().hasShadow(quarterX, quarterY);
+  }
+
+  void drawTile(int tileX, int tileY, int layer, int tile) {
+    if (layer < 0 || layer >= TilePainter::SHADOW_LAYER || tile < 0 || tile >= TileHelper::TILE_ID_MAX) {
+      asGetActiveContext()->Abort();
+      return;
+    }
+
+    write(tileX, tileY, layer, tile);
+  }
+
+  void setShadow(int quarterX, int quarterY, bool shadow) {
+    if (!active() || quarterX < 0 || quarterY < 0) {
+      return;
+    }
+
+    const int column = quarterX / 2;
+    const int row = quarterY / 2;
+    const auto bits = static_cast<unsigned>(tileAt(column, row, TilePainter::SHADOW_LAYER));
+    const unsigned mask = TilePainter::shadowBit(quarterX, quarterY);
+    write(column, row, TilePainter::SHADOW_LAYER, static_cast<int>(shadow ? bits | mask : bits & ~mask), mask);
+  }
+
+  void setRegion(int tileX, int tileY, int region) {
+    if (!std::in_range<std::uint8_t>(region)) {
+      asGetActiveContext()->Abort();
+      return;
+    }
+
+    write(tileX, tileY, TilePainter::REGION_LAYER, region);
+  }
+
+  [[nodiscard]] CScriptArray* flood(int tileX, int tileY) const {
+    if (!active()) {
+      return nullptr;
+    }
+
+    const auto map = grid();
+    if (map.width <= 0 || map.height <= 0 || static_cast<std::size_t>(map.width) > MAX_CELLS / map.height) {
+      return scriptCells({});
+    }
+
+    const auto plane = m_stroke->regionMode ? std::optional{TilePainter::REGION_LAYER} : m_stroke->tileLayer;
+    return scriptCells(map.floodCells(tileX, tileY, plane));
   }
 
   CScriptArray* rectangle(int x0, int y0, int x1, int y1) const {
@@ -136,6 +193,21 @@ public:
   }
 
 private:
+  void write(int column, int row, int layer, int value, unsigned mask = 0) {
+    if (!active() || column < 0 || row < 0 || column >= m_stroke->mapWidth || row >= m_stroke->mapHeight) {
+      return;
+    }
+
+    const auto index = (static_cast<std::int64_t>(row) * m_stroke->mapWidth) + column;
+    if (!m_stroke->writeTile || !std::in_range<int>(index) || !m_stroke->writeTile(static_cast<int>(index), layer, value, mask)) {
+      asGetActiveContext()->Abort();
+    }
+  }
+
+  [[nodiscard]] TilePainter::Grid grid() const {
+    return {.width = m_stroke->mapWidth, .height = m_stroke->mapHeight, .read = m_stroke->readTile};
+  }
+
   bool active() const {
     if (m_stroke) {
       return true;
@@ -306,7 +378,7 @@ bool PluginMapTools::describe(asIScriptContext* context, std::string_view id, To
 bool PluginMapTools::invoke(asIScriptContext* context, std::string_view id, Phase phase, Stroke& stroke) const {
   static constexpr std::array methods{"void begin(MapStroke@)", "void move(MapStroke@)", "void end(MapStroke@)", "void cancel(MapStroke@)", "void hover(MapStroke@)"};
   stroke.clearResults();
-  const auto index = static_cast<size_t>(phase);
+  const auto index = magic_enum::enum_index(phase).value_or(methods.size());
   if (index >= methods.size() || !prepare(context, find(id), methods[index])) {
     return false;
   }
@@ -345,7 +417,10 @@ bool PluginMapTools::bind(asIScriptEngine* engine) {
       !method("int get_mapHeight() const property", &StrokeHandle::get<&Stroke::mapHeight>) || !method("bool get_hasSelection() const property", &StrokeHandle::get<&Stroke::hasSelection>) ||
       !method("int get_selectionWidth() const property", &StrokeHandle::get<&Stroke::selectionWidth>) ||
       !method("int get_selectionHeight() const property", &StrokeHandle::get<&Stroke::selectionHeight>) || !method("bool get_regionMode() const property", &StrokeHandle::get<&Stroke::regionMode>) ||
-      !method("int get_region() const property", &StrokeHandle::get<&Stroke::region>) || !method("array<MapCell>@ rectangleCells(int x0, int y0, int x1, int y1) const", &StrokeHandle::rectangle) ||
+      !method("int get_region() const property", &StrokeHandle::get<&Stroke::region>) || !method("int tileAt(int x, int y, int layer) const", &StrokeHandle::tileAt) ||
+      !method("void drawTile(int x, int y, int layer, int tileId)", &StrokeHandle::drawTile) || !method("void setShadow(int quarterX, int quarterY, bool shadow)", &StrokeHandle::setShadow) ||
+      !method("void setRegion(int x, int y, int region)", &StrokeHandle::setRegion) || !method("bool hasShadow(int quarterX, int quarterY) const", &StrokeHandle::hasShadow) ||
+      !method("array<MapCell>@ floodCells(int x, int y) const", &StrokeHandle::flood) || !method("array<MapCell>@ rectangleCells(int x0, int y0, int x1, int y1) const", &StrokeHandle::rectangle) ||
       !method("array<MapCell>@ ellipseCells(int x0, int y0, int x1, int y1) const", &StrokeHandle::ellipse) ||
       !method("array<MapCell>@ lineCells(int x0, int y0, int x1, int y1) const", &StrokeHandle::line) || !method("array<MapCell>@ selectionCells(int x, int y) const", &StrokeHandle::selection) ||
       !method("void paint(const array<MapCell>@+ cells, int originX, int originY)", &StrokeHandle::paint) || !method("void erase(const array<MapCell>@+ cells)", &StrokeHandle::erase) ||

@@ -3,6 +3,7 @@
 
 #include "Database/EnemyEntries.hpp"
 #include "Database/Globals.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordBindingPriv.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include <array>
@@ -84,13 +85,14 @@ public:
     return rows && m_selected->set("dropItems", std::move(*rows)) ? Result::Saved : Result::Invalid;
   }
 
-  [[nodiscard]] bool openAction(int index) {
+  [[nodiscard]] bool openAction(int index, int selectedRow) {
     const auto item = rpgm::EnemyEntries(m_selected->value()).action(index);
     if (!item) {
       return false;
     }
 
     capture("actions", index);
+    m_previousRow = index < 0 ? selectedRow : index;
     m_action = *item;
     m_state = item->condition == ActionCondition::State ? item->first : 1;
     m_switch = item->condition == ActionCondition::Switch ? item->first : 1;
@@ -159,7 +161,17 @@ public:
     }
 
     auto rows = rpgm::EnemyEntries(m_selected->value()).withAction(m_index, value);
-    return rows && m_selected->set("actions", std::move(*rows)) ? Result::Saved : Result::Invalid;
+    if (!rows || rows->empty() || !std::in_range<int>(rows->size() - 1)) {
+      return Result::Invalid;
+    }
+
+    const int position = m_index < 0 ? static_cast<int>(rows->size() - 1) : m_index;
+    const DatabasePages::RowHistory selection{.before = m_previousRow, .after = position};
+    return m_selected->set("actions", std::move(*rows), selection) ? Result::Saved : Result::Invalid;
+  }
+
+  [[nodiscard]] bool sameEnemy() const {
+    return m_displayed.matches(*m_selected);
   }
 
   void bindActions() {
@@ -176,12 +188,17 @@ public:
     // Other rows and fields may have changed since the table was populated.
     const auto slot = static_cast<std::size_t>(index);
     const auto& enemy = m_selected->value();
-    if (!m_displayed.matches(*m_selected) || at(field(enemy, "actions"), slot) != m_actions.at(slot)) {
+    if (!sameEnemy() || at(field(enemy, "actions"), slot) != m_actions.at(slot)) {
       return Result::Conflict;
     }
 
     auto rows = rpgm::EnemyEntries(enemy).withoutAction(index);
-    return rows && m_selected->set("actions", std::move(*rows)) ? Result::Saved : Result::Invalid;
+    if (!rows) {
+      return Result::Invalid;
+    }
+
+    const DatabasePages::RowHistory selection{.before = index, .after = std::cmp_less(index, rows->size()) ? index : index - 1};
+    return m_selected->set("actions", std::move(*rows), selection) ? Result::Saved : Result::Invalid;
   }
 
 private:
@@ -208,6 +225,7 @@ private:
   RecordBinding m_binding;
   std::string m_key;
   int m_index{-1};
+  int m_previousRow{-1};
   Json m_original;
   rpgm::EnemyEntries::Drop m_drop;
   std::array<int, DROP_KINDS.size()> m_ids{};

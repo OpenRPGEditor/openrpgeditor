@@ -27,6 +27,7 @@ struct MapTiles;
 class CommandView;
 class EventImageBox;
 class EventLocaleDialog;
+class EventTemplateSave;
 class NoticeDialog;
 
 class EventDialog final : public glacier::Dialog {
@@ -80,7 +81,10 @@ public:
   glacier::Signal<nlohmann::ordered_json*> routeRequested;
 
 private:
+  void chooseTemplate();
   void chooseLocaleKeys();
+  glacier::PushButton* m_saveTemplate{};
+  std::unique_ptr<EventTemplateSave> m_templatePicker;
   EventExtensions m_extensions;
   glacier::PushButton* m_insertKeys{};
   std::unique_ptr<EventLocaleDialog> m_locale;

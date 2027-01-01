@@ -37,6 +37,7 @@
 #include "Editor/Map/EventImageBox.hpp"
 #include "Editor/Map/EventLocaleDialog.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Map/EventTemplateSave.hpp"
 #include "Editor/Project/Project.hpp"
 #include "glacier/widgets/containers/Viewport.hpp"
 #include <cstddef>
@@ -160,10 +161,15 @@ EventDialog::EventDialog()
     body.bind(control.button, control.name);
   }
 
+  body.bind(m_saveTemplate, "saveEventTemplate");
   body.bind(m_insertKeys, "insertLocaleKeys");
   if (!body.valid()) {
     return;
   }
+
+  m_saveTemplate->clicked.connect([this] {
+    chooseTemplate();
+  });
 
   m_insertKeys->clicked.connect([this] {
     chooseLocaleKeys();
@@ -196,7 +202,8 @@ EventDialog::EventDialog()
   m_image = dynamic_cast<EventImageBox*>(m_form->widget("image"));
   m_extras = dynamic_cast<EventPageExtras*>(m_form->widget("extras"));
   auto* route = dynamic_cast<glacier::PushButton*>(m_form->widget("route"));
-  if (!m_commands || !m_form->widget("pageNameGroup") || !m_form->widget("properties") || !m_tabs || !m_extras || !m_image || !route) {
+  if (m_commands == nullptr || m_form->widget("extensionActions") == nullptr || m_form->widget("pageNameGroup") == nullptr || m_form->widget("properties") == nullptr || m_tabs == nullptr ||
+      m_extras == nullptr || m_image == nullptr || route == nullptr) {
     return;
   }
 
@@ -388,6 +395,30 @@ void EventDialog::setHideDisabledValues(bool hide) {
   }
 }
 
+void EventDialog::chooseTemplate() {
+  if (!isOpen() || m_templatePicker || !m_extensionsEnabled || !m_extensions.templates) {
+    return;
+  }
+
+  auto target = m_extensions.templates();
+  if (!target.save) {
+    m_status->setText(target.error);
+    return;
+  }
+
+  auto picker = std::make_unique<EventTemplateSave>();
+  picker->setLayoutDirection(layoutDirection());
+  if (!picker->open(std::move(target), m_draft, m_extras->groupedObjects())) {
+    m_status->setText(glacier::tr("Could not open the template picker."));
+    return;
+  }
+
+  picker->accepted.connect([this] {
+    m_status->setText(glacier::tr("Event template saved."));
+  });
+  m_templatePicker = std::move(picker);
+}
+
 void EventDialog::chooseLocaleKeys() {
   auto* page = currentPage();
   if (!isOpen() || m_locale || !m_extensionsEnabled || !m_extensions.locale || page == nullptr || !page->contains("list")) {
@@ -439,6 +470,7 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool exte
 
   handleFooter({.type = glacier::render::InputEventType::FocusLost});
   m_resetPrompt.reset();
+  m_templatePicker.reset();
   m_locale.reset();
   m_footer.refresh();
   m_buttonRow->setFixedHeight(glacier::util::max(m_footerHeight, m_footer.metrics().height));
@@ -452,6 +484,8 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool exte
   m_extras->setPage(nullptr);
   m_draft = event;
   m_extensionsEnabled = extensionsEnabled;
+  m_form->widget("extensionActions")->setVisible(extensionsEnabled);
+  m_saveTemplate->setVisible(extensionsEnabled);
   m_insertKeys->setVisible(extensionsEnabled);
   m_form->widget("pageNameGroup")->setVisible(extensionsEnabled);
   m_form->widget("pageName")->setVisible(extensionsEnabled);
@@ -472,7 +506,7 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool exte
 
 bool EventDialog::selectReference(int page, int step) {
   // Rebinding the page would dismiss its picker or invalidate the pending edit.
-  if (!isOpen() || m_commandDialog.isOpen() || m_image->pickerOpen() || m_extras->pickerOpen() || m_resetPrompt || m_locale) {
+  if (!isOpen() || m_commandDialog.isOpen() || m_image->pickerOpen() || m_extras->pickerOpen() || m_resetPrompt || m_templatePicker || m_locale) {
     return false;
   }
 
@@ -535,6 +569,7 @@ void EventDialog::showPage() {
   auto* page = currentPage();
   m_form->widget("pageName")->setEnabled(m_extensionsEnabled && page);
   m_form->setValue("pageName", pages.name(m_tabs->currentIndex()));
+  m_saveTemplate->setEnabled(m_extensionsEnabled && m_extensions.templates && page != nullptr);
   m_insertKeys->setEnabled(m_extensionsEnabled && m_extensions.locale && page != nullptr && page->contains("list"));
   m_resetPage->setEnabled(page != nullptr);
   m_image->setPage(page);
@@ -938,6 +973,15 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
     layoutForm(viewport);
   }
 
+  if (m_templatePicker) {
+    m_templatePicker->handle(event, viewport);
+    if (!m_templatePicker->active()) {
+      m_templatePicker.reset();
+    }
+
+    return;
+  }
+
   if (m_locale) {
     m_locale->handle(event, viewport);
     if (!m_locale->isOpen()) {
@@ -1263,6 +1307,12 @@ void EventDialog::render(glacier::render::Renderer& renderer, const glacier::The
   m_extras->renderPopups(renderer, theme);
   m_image->renderPopups(renderer, theme);
   m_commandDialog.render(renderer, theme);
+  if (m_templatePicker) {
+    m_templatePicker->setLayoutDirection(layoutDirection());
+    m_templatePicker->render(renderer, theme);
+    return;
+  }
+
   if (m_locale) {
     m_locale->setLayoutDirection(layoutDirection());
     m_locale->render(renderer, theme);

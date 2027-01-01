@@ -9,6 +9,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace editor {
@@ -43,6 +44,16 @@ public:
   }
 
   [[nodiscard]] int selectedId() const;
+
+  [[nodiscard]] std::optional<std::string> selectedName() const {
+    const auto item = m_objects.find(m_selected);
+    if (item == m_objects.end()) {
+      return std::nullopt;
+    }
+
+    return item->second;
+  }
+
   bool handle(const glacier::render::InputEvent& event);
   void render(glacier::render::Renderer&, const glacier::Theme&) override;
 

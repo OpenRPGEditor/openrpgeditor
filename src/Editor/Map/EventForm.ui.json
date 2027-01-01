@@ -37,10 +37,26 @@
           "stretch": 1
         },
         {
-          "type": "PushButton",
-          "id": "insertLocaleKeys",
-          "text": "Insert Locale Keys…",
-          "translatable": true
+          "type": "VBox",
+          "id": "extensionActions",
+          "padding": 0,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "PushButton",
+              "id": "saveEventTemplate",
+              "text": "Save as Template…",
+              "translatable": true,
+              "stretch": 1
+            },
+            {
+              "type": "PushButton",
+              "id": "insertLocaleKeys",
+              "text": "Insert Locale Keys…",
+              "translatable": true,
+              "stretch": 1
+            }
+          ]
         }
       ],
       "type": "HBox",

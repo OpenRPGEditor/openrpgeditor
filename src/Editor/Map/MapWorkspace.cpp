@@ -4,6 +4,7 @@
 
 #include "Database/DatabaseFiles.hpp"
 #include "Database/MapData.hpp"
+#include "Database/MapPlacement.hpp"
 #include "Database/SystemPositions.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/NoticeDialog.hpp"
@@ -13,7 +14,6 @@
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/MapDungeonDialog.hpp"
 #include "Editor/Map/MapOperations.hpp"
-#include "Editor/Map/MapPlacement.hpp"
 #include "Editor/Map/MapPresetPreview.hpp"
 #include "Editor/Map/MapPropertiesDialog.hpp"
 #include "Editor/Map/MapSampleDialog.hpp"
@@ -764,7 +764,7 @@ struct MapWorkspace::Impl {
     return true;
   }
 
-  bool assemble(const std::vector<MapPlacement>& positions, const std::string& label, std::string& summary) {
+  bool assemble(const std::vector<rpgm::MapPlacement>& positions, const std::string& label, std::string& summary) {
     assembled.reset();
     if (!valid()) {
       summary = error;

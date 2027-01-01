@@ -1,8 +1,8 @@
 #include "Editor/Map/MapSplit.hpp"
 #include "Database/MapData.hpp"
+#include "Database/MapPlacement.hpp"
 #include "Editor/Map/MapAssembly.hpp"
 #include "Editor/Map/MapOperations.hpp"
-#include "Editor/Map/MapPlacement.hpp"
 #include "glacier/core/Translation.hpp"
 
 #include <cstddef>
@@ -97,7 +97,7 @@ bool MapSplit::compose(const Json& source, int sourceId, const std::vector<Rect>
     }
   }
 
-  const MapAssembly::Locate locate = [&](int column, int row) -> std::optional<MapPlacement> {
+  const MapAssembly::Locate locate = [&](int column, int row) -> std::optional<rpgm::MapPlacement> {
     if (column < 0 || row < 0 || column >= width || row >= height) {
       return {};
     }
@@ -108,7 +108,7 @@ bool MapSplit::compose(const Json& source, int sourceId, const std::vector<Rect>
     }
 
     const auto& rect = pieces.at(index);
-    return MapPlacement{.mapId = ids.at(index), .x = column - rect.x, .y = row - rect.y};
+    return rpgm::MapPlacement{.mapId = ids.at(index), .x = column - rect.x, .y = row - rect.y};
   };
 
   Json settings = Json::object();

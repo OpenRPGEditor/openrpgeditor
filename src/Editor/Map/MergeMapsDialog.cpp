@@ -8,8 +8,9 @@
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/Project.hpp"
 
-#include "Editor/Map/MapMergeBounds.hpp"
-#include "Editor/Map/MapPlacement.hpp"
+#include "Database/MapData.hpp"
+#include "Database/MapMergeBounds.hpp"
+#include "Database/MapPlacement.hpp"
 #include "Editor/Map/MergeTilePreview.hpp"
 #include "glacier/core/Cursor.hpp"
 #include "glacier/core/Theme.hpp"
@@ -211,8 +212,8 @@ bool MergeMapsDialog::open(const Project& project, MapTreeDocument& document, in
   return true;
 }
 
-std::vector<MapPlacement> MergeMapsDialog::placements() const {
-  std::vector<MapPlacement> result;
+std::vector<rpgm::MapPlacement> MergeMapsDialog::placements() const {
+  std::vector<rpgm::MapPlacement> result;
   result.reserve(m_parts.size());
 
   for (const auto& part : m_parts) {
@@ -420,7 +421,7 @@ void MergeMapsDialog::update() {
   } else if (m_placement.overlaps()) {
     issue = tr("Maps overlap. Drag them apart or change the offsets.");
   } else if (!bounds.fits()) {
-    issue = tr("The merged map must fit within 256 × 256 tiles.");
+    issue = trFormat("The merged map cannot exceed {} tiles, including gaps.", rpgm::mapData::MAX_CELLS);
   } else if (m_name->text().find_first_not_of(" \t\r\n") == std::string_view::npos) {
     issue = tr("Enter a name for the merged map.");
   }

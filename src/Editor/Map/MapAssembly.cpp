@@ -1,11 +1,11 @@
 #include "Editor/Map/MapAssembly.hpp"
 #include "Database/MapData.hpp"
 #include "Database/MapEventLinks.hpp"
+#include "Database/MapMergeBounds.hpp"
+#include "Database/MapPlacement.hpp"
 #include "Database/MergeEventSlots.hpp"
 #include "Editor/Map/MapEventWarningsPriv.hpp"
-#include "Editor/Map/MapMergeBounds.hpp"
 #include "Editor/Map/MapOperations.hpp"
-#include "Editor/Map/MapPlacement.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "glacier/core/Translation.hpp"
 
@@ -279,7 +279,7 @@ void copyTiles(const Input& input, const Source& source, Json::array_t& output, 
 }
 } // namespace
 
-bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacement>& placements, int destinationMapId, Json& result, std::string& error, std::vector<std::string>& warnings,
+bool MapAssembly::compose(MapTreeDocument& document, const std::vector<rpgm::MapPlacement>& placements, int destinationMapId, Json& result, std::string& error, std::vector<std::string>& warnings,
                           std::vector<Source>* sources, const MapRegions& definitions) {
   const auto fail = [&](std::string message) {
     error = std::move(message);
@@ -294,7 +294,7 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
     return fail(tr("Choose a free destination map ID."));
   }
 
-  MapMergeBounds bounds;
+  rpgm::MapMergeBounds bounds;
   std::set<int> seen;
   std::vector<Input> inputs;
   std::vector<Source> transformed;
@@ -335,10 +335,10 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
 
     input.width = map->at("width").get<int>();
     input.height = map->at("height").get<int>();
-    const auto footprint = MapMergeBounds::from(position, input.width, input.height);
+    const auto footprint = rpgm::MapMergeBounds::from(position, input.width, input.height);
     bounds.include(footprint);
     if (!bounds.fits()) {
-      return fail(tr("The merged map must fit within 256 × 256 tiles."));
+      return fail(trFormat("The merged map cannot exceed {} tiles, including gaps.", rpgm::mapData::MAX_CELLS));
     }
 
     // Fail before loading more maps. Once overlap is excluded, the sum of
@@ -348,7 +348,7 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
       const auto& other = placements.at(index);
 
       const auto& prior = inputs.at(index);
-      if (footprint.overlaps(MapMergeBounds::from(other, prior.width, prior.height))) {
+      if (footprint.overlaps(rpgm::MapMergeBounds::from(other, prior.width, prior.height))) {
         return fail(trFormat("Map {} overlaps map {}.", position.mapId, other.mapId));
       }
     }

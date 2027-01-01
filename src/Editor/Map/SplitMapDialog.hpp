@@ -1,7 +1,7 @@
 #ifndef ORE_SPLIT_MAP_DIALOG_HPP
 #define ORE_SPLIT_MAP_DIALOG_HPP
 
-#include "Editor/Map/MapMergeBounds.hpp"
+#include "Database/MapMergeBounds.hpp"
 #include "Editor/Map/MapPieceViewport.hpp"
 #include "Editor/Map/MapSplit.hpp"
 #include "Editor/Map/MergeTilePreview.hpp"
@@ -68,7 +68,7 @@ private:
   glacier::DialogButtonBox m_box;
   Validator m_validator;
   MapPieceViewport m_canvas;
-  MapMergeBounds m_bounds;
+  rpgm::MapMergeBounds m_bounds;
   MapTiles m_tiles;
   std::optional<MergeTilePreview> m_image;
   Mode m_mode{Mode::Cuts};

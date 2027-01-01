@@ -2,7 +2,7 @@
 #define ORE_MAP_MAPASSEMBLY_HPP
 
 #include "Database/MapEventLinks.hpp"
-#include "Editor/Map/MapPlacement.hpp"
+#include "Database/MapPlacement.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -31,15 +31,16 @@ public:
 
   // On failure only error is changed. Successful source offsets are relative
   // to the upper-left tile of the finished map.
-  [[nodiscard]] static bool compose(MapTreeDocument& document, const std::vector<MapPlacement>& placements, int destinationMapId, Json& result, std::string& error, std::vector<std::string>& warnings,
-                                    std::vector<Source>* sources = nullptr, const MapRegions& definitions = {});
+  [[nodiscard]] static bool compose(MapTreeDocument& document, const std::vector<rpgm::MapPlacement>& placements, int destinationMapId, Json& result, std::string& error,
+                                    std::vector<std::string>& warnings, std::vector<Source>* sources = nullptr, const MapRegions& definitions = {});
 
   // Splitting resolves a source tile to a destination map and local tile.
-  using Locate = std::function<std::optional<MapPlacement>(int, int)>;
+  using Locate = std::function<std::optional<rpgm::MapPlacement>(int, int)>;
 
   // Event ID and position are already translated. Command references may
   // point forward to any map, including events later in the same source.
-  static void remapEvent(Json& event, const MapPlacement& source, int destinationId, const std::vector<Source>& transformedPlacements, std::vector<std::string>& warnings, const Locate& locate = {});
+  static void remapEvent(Json& event, const rpgm::MapPlacement& source, int destinationId, const std::vector<Source>& transformedPlacements, std::vector<std::string>& warnings,
+                         const Locate& locate = {});
 };
 } // namespace editor
 

@@ -1106,6 +1106,95 @@ int pointerStrokes() {
   return 0;
 }
 
+int paintHistory() {
+  using enum glacier::render::InputEventType;
+  using Input = editor::MapPaintInput;
+  Fixture map(3, 1);
+  MapDocument regions;
+  Input input(map.layers);
+  regions.reset(3, 1, {1, 2, 3});
+  input.painter.bindRegions(regions);
+  input.painter.setMode(Mode::Layer4);
+  if (!input.painter.applyWrites({{.index = 0, .layer = 3, .value = 16}}, {{0, 23}}, "Stamp", false, true) || input.history(false, &regions).label != "Stamp") {
+    return 153;
+  }
+
+  if (!input.painter.stamp({{1, 42}}, "Tile", false) || input.history(false, nullptr).label != "Tile") {
+    return 154;
+  }
+
+  const auto blocked = input.history(false, &regions);
+  input.restore(false, &regions);
+  if (blocked.enabled || !blocked.label.empty() || regions.cells().front() != 23 || map.cell(1).at(3) != 42) {
+    return 155;
+  }
+
+  input.restore(false, nullptr);
+  if (input.history(false, &regions).label != "Stamp") {
+    return 156;
+  }
+
+  input.restore(false, &regions);
+  if (input.painter.isModified() || regions.isModified() || input.history(true, &regions).label != "Stamp") {
+    return 157;
+  }
+
+  // A tile edit made before the linked stroke must be redone first.
+  if (!input.painter.stamp({{2, 14}}, "Earlier") || !input.painter.applyWrites({{.index = 0, .layer = 3, .value = 16}}, {{0, 23}}, "Stamp", false, true) || !input.painter.stamp({{1, 42}}, "Tile")) {
+    return 186;
+  }
+
+  input.restore(false, nullptr);
+  input.restore(false, &regions);
+  input.restore(false, nullptr);
+  const auto blockedRedo = input.history(true, &regions);
+  input.restore(true, &regions);
+  if (blockedRedo.enabled || !blockedRedo.label.empty() || input.painter.isModified() || regions.isModified()) {
+    return 187;
+  }
+
+  input.restore(true, nullptr);
+  if (!input.history(true, &regions).enabled || input.history(true, &regions).label != "Stamp") {
+    return 188;
+  }
+
+  input.restore(true, &regions);
+  input.restore(true, nullptr);
+  if (map.cell(0).at(3) != 16 || map.cell(1).at(3) != 42 || regions.cells().front() != 23) {
+    return 158;
+  }
+
+  const auto send = [&](glacier::render::InputEventType type, int index, bool held) {
+    Input::handleRegion({.type = type, .button = 1, .leftButtonHeld = held}, regions, Tool::Pencil, index, 27);
+  };
+
+  send(MouseDown, -1, true);
+  if (regions.editing()) {
+    return 189;
+  }
+
+  send(MouseDown, 0, true);
+  if (input.history(false, &regions).enabled) {
+    return 190;
+  }
+
+  send(MouseMove, 1, true);
+  send(MouseMove, 2, false);
+  if (regions.editing() || regions.cells() != MapDocument::Layer{27, 27, 3} || !input.history(false, &regions).enabled) {
+    return 159;
+  }
+
+  input.restore(false, &regions);
+  send(MouseDown, 0, true);
+  send(MouseUp, 2, false);
+  if (regions.cells() != MapDocument::Layer{27, 27, 27} || input.history(true, &regions).enabled) {
+    return 160;
+  }
+
+  input.restore(false, &regions);
+  return regions.cells() == MapDocument::Layer{23, 2, 3} ? 0 : 161;
+}
+
 int invalidInputs() {
   Fixture map(1, 1);
   auto& painter = map.painter;
@@ -1218,8 +1307,8 @@ int groundShadows() {
 
 int main() {
   for (auto check : {
-           automatic,    autotiles,           groundShadows, roofJoins,   selectedLayers,    previews,   fills,        pluginWrites,   islandQuery,   pendingReads,
-           mixedPreview, repeatedPluginErase, pluginShadow,  pluginOrder, shadowsAndPlugins, savedState, importedMaps, pointerStrokes, invalidInputs,
+           automatic,    autotiles,           groundShadows, roofJoins,   selectedLayers,    previews,   fills,        pluginWrites,   islandQuery,  pendingReads,
+           mixedPreview, repeatedPluginErase, pluginShadow,  pluginOrder, shadowsAndPlugins, savedState, importedMaps, pointerStrokes, paintHistory, invalidInputs,
        }) {
     if (const int error = check()) {
       return error;

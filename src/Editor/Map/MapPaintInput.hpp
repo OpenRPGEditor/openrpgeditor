@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstddef>
+#include <string_view>
 
 namespace editor {
 class MapPaintInput {
@@ -18,6 +19,62 @@ public:
   bool shadowPen{};
   int shadowX{-1};
   int shadowY{-1};
+
+  struct HistoryAction {
+    bool enabled{};
+    std::string_view label;
+  };
+
+  [[nodiscard]] HistoryAction history(bool forward, const MapDocument* regions) const {
+    if (painter.editing() || (regions != nullptr && regions->editing())) {
+      return {};
+    }
+
+    // An entry can still have a label while a newer edit blocks its other half.
+    if (regions != nullptr) {
+      if (!painter.canRestoreRegion(forward)) {
+        return {};
+      }
+
+      return {.enabled = true, .label = forward ? regions->redoText() : regions->undoText()};
+    }
+
+    if (!(forward ? painter.canRedo() : painter.canUndo())) {
+      return {};
+    }
+
+    return {.enabled = true, .label = forward ? painter.redoText() : painter.undoText()};
+  }
+
+  void restore(bool forward, const MapDocument* regions) {
+    if (!history(forward, regions).enabled) {
+      return;
+    }
+
+    if (regions != nullptr) {
+      painter.restoreRegion(forward);
+    } else if (forward) {
+      painter.redo();
+    } else {
+      painter.undo();
+    }
+  }
+
+  static void handleRegion(const glacier::render::InputEvent& event, MapDocument& regions, MapDocument::Tool tool, int index, int brush) {
+    using enum glacier::render::InputEventType;
+    if (event.type == MouseDown && index >= 0 && event.button == 1) {
+      regions.begin(index, tool, brush);
+    } else if (event.type == MouseMove && regions.editing()) {
+      if (event.leftButtonHeld == false) {
+        regions.commit();
+      } else {
+        regions.drag(index);
+      }
+    } else if (event.type == MouseUp && event.button == 1) {
+      regions.drag(index);
+      regions.commit();
+    }
+  }
 
   void cancel() {
     painter.cancel();

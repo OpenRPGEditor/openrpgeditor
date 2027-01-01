@@ -1,17 +1,31 @@
 #include "Database/EventCommands/SetMovementRoute.hpp"
+#include "Database/ColorFormatter.hpp"
 #include "Database/CommandParser.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCode.hpp"
 #include "Database/EventCommands/EventDummy.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
 #include "Database/MovementParameters.hpp"
 #include "Database/TrackedVector.hpp"
+#include "Utils/Translation.hpp"
+
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
 
 MovementRouteStepCommand::MovementRouteStepCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
   // Only the first operand is a movement step. Plugin operands are not commands.
   using Json = nlohmann::ordered_json;
-  if (!parameters.is_array() || parameters.empty() || !parameters.front().contains("code")) {
+  // An empty display row does not terminate the embedded movement route.
+  if (parameters.is_array() && parameters.empty()) {
+    return;
+  }
+
+  if (!parameters.is_array() || !parameters.front().contains("code")) {
     step = std::make_shared<EventDummy>();
     return;
   }
@@ -22,9 +36,13 @@ MovementRouteStepCommand::MovementRouteStepCommand(const std::optional<int>& ind
 }
 
 void MovementRouteStepCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  if (!step) {
+    return;
+  }
+
   const auto code = step->code();
   const bool doParameters = !rpgm::MovementParameters::forCode(code).fields.empty();
-  step->serialize(out.emplace_back(), step->code() != EventCode::Event_Dummy, doParameters);
+  step->serialize(out.emplace_back(), code != EventCode::Event_Dummy, doParameters);
 }
 
 SetMovementRouteCommand::SetMovementRouteCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
@@ -75,10 +93,19 @@ std::string SetMovementRouteCommand::stringRep(const Database& db, const bool co
   const std::string stepSymbol = symbol(EventCode::Movement_Route_Step);
   const auto stepSpacing = std::string(name.length(), ' ');
   const std::string popColor = ColorFormatter::popColor(colored);
-  for (const auto& t : editNodes) {
-    if (t->code() != EventCode::Event_Dummy) {
-      moveRoute += "\n" + indentText(t->indent()) + stepSymbol + stepColor + stepSpacing + COLON.data() + t->stringRep(db) + popColor;
+  for (const auto& row : editNodes) {
+    if (!row) {
+      continue;
     }
+
+    moveRoute += '\n';
+    moveRoute += indentText(row->indent());
+    moveRoute += stepSymbol;
+    moveRoute += stepColor;
+    moveRoute += stepSpacing;
+    moveRoute += COLON;
+    moveRoute += row->step ? row->stringRep(db, colored) : trNOOP("Invalid command");
+    moveRoute += popColor;
   }
 
   return moveRoute;

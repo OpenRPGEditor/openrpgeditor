@@ -2,7 +2,10 @@
 
 #include "Database/CommandParser.hpp"
 #include "Database/CommandValidation.hpp"
+#include "Database/EventCode.hpp"
 #include "Database/TrackedVector.hpp"
+#include <cstdint>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <utility>
 
@@ -19,7 +22,14 @@ void CommandRows::parse(const nlohmann::ordered_json& list) {
       const auto& row = m_rows.at(index);
       const auto& record = list.at(index);
       const auto args = record.find("parameters");
-      valid = args != record.end() && validCommandParameters(row.code, *args) && row.indent >= 0 && row.indent < 256;
+      if (args == record.end() || !std::in_range<std::uint8_t>(row.indent)) {
+        valid = false;
+        break;
+      }
+
+      // An empty display row must not hide the executable route or shift later steps.
+      const bool emptyStep = index > first && row.code == magic_enum::enum_integer(EventCode::Movement_Route_Step) && args->is_array() && args->empty();
+      valid = emptyStep || validCommandParameters(row.code, *args);
     }
 
     // Isolate malformed groups so the following commands keep their original steps.

@@ -273,6 +273,36 @@ int main() {
   send({.type = MouseUp, .x = jump.x, .y = jump.y, .button = 1});
   CHECK(dialog.isOpen() && table->rowCount() == 3 && dialog.selectedRegion() == 0 && !form->widget("jump")->isEnabled());
   hit("cancel");
+
+  CHECK(dialog.open(map, 1));
+  draw();
+  hit("used");
+  hit("name");
+  send({.type = TextInput, .text = "Lake"});
+  CHECK(table->cellText(0, 1) == "Lake");
+  click(glacier::util::rectCenter(table->rowRect(1)));
+  CHECK(dialog.selectedRegion() == 9);
+  hit("name");
+  send({.type = KeyUndo, .control = true});
+  CHECK(table->cellText(1, 1) == "Lake");
+  send({.type = KeySelectAll, .control = true});
+  send({.type = TextInput, .text = "Pond"});
+  hit("custom");
+  hit("name");
+  send({.type = KeyUndo, .control = true});
+  CHECK(table->cellText(1, 1) == "Lake");
+  send({.type = KeyRedo, .control = true});
+  CHECK(table->cellText(1, 1) == "Pond");
+  hit("ok");
+  CHECK(!dialog.isOpen() && map.regions.name(1) == "Lake" && map.regions.name(9) == "Pond");
+
+  CHECK(dialog.open(map, 9));
+  draw();
+  hit("name");
+  send({.type = KeyUndo, .control = true});
+  CHECK(table->cellText(8, 1) == "Pond" && !dialog.title().ends_with(" *"));
+  hit("cancel");
+
   CHECK(fs::remove(root / "oreconfig", ec) && !dialog.open(map, 1));
   return 0;
 }

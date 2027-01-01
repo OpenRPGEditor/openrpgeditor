@@ -445,7 +445,7 @@ namespace rpgm {
   case EventCode::Change_Level:
     return has({Integer, Integer, Integer, Integer, Integer, Boolean});
   case EventCode::Transfer_Player:
-    return has({Whole, Whole, Whole, Whole, Whole, Whole});
+    return has({Whole, Whole, Whole, Whole}) && (parameters.size() < 5 || rpgm::wholeNumber(parameters.at(4))) && (parameters.size() < 6 || rpgm::wholeNumber(parameters.at(5)));
   case EventCode::Change_Parameter:
     return has({Integer, Integer, Integer, Integer, Integer, Integer});
   default:

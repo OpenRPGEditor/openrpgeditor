@@ -33,4 +33,8 @@ struct TransferPlayerCommand final : IEventCommand {
   int y{0};
   Direction direction = Direction::Retain;
   Fade fade = Fade::Black;
+
+private:
+  bool m_omitDirection{};
+  bool m_omitFade{};
 };

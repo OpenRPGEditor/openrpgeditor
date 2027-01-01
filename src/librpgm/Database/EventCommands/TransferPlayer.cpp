@@ -1,15 +1,29 @@
 #include "Database/EventCommands/TransferPlayer.hpp"
 
 #include "Database/Database.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
+#include <nlohmann/json.hpp>
+#include <optional>
 
 TransferPlayerCommand::TransferPlayerCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
-: IEventCommand(indent) {
+: IEventCommand(indent)
+, m_omitDirection(parameters.size() < 5)
+, m_omitFade(parameters.size() < 6) {
   parameters.at(0).get_to(mode);
   parameters.at(1).get_to(mapId);
   parameters.at(2).get_to(x);
   parameters.at(3).get_to(y);
-  parameters.at(4).get_to(direction);
-  parameters.at(5).get_to(fade);
+  if (!m_omitDirection) {
+    parameters.at(4).get_to(direction);
+  }
+
+  // MV and MZ only start a fade for an explicit black or white transition.
+  if (m_omitFade) {
+    fade = Fade::None;
+  } else {
+    parameters.at(5).get_to(fade);
+  }
 }
 
 void TransferPlayerCommand::serializeParameters(nlohmann::ordered_json& out) const {
@@ -17,8 +31,14 @@ void TransferPlayerCommand::serializeParameters(nlohmann::ordered_json& out) con
   out.push_back(mapId);
   out.push_back(x);
   out.push_back(y);
-  out.push_back(direction);
-  out.push_back(fade);
+  const bool writeFade = !m_omitFade || fade != Fade::None;
+  if (!m_omitDirection || direction != Direction::Retain || writeFade) {
+    out.push_back(direction);
+  }
+
+  if (writeFade) {
+    out.push_back(fade);
+  }
 }
 
 std::string TransferPlayerCommand::stringRep(const Database& db, const bool colored) const {

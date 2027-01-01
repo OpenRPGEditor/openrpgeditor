@@ -234,6 +234,46 @@ void cacheAndSnap() {
   other.reset(12, 11, editor::MapDocument::Layer(132, 11));
   map = other;
   check(cache.update(map) && cache.rings().front().area == 132);
+  map.applyStroke({{0, 11}, {-1, 0}, {map.count, 0}}, "Unchanged");
+  check(!cache.update(map));
+
+  using Tool = editor::MapDocument::Tool;
+  for (const auto tool : {Tool::Pencil, Tool::Rectangle, Tool::Fill}) {
+    map.begin(0, tool, 11);
+    check(!cache.update(map));
+    map.drag(map.count - 1);
+    check(!cache.update(map));
+    map.cancel();
+    check(!cache.update(map) && !map.canUndo() && !map.isModified());
+  }
+
+  map.begin(0, Tool::Rectangle, 7);
+  check(cache.update(map));
+  map.drag(1);
+  check(cache.update(map));
+  map.drag(1);
+  check(!cache.update(map));
+  map.drag(0);
+  check(cache.update(map) && map.cells().at(1) == 11);
+  map.cancel();
+  check(cache.update(map) && !map.isModified());
+
+  map.begin(13, Tool::Rectangle, 7);
+  map.drag(0);
+  check(cache.update(map) && map.cells().front() == 7);
+  map.drag(26);
+  check(cache.update(map) && map.cells().front() == 11 && map.cells().at(26) == 7);
+  map.commit();
+  map.undo();
+  check(cache.update(map) && !map.isModified());
+  map.begin(0, Tool::Fill, 11);
+  map.commit();
+  check(!cache.update(map) && map.canRedo());
+  map.redo();
+  check(cache.update(map) && map.cells().at(26) == 7);
+  map.undo();
+  check(cache.update(map));
+
   map.applyStroke({{21, 0}}, "erase");
   check(cache.update(map) && cache.rings().size() == 2);
   map.reset(12, 11, editor::MapDocument::Layer(132));

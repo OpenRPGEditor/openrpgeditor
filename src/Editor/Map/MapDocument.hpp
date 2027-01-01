@@ -66,68 +66,70 @@ public:
     m_tool = tool;
 
     m_value = tool == Tool::Eraser ? 0 : value;
-    if (tool == Tool::Fill) {
-      touch();
-      fill(index);
-      m_modified = m_cells != m_saved;
-    } else {
-      drag(index);
+    if (m_cells.at(index) == m_value) {
+      return;
     }
+
+    if (tool == Tool::Fill) {
+      fill(index);
+    } else {
+      m_cells.at(index) = m_value;
+    }
+
+    changed();
   }
 
   void drag(int index) {
-    if (!editing() || index < 0 || index >= count || m_tool == Tool::Fill) {
+    if (!editing() || index < 0 || index >= count || index == m_last || m_tool == Tool::Fill) {
       return;
     }
 
-    touch();
-    int x = m_last % width;
-    int y = m_last / width;
+    if (m_tool == Tool::Rectangle) {
+      previewRectangle(index);
+      m_last = index;
+      return;
+    }
+
+    bool painted = false;
+    int column = m_last % width;
+    int row = m_last / width;
     const int endX = index % width;
     const int endY = index / width;
-    if (m_tool == Tool::Rectangle) {
-      m_cells = m_before;
-      for (int j = glacier::util::min(y, endY); j <= glacier::util::max(y, endY); ++j) {
-        for (int i = glacier::util::min(x, endX); i <= glacier::util::max(x, endX); ++i) {
-          m_cells[j * width + i] = m_value;
-        }
-      }
-
-      m_modified = m_cells != m_saved;
-      return;
-    }
-
     // Bresenham's line algorithm covers tiles skipped by fast pointer motion.
-    const int dx = glacier::util::abs(endX - x);
-    const int dy = -glacier::util::abs(endY - y);
+    const int dx = glacier::util::abs(endX - column);
+    const int dy = -glacier::util::abs(endY - row);
     int error = dx + dy;
     for (;;) {
-      m_cells[y * width + x] = m_value;
-      if (x == endX && y == endY) {
+      painted |= replaceCell((row * width) + column, m_value);
+      if (column == endX && row == endY) {
         break;
       }
 
       const int twice = 2 * error;
       if (twice >= dy) {
         error += dy;
-        x += x < endX ? 1 : -1;
+        column += column < endX ? 1 : -1;
       }
 
       if (twice <= dx) {
         error += dx;
-        y += y < endY ? 1 : -1;
+        row += row < endY ? 1 : -1;
       }
     }
 
     m_last = index;
-    m_modified = m_cells != m_saved;
+    if (painted) {
+      changed();
+    }
   }
 
   void cancel() {
     if (editing()) {
-      touch();
-      m_cells = m_before;
-      m_modified = m_cells != m_saved;
+      if (m_cells != m_before) {
+        m_cells = m_before;
+        changed();
+      }
+
       m_anchor = -1;
     }
   }
@@ -152,16 +154,24 @@ public:
     }
 
     cancel();
-    m_before = m_cells;
-    touch();
+    bool painted = false;
     for (const auto& [index, value] : changes) {
-      if (index >= 0 && index < count) {
-        m_cells[index] = value;
+      if (index < 0 || index >= count || m_cells.at(index) == value) {
+        continue;
       }
+
+      if (!painted) {
+        m_before = m_cells;
+        painted = true;
+      }
+
+      m_cells.at(index) = value;
     }
 
-    m_modified = m_cells != m_saved;
-    record(std::move(label));
+    if (painted) {
+      changed();
+      record(std::move(label));
+    }
   }
 
   [[nodiscard]] std::string_view undoText() const {
@@ -236,12 +246,53 @@ private:
     from.pop_back();
   }
 
-  void fill(int first) {
-    const auto previous = m_cells[first];
-    if (previous == m_value) {
-      return;
+  void changed() {
+    touch();
+    m_modified = m_cells != m_saved;
+  }
+
+  bool replaceCell(int index, std::uint16_t value) {
+    auto& cell = m_cells.at(index);
+    if (cell == value) {
+      return false;
     }
 
+    cell = value;
+    return true;
+  }
+
+  void previewRectangle(int index) {
+    const int anchorX = m_anchor % width;
+    const int anchorY = m_anchor / width;
+    const int left = glacier::util::min(anchorX, index % width);
+    const int right = glacier::util::max(anchorX, index % width);
+    const int top = glacier::util::min(anchorY, index / width);
+    const int bottom = glacier::util::max(anchorY, index / width);
+    bool painted = false;
+
+    // Restore only the part of the previous preview outside the new rectangle.
+    for (int row = glacier::util::min(anchorY, m_last / width); row <= glacier::util::max(anchorY, m_last / width); ++row) {
+      for (int column = glacier::util::min(anchorX, m_last % width); column <= glacier::util::max(anchorX, m_last % width); ++column) {
+        if (row < top || row > bottom || column < left || column > right) {
+          const int cell = (row * width) + column;
+          painted |= replaceCell(cell, m_before.at(cell));
+        }
+      }
+    }
+
+    for (int row = top; row <= bottom; ++row) {
+      for (int column = left; column <= right; ++column) {
+        painted |= replaceCell((row * width) + column, m_value);
+      }
+    }
+
+    if (painted) {
+      changed();
+    }
+  }
+
+  void fill(int first) {
+    const auto previous = m_cells.at(first);
     std::vector<int> pending{first};
     m_cells[first] = m_value;
     while (!pending.empty()) {

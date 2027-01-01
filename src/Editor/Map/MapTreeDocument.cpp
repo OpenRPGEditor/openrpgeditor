@@ -1090,6 +1090,10 @@ bool MapTreeDocument::capture(const MapState& canvas) {
   }
 
   auto next = canvas.updated();
+  if (next.is_null()) {
+    return m->fail(tr("Invalid map data."));
+  }
+
   if (next == *original) {
     return true;
   }

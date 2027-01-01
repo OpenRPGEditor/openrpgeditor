@@ -501,6 +501,25 @@ int main() {
       return EXIT_FAILURE;
     }
 
+    constexpr auto code = magic_enum::enum_integer(EventCode::Conditional_Branch);
+    for (std::size_t slot = 0; slot < args.size(); ++slot) {
+      if (!args.at(slot).is_number_integer()) {
+        continue;
+      }
+
+      auto imported = args;
+      const double value = args.at(slot).get<double>();
+      imported.at(slot) = value;
+      if (!validCommandParameters(code, imported)) {
+        return EXIT_FAILURE;
+      }
+
+      imported.at(slot) = value + 0.5;
+      if (validCommandParameters(code, imported)) {
+        return EXIT_FAILURE;
+      }
+    }
+
     const ConditionalBranchCommand branch(std::nullopt, args);
     auto restored = Json::array();
     branch.serializeParameters(restored);

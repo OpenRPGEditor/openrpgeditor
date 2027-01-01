@@ -1,7 +1,9 @@
 #include "Editor/Map/EventDialog.hpp"
+#include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Editor/App/EventWindow.hpp"
 #include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
+#include "Editor/Map/Commands/ConditionalForm.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Map/Commands/MovementRoutePreview.hpp"
@@ -45,9 +47,13 @@
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
+#include <print>
 #include <SDL3/SDL_stdinc.h>
 #include <string>
 #include <string_view>
@@ -165,6 +171,33 @@ bool checkRouteScroll(const editor::MapState& map) {
 
   send(MouseMove, glacier::util::rectCenter(fitted));
   return key(Key::Equal) && preview.visibleArea().width < fitted.width && preview.handle({.type = MouseWheel, .y = -1}) && at(9.5F, 10.5F) && key(Key::Minus) && at(9.5F, 9.5F);
+}
+
+bool checkImportedConditions() {
+  editor::ConditionalForm form;
+  for (const auto& defaults : ConditionalBranchCommand::defaultParameters()) {
+    for (std::size_t slot = 0; slot < defaults.size(); ++slot) {
+      if (!defaults.at(slot).is_number_integer()) {
+        continue;
+      }
+
+      for (const bool mz : {false, true}) {
+        auto args = defaults;
+        const double value = defaults.at(slot).get<double>();
+        args.at(slot) = value;
+        if (!form.load(args, nullptr, mz) || form.parameters().dump() != args.dump()) {
+          return false;
+        }
+
+        args.at(slot) = value + 0.5;
+        if (form.load(args, nullptr, mz)) {
+          return false;
+        }
+      }
+    }
+  }
+
+  return true;
 }
 
 bool checkRouteActions(const editor::MapState& map, glacier::render::Renderer& renderer, const glacier::Theme& theme, bool compact) {
@@ -2364,6 +2397,11 @@ int main() {
   }
 
   map.tiles.flags = {0};
+  if (!checkImportedConditions()) {
+    std::println(stderr, "Imported conditional fields did not round-trip");
+    return EXIT_FAILURE;
+  }
+
   if (!checkWaitMarkers(map, renderer, theme) || !checkRouteActions(map, renderer, theme, compact) || !checkRouteControls(map) || !checkRouteScroll(map)) {
     return 252;
   }

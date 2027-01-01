@@ -1,6 +1,9 @@
 #include "Editor/Map/Commands/ConditionalForm.hpp"
+#include "Database/CommandValidation.hpp"
+#include "Database/EventCode.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/Globals.hpp"
+#include "Database/JsonInteger.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Database/TroopLayout.hpp"
 #include "Editor/Map/Commands/ConditionalForm.ui.hpp"
@@ -43,24 +46,25 @@ constexpr int MAX_AMOUNT = 99999999;
 constexpr std::array KEYS{"ok", "cancel", "shift", "down", "left", "right", "up", "pageup", "pagedown"};
 
 // Preserve extended and unsupported conditions in the general command editor.
-bool supports(const Json& args) {
-  auto number = [&](size_t i, int lo, int hi) {
-    return args.is_array() && args.size() > i && args.at(i).is_number_integer() && args.at(i) >= lo && args.at(i) <= hi;
+bool supports(ConditionType type, const Json& args) {
+  const auto number = [&](std::size_t slot, int low, int high) {
+    if (slot >= args.size()) {
+      return false;
+    }
+
+    const auto value = rpgm::wholeNumber(args.at(slot));
+    return value && *value >= low && *value <= high;
   };
 
   const auto option = [&](std::size_t slot, auto first, auto last) {
     return number(slot, magic_enum::enum_integer(first), magic_enum::enum_integer(last));
   };
 
-  if (!option(0, ConditionType::Switch, ConditionType::Vehicle)) {
-    return false;
-  }
-
   auto id = [&](size_t i) {
     return number(i, 1, ObjectLimits::UNLIMITED);
   };
 
-  switch (static_cast<ConditionType>(args.at(0).get<int>())) {
+  switch (type) {
   case ConditionType::Switch:
     return id(1) && option(2, ValueControl::ON, ValueControl::OFF);
   case ConditionType::Variable:
@@ -79,7 +83,7 @@ bool supports(const Json& args) {
     return number(1, 0, TroopLayout::MAX_MEMBERS - 1) && option(2, EnemyConditionType::Appeared, EnemyConditionType::State) &&
            (args.at(2) == magic_enum::enum_integer(EnemyConditionType::Appeared) || id(3));
   case ConditionType::Character:
-    return number(1, -1, ObjectLimits::UNLIMITED) && option(2, Direction::Down, Direction::Up) && std::ranges::find(DIRECTIONS, static_cast<Direction>(args.at(2).get<int>())) != DIRECTIONS.end();
+    return number(1, -1, ObjectLimits::UNLIMITED) && option(2, Direction::Down, Direction::Up) && magic_enum::enum_contains<Direction>(args.at(2).get<int>());
   case ConditionType::Gold:
     return number(1, 0, MAX_AMOUNT) && option(2, GoldComparisonType::_gteq__del_Greater_than_or_Equal_to, GoldComparisonType::_lt__del_Less_than);
   case ConditionType::Item:
@@ -317,7 +321,12 @@ void ConditionalForm::translate() {
 }
 
 bool ConditionalForm::load(const Json& args, EventPageExtras* source, bool mz) {
-  if (!supports(args)) {
+  if (!validCommandParameters(magic_enum::enum_integer(EventCode::Conditional_Branch), args)) {
+    return false;
+  }
+
+  const auto type = magic_enum::enum_cast<ConditionType>(args.front().get<int>());
+  if (!type || !supports(*type, args)) {
     return false;
   }
 
@@ -325,7 +334,7 @@ bool ConditionalForm::load(const Json& args, EventPageExtras* source, bool mz) {
   m_mz = mz;
   m_loading = true;
   m_drafts = ConditionalBranchCommand::defaultParameters();
-  m_type = static_cast<ConditionType>(args.at(0).get<int>());
+  m_type = *type;
   m_drafts.at(static_cast<std::size_t>(m_type)) = args;
   const auto draft = [&](ConditionType type) -> const Json& {
     return m_drafts.at(static_cast<std::size_t>(type));
@@ -455,28 +464,35 @@ void ConditionalForm::store() {
   }
 
   auto& args = m_drafts.at(static_cast<std::size_t>(m_type));
+  const auto setNumber = [&](std::size_t slot, int value) {
+    auto& field = args.at(slot);
+    if (field != value) {
+      field = value;
+    }
+  };
+
   switch (m_type) {
   case ConditionType::Switch:
-    args.at(1) = m_ids.at(0)->value();
-    args.at(2) = m_switch->currentIndex();
+    setNumber(1, m_ids.at(0)->value());
+    setNumber(2, m_switch->currentIndex());
     break;
   case ConditionType::Variable:
-    args.at(1) = m_ids.at(1)->value();
-    args.at(2) = m_variable->isChecked() ? magic_enum::enum_integer(VariableComparisonSource::Variable) : magic_enum::enum_integer(VariableComparisonSource::Constant);
-    args.at(3) = m_variable->isChecked() ? m_ids.at(2)->value() : m_threshold->value();
-    args.at(4) = m_comparison->currentIndex();
+    setNumber(1, m_ids.at(1)->value());
+    setNumber(2, m_variable->isChecked() ? magic_enum::enum_integer(VariableComparisonSource::Variable) : magic_enum::enum_integer(VariableComparisonSource::Constant));
+    setNumber(3, m_variable->isChecked() ? m_ids.at(2)->value() : m_threshold->value());
+    setNumber(4, m_comparison->currentIndex());
     break;
   case ConditionType::Self_Switch:
     args.at(1) = std::string(1, static_cast<char>('A' + m_letter->currentIndex()));
-    args.at(2) = m_self->currentIndex();
+    setNumber(2, m_self->currentIndex());
     break;
   case ConditionType::Timer:
-    args.at(1) = (SECONDS_PER_MINUTE * m_minutes->value()) + m_seconds->value();
-    args.at(2) = m_timer->currentIndex();
+    setNumber(1, (SECONDS_PER_MINUTE * m_minutes->value()) + m_seconds->value());
+    setNumber(2, m_timer->currentIndex());
     break;
   case ConditionType::Actor:
-    args.at(1) = m_actor.value();
-    args.at(2) = magic_enum::enum_integer(m_actorTest);
+    setNumber(1, m_actor.value());
+    setNumber(2, magic_enum::enum_integer(m_actorTest));
     if (m_actorTest >= ActorConditionType::Name && args.size() < 4) {
       args.push_back(nullptr);
     }
@@ -484,20 +500,20 @@ void ConditionalForm::store() {
     if (m_actorTest == ActorConditionType::Name) {
       args.at(3) = std::string(m_name->text());
     } else if (m_actorTest >= ActorConditionType::Class) {
-      args.at(3) = m_actorObjects.at(static_cast<std::size_t>(magic_enum::enum_integer(m_actorTest) - FIRST_OBJECT)).value();
+      setNumber(3, m_actorObjects.at(static_cast<std::size_t>(magic_enum::enum_integer(m_actorTest) - FIRST_OBJECT)).value());
     } else if (args.size() == 4) {
       args.erase(3);
     }
 
     break;
   case ConditionType::Enemy:
-    args.at(1) = m_enemy->value() - 1;
-    args.at(2) = m_state->isChecked() ? magic_enum::enum_integer(EnemyConditionType::State) : magic_enum::enum_integer(EnemyConditionType::Appeared);
+    setNumber(1, m_enemy->value() - 1);
+    setNumber(2, m_state->isChecked() ? magic_enum::enum_integer(EnemyConditionType::State) : magic_enum::enum_integer(EnemyConditionType::Appeared));
     if (m_state->isChecked()) {
       if (args.size() < 4) {
         args.push_back(m_enemyState.value());
       } else {
-        args.at(3) = m_enemyState.value();
+        setNumber(3, m_enemyState.value());
       }
     } else if (args.size() == 4) {
       args.erase(3);
@@ -505,22 +521,22 @@ void ConditionalForm::store() {
 
     break;
   case ConditionType::Character:
-    args.at(1) = m_character->value();
-    args.at(2) = magic_enum::enum_integer(DIRECTIONS.at(static_cast<std::size_t>(m_direction->currentIndex())));
+    setNumber(1, m_character->value());
+    setNumber(2, magic_enum::enum_integer(DIRECTIONS.at(static_cast<std::size_t>(m_direction->currentIndex()))));
     break;
   case ConditionType::Gold:
-    args.at(1) = m_gold->value();
-    args.at(2) = m_goldComparison->currentIndex();
+    setNumber(1, m_gold->value());
+    setNumber(2, m_goldComparison->currentIndex());
     break;
   case ConditionType::Item:
-    args.at(1) = m_item.value();
+    setNumber(1, m_item.value());
     break;
   case ConditionType::Weapon:
-    args.at(1) = m_weapon.value();
+    setNumber(1, m_weapon.value());
     args.at(2) = m_weaponEquipped->isChecked();
     break;
   case ConditionType::Armor:
-    args.at(1) = m_armor.value();
+    setNumber(1, m_armor.value());
     args.at(2) = m_armorEquipped->isChecked();
     break;
   case ConditionType::Button:
@@ -532,7 +548,7 @@ void ConditionalForm::store() {
       if (args.size() < 3) {
         args.push_back(m_keyState->currentIndex());
       } else {
-        args.at(2) = m_keyState->currentIndex();
+        setNumber(2, m_keyState->currentIndex());
       }
     }
 
@@ -541,7 +557,7 @@ void ConditionalForm::store() {
     args.at(1) = std::string(m_script->text());
     break;
   case ConditionType::Vehicle:
-    args.at(1) = m_vehicle->currentIndex();
+    setNumber(1, m_vehicle->currentIndex());
     break;
   }
 

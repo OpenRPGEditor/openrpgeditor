@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Database/TilePainter.hpp"
 #include "glacier/util/Math.hpp"
 #include <array>
 #include <atomic>
@@ -66,17 +67,10 @@ public:
     m_tool = tool;
 
     m_value = tool == Tool::Eraser ? 0 : value;
-    if (m_cells.at(index) == m_value) {
-      return;
+    const bool painted = tool == Tool::Fill ? ::TilePainter::floodRegion(m_cells, width, index, m_value) : replaceCell(index, m_value);
+    if (painted) {
+      changed();
     }
-
-    if (tool == Tool::Fill) {
-      fill(index);
-    } else {
-      m_cells.at(index) = m_value;
-    }
-
-    changed();
   }
 
   void drag(int index) {
@@ -288,24 +282,6 @@ private:
 
     if (painted) {
       changed();
-    }
-  }
-
-  void fill(int first) {
-    const auto previous = m_cells.at(first);
-    std::vector<int> pending{first};
-    m_cells[first] = m_value;
-    while (!pending.empty()) {
-      const int i = pending.back();
-      pending.pop_back();
-      for (int j : {i - 1, i + 1, i - width, i + width}) {
-        if (j < 0 || j >= count || (j / width != i / width && j % width != i % width) || m_cells[j] != previous) {
-          continue;
-        }
-
-        m_cells[j] = m_value;
-        pending.push_back(j);
-      }
     }
   }
 

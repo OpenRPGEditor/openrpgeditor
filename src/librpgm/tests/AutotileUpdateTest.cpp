@@ -4,6 +4,7 @@
 #include "Database/TileHelper.hpp"
 #include "Database/TilePainter.hpp"
 #include <cstddef>
+#include <cstdint>
 
 #include <algorithm>
 #include <array>
@@ -382,6 +383,23 @@ bool reverseBranches() {
   return grid.floodCells(2, 0) == expected;
 }
 
+bool regionFills() {
+  const std::vector<std::uint16_t> original{1, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 1};
+  auto cells = original;
+  if (TilePainter::floodRegion(cells, 0, 0, 2) || TilePainter::floodRegion(cells, 5, 0, 2) || TilePainter::floodRegion(cells, 4, -1, 2) || TilePainter::floodRegion(cells, 4, 12, 2) ||
+      TilePainter::floodRegion(cells, 4, 0, 1) || cells != original) {
+    return false;
+  }
+
+  // The last tile only touches the island diagonally. Zero is a valid replacement and seed.
+  if (!TilePainter::floodRegion(cells, 4, 2, 0) || cells != std::vector<std::uint16_t>{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}) {
+    return false;
+  }
+
+  cells = {0, 0, 1, 0};
+  return TilePainter::floodRegion(cells, 1, 0, 255) && cells == std::vector<std::uint16_t>{255, 255, 1, 0};
+}
+
 bool floodQueries() {
   Map map(3, 2);
   map.setTileAt(FLOOR, 0, 0, 0);
@@ -424,7 +442,7 @@ bool invalidGrid() {
 } // namespace
 
 int main() {
-  if (!joinedRuns() || !reverseBranches() || !floodQueries() || !invalidGrid()) {
+  if (!joinedRuns() || !reverseBranches() || !regionFills() || !floodQueries() || !invalidGrid()) {
     return 9;
   }
 

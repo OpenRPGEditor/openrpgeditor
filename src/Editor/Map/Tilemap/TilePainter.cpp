@@ -497,7 +497,19 @@ void TilePainter::fill(int first) {
           },
   };
   const auto selected = m_mode == Mode::Automatic ? std::nullopt : std::optional{plane(m_mode)};
-  for (const auto& [column, row] : grid.floodCells(first % m_width, first / m_width, selected)) {
+  const auto cells = grid.floodCells(first % m_width, first / m_width, selected);
+  m_preview.changes.reserve(cells.size());
+
+  // A manual fill selects one tile kind. Ordinary tiles never need neighbor updates.
+  if (selected && !TileHelper::isAutoTile(m_brush) && !TileHelper::isAutoTile(m_layers.get().at(*selected).cells().at(first))) {
+    for (const auto& [column, row] : cells) {
+      write(*selected, (row * m_width) + column, m_brush);
+    }
+
+    return;
+  }
+
+  for (const auto& [column, row] : cells) {
     paint((row * m_width) + column, m_brush, false);
   }
 }

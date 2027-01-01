@@ -276,6 +276,20 @@ int fills() {
     return 42;
   }
 
+  // The central row joins three branches. The isolated corner touches only diagonally.
+  Fixture branches(6, 3);
+  const std::initializer_list<std::uint16_t> original{1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 1};
+  const MapDocument::Layer after{4, 0, 4, 0, 4, 0, 4, 4, 4, 4, 4, 0, 4, 0, 4, 0, 0, 1};
+  branches.put(0, original);
+  const MapDocument::Layer before(original);
+  auto& brush = branches.painter;
+  brush.setMode(Mode::Layer1);
+  brush.setBrush(4);
+  const auto& cells = branches.layers.at(0).cells();
+  if (!brush.begin(2, Tool::Fill) || !brush.commit() || cells != after || !brush.undo() || cells != before || !brush.redo() || cells != after) {
+    return 43;
+  }
+
   return 0;
 }
 

@@ -217,38 +217,9 @@ std::vector<TilePainter::Cell> TilePainter::floodCells(const Map& map, const int
   return grid.floodCells(tileX, tileY, regions ? std::optional{REGION_LAYER} : std::nullopt);
 }
 
-std::vector<TilePainter::Cell> TilePainter::Grid::floodCells(int tileX, int tileY, std::optional<int> plane) const {
-  if (!read || tileX < 0 || tileY < 0 || tileX >= width || tileY >= height || (plane && (*plane < 0 || *plane > REGION_LAYER || *plane == SHADOW_LAYER))) {
-    return {};
-  }
-
-  // Layer offsets use signed cell indices.
-  if (width > std::numeric_limits<int>::max() / height) {
-    return {};
-  }
-
-  const int start = plane.value_or(0);
-  const int end = plane ? start + 1 : SHADOW_LAYER;
-  std::array<int, REGION_LAYER + 1> seed{};
-  for (int layer = start; layer < end; ++layer) {
-    seed.at(layer) = read(tileX, tileY, layer);
-  }
-
-  const auto sameAs = [&](int column, int row) {
-    if (plane == REGION_LAYER) {
-      return read(column, row, REGION_LAYER) == seed.at(REGION_LAYER);
-    }
-
-    for (int layer = start; layer < end; ++layer) {
-      const int tile = read(column, row, layer);
-      if (tile != seed.at(layer) && !TileHelper::isSameKindTile(tile, seed.at(layer))) {
-        return false;
-      }
-    }
-
-    return true;
-  };
-
+namespace {
+template <typename Match>
+std::vector<TilePainter::Cell> connectedCells(int width, int height, int tileX, int tileY, const Match& sameAs) {
   enum class Mark : std::uint8_t {
     Unseen,
     Boundary,
@@ -355,7 +326,7 @@ std::vector<TilePainter::Cell> TilePainter::Grid::floodCells(int tileX, int tile
   }
 
   // Emit the selected rows in map order without sorting every tile in a large fill.
-  std::vector<Cell> cells;
+  std::vector<TilePainter::Cell> cells;
   cells.reserve(count);
   for (int row = top; row <= bottom; ++row) {
     const auto& range = bounds.at(row);
@@ -367,4 +338,43 @@ std::vector<TilePainter::Cell> TilePainter::Grid::floodCells(int tileX, int tile
   }
 
   return cells;
+}
+} // namespace
+
+std::vector<TilePainter::Cell> TilePainter::Grid::floodCells(int tileX, int tileY, std::optional<int> plane) const {
+  if (!read || tileX < 0 || tileY < 0 || tileX >= width || tileY >= height || (plane && (*plane < 0 || *plane > REGION_LAYER || *plane == SHADOW_LAYER))) {
+    return {};
+  }
+
+  // Layer offsets use signed cell indices.
+  if (width > std::numeric_limits<int>::max() / height) {
+    return {};
+  }
+
+  const int start = plane.value_or(0);
+  const int end = plane ? start + 1 : SHADOW_LAYER;
+  std::array<int, REGION_LAYER + 1> seed{};
+  for (int layer = start; layer < end; ++layer) {
+    seed.at(layer) = read(tileX, tileY, layer);
+  }
+
+  if (plane && (*plane == REGION_LAYER || !TileHelper::isAutoTile(seed.at(start)))) {
+    const int target = seed.at(start);
+    return connectedCells(width, height, tileX, tileY, [&](int column, int row) {
+      return read(column, row, start) == target;
+    });
+  }
+
+  const auto sameAs = [&](int column, int row) {
+    for (int layer = start; layer < end; ++layer) {
+      const int tile = read(column, row, layer);
+      if (tile != seed.at(layer) && !TileHelper::isSameKindTile(tile, seed.at(layer))) {
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  return connectedCells(width, height, tileX, tileY, sameAs);
 }

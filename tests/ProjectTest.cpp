@@ -1,9 +1,111 @@
 #include "Editor/Project/Project.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
+#include "Editor/Map/EventDefaults.hpp"
 #include "Utils/Log.hpp"
+#include <filesystem>
 #include <iostream>
+#include <magic_enum/magic_enum.hpp>
+#include <string>
+#include <system_error>
 #include <thread>
+#include <utility>
+#include <vector>
 
 namespace {
+bool checkFirstEvent() {
+  editor::MapState map;
+  map.document.reset(2, 2, editor::MapDocument::Layer(4));
+  const auto event = editor::defaultEvent(1, 0, 1);
+  if (!map.eventRecords().is_array() || !map.eventRecords().empty() || !map.previewEvent(1, event) || !map.finishEventPreview(1, false) || !map.eventRecords().empty() || map.canUndoEvent() ||
+      map.isModified()) {
+    return false;
+  }
+
+  if (!map.editEvent(1, event) || map.eventRecords().size() != 2 || !map.eventRecords().front().is_null() || map.eventData(1) != event || !map.isModified()) {
+    return false;
+  }
+
+  return map.undoEvent() == 1 && map.eventRecords().empty() && !map.isModified() && map.undoEvent(true) == 1 && map.eventAt(0, 1) >= 0 && map.eventData(1) == event;
+}
+
+bool checkInsertion(const editor::Project& project) {
+  using editor::Json;
+  editor::MapState state;
+  if (state.load(project, project.maps.front()).hasErrors()) {
+    return false;
+  }
+
+  const auto root = state.path.parent_path().parent_path() / "template-test";
+  state.path = root / "data/Map002.json";
+  const auto config = root / "oreconfig";
+  std::error_code error;
+  editor::fs::remove(config, error);
+  auto event = editor::defaultEvent(3, 0, 0);
+  std::vector<std::string> warnings;
+  if (state.insertEventTemplate(event, 1, 0, 0, Direction::Down, warnings) || !editor::fs::create_directories(config, error)) {
+    return false;
+  }
+
+  const auto initial = state.eventRecords();
+  auto invalid = event;
+  invalid.at("pages").at(0).at("image") = false;
+  if (state.insertEventTemplate(invalid, 1, 0, 0, Direction::Down, warnings) || state.insertEventTemplate(event, 0, 0, 0, Direction::Down, warnings) ||
+      state.insertEventTemplate(event, 1, 3, 0, Direction::Down, warnings) || state.eventRecords() != initial || state.canUndoEvent()) {
+    return false;
+  }
+
+  if (!state.insertEventTemplate(event, 7, 0, 0, Direction::Up, warnings) || state.eventRecords().size() != 8 || state.undoEvent() != 7 || state.eventRecords() != initial) {
+    return false;
+  }
+
+  auto first = editor::defaultEvent(1, 0, 0);
+  const auto command = [](EventCode code, Json parameters) {
+    return Json{{"code", magic_enum::enum_integer(code)}, {"indent", 0}, {"parameters", std::move(parameters)}};
+  };
+
+  first.at("pages").at(0).at("list").at(0) =
+      command(EventCode::Set_Event_Location, {2, magic_enum::enum_integer(TransferMode::Exchange_With_Another_Event), 3, 0, magic_enum::enum_integer(Direction::Retain)});
+  auto second = editor::defaultEvent(2, 1, 0);
+  second.at("name") = "LEVEL";
+  if (!state.previewEvent(1, first) || state.insertEventTemplate(event, 2, 1, 0, Direction::Up, warnings) || !state.finishEventPreview(1, true) || !state.editEvent(2, second) ||
+      !state.editEvent(3, event)) {
+    return false;
+  }
+
+  const auto before = state.eventRecords();
+  const auto actorCount = state.actors.size();
+  event.emplace("plugin", "retained");
+  event.at("pages").at(0).at("list").at(0) = command(EventCode::Show_Animation, {3, 1, false});
+  event.at("pages").push_back(editor::defaultEventPage());
+  event.at("pages").at(1).at("list").at(0) = command(EventCode::Script, {"custom()"});
+  // Slot four was empty before the template displaced the event in slot three.
+  event.at("pages").push_back(editor::defaultEventPage());
+  event.at("pages").at(2).at("list").at(0) = command(EventCode::Show_Animation, {4, 1, false});
+  if (!state.insertEventTemplate(event, 2, 2, 1, Direction::Up, warnings) || warnings.empty()) {
+    return false;
+  }
+
+  const auto after = state.eventRecords();
+  const auto& parameters = after.at(1).at("pages").at(0).at("list").at(0).at("parameters");
+  const auto& inserted = after.at(2);
+  const auto& pages = inserted.at("pages");
+  const int missing = pages.at(2).at("list").at(0).at("parameters").at(0);
+  if (std::cmp_less(missing, after.size())) {
+    return false;
+  }
+
+  if (parameters.at(0) != 3 || parameters.at(2) != 4 || inserted.at("plugin") != "retained" || inserted.at("x") != 2 || inserted.at("y") != 1 ||
+      pages.at(0).at("list").at(0).at("parameters").at(0) != 2 || pages.at(1).at("list").at(0).at("parameters").at(0) != "custom()" ||
+      pages.at(0).at("image").at("direction") != magic_enum::enum_integer(Direction::Up) || pages.at(1).at("image").at("direction") != magic_enum::enum_integer(Direction::Up) ||
+      after.at(3).at("name") != "LEVEL" || after.at(4).at("name") != "EV004") {
+    return false;
+  }
+
+  return state.actors.size() == actorCount + 1 && state.undoEvent() == 2 && state.eventRecords() == before && state.actors.size() == actorCount && state.undoEvent(true) == 2 &&
+         state.eventRecords() == after && state.actors.size() == state.routes.size() && state.actors.size() == state.graphics.size() && editor::fs::remove(config, error);
+}
+
 int regionTest(const std::filesystem::path& root) {
   const auto marker = root / "Game.rpgproject";
   const auto map = root / "data/Map002.json";
@@ -344,6 +446,10 @@ int main(int argc, char** argv) {
   editor::MapState state;
   if (project.open(root / "Game.rpgproject").hasErrors() || state.load(project, project.maps.front()).hasErrors()) {
     return 7;
+  }
+
+  if (!checkFirstEvent() || !checkInsertion(project)) {
+    return 201;
   }
 
   if (state.layers[4].cells()[0] != 3 || state.layers[4].cells()[1] != 5 || state.updated() != map) {

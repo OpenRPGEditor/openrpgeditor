@@ -1,15 +1,22 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DocumentSource.hpp"
+#include "Database/Globals.hpp"
 #include "Database/JsonTransaction.hpp"
+#include "Database/MapEventTemplate.hpp"
 #include "Editor/Logging/Log.hpp"
+#include "Editor/Map/MapEventWarningsPriv.hpp"
+#include "Editor/Map/MergeEventSlots.hpp"
 #include "Editor/Map/RegionDefinitions.hpp"
+#include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/Project.hpp"
 #include "Editor/Project/ProjectExtensions.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/core/SpdlogSink.hpp"
 #include "Utils/AtomicFile.hpp"
 #include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace editor {
 namespace {
@@ -35,6 +42,48 @@ rpgm::DatabaseDocuments::Input saveSource(const MapState& canvas) {
   return disk != nullptr && disk->value() == canvas.source ? disk : nullptr;
 }
 } // namespace
+
+bool MapState::insertEventTemplate(Json event, int slot, int column, int row, Direction direction, std::vector<std::string>& warnings) {
+  if (entry.id <= 0 || !m_previews.empty() || !projectExtensionsEnabled(projectRoot())) {
+    return false;
+  }
+
+  const rpgm::mapData::TemplatePlacement placement{
+      .mapId = entry.id,
+      .width = document.width,
+      .height = document.height,
+      .slot = slot,
+      .column = column,
+      .row = row,
+      .direction = direction,
+      .limit = ObjectLimits(path.parent_path()).maximum("events", MergeEventSlots::MAX_MANUAL_SLOT),
+  };
+  auto staged = placement.prepare(m_events, std::move(event));
+  if (!staged) {
+    return false;
+  }
+
+  const auto previous = [this](int id) {
+    return std::cmp_less(id, m_events.size()) ? m_events.at(id) : Json(nullptr);
+  };
+
+  EventChange change;
+  change.id = slot;
+  change.previousSize = m_events.size();
+  change.insertedSize = staged->size;
+  change.before = previous(slot);
+  change.after = std::move(staged->inserted);
+  change.related.reserve(staged->related.size());
+  for (auto& edit : staged->related) {
+    change.related.push_back({.id = edit.id, .before = previous(edit.id), .after = std::move(edit.record)});
+  }
+
+  warnings.clear();
+  appendMapEventWarnings(warnings, entry.id, staged->issues);
+  applyEvent(change, false);
+  rememberEvent(std::move(change));
+  return true;
+}
 
 glacier::DiagnosticBag MapState::save() {
   glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));

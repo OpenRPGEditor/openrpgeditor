@@ -123,6 +123,21 @@ void variableDestinations() {
   expected.push_back(player(direct, 40, 13, 4));
   require(input == event(expected));
 
+  auto imported = list;
+  for (auto& row : imported) {
+    if (row.at("code") == magic_enum::enum_integer(EventCode::Control_Variables)) {
+      for (auto& value : row.at("parameters")) {
+        value = value.get<double>();
+      }
+    }
+  }
+
+  auto importedPage = event(imported);
+  require(remap(importedPage).empty());
+  imported.at(setup.size()) = expected.at(setup.size());
+  imported.back() = expected.back();
+  require(importedPage.dump() == event(imported).dump());
+
   const auto transfer = player(indirect, 157, 159, 160);
   const auto unchanged = [&](const Json& rows, bool warning) {
     const auto original = event(rows);

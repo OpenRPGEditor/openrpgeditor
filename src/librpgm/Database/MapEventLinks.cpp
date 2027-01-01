@@ -37,17 +37,9 @@ namespace {
 using Json = nlohmann::ordered_json;
 using Source = MapEventLinks::Source;
 
-std::optional<int> integer(const Json& value) {
-  if (!fitsInt(value)) {
-    return {};
-  }
-
-  return value.get<int>();
-}
-
 std::optional<int> field(const Json& row, const char* key) {
   const auto value = row.find(key);
-  return value == row.end() ? std::nullopt : integer(*value);
+  return value == row.end() ? std::nullopt : rpgm::wholeNumber(*value);
 }
 
 EventCode code(const Json& row) {
@@ -58,7 +50,7 @@ EventCode code(const Json& row) {
 // fields we translate, preserving extension arguments, custom keys and holes.
 bool integerPrefix(const Json& params, std::size_t count) {
   return params.is_array() && params.size() >= count && std::all_of(params.begin(), params.begin() + static_cast<std::ptrdiff_t>(count), [](const Json& value) {
-           return integer(value).has_value();
+           return rpgm::wholeNumber(value).has_value();
          });
 }
 

@@ -624,10 +624,9 @@ void EventCommandDialog::updateSwitches() {
     m_pickSwitch->setText(m_switchSource->controlLabel(m_singleId->value(), variables));
   }
 
-  auto& args = m_draft.parameters();
-  args.at(0) = single ? m_singleId->value() : m_first->value();
-  args.at(1) = single ? m_singleId->value() : m_last->value();
-  m_valid = args.at(0) <= args.at(1);
+  const int first = single ? m_singleId->value() : m_first->value();
+  const int last = single ? first : m_last->value();
+  m_valid = m_draft.setControlRange(first, last);
   if (variables) {
     if (m_switchSource) {
       m_variables->setVariableLabel(m_switchSource->controlLabel(m_variables->variableId(), true));

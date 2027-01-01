@@ -277,20 +277,25 @@ namespace rpgm {
     }
   }
   case EventCode::Control_Variables: {
-    if (!has({Integer, Integer, Integer, Integer})) {
+    if (!has({Whole, Whole, Whole, Whole})) {
       return false;
     }
 
-    switch (static_cast<VariableControlOperand>(parameters[3].get<int>())) {
+    const auto operand = magic_enum::enum_cast<VariableControlOperand>(parameters.at(3).get<int>());
+    if (!operand) {
+      return false;
+    }
+
+    switch (*operand) {
     case VariableControlOperand::Constant:
     case VariableControlOperand::Variable:
-      return has({Integer, Integer, Integer, Integer, Integer});
+      return has({Whole, Whole, Whole, Whole, Whole});
     case VariableControlOperand::Random:
-      return has({Integer, Integer, Integer, Integer, Integer, Integer});
+      return has({Whole, Whole, Whole, Whole, Whole, Whole});
     case VariableControlOperand::Game_Data:
-      return has({Integer, Integer, Integer, Integer, Integer, Integer, Integer});
+      return has({Whole, Whole, Whole, Whole, Whole, Whole, Whole});
     case VariableControlOperand::Script:
-      return has({Integer, Integer, Integer, Integer, String});
+      return has({Whole, Whole, Whole, Whole, String});
     default:
       return false;
     }
@@ -402,6 +407,7 @@ namespace rpgm {
   case EventCode::Show_Battle_Animation:
     return has({Integer, Integer, Boolean});
   case EventCode::Control_Switches:
+    return has({Whole, Whole, Whole});
   case EventCode::Change_Gold:
   case EventCode::Scroll_Map:
   case EventCode::Change_Equipment:

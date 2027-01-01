@@ -26,6 +26,7 @@
 #include "Database/TrackedVector.hpp"
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <memory>
@@ -76,6 +77,42 @@ bool checkInventoryEdit() {
   auto saved = Json::array();
   CommandParser::serialize(saved, commands);
   return saved == record();
+}
+
+bool checkControlRanges() {
+  using Json = nlohmann::ordered_json;
+  const auto set = magic_enum::enum_integer(VariableControlOperation::_set__del_Set);
+  const auto constant = magic_enum::enum_integer(VariableControlOperand::Constant);
+  for (const auto type : {EventCode::Control_Switches, EventCode::Control_Variables}) {
+    const auto code = magic_enum::enum_integer(type);
+    const bool switches = type == EventCode::Control_Switches;
+    auto args = switches ? Json{156.0, 158.0, magic_enum::enum_integer(ValueControl::ON)} : Json{156.0, 158.0, set, constant, 509.0};
+    args.push_back(Json{{"plugin", true}});
+    rpgm::EventCommandDraft draft;
+    draft.open({{"code", code}, {"indent", 0}, {"parameters", args}});
+    if (!draft.hasValidParameters(509) || !draft.setControlRange(156, 159)) {
+      return false;
+    }
+
+    args.at(1) = 159;
+    if (switches) {
+      draft.setSwitch(ValueControl::OFF);
+      args.at(2) = magic_enum::enum_integer(ValueControl::OFF);
+    }
+
+    if (draft.parameters().dump() != args.dump() || draft.setControlRange(0, 159) || draft.parameters().dump() != args.dump()) {
+      return false;
+    }
+
+    for (const auto& invalid : {Json(156.5), Json(std::numeric_limits<std::uint64_t>::max())}) {
+      args.at(0) = invalid;
+      if (validCommandParameters(code, args)) {
+        return false;
+      }
+    }
+  }
+
+  return true;
 }
 
 bool checkCompactTransfers() {
@@ -383,6 +420,11 @@ bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, Event
 int main() {
   if (!checkInventoryEdit<ChangeGoldCommand>() || !checkInventoryEdit<ChangeItemsCommand>() || !checkInventoryEdit<ChangeWeaponsCommand>() || !checkInventoryEdit<ChangeArmorsCommand>()) {
     std::println(stderr, "Inventory edit changed plugin operands");
+    return EXIT_FAILURE;
+  }
+
+  if (!checkControlRanges()) {
+    std::println(stderr, "Imported range endpoints changed unexpectedly");
     return EXIT_FAILURE;
   }
 

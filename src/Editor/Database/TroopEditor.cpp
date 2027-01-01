@@ -425,6 +425,7 @@ struct TroopEditor::Impl {
       return;
     }
 
+    events->setTroopMembers(memberNames());
     loadSprites();
     syncMember();
   }
@@ -613,6 +614,7 @@ struct TroopEditor::Impl {
 
     span()->setCurrentIndex(record::integer(controller.page(), "span"));
     main.button("pages/0/conditions")->setText(conditionsSummary(controller.conditions()));
+    events->setTroopMembers(memberNames());
     events->bind(std::format("pages/{}/list", controller.index()));
     updating = false;
   }

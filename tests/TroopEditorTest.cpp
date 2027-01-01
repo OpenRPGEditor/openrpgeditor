@@ -447,7 +447,7 @@ int main() {
   require(host.pages().set("/1/pages/0/list/0", Json{{"code", magic_enum::enum_integer(EventCode::Control_Variables)}, {"indent", 0}, {"parameters", operand}}));
   host.open(editor::categoryId(editor::DatabaseCategory::Troop));
   list = dynamic_cast<glacier::TableView*>(host.findChild("pages/0/list"));
-  require(list != nullptr);
+  require(list != nullptr && list->cellText(0, 1).contains("#2 Draft Bat"));
   list->setFocused(true);
   list->setSelectedRow(0);
   host.handle({.type = KeyEnter}, {});

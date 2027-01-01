@@ -11,14 +11,17 @@
 #include "Database/RecordNameChange.hpp"
 #include "Database/RecordNames.hpp"
 #include "Database/Templates.hpp"
+#include "Database/TroopNameScope.hpp"
 #include "Utils/SignalSlot.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <filesystem>
+#include <format>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -271,6 +274,37 @@ Database::Database(const std::string_view _projectBasePath, const std::string_vi
   m_instance = this;
   IModifiable::anyModified().connect<&Database::onAnyModifiableModified>(this);
 }
+
+namespace rpgm {
+thread_local const TroopNameScope* TroopNameScope::current{};
+
+TroopNameScope::TroopNameScope(const Database& database, std::span<const std::string> names)
+: m_database(database)
+, m_names(names)
+, m_previous(current) {
+  current = this;
+}
+
+TroopNameScope::~TroopNameScope() {
+  current = m_previous;
+}
+
+std::string TroopNameScope::label(const Database& database, int troopId, int slot) {
+  if (slot < 0) {
+    return database.troopMemberName(troopId, slot);
+  }
+
+  std::string name;
+  if (troopId > 0) {
+    name = database.troopMemberName(troopId, slot);
+  } else if (current != nullptr && &current->m_database == &database && std::cmp_less(slot, current->m_names.size())) {
+    name = current->m_names.subspan(static_cast<std::size_t>(slot)).front();
+  }
+
+  const auto number = std::format("#{}", static_cast<long long>(slot) + 1);
+  return name.empty() || name == Database::INVALID_DATA_NAME ? number : number + " " + name;
+}
+} // namespace rpgm
 
 thread_local const Database::EventNameScope* Database::EventNameScope::current{};
 

@@ -1,5 +1,12 @@
 #include "Database/EventCommands/EnemyTransform.hpp"
+#include "Database/ColorFormatter.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/TroopNameScope.hpp"
+#include "Utils/Translation.hpp"
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
 
 EnemyTransformCommand::EnemyTransformCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
@@ -13,11 +20,8 @@ void EnemyTransformCommand::serializeParameters(nlohmann::ordered_json& out) con
 }
 
 std::string EnemyTransformCommand::stringRep(const Database& db, const bool colored) const {
-  std::string name = db.troopMemberName(m_troopId, troopMember);
-  if (troopMember >= 0) {
-    name = std::format("#{} {}", troopMember + 1, name);
-  }
+  const auto name = rpgm::TroopNameScope::label(db, m_troopId, troopMember);
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Enemy Transform") + COLON.data() + " " + name + ", " + db.enemyNameOrId(enemy) +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Enemy Transform") + COLON.data() + name + ", " + db.enemyNameOrId(enemy) +
          ColorFormatter::popColor(colored);
 }

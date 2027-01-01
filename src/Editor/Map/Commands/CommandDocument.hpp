@@ -4,6 +4,7 @@ class CommandRows;
 #include <functional>
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
+#include <string>
 #include <vector>
 
 namespace editor {
@@ -13,6 +14,7 @@ public:
   ~CommandDocument();
   [[nodiscard]] const CommandRows& rows() const;
 
+  void setTroopMembers(std::vector<std::string> names);
   void setEventContext(const nlohmann::ordered_json* events, const nlohmann::ordered_json& draft);
   void load(const nlohmann::ordered_json& list);
   void refreshEventName(int id);

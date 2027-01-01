@@ -4,6 +4,7 @@
 #include "Database/EventCommands/CommandReference.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
+#include "Database/TroopNameScope.hpp"
 #include "Utils/Translation.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -143,7 +144,7 @@ std::string ControlVariables::stringRep(const Database& db, const bool colored) 
     case GameDataType::Enemy: {
       std::string enemyName;
       if (m_troopId == 0) {
-        enemyName = std::format("#{}", gameData.value + 1);
+        enemyName = rpgm::TroopNameScope::label(db, m_troopId, gameData.value);
       } else {
         enemyName = db.troopMemberName(m_troopId, gameData.value);
       }

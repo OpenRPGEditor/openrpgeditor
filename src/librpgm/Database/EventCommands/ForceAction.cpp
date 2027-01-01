@@ -1,4 +1,5 @@
 #include "Database/EventCommands/ForceAction.hpp"
+#include "Database/TroopNameScope.hpp"
 
 #include "Database/ColorFormatter.hpp"
 #include "Database/Database.hpp"
@@ -36,7 +37,7 @@ std::string ForceActionCommand::stringRep(const Database& db, const bool colored
     targetString = rpgm::i18n::tr("Index") + " " + std::to_string(static_cast<long long>(target) + 1);
   }
 
-  const auto subject = sourceComparison == SubjectComparisonSource::Enemy ? "#" + std::to_string(static_cast<long long>(source) + 1) : db.actorNameOrId(source);
+  const auto subject = sourceComparison == SubjectComparisonSource::Enemy ? rpgm::TroopNameScope::label(db, 0, source) : db.actorNameOrId(source);
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Force Action") + COLON.data() + subject + ", " + db.skillNameOrId(skill) + ", " +
          targetString + ColorFormatter::popColor(colored);
 }

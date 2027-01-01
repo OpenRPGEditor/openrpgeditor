@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <optional>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -113,6 +114,10 @@ public:
   }
 
   using Json = EventCommandEditor::Json;
+
+  void setTroopMembers(std::vector<std::string> names) {
+    m_document.setTroopMembers(std::move(names));
+  }
 
   void setEventContext(const Json* events, const Json& draft) {
     m_document.setEventContext(events, draft);

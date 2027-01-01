@@ -75,6 +75,70 @@ Json parameters(EventCode code) {
   return {"Line"};
 }
 
+bool checkTroopLabels() {
+  Database database(".", "", "", false, Database::Purpose::CommandFormatting);
+  database.system.emplace();
+  constexpr auto increase = magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase);
+  constexpr auto constant = magic_enum::enum_integer(QuantityChangeSource::Constant);
+  auto list = Json::array({
+      command(EventCode::Change_Enemy_HP, {1, increase, constant, 100, false}),
+      command(EventCode::Change_Enemy_MP, {1, increase, constant, 5}),
+      command(EventCode::Change_Enemy_TP, {1, increase, constant, 8}),
+      command(EventCode::Change_Enemy_State, {1, magic_enum::enum_integer(PartyMemberOperation::_plu__del_Add), 1}),
+      command(EventCode::Enemy_Recover_All, {1}),
+      command(EventCode::Enemy_Appear, {1}),
+      command(EventCode::Enemy_Transform, {1, 1}),
+      command(EventCode::Show_Battle_Animation, {1, 1, false}),
+      command(EventCode::Force_Action, {magic_enum::enum_integer(SubjectComparisonSource::Enemy), 1, 1, -1}),
+      command(EventCode::Control_Variables,
+              {
+                  1,
+                  1,
+                  magic_enum::enum_integer(VariableControlOperation::_set__del_Set),
+                  magic_enum::enum_integer(VariableControlOperand::Game_Data),
+                  magic_enum::enum_integer(GameDataType::Enemy),
+                  1,
+                  magic_enum::enum_integer(EnemyDataSource::HP),
+              }),
+      command(EventCode::Conditional_Branch, {magic_enum::enum_integer(ConditionType::Enemy), 1, magic_enum::enum_integer(EnemyConditionType::Appeared)}),
+      command(EventCode::End, Json::array()),
+      command(EventCode::Enemy_Recover_All, {-1}),
+  });
+  const auto original = list;
+  editor::CommandController controller;
+  editor::CommandView view;
+  controller.setTroopMembers({"Bat", "Ogre"});
+  controller.bind(view, list);
+  const auto matches = [&](std::string_view label) {
+    if (view.rowCount() != static_cast<int>(list.size()) || !view.cellText(view.rowCount() - 1, 1).contains("Entire Troop")) {
+      return false;
+    }
+
+    for (int row = 0; row < view.rowCount() - 2; ++row) {
+      if (!view.cellText(row, 1).contains(label)) {
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  if (!matches("#2 Ogre")) {
+    return false;
+  }
+
+  editor::CommandController other;
+  editor::CommandView independent;
+  other.bind(independent, list);
+  controller.setTroopMembers({"Bat", "Wolf"});
+  if (!matches("#2 Wolf") || independent.cellText(0, 1).contains("Ogre") || independent.cellText(0, 1).contains("Wolf")) {
+    return false;
+  }
+
+  controller.setTroopMembers({});
+  return matches("#2") && !view.cellText(0, 1).contains("Wolf") && list == original;
+}
+
 bool checkGameDataLabels() {
   Database database(".", "", "", false, Database::Purpose::CommandFormatting);
   database.documents = std::make_shared<rpgm::DatabaseDocuments>("data");
@@ -354,7 +418,7 @@ int main(int argc, char** argv) {
     return 2;
   }
 
-  if (!checkLiveNames() || !checkSystemLabels() || !checkGameDataLabels()) {
+  if (!checkLiveNames() || !checkSystemLabels() || !checkTroopLabels() || !checkGameDataLabels()) {
     return 8;
   }
 

@@ -1,6 +1,14 @@
 #include "Database/EventCommands/ChangeEnemyState.hpp"
+#include "Database/TroopNameScope.hpp"
 
+#include "Database/ColorFormatter.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
+#include "Utils/Translation.hpp"
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
 
 ChangeEnemyStateCommand::ChangeEnemyStateCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
@@ -16,14 +24,9 @@ void ChangeEnemyStateCommand::serializeParameters(nlohmann::ordered_json& out) c
 }
 
 std::string ChangeEnemyStateCommand::stringRep(const Database& db, const bool colored) const {
-  std::string enemyStr;
-  if (troopMember < 0) {
-    enemyStr = rpgm::i18n::tr("Entire Troop") + ", ";
-  } else {
-    enemyStr = std::format("#{}, ", troopMember + 1);
-  }
+  const auto enemyStr = rpgm::TroopNameScope::label(db, m_troopId, troopMember);
 
   const auto stStr = db.stateNameOrId(state);
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Enemy State") + COLON.data() + enemyStr + DecodeEnumName(troopMemberOp) + " " + stStr +
-         ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Enemy State") + COLON.data() + enemyStr + ", " + DecodeEnumName(troopMemberOp) + " " +
+         stStr + ColorFormatter::popColor(colored);
 }

@@ -839,6 +839,7 @@ inline bool testEventCommandForm() {
   auto* constantSource = dynamic_cast<glacier::RadioButton*>(form.findChild("useConstant"));
   auto* amountField = dynamic_cast<glacier::SpinBox*>(form.findChild("constant"));
   auto* data = dynamic_cast<glacier::SpinBox*>(form.findChild("dataId"));
+  auto* dataSource = dynamic_cast<glacier::ComboBox*>(form.findChild("dataSource"));
   auto* property = dynamic_cast<glacier::SpinBox*>(form.findChild("propertyId"));
   auto* variable = dynamic_cast<glacier::RadioButton*>(form.findChild("useVariable"));
   auto* random = dynamic_cast<glacier::RadioButton*>(form.findChild("useRandom"));
@@ -849,8 +850,8 @@ inline bool testEventCommandForm() {
   auto* maximum = dynamic_cast<glacier::SpinBox*>(form.findChild("maximum"));
   auto* category = dynamic_cast<glacier::ComboBox*>(form.findChild("category"));
   auto* expression = dynamic_cast<glacier::ScriptEditor*>(form.findChild("expression"));
-  if (constantSource == nullptr || amountField == nullptr || data == nullptr || property == nullptr || variable == nullptr || random == nullptr || game == nullptr || script == nullptr ||
-      choose == nullptr || minimum == nullptr || maximum == nullptr || category == nullptr || expression == nullptr || !ok->isEnabled()) {
+  if (constantSource == nullptr || amountField == nullptr || data == nullptr || dataSource == nullptr || property == nullptr || variable == nullptr || random == nullptr || game == nullptr ||
+      script == nullptr || choose == nullptr || minimum == nullptr || maximum == nullptr || category == nullptr || expression == nullptr || !ok->isEnabled()) {
     return false;
   }
 
@@ -921,16 +922,34 @@ inline bool testEventCommandForm() {
     return false;
   }
 
-  if (!enterNumber(*data, 12) || !enterNumber(*property, 4) || form.command().at("parameters") != Json::array({1, 1, 1, 3, 3, 12, 4, "extra"})) {
+  form.layout(wide);
+  if (!enterNumber(*data, 12) || !dataSource->isVisible() || property->isVisible() || dataSource->items().size() != magic_enum::enum_count<ActorDataSource>()) {
+    return false;
+  }
+
+  for (int step = 0; step < 16 && !dataSource->isFocused(); ++step) {
+    form.handle({.type = KeyTab}, wide);
+  }
+
+  if (!dataSource->isFocused()) {
+    return false;
+  }
+
+  for (int step = 0; step < magic_enum::enum_integer(ActorDataSource::Max_HP); ++step) {
+    form.handle({.type = KeyDown}, wide);
+  }
+
+  if (dataSource->currentText() != DecodeEnumName(ActorDataSource::Max_HP) || form.command().at("parameters") != Json::array({1, 1, 1, 3, 3, 12, 4, "extra"})) {
     return false;
   }
 
   const auto actor = form.command();
   category->setCurrentIndex(magic_enum::enum_integer(GameDataType::Enemy));
-  if (data->value() != 0 || property->value() != 0 || !enterNumber(*data, 2) || !enterNumber(*property, magic_enum::enum_integer(EnemyDataSource::MP))) {
+  if (data->value() != 0 || property->value() != 0 || !enterNumber(*data, 2)) {
     return false;
   }
 
+  dataSource->setCurrentIndex(magic_enum::enum_integer(EnemyDataSource::MP));
   const auto enemy = form.command();
   category->setCurrentIndex(magic_enum::enum_integer(GameDataType::Actor));
   if (form.command() != actor || data->value() != 12 || property->value() != magic_enum::enum_integer(ActorDataSource::Max_HP)) {
@@ -962,16 +981,55 @@ inline bool testEventCommandForm() {
   // Preserve a pasted MZ Last operand, but never offer it for a fresh MV command.
   for (const bool mz : {true, false}) {
     form.setMZ(mz);
-    const auto lastAction = Json::array({1, 1, 0, 3, 8, 2, 0, "extra"});
-    form.open({{"code", 122}, {"parameters", lastAction}});
-    form.layout(wide);
-    if (category->items().size() != 9 || category->currentIndex() != 8 || form.command().at("parameters") != lastAction) {
+    const auto code = magic_enum::enum_integer(EventCode::Control_Variables);
+    const auto operation = magic_enum::enum_integer(VariableControlOperation::_set__del_Set);
+    const auto operand = magic_enum::enum_integer(VariableControlOperand::Game_Data);
+    const auto openData = [&](GameDataType type, int id, int selector) {
+      const auto args = Json::array({1, 1, operation, operand, magic_enum::enum_integer(type), id, selector, "extra"});
+      form.open({{"code", code}, {"parameters", args}});
+      form.layout(wide);
+      return form.command().at("parameters") == args && category->currentIndex() == magic_enum::enum_integer(type);
+    };
+
+    if (!openData(GameDataType::Last, magic_enum::enum_integer(LastDataSource::Last_Subject_Actor_ID), 99) || data->isVisible() || property->isVisible() ||
+        dataSource->currentText() != DecodeEnumName(LastDataSource::Last_Subject_Actor_ID)) {
       return false;
     }
 
-    form.open({{"code", 122}, {"parameters", {1, 1, 0, 3, 0, 1, 0}}});
-    form.layout(wide);
-    if (category->items().size() != (mz ? 9U : 8U) || category->currentIndex() != 0) {
+    const int target = magic_enum::enum_integer(LastDataSource::Last_Target_Actor_ID);
+    dataSource->setCurrentIndex(target);
+    if (form.command().at("parameters") != Json::array({1, 1, operation, operand, magic_enum::enum_integer(GameDataType::Last), target, 99, "extra"})) {
+      return false;
+    }
+
+    for (const auto type : {GameDataType::Actor, GameDataType::Enemy}) {
+      const int tp = type == GameDataType::Actor ? magic_enum::enum_integer(ActorDataSource::TP) : magic_enum::enum_integer(EnemyDataSource::TP);
+      if (!openData(type, 1, tp) || dataSource->currentText() != "TP") {
+        return false;
+      }
+    }
+
+    if (!openData(GameDataType::Character, -1, 947) || dataSource->currentText() != "#947") {
+      return false;
+    }
+
+    const int unknown = dataSource->currentIndex();
+    dataSource->setCurrentIndex(magic_enum::enum_integer(CharacterDataSource::Direction));
+    dataSource->setCurrentIndex(unknown);
+    if (property->value() != 947) {
+      return false;
+    }
+
+    dataSource->setCurrentIndex(static_cast<int>(dataSource->items().size()) - 1);
+    if (!property->isVisible() || !enterNumber(*property, 948) || form.command().at("parameters").at(6) != 948) {
+      return false;
+    }
+
+    if (!openData(GameDataType::Other, magic_enum::enum_integer(OtherDataSource::Gold), 99) || dataSource->currentText() != DecodeEnumName(OtherDataSource::Gold) || data->isVisible()) {
+      return false;
+    }
+
+    if (!openData(GameDataType::Item, 1, 0) || category->items().size() != magic_enum::enum_count<GameDataType>() - (mz ? 0 : 1) || dataSource->isVisible() || property->isVisible()) {
       return false;
     }
 

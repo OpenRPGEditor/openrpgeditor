@@ -375,7 +375,7 @@ EventCommandDialog::EventCommandDialog()
     }
 
     m_letter->hidePopup();
-    m_variables->category()->hidePopup();
+    m_variables->hidePopups();
     if (m_objectPicker.isOpen()) {
       m_objectPicker.reject();
     }
@@ -1608,7 +1608,7 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
   }
 
   if (m_objectPicker.handle(event) || (m_mode == Mode::MessageInput && !m_window.isOpen() && m_input->handle(event)) || (m_mode == Mode::SelfSwitch && m_letter->handlePopupEvent(event)) ||
-      (m_mode == Mode::Conditional && !m_window.isOpen() && m_branch->handle(event)) || (m_mode == Mode::Variables && m_variables->category()->handlePopupEvent(event)) || m_images.handle(event) ||
+      (m_mode == Mode::Conditional && !m_window.isOpen() && m_branch->handle(event)) || (m_mode == Mode::Variables && m_variables->handlePopupEvent(event)) || m_images.handle(event) ||
       (isMessage() && m_message->handlePopup(event))) {
     return;
   }
@@ -2047,8 +2047,7 @@ void EventCommandDialog::render(glacier::render::Renderer& renderer, const glaci
   }
 
   if (m_mode == Mode::Variables) {
-    m_variables->category()->pollPopupEvents();
-    m_variables->category()->renderPopup(renderer, theme);
+    m_variables->renderPopups(renderer, theme);
   }
 
   if (m_mode == Mode::Conditional) {

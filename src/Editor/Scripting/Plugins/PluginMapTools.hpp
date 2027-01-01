@@ -3,6 +3,8 @@
 #include "Database/TilePainter.hpp"
 
 #include <cstddef>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -41,9 +43,12 @@ public:
     int previousX{}, previousY{};
     int quarterX{}, quarterY{}, startQuarterX{}, startQuarterY{}, previousQuarterX{}, previousQuarterY{};
     int mapWidth{}, mapHeight{};
+    AutotileUpdater::Read readTile;
+    std::function<bool(int index, int layer, int value, unsigned mask)> writeTile;
     int selectionWidth{1}, selectionHeight{1};
     bool hasSelection{};
     bool regionMode{};
+    std::optional<int> tileLayer;
     int region{};
 
     // The host commits edits only after the entire callback has succeeded.

@@ -148,29 +148,7 @@ public:
   }
 
   void applyStroke(const Stroke& changes, std::string label) {
-    if (changes.empty()) {
-      return;
-    }
-
-    cancel();
-    bool painted = false;
-    for (const auto& [index, value] : changes) {
-      if (index < 0 || index >= count || m_cells.at(index) == value) {
-        continue;
-      }
-
-      if (!painted) {
-        m_before = m_cells;
-        painted = true;
-      }
-
-      m_cells.at(index) = value;
-    }
-
-    if (painted) {
-      changed();
-      record(std::move(label));
-    }
+    applyStroke(changes, std::move(label), false);
   }
 
   [[nodiscard]] std::string_view undoText() const {
@@ -224,6 +202,7 @@ private:
     std::vector<Change> changes;
     Layer cells;
     std::string label;
+    std::uint64_t link{};
   };
 
   [[nodiscard]] std::size_t sparseLimit() const {
@@ -273,13 +252,43 @@ private:
     return size;
   }
 
-  void record(std::string label) {
+  void applyStroke(const Stroke& changes, std::string label, bool linked) {
+    if (!linked && changes.empty()) {
+      return;
+    }
+
+    cancel();
+    bool painted = false;
+    for (const auto& [index, value] : changes) {
+      if (index < 0 || index >= count || m_cells.at(index) == value) {
+        continue;
+      }
+
+      if (!painted) {
+        m_before = m_cells;
+        painted = true;
+      }
+
+      m_cells.at(index) = value;
+    }
+
+    if (painted) {
+      changed();
+      record(std::move(label), linked ? revision() : 0);
+    } else if (linked) {
+      // A tile-only edit made in region mode still needs a matching undo entry.
+      touch();
+      pushHistory({.changes = {}, .cells = {}, .label = std::move(label), .link = revision()});
+    }
+  }
+
+  void record(std::string label, std::uint64_t link = 0) {
     const auto size = collectChanges(nullptr);
     if (size == 0) {
       return;
     }
 
-    History entry{.changes = {}, .cells = {}, .label = std::move(label)};
+    History entry{.changes = {}, .cells = {}, .label = std::move(label), .link = link};
     if (size >= sparseLimit()) {
       entry.cells = std::move(m_before);
     } else {
@@ -300,9 +309,9 @@ private:
     m_redo.clear();
   }
 
-  void restore(std::deque<History>& from, std::deque<History>& to) {
+  void restore(std::deque<History>& from, std::deque<History>& to, std::uint64_t link = 0) {
     cancel();
-    if (from.empty()) {
+    if (from.empty() || from.back().link != link) {
       return;
     }
 

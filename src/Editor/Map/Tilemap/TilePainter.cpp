@@ -21,7 +21,7 @@ namespace {
 using Mode = TilePainter::Mode;
 using Tool = MapDocument::Tool;
 using glacier::tr;
-constexpr int SHADOW = 4;
+constexpr int SHADOW = ::TilePainter::SHADOW_LAYER;
 constexpr std::size_t MAX_HISTORY_CELLS = 1U << 20U;
 constexpr std::size_t MAX_GESTURES = 128;
 constexpr unsigned VISITED = 0x10;
@@ -110,6 +110,10 @@ void TilePainter::setMode(Mode mode) {
     cancel();
     m_mode = mode;
   }
+}
+
+std::optional<int> TilePainter::selectedLayer() const {
+  return m_mode == Mode::Automatic ? std::nullopt : std::optional{plane(m_mode)};
 }
 
 void TilePainter::setWorld(bool world) {
@@ -211,11 +215,11 @@ bool TilePainter::isModified() const {
 }
 
 bool TilePainter::canUndo() const {
-  return !m_undo.empty() && current();
+  return paired(m_undo, false);
 }
 
 bool TilePainter::canRedo() const {
-  return !m_redo.empty() && current();
+  return paired(m_redo, true);
 }
 
 std::string_view TilePainter::undoText() const {
@@ -260,7 +264,7 @@ bool TilePainter::commit() {
   std::erase_if(m_preview.changes, [](const Change& change) {
     return change.before == change.after;
   });
-  if (m_preview.changes.empty()) {
+  if (m_preview.changes.empty() && m_preview.link == 0) {
     return false;
   }
 
@@ -283,8 +287,16 @@ bool TilePainter::commit() {
 
 bool TilePainter::restore(History& from, History& to, bool forward) {
   cancel();
-  if (from.empty() || !ready()) {
+  if (!ready() || !paired(from, forward)) {
     return false;
+  }
+
+  if (const auto link = from.back().link; link != 0) {
+    if (forward) {
+      m_regions->restore(m_regions->m_redo, m_regions->m_undo, link);
+    } else {
+      m_regions->restore(m_regions->m_undo, m_regions->m_redo, link);
+    }
   }
 
   for (const auto& change : from.back().changes) {
@@ -318,12 +330,12 @@ void TilePainter::checkpoint() {
   }
 }
 
-void TilePainter::paint(int index, int tile, bool erase) {
-  const bool sampled = m_sampled && tile == m_brush && !erase;
+void TilePainter::paint(int index, int tile, bool erase, std::optional<int> layer) {
+  const bool sampled = !layer && m_sampled && tile == m_brush && !erase;
   const auto set = [&](int layerIndex, int value) {
     const int old = m_layers.get().at(layerIndex).cells().at(index);
     write(layerIndex, index, value);
-    const bool ground = layerIndex == 0 && m_mode == Mode::Automatic && !sampled;
+    const bool ground = layerIndex == 0 && !layer && m_mode == Mode::Automatic && !sampled;
     const bool reshape = TileHelper::isAutoTile(old) || TileHelper::isAutoTile(value);
     if (m_exact || (!reshape && (!ground || old == value))) {
       return;
@@ -340,6 +352,31 @@ void TilePainter::paint(int index, int tile, bool erase) {
     }
   };
 
+  if (layer) {
+    set(*layer, tile);
+    return;
+  }
+
+  const auto read = [&](int layerIndex) {
+    return m_layers.get().at(layerIndex).cells().at(index);
+  };
+  placeBrush(tile, erase, sampled, read, set);
+}
+
+void TilePainter::previewBrush(TileStack& tiles, int tile) const {
+  const auto read = [&](int layerIndex) {
+    return tiles.at(layerIndex);
+  };
+  const auto set = [&](int layerIndex, int value) {
+    tiles.at(layerIndex) = value;
+  };
+  const bool erase = std::cmp_equal(tile, ERASE);
+  if (erase || validTile(tile)) {
+    placeBrush(tile, erase, m_sampled && tile == m_brush && !erase, read, set);
+  }
+}
+
+void TilePainter::placeBrush(int tile, bool erase, bool sampled, const auto& read, const auto& set) const {
   if (m_mode != Mode::Automatic) {
     set(plane(m_mode), erase ? 0 : tile);
     return;
@@ -349,7 +386,7 @@ void TilePainter::paint(int index, int tile, bool erase) {
     // Peel just the highest occupied plane. A pointer crossing its own
     // stroke must not accidentally erase the tile underneath.
     for (int layerIndex = SHADOW - 1; layerIndex >= 0; --layerIndex) {
-      if (m_layers.get().at(layerIndex).cells().at(index) != 0) {
+      if (read(layerIndex) != 0) {
         set(layerIndex, 0);
         break;
       }
@@ -371,7 +408,7 @@ void TilePainter::paint(int index, int tile, bool erase) {
   }
 
   if (tile < TileHelper::TILE_ID_A5) {
-    const int upper = m_layers.get().at(3).cells().at(index);
+    const int upper = read(3);
     if (tile == 0 || upper != tile) {
       set(2, tile != 0 ? upper : 0);
       set(3, tile);
@@ -623,6 +660,118 @@ bool TilePainter::dragShadow(int quarterX, int quarterY) {
   m_last = index;
   publish();
   return true;
+}
+
+void TilePainter::bindRegions(MapDocument& regions) {
+  m_regions = &regions;
+}
+
+// A mixed stroke is a barrier in both independent histories. Never restore
+// half a stroke over later work on the other side.
+bool TilePainter::paired(const History& history, bool forward) const {
+  if (history.empty() || !current()) {
+    return false;
+  }
+
+  const auto link = history.back().link;
+  if (link == 0) {
+    return true;
+  }
+
+  if (m_regions == nullptr || m_regions->editing()) {
+    return false;
+  }
+
+  const auto& regions = forward ? m_regions->m_redo : m_regions->m_undo;
+  return !regions.empty() && link == regions.back().link;
+}
+
+bool TilePainter::canRestoreRegion(bool forward) const {
+  if (m_regions == nullptr || m_regions->editing()) {
+    return false;
+  }
+
+  const auto& regions = forward ? m_regions->m_redo : m_regions->m_undo;
+  if (regions.empty()) {
+    return false;
+  }
+
+  const auto& tiles = forward ? m_redo : m_undo;
+  return regions.back().link == 0 || (!tiles.empty() && tiles.back().link == regions.back().link && current());
+}
+
+void TilePainter::restoreRegion(bool forward) {
+  if (!canRestoreRegion(forward)) {
+    return;
+  }
+
+  const auto& regions = forward ? m_regions->m_redo : m_regions->m_undo;
+  if (regions.back().link != 0) {
+    if (forward) {
+      redo();
+    } else {
+      undo();
+    }
+  } else if (forward) {
+    m_regions->redo();
+  } else {
+    m_regions->undo();
+  }
+}
+
+bool TilePainter::applyWrites(const std::vector<Write>& writes, const MapDocument::Stroke& regions, std::string label, bool exact, bool regionMode) {
+  if (!ready() || editing() || m_regions == nullptr || m_regions->editing() || m_regions->width != m_width || m_regions->height != m_height) {
+    return false;
+  }
+
+  m_anchor = 0;
+  m_exact = exact;
+  m_shadow = false;
+  m_preview.label = label;
+  for (const auto& edit : writes) {
+    const auto index = edit.index;
+    const auto layer = edit.layer;
+    const auto value = edit.value;
+    if (index < 0 || index >= m_count) {
+      continue;
+    }
+
+    if (layer && *layer >= 0 && *layer < SHADOW && validTile(value)) {
+      paint(index, value, false, layer);
+    } else if (!layer && (validTile(value) || std::cmp_equal(value, ERASE))) {
+      paint(index, value, std::cmp_equal(value, ERASE));
+    }
+  }
+
+  reshape();
+  // Cast wall shadows first. An explicit quarter wins without disturbing the
+  // generated shadow on other quarters or the map's upper flag bits.
+  for (const auto& edit : writes) {
+    if (edit.layer != SHADOW || edit.index < 0 || edit.index >= m_count || !std::in_range<std::uint16_t>(edit.value)) {
+      continue;
+    }
+
+    const auto bits = static_cast<unsigned>(m_layers.get().at(SHADOW).cells().at(edit.index));
+    const auto mask = edit.shadowMask;
+    write(SHADOW, edit.index, static_cast<int>((bits & ~mask) | (static_cast<unsigned>(edit.value) & mask)));
+  }
+
+  publish();
+  const bool tilesChanged = std::ranges::any_of(m_preview.changes, [](const Change& change) {
+    return change.before != change.after;
+  });
+  const bool regionChanged = std::ranges::any_of(regions, [&](const auto& entry) {
+    return entry.first >= 0 && entry.first < m_count && m_regions->cells().at(entry.first) != entry.second;
+  });
+
+  if (regionMode ? tilesChanged : regionChanged) {
+    m_regions->applyStroke(regions, std::move(label), true);
+    m_preview.link = m_regions->revision();
+  } else if (regionChanged) {
+    m_regions->applyStroke(regions, std::move(label));
+  }
+
+  return commit() || regionChanged;
 }
 
 bool TilePainter::stamp(const MapDocument::Stroke& cells, std::string label, bool exact) {

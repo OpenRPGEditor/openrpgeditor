@@ -106,16 +106,29 @@ void TilePainter::fillRegion(const std::vector<Cell>& cells, const int region) {
   }
 }
 
-namespace {
 // Quarters are numbered as RPG Maker draws them: top-left, top-right, bottom-left, bottom-right
-unsigned shadowBit(const int quarterX, const int quarterY) {
+unsigned TilePainter::shadowBit(const int quarterX, const int quarterY) {
   return 1U << (((static_cast<unsigned>(quarterY) & 1U) << 1U) | (static_cast<unsigned>(quarterX) & 1U));
 }
 
+namespace {
 int tileOf(const int quarter) {
   return quarter >= 0 ? quarter / 2 : -1;
 }
 } // namespace
+
+int TilePainter::Grid::tileAt(int tileX, int tileY, int layer) const {
+  if (!read || tileX < 0 || tileY < 0 || tileX >= width || tileY >= height || layer < 0 || layer > REGION_LAYER) {
+    return 0;
+  }
+
+  return read(tileX, tileY, layer);
+}
+
+bool TilePainter::Grid::hasShadow(int quarterX, int quarterY) const {
+  const auto bits = static_cast<unsigned>(tileAt(tileOf(quarterX), tileOf(quarterY), SHADOW_LAYER));
+  return (bits & shadowBit(quarterX, quarterY)) != 0;
+}
 
 bool TilePainter::hasShadow(const int quarterX, const int quarterY) const {
   const int x = tileOf(quarterX);

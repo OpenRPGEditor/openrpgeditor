@@ -634,7 +634,7 @@ struct RecordEditor::Impl {
     }
 
     if (page == categoryId(DatabaseCategory::Enemy)) {
-      showEnemy();
+      showEnemy(draft.sameEnemy() ? main.table("actions")->selectedRow() : 0);
     }
 
     dependencies();
@@ -700,7 +700,7 @@ struct RecordEditor::Impl {
     main.button("remove")->setEnabled(selectedRow);
   }
 
-  void showEnemy(int row = 0) {
+  void showEnemy(int row) {
     draft.bindActions();
     auto* table = main.table("actions");
     table->clearRows();
@@ -902,7 +902,7 @@ struct RecordEditor::Impl {
       });
     }
 
-    if (!draft.openAction(index)) {
+    if (!draft.openAction(index, main.table("actions")->selectedRow())) {
       return;
     }
 
@@ -1025,6 +1025,18 @@ void RecordEditor::commitInput() {
 
 bool RecordEditor::selectStep(int step) {
   return m->active == &m->main && m->commands != nullptr && m->commands->selectStep(step);
+}
+
+void RecordEditor::restoreAction(int row) {
+  if (m->active != &m->main || m->selected.category != categoryId(DatabaseCategory::Enemy)) {
+    return;
+  }
+
+  auto* table = m->main.table("actions");
+  if (row >= 0 && row < table->rowCount()) {
+    table->setSelectedRow(row);
+    table->scrollToRow(row);
+  }
 }
 
 EffectList* RecordEditor::effects() const {

@@ -20,11 +20,13 @@
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/Slider.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
@@ -40,6 +42,7 @@
 #include <optional>
 #include <source_location>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace {
@@ -99,6 +102,88 @@ void checkEntryHistory(const fs::path& data, editor::DatabaseCategory category) 
   host.undo(false);
   require(remove() == Json::array({rows.front()}));
 }
+
+void checkActionHistory(const fs::path& data) {
+  editor::DatabasePageEditor host;
+  auto& pages = host.pages();
+  pages.setDirectory(data);
+  host.setGeometry({.width = 960, .height = 665});
+  host.open(editor::categoryId(editor::DatabaseCategory::Enemy));
+
+  const auto control = [&]<class T>(std::string_view key) {
+    for (const auto& child : host.children()) {
+      const auto* panel = dynamic_cast<editor::RecordEditor*>(child.get());
+      if (panel == nullptr) {
+        continue;
+      }
+
+      for (const auto& form : panel->children()) {
+        const auto* layout = dynamic_cast<glacier::JsonLayout*>(form.get());
+        if (layout != nullptr && layout->isVisible()) {
+          if (auto* field = dynamic_cast<T*>(layout->widget(key)); field != nullptr) {
+            return field;
+          }
+        }
+      }
+    }
+
+    require(false);
+    return static_cast<T*>(nullptr);
+  };
+
+  auto* table = control.operator()<glacier::TableView>("actions");
+  require(table->rowCount() == 1);
+
+  const auto click = [&](std::string_view key) {
+    const auto* button = control.operator()<glacier::PushButton>(key);
+    require(button->isEnabled());
+    button->clicked.emit();
+  };
+
+  const auto save = [&](std::string_view key, int value) {
+    control.operator()<glacier::SpinBox>(key)->setValue(value);
+    click("accept");
+  };
+
+  const auto rating = [&] {
+    return pages.document().at(1).at("actions").at(1).at("rating");
+  };
+
+  for (const int value : {6, 7}) {
+    click("add");
+    save("rating", value);
+  }
+
+  require(table->rowCount() == 3 && table->selectedRow() == 2);
+  host.undo(false);
+  require(table->rowCount() == 2 && table->selectedRow() == 1);
+  host.undo(true);
+  require(table->rowCount() == 3 && table->selectedRow() == 2);
+
+  table->setSelectedRow(1);
+  click("edit");
+  save("rating", 8);
+  require(rating() == 8);
+  table->setSelectedRow(0);
+  host.undo(false);
+  require(table->selectedRow() == 1 && rating() == 6);
+  host.undo(true);
+  require(table->selectedRow() == 1 && rating() == 8);
+
+  click("remove");
+  require(table->selectedRow() == 1 && rating() == 7);
+  host.undo(false);
+  require(table->selectedRow() == 1 && rating() == 8);
+  host.undo(true);
+  require(table->selectedRow() == 1 && rating() == 7);
+
+  click("dropItems/0");
+  save("denominator", 6);
+  require(pages.document().at(1).at("dropItems").at(0).at("denominator") == 6);
+  host.undo(false);
+  require(table->selectedRow() == 1 && pages.document().at(1).at("dropItems").at(0).at("denominator") == 2);
+  require(pages.document().at(1).at("actions").front().at("extra") == 84);
+}
 } // namespace
 
 int main(int argc, char* const* argv) {
@@ -147,6 +232,7 @@ int main(int argc, char* const* argv) {
           {"code":108,"indent":0,"parameters":["Barred"]},{"code":408,"indent":0,"parameters":["Locked"]},
           {"code":230,"indent":0,"parameters":[5]},{"code":0,"indent":0,"parameters":[]}
         ]}])";
+  checkActionHistory(data);
   checkEntryHistory(data, DatabaseCategory::Skill);
   checkEntryHistory(data, DatabaseCategory::Weapon);
 

@@ -21,6 +21,7 @@ public:
   [[nodiscard]] static bool supportsCategory(int category);
   void setRecord(std::string path);
   void refresh();
+  void restoreAction(int row);
   [[nodiscard]] glacier::LineEdit* propertyInput() const;
   [[nodiscard]] bool hasPendingInput() const;
   void commitInput();

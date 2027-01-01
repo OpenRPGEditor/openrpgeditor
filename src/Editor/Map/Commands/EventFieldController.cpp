@@ -10,6 +10,7 @@
 #include "Database/JsonInteger.hpp"
 #include "Database/PictureEasing.hpp"
 #include "Editor/App/TranslationKey.hpp"
+#include "Editor/Map/Commands/CharacterTargetsPriv.hpp"
 #include "Editor/Map/Commands/CommandReference.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include <algorithm>
@@ -30,7 +31,7 @@ namespace editor {
 namespace {
 using Target = ForceActionCommand::Target;
 using Json = nlohmann::ordered_json;
-using Item = std::pair<int, const char*>;
+using Item = EventFieldController::Option;
 using Options = std::vector<Item>;
 
 constexpr Item enumOption(auto value, const char* label) {
@@ -285,6 +286,17 @@ void EventFieldController::rebuild() {
     field(index, label, 0, 0, std::move(options), dependents);
   };
 
+  const auto character = [&](std::size_t index, const char* label, bool player) {
+    const int minimum = player ? CharacterTargets::PLAYER : CharacterTargets::THIS_EVENT;
+    if (!m_characters.hasMap() || index >= args.size() || !rpgm::wholeNumber(args.at(index)) || args.at(index).get<int>() < minimum) {
+      reference(index, label, minimum);
+      return;
+    }
+
+    select(index, label, m_characters.choices(player, args.at(index).get<int>()));
+    m_fields.back().literalOptions = true;
+  };
+
   const auto transferOption = [&](size_t index, const char* label, auto initial, Options options) {
     if (args.size() <= index && validCommandParameters(magic_enum::enum_integer(m_code), args)) {
       m_fields.push_back({.index = index, .label = label, .low = 0, .high = 0, .options = std::move(options), .key = {}, .component = {}, .defaultValue = magic_enum::enum_integer(initial)});
@@ -298,8 +310,8 @@ void EventFieldController::rebuild() {
   };
 
   // MV plugins can use these slots. In MZ, present omitted options without changing the command.
-  const auto mzOption = [&](size_t index, const char* label, const Json& initial, Options options = {}) {
-    if (!m_mz || args.size() < index) {
+  const auto optionalField = [&](size_t index, const char* label, const Json& initial, Options options = {}) {
+    if (args.size() < index) {
       return;
     }
 
@@ -315,6 +327,12 @@ void EventFieldController::rebuild() {
     }
 
     m_fields.push_back({.index = index, .label = label, .low = 0, .high = 0, .options = std::move(options), .key = {}, .component = {}, .defaultValue = initial});
+  };
+
+  const auto mzOption = [&](size_t index, const char* label, const Json& initial, Options options = {}) {
+    if (m_mz) {
+      optionalField(index, label, initial, std::move(options));
+    }
   };
 
   auto is = [&](size_t index, auto value) {
@@ -420,7 +438,7 @@ void EventFieldController::rebuild() {
     destination(1);
     break;
   case EventCode::Set_Event_Location: {
-    reference(0, trNoop("Event ID (0 this event)"), 0);
+    character(0, trNoop("Event"), false);
     select(1, trNoop("Destination"),
            {
                enumOption(TransferMode::Direct, trNoop("Direct")),
@@ -428,7 +446,7 @@ void EventFieldController::rebuild() {
                enumOption(TransferMode::Exchange_With_Another_Event, trNoop("Exchange")),
            });
     if (is(1, TransferMode::Exchange_With_Another_Event)) {
-      reference(2, trNoop("Exchange with event"), 0);
+      character(2, trNoop("Exchange with event"), false);
     } else {
       coordinates(2, is(1, TransferMode::Variable_Designation));
     }
@@ -458,14 +476,22 @@ void EventFieldController::rebuild() {
     break;
   case EventCode::Show_Animation:
   case EventCode::Show_Balloon_Icon:
-    reference(0, trNoop("Character ID"), -1);
+    character(0, trNoop("Character"), true);
     if (m_code == EventCode::Show_Animation) {
       record(1, trNoop("Animation ID"), Kind::Animation);
+    } else if (args.size() > 1 && rpgm::wholeNumber(args.at(1)) && magic_enum::enum_contains<BalloonIcon>(args.at(1).get<int>())) {
+      Options icons;
+      for (const auto icon : magic_enum::enum_values<BalloonIcon>()) {
+        icons.emplace_back(magic_enum::enum_integer(icon), DecodeEnumName(icon));
+      }
+
+      select(1, trNoop("Balloon Icon"), std::move(icons));
+      m_fields.back().literalOptions = true;
     } else {
-      field(1, trNoop("Balloon ID"), 1, 9999);
+      reference(1, trNoop("Balloon ID"));
     }
 
-    field(2, trNoop("Wait for completion"));
+    optionalField(2, trNoop("Wait for completion"), false);
     break;
   case EventCode::Shake_Screen:
     field(0, trNoop("Power"), 1, 9);
@@ -571,7 +597,7 @@ void EventFieldController::rebuild() {
 
     select(2, trNoop("Location"), std::move(sources));
     if (is(2, LocationSource::Character)) {
-      reference(3, trNoop("Character ID"), -1);
+      character(3, trNoop("Character"), true);
     } else {
       coordinates(3, is(2, LocationSource::Designation_with_variables));
     }
@@ -830,7 +856,7 @@ void EventFieldController::rebuild() {
     } else if (type == ConditionType::Vehicle) {
       select(1, trNoop("Vehicle"), {enumOption(VehicleType::Boat, trNoop("Boat")), enumOption(VehicleType::Ship, trNoop("Ship")), enumOption(VehicleType::Airship, trNoop("Airship"))});
     } else if (type == ConditionType::Character) {
-      reference(1, trNoop("Character ID"), -1);
+      character(1, trNoop("Character"), true);
       select(2, trNoop("Facing"), DIRECTIONS);
     } else if (type == ConditionType::Gold) {
       field(1, trNoop("Gold"), 0, 99999999);
@@ -841,7 +867,7 @@ void EventFieldController::rebuild() {
                  enumOption(GoldComparisonType::_lt__del_Less_than, trNoop("Less than")),
              });
     } else {
-      reference(1, conditions.at(magic_enum::enum_integer(type)).second, type == ConditionType::Item || type == ConditionType::Weapon || type == ConditionType::Armor ? 1 : 0);
+      reference(1, conditions.at(magic_enum::enum_integer(type)).second.c_str(), type == ConditionType::Item || type == ConditionType::Weapon || type == ConditionType::Armor ? 1 : 0);
       if (type == ConditionType::Weapon || type == ConditionType::Armor) {
         field(2, trNoop("Include equipment"));
       }

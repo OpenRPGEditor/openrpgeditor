@@ -407,6 +407,45 @@ bool checkTemplateIds(const fs::path& root) {
   return pages.saveTemplates() && read(file).at("templates") == imported;
 }
 
+bool checkTemplateWatch(const fs::path& root) {
+  using Controller = editor::TemplateController;
+  const auto data = root / "data";
+  std::error_code error;
+  if (!fs::create_directories(data, error) || !fs::create_directory(root / "oreconfig", error)) {
+    return false;
+  }
+
+  const Json first = Template(1, "First", "", Controller::Type::Command, "[]", {});
+  const Json second = Template(2, "Second", "", Controller::Type::Command, "[]", {});
+  std::ofstream(data / editor::extensionFiles::TEMPLATES) << Json{{"templates", Json::array({first, second})}};
+  editor::DatabasePages pages;
+  pages.setDirectory(data);
+  if (!pages.select(Controller::CATEGORY)) {
+    return false;
+  }
+
+  editor::record::Selection selected{.pages = pages, .category = Controller::CATEGORY, .path = "/templates/0"};
+  Controller view(selected);
+  Controller other(selected);
+  view.load();
+  other.load();
+  if (!view.selectPage(0) || !pages.set("/templates/1/name", "Unrelated") || !view.setName("First edit") || !view.setNote("Saved")) {
+    return false;
+  }
+
+  if (other.setName("Stale") || other.remove(0) || selected.value().at("name") != "First edit") {
+    return false;
+  }
+
+  const auto path = selected.path + "/" + view.key();
+  if (!view.matches(path) || !pages.undo() || !pages.undo(true) || view.matches(path) || view.setNote("Stale")) {
+    return false;
+  }
+
+  view.load();
+  return view.setName("Reloaded") && selected.value().at("note") == "Saved";
+}
+
 bool checkEventTemplates(const fs::path& root) {
   using Pages = editor::DatabasePages;
   using Type = Template::TemplateType;
@@ -1079,6 +1118,10 @@ int main(int argc, char** argv) {
 
   if (!checkTemplateIds(root / "template-ids")) {
     return 221;
+  }
+
+  if (!checkTemplateWatch(root / "template-watch")) {
+    return 237;
   }
 
   if (!checkEventTemplates(root / "event-templates")) {

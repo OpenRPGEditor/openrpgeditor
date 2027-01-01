@@ -337,6 +337,9 @@ struct Document {
 
         if (depth == 0) {
           slot = *index;
+        } else if (schema == Schema::Templates && depth == 1 && change.path.front() == "templates") {
+          // Slot zero watches the whole template picker.
+          slot = *index + 1;
         }
 
         target = &target->at(*index);
@@ -383,6 +386,9 @@ struct Document {
       if (change.path.size() == 1 || (change.path.size() == 2 && change.path.back() == "name")) {
         syncName(data.at(slot), slot);
       }
+    } else if (schema == Schema::Templates && slot != 0) {
+      invalidate(0);
+      invalidate(slot);
     } else {
       invalidate();
       if (schema != Schema::System || change.path.empty() || change.path.front() == "switches" || change.path.front() == "variables") {
@@ -825,6 +831,13 @@ const std::string& DatabasePages::error() const {
 
 DatabasePages::RecordWatch DatabasePages::watchRecord(std::string_view pointer) const {
   auto* const page = m->current;
+  constexpr std::string_view prefix = "/templates/";
+  if (page != nullptr && page->schema == Schema::Templates && pointer.starts_with(prefix)) {
+    const auto& items = page->data.at("templates");
+    const auto index = rpgm::fieldIndex(pointer.substr(prefix.size()), items.size());
+    return index && items.at(*index).is_object() ? watchSlot(*index + 1) : RecordWatch{};
+  }
+
   if (page == nullptr || page->schema != Schema::Records || !pointer.starts_with('/')) {
     return {};
   }

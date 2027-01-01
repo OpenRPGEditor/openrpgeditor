@@ -1,3 +1,4 @@
+#include "Database/Database.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseSave.hpp"
@@ -62,6 +63,7 @@
 #include <fstream>
 #include <ios>
 #include <magic_enum/magic_enum.hpp>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <source_location>
@@ -1727,6 +1729,41 @@ void checkTileZoom() {
 } // namespace
 
 namespace {
+void checkTilesetNames(const fs::path& root) {
+  const auto file = rpgm::files::dataFile(root, rpgm::files::TILESETS);
+  std::ofstream(file)
+      << R"([null,null,{"id":7,"name":"Coast","tilesetNames":["","","","","","","","",""],"flags":[]},{"id":7,"name":"Second","tilesetNames":["","","","","","","","",""],"flags":[]}])";
+  Database database(root.string(), "", "", false, Database::Purpose::CommandFormatting);
+  database.documents = std::make_shared<rpgm::DatabaseDocuments>(root);
+  editor::TilesetController controller;
+  require(controller.load(file, database.documents->open(file)));
+  require(database.tilesetName(7) == "Coast" && database.tilesetName(2) == Database::INVALID_DATA_NAME);
+  auto& imported = controller.document();
+  imported.setName(0, "Shore");
+  imported.setName(1, "Other");
+  require(database.tilesetName(7) == "Shore");
+  imported.undo(1);
+  imported.undo(0);
+  require(database.tilesetName(7) == "Coast");
+  imported.undo(0, true);
+  require(database.tilesetName(7) == "Shore");
+  imported.discard();
+  require(database.tilesetName(7) == "Coast");
+
+  std::ofstream(file) << R"([null,{"id":1,"name":"Town","tilesetNames":["","","","","","","","",""],"flags":[]}])";
+  require(controller.reload() && database.tilesetName(7) == Database::INVALID_DATA_NAME && database.tilesetName(1) == "Town");
+  auto& current = controller.document();
+  current.setMaximum(2, 0);
+  current.setName(1, "Field");
+  require(database.tilesetName(2) == "Field");
+  current.setMaximum(1, 1);
+  require(database.tilesetName(2) == Database::INVALID_DATA_NAME);
+  current.undo(0);
+  require(database.tilesetName(2) == "Field");
+  current.discard();
+  require(database.tilesetName(2) == Database::INVALID_DATA_NAME);
+}
+
 void checkTilesetController(const fs::path& root) {
   const auto file = rpgm::files::dataFile(root, rpgm::files::TILESETS);
   constexpr std::string_view original = R"([null,{"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[],"plugin":7}])";
@@ -1819,6 +1856,7 @@ int main() {
   const auto root = fs::temp_directory_path(ec) / std::format("ore-battle-test-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   const auto data = root / "data";
   require(!ec && fs::create_directories(data, ec));
+  checkTilesetNames(root);
   checkTilesetController(root);
   checkFilteredSlots(root / "slots" / "data");
   rpgm::DatabaseDocuments documents(data);

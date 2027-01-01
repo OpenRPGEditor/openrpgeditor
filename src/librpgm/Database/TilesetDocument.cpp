@@ -1,5 +1,7 @@
 #include "Database/TilesetDocument.hpp"
+#include "Database/DatabaseRecord.hpp"
 #include "Database/TileHelper.hpp"
+#include "Utils/SignalSlot.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -8,6 +10,7 @@
 #include <limits>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -19,6 +22,10 @@ namespace {
 using Json = nlohmann::ordered_json;
 constexpr size_t HISTORY_LIMIT = 256;
 } // namespace
+
+int TilesetDocument::Record::referenceId() const {
+  return layout ? rpgm::catalogueId(*layout, static_cast<std::size_t>(index)) : index;
+}
 
 bool TilesetDocument::load(const Json& data) {
   if (!data.is_array() || data.size() < 2 || data.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
@@ -97,6 +104,7 @@ bool TilesetDocument::load(const Json& data) {
   m_checkpoint = m_records;
   m_savedLimit = m_limit;
   m_modified = false;
+  emit_signal(namesChanged, std::nullopt);
   return true;
 }
 
@@ -106,6 +114,7 @@ void TilesetDocument::discard() {
   m_modified = false;
   m_undo.clear();
   m_redo.clear();
+  emit_signal(namesChanged, std::nullopt);
 }
 
 std::uint16_t TilesetDocument::flag(size_t row, int id) const {
@@ -131,6 +140,7 @@ void TilesetDocument::setName(size_t row, std::string_view name) {
     remember(NameChange{.row = row, .previous = m_records.at(row).name});
     m_records.at(row).name = name;
     changed();
+    emit_signal(namesChanged, m_records.at(row).referenceId());
   }
 }
 
@@ -197,6 +207,7 @@ int TilesetDocument::setMaximum(int limit, int selected) {
   const int row = swapSize(change, selected);
   remember(std::move(change));
   changed();
+  emit_signal(namesChanged, std::nullopt);
   return row;
 }
 
@@ -265,6 +276,12 @@ TilesetDocument::Selection TilesetDocument::undo(int selected, bool redo) {
   m_modified = m_limit != m_savedLimit || m_records != m_checkpoint;
   to.push_back(std::move(item));
   from.pop_back();
+  if (const auto* name = std::get_if<NameChange>(&to.back())) {
+    emit_signal(namesChanged, m_records.at(name->row).referenceId());
+  } else if (std::holds_alternative<Resize>(to.back())) {
+    emit_signal(namesChanged, std::nullopt);
+  }
+
   return selection;
 }
 

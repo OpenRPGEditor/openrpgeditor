@@ -63,7 +63,9 @@ public:
 
   [[nodiscard]] static bool isComment(EventCode code);
 
-  // Only same-scope comments may separate the assignment and comparison.
+  [[nodiscard]] static bool preservesQuery(const IEventCommand& row, int variable);
+
+  // Pass the most recent assignment that can affect the compared variable.
   [[nodiscard]] static bool matchesTarget(IEventCommand& row, const IEventCommand* previous, int id, SearchType type);
   [[nodiscard]] static std::optional<int> comparedConstant(const ConditionalBranchCommand& branch, int variable);
 

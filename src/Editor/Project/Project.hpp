@@ -6,6 +6,7 @@
 #include "Database/EventState.hpp"
 #include "Database/Globals.hpp"
 #include "Database/MapData.hpp"
+#include "Database/MapPlanes.hpp"
 #include "Database/ProjectFiles.hpp"
 #include "Editor/Logging/Log.hpp"
 #include "Editor/Map/EventDefaults.hpp"
@@ -537,7 +538,7 @@ public:
     }
   }
 
-  std::array<MapDocument, 5> layers;
+  std::array<MapDocument, ::TilePainter::REGION_LAYER> layers;
   MapEntry entry;
   std::string tileset;
   bool worldTileset{};
@@ -624,54 +625,46 @@ public:
       source = input ? input->value() : Json{};
     }
 
-    const auto integerField = [&](const char* key) {
-      const auto field = source.find(key);
-      return field != source.end() && field->is_number_integer();
-    };
-    if (!integerField("width") || !integerField("height") || !integerField("tilesetId") || !rpgm::mapData::events(source).is_array() || !source.contains("data") || !source.at("data").is_array()) {
+    const auto tileset = source.find("tilesetId");
+    if (tileset == source.end() || !tileset->is_number_integer() || !rpgm::mapData::events(source).is_array()) {
       diagnostics.error("Invalid map file {}", path.string());
       return diagnostics;
     }
 
-    const auto& width = source.at("width");
-    const auto& height = source.at("height");
-    if (width < 1 || width > rpgm::mapData::MAX_CELLS || height < 1 || height > rpgm::mapData::MAX_CELLS) {
-      diagnostics.error("Invalid map dimensions");
-      return diagnostics;
-    }
-
-    const int columns = width.get<int>();
-    const int rows = height.get<int>();
-    if (!rpgm::mapData::validDimensions(columns, rows) || source.at("data").size() != 6UZ * columns * rows) {
-      diagnostics.error("Invalid map dimensions");
-      return diagnostics;
-    }
-
-    // Native MZ maps can carry extra flags in the upper bits of shadow cells.
-    const auto& data = source.at("data");
-    const auto plane = static_cast<std::size_t>(columns) * rows;
     MapDocument::Layer cells;
-    cells.reserve(data.size());
-    for (std::size_t i = 0; i < data.size(); ++i) {
-      const auto& cell = data.at(i);
-      const bool shadow = i >= 4 * plane && i < 5 * plane;
-      const int low = shadow ? INT32_MIN : 0;
-      const int high = shadow ? INT32_MAX : UINT16_MAX;
-      if (!cell.is_number_integer() || (cell.is_number_unsigned() ? cell.get<std::uint64_t>() > static_cast<std::uint64_t>(high) : cell.get<std::int64_t>() < low || cell.get<std::int64_t>() > high)) {
-        diagnostics.error("Invalid tile");
-        return diagnostics;
-      }
-
-      cells.push_back(static_cast<std::uint16_t>(cell.get<std::int32_t>()));
+    const auto tiles = source.find("data");
+    if (tiles != source.end() && tiles->is_array() && tiles->size() <= static_cast<std::size_t>(rpgm::mapData::MAX_CELLS) * (::TilePainter::REGION_LAYER + 1)) {
+      cells.reserve(tiles->size());
     }
 
-    const auto stride = static_cast<std::ptrdiff_t>(plane);
-    for (int layer = 0; layer < 5; ++layer) {
+    const auto error = rpgm::mapData::readPlanes(source, [&cells](int value) {
+      cells.push_back(static_cast<std::uint16_t>(value));
+    });
+
+    using rpgm::mapData::PlaneError;
+    switch (error) {
+    case PlaneError::Structure:
+      diagnostics.error("Invalid map file {}", path.string());
+      return diagnostics;
+    case PlaneError::Dimensions:
+      diagnostics.error("Invalid map dimensions");
+      return diagnostics;
+    case PlaneError::Cell:
+      diagnostics.error("Invalid tile");
+      return diagnostics;
+    case PlaneError::None:
+      break;
+    }
+
+    const int columns = source.at("width").get<int>();
+    const int rows = source.at("height").get<int>();
+    const auto stride = static_cast<std::ptrdiff_t>(columns) * rows;
+    for (int layer = 0; layer < ::TilePainter::REGION_LAYER; ++layer) {
       const auto begin = cells.begin() + layer * stride;
       layers.at(layer).reset(columns, rows, MapDocument::Layer(begin, begin + stride));
     }
 
-    document.reset(columns, rows, MapDocument::Layer(cells.begin() + 5 * stride, cells.end()));
+    document.reset(columns, rows, MapDocument::Layer(cells.begin() + ::TilePainter::REGION_LAYER * stride, cells.end()));
     actors.clear();
     graphics.clear();
     routes.clear();
@@ -1037,18 +1030,15 @@ public:
       rpgm::mapData::setEvents(result, updatedEvents());
     }
 
-    auto& data = result["data"];
-    for (int layer = 0; layer < 6; ++layer) {
-      const auto& cells = layer == 5 ? document.cells() : layers[layer].cells();
-      for (int i = 0; i < document.count; ++i) {
-        auto& cell = data[layer * document.count + i];
-        if (layer == 4 && cell.is_number_integer()) {
-          const auto flags = static_cast<std::uint32_t>(cell.get<std::int32_t>()) & 0xffff0000u;
-          cell = static_cast<std::int32_t>(flags | cells[i]);
-        } else {
-          cell = cells[i];
-        }
-      }
+    rpgm::mapData::PlaneViews planes{};
+    for (std::size_t index = 0; index < layers.size(); ++index) {
+      const auto& layer = layers.at(index);
+      planes.at(index) = {.width = layer.width, .height = layer.height, .cells = layer.cells()};
+    }
+
+    planes.at(::TilePainter::REGION_LAYER) = {.width = document.width, .height = document.height, .cells = document.cells()};
+    if (!rpgm::mapData::writePlanes(result, planes)) {
+      return nullptr;
     }
 
     return result;

@@ -107,6 +107,11 @@ glacier::DiagnosticBag MapState::save() {
 
   if (metadata == nullptr || mapDataModified()) {
     auto next = updated();
+    if (next.is_null()) {
+      diagnostics.error("Cannot write {}", path.string());
+      return diagnostics;
+    }
+
     auto bytes = next.dump(-1, ' ', false, Json::error_handler_t::replace);
     rpgm::AtomicFile output(path);
     if (Json::parse(bytes, nullptr, false) != next || !output.stageChecked(bytes, input->source())) {

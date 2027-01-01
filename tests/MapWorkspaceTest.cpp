@@ -3,10 +3,13 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/JsonTransaction.hpp"
+#include "Database/MapPlanes.hpp"
+#include "Database/TilePainter.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/Map/EventMotion.hpp"
 #include "Editor/Map/MapBrowser.hpp"
 #include "Editor/Map/MapOperations.hpp"
+#include "Editor/Map/MapPresetPreview.hpp"
 #include "Editor/Map/MapSampleDialog.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Editor/Map/MergeMapsDialog.hpp"
@@ -33,6 +36,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <print>
@@ -427,6 +431,46 @@ void playerMarker(render::Renderer& renderer) {
   require(canvas.updated() == canvas.source && canvas.regions.canUndo());
   project.documents = std::make_shared<rpgm::DatabaseDocuments>(fixture.data);
   require(!refresh(1, 2, 3) && canvas.eventRow(1) == 0);
+}
+
+void mismatchedLayers(render::Renderer& renderer) {
+  for (const auto& [columns, rows] : {std::pair{5, 5}, std::pair{7, 5}, std::pair{5, 6}}) {
+    Fixture fixture(renderer);
+    auto& canvas = fixture.canvas;
+    const auto original = fixture.project.documents->find(canvas.path);
+    auto& layer = canvas.layers.front();
+    layer.reset(columns, rows, editor::MapDocument::Layer(static_cast<std::size_t>(columns) * rows));
+    layer.applyStroke({{layer.count - 1, 23}}, "Paint");
+    require(canvas.regions.setName(7, "North"));
+    std::string error;
+    require(!editor::MapPresetPreview::create(fixture.project, fixture.tree, canvas.entry.id, error, &canvas) && !error.empty());
+    require(canvas.updated().is_null() && !fixture.workspace.save() && canvas.save().hasErrors());
+    require(canvas.isModified() && canvas.regions.isModified() && !fixture.workspace.canUndo());
+    require(!fs::exists(fixture.regions / "Regions001.json"));
+    require(fixture.project.documents->find(canvas.path) == original && readData(canvas.path) == mapData(1));
+  }
+}
+
+void writeMapPlanes() {
+  auto map = mapData(1);
+  const auto original = map;
+  const auto width = map.at("width").get<int>();
+  const auto height = map.at("height").get<int>();
+  const auto count = static_cast<std::size_t>(width) * height;
+  const editor::MapDocument::Layer values(count, 7);
+  rpgm::mapData::PlaneViews planes{};
+  planes.fill({.width = width, .height = height, .cells = values});
+  planes.back().cells = {};
+  require(!rpgm::mapData::writePlanes(map, planes) && map == original);
+
+  planes.back().cells = values;
+  auto& data = map.at("data");
+  const auto shadow = TilePainter::SHADOW_LAYER * count;
+  data.at(shadow) = std::numeric_limits<std::int32_t>::min();
+  data.at(shadow + 1) = 0x10003;
+  require(rpgm::mapData::writePlanes(map, planes));
+  require(data.at(shadow) == std::numeric_limits<std::int32_t>::min() + values.front());
+  require(data.at(shadow + 1) == 0x10007 && data.front() == values.front() && data.back() == values.front());
 }
 
 void directEventPositions(render::Renderer& renderer) {
@@ -975,6 +1019,8 @@ int main() {
   importEvents(renderer);
   startReferences(renderer);
   playerMarker(renderer);
+  writeMapPlanes();
+  mismatchedLayers(renderer);
   directEventPositions(renderer);
   regionHistory(renderer);
   saveAcrossMaps(renderer);

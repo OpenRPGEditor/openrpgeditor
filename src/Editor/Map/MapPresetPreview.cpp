@@ -109,6 +109,11 @@ std::optional<MapPresetPreview> MapPresetPreview::create(const Project& project,
     // Same conflict rule as MapTreeDocument::capture, without making an undo
     // entry simply because the user opened and cancelled a preset dialog.
     auto updated = canvas->updated();
+    if (updated.is_null()) {
+      error = tr("Invalid map data.");
+      return {};
+    }
+
     const auto conflicts = [](const Json& current, const Json& previous, const Json& next) {
       return current != previous && current != next;
     };

@@ -2,6 +2,7 @@
 
 #include "Database/TilePainter.hpp"
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -49,6 +50,19 @@ public:
     std::vector<Cell> preview;
     std::vector<Cell> paint;
     std::vector<Cell> erase;
+    // One bit per accepted cell preserves the order of overlapping script calls.
+    std::vector<bool> eraseOrder;
+
+    template <typename Visitor>
+    void visitEdits(const Visitor& visit) const {
+      std::size_t painted = 0;
+      std::size_t erased = 0;
+      for (const bool removing : eraseOrder) {
+        const auto& cell = removing ? erase.at(erased++) : paint.at(painted++);
+        visit(cell, removing);
+      }
+    }
+
     int previewX{}, previewY{};
     int originX{}, originY{};
     bool paintPreview{};

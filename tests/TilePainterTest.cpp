@@ -2,10 +2,14 @@
 #include "Database/TileHelper.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/MapPaintInput.hpp"
+#include "Editor/Map/PluginBrush.hpp"
 #include "Editor/Map/Tilemap/TilePainter.hpp"
+#include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 #include <array>
 #include <initializer_list>
@@ -291,6 +295,87 @@ int fills() {
   }
 
   return 0;
+}
+
+int pluginOrder() {
+  constexpr auto source = R"(
+    class MixedTool : MapTool {
+      void end(MapStroke@ stroke) override {
+        auto second = stroke.lineCells(1, 0, 1, 0);
+        stroke.erase(stroke.lineCells(-1, 0, 0, 0));
+        stroke.paint(stroke.lineCells(0, 0, 1, 0), 0, 0);
+        stroke.erase(second);
+      }
+    }
+
+    class RetainedTool : MapTool {
+      MapStroke@ previous;
+
+      void begin(MapStroke@ stroke) override {
+        @previous = stroke;
+        stroke.erase(stroke.lineCells(0, 0, 0, 0));
+      }
+
+      void end(MapStroke@ stroke) override {
+        stroke.erase(stroke.lineCells(1, 0, 1, 0));
+        previous.clearPreview();
+      }
+    }
+
+    class MixedPlugin : EditorPlugin {
+      void onLoad() override {
+        editor::addMapTool("mixed", MixedTool());
+        editor::addMapTool("retained", RetainedTool());
+      }
+    }
+  )";
+  ore::script::PluginUi panel;
+  editor::PluginBrush::Tools::Tool tool;
+  if (!panel.loadScript(source) || !panel.describeTool("mixed", tool)) {
+    return 88;
+  }
+
+  Fixture map(2, 1, {A5, 9, 8, 7, 0x9000});
+  auto& painter = map.painter;
+  editor::PluginBrush brush;
+  brush.select(&panel, tool);
+  brush.applyTiles = [&](const MapDocument::Stroke& cells, const std::string& label, bool exact) {
+    painter.stamp(cells, label, exact);
+  };
+
+  const auto stroke = [&](MapDocument& layer, int tile, bool region) {
+    using enum glacier::render::InputEventType;
+    brush.handle({.type = MouseDown, .button = 1}, 0, layer, tile, region);
+    brush.handle({.type = MouseUp, .button = 1}, 1, layer, tile, region);
+  };
+
+  painter.setBrush(0);
+  stroke(map.layers.front(), 0, false);
+  MapDocument regions;
+  regions.reset(2, 1, {4, 4});
+  stroke(regions, 95, true);
+  const auto label = glacier::tr("Paint Tiles");
+  if (map.cell(0) != Cell{A5, 9, 0, 0, 0x9000} || map.cell(1) != Cell{A5, 9, 8, 0, 0x9000} || painter.undoText() != label) {
+    return 89;
+  }
+
+  if (!painter.undo() || painter.isModified() || painter.canUndo() || !painter.redo() || map.cell(0).at(2) != 0 || map.cell(1).at(2) != 8) {
+    return 90;
+  }
+
+  if (regions.cells() != MapDocument::Layer{95, 0} || regions.undoText() != label) {
+    return 91;
+  }
+
+  regions.undo();
+  if (regions.isModified() || regions.canUndo() || !panel.describeTool("retained", tool)) {
+    return 92;
+  }
+
+  // Accessing a handle from an earlier callback aborts the whole stroke.
+  brush.select(&panel, tool);
+  stroke(regions, 95, true);
+  return regions.cells() == MapDocument::Layer{4, 4} && !regions.canUndo() && regions.canRedo() && !brush.drawing() ? 0 : 93;
 }
 
 int shadowsAndPlugins() {
@@ -588,7 +673,7 @@ int groundShadows() {
 } // namespace
 
 int main() {
-  for (auto check : {automatic, autotiles, groundShadows, roofJoins, selectedLayers, previews, fills, shadowsAndPlugins, savedState, importedMaps, pointerStrokes, invalidInputs}) {
+  for (auto check : {automatic, autotiles, groundShadows, roofJoins, selectedLayers, previews, fills, pluginOrder, shadowsAndPlugins, savedState, importedMaps, pointerStrokes, invalidInputs}) {
     if (const int error = check()) {
       return error;
     }

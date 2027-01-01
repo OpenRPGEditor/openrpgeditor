@@ -2,9 +2,11 @@
 
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/Glacier.hpp"
 
 #include "Editor/Map/Tilemap/TilePainter.hpp"
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <unordered_map>
@@ -139,24 +141,26 @@ public:
     }
 
     if (m_drawing) {
-      for (const auto& cell : m_stroke.paint) {
-        if (valid(cell)) {
-          m_pending[cell.y * layer.width + cell.x] = m_brush;
+      m_stroke.visitEdits([&](const Tools::Cell& cell, bool removing) {
+        if (!valid(cell) || (!removing && !m_stroke.hasSelection)) {
+          return;
         }
-      }
 
-      for (const auto& cell : m_stroke.erase) {
-        if (valid(cell)) {
-          m_pending[(cell.y * layer.width) + cell.x] = !regionMode && applyTiles ? TilePainter::ERASE : 0;
+        const int indexInLayer = (cell.y * layer.width) + cell.x;
+        if (removing) {
+          m_pending[indexInLayer] = !regionMode && applyTiles ? TilePainter::ERASE : 0;
+        } else {
+          m_pending[indexInLayer] = static_cast<std::uint16_t>(m_brush);
         }
-      }
+      });
     }
 
     if (release) {
+      const auto label = m_tool.undoText.empty() ? glacier::tr("Paint Tiles") : m_tool.undoText;
       if (!regionMode && applyTiles) {
-        applyTiles(m_pending, m_tool.undoText, m_exact);
+        applyTiles(m_pending, label, m_exact);
       } else {
-        layer.applyStroke(m_pending, m_tool.undoText);
+        layer.applyStroke(m_pending, label);
       }
 
       reset();

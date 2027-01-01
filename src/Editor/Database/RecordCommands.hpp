@@ -34,8 +34,9 @@ public:
   }
 
   // Templates store their lists inside a serialized event or command field.
-  void bindEncoded(std::string pointer, const Json& list, std::function<bool(const Json&)> apply) {
+  void bindEncoded(std::string pointer, const Json& list, std::function<bool()> current, std::function<bool(const Json&)> apply) {
     m_decoded = &list;
+    m_current = std::move(current);
     m_commit = std::move(apply);
     bind(std::move(pointer));
   }
@@ -152,6 +153,7 @@ private:
   CommandView& m_commands;
   std::string m_key;
   const Json* m_decoded{};
+  std::function<bool()> m_current;
   std::function<bool(const Json&)> m_commit;
 
   [[nodiscard]] const Json& listValue() const {
@@ -168,7 +170,7 @@ private:
 
   void invoke(CommandAction action) {
     const int index = m_commandController.sourceRow(m_commands.selectedRow());
-    if (index < 0) {
+    if (index < 0 || (m_current && !m_current())) {
       return;
     }
 

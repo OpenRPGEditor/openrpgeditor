@@ -1,6 +1,7 @@
 #include "Database/EventCode.hpp"
 #include "Database/Template.hpp"
 #include "Database/TemplateCommands.hpp"
+#include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Map/Commands/CommandPicker.hpp"
@@ -299,6 +300,29 @@ int main() {
   require(pages.set("/templates/0/name", "Other template"));
   active->click();
   require(pages.document().at("templates").at(1).at("commands") == event.dump());
+
+  // The old selection must not publish its commands to the clipboard.
+  const auto& clipboard = ClipboardManager::instance();
+  constexpr auto kind = ClipboardManager::Kind::EventCommand;
+  const auto copied = clipboard.get(kind);
+  require(copied.has_value());
+  require(pages.set("/templates/1", replacement));
+  list->setFocused(true);
+  list->setSelectedRow(0);
+  for (const auto action : {KeyDelete, KeyCut, KeyCopy, KeyPaste, KeyEnter}) {
+    require(host.handle({.type = action}, {}));
+    require(pages.document().at("templates").at(1) == replacement);
+    require(clipboard.get(kind) == copied);
+    require(!host.commandEditor()->isOpen());
+  }
+
+  host.refresh();
+  page->setCurrentIndex(1);
+  list->setFocused(true);
+  list->setSelectedRow(0);
+  require(host.handle({.type = KeyCopy}, {}));
+  const auto fresh = clipboard.get(kind);
+  require(fresh.has_value() && fresh != copied);
 
   require(pages.set("/templates/1/commands", "{bad"));
   host.refresh();

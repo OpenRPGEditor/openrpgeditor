@@ -271,9 +271,14 @@ void TemplateEditor::showPage() {
   }
 
   const auto path = m_record.path + "/" + m_controller.key();
-  m_commands->bindEncoded(m_controller.key(), m_controller.list(), [this, path](const record::Json& list) {
-    return update(path, list);
-  });
+  m_commands->bindEncoded(
+      m_controller.key(), m_controller.list(),
+      [this, path] {
+        return m_controller.matches(path);
+      },
+      [this, path](const record::Json& list) {
+        return update(path, list);
+      });
 }
 
 bool TemplateEditor::update(std::string_view path, const record::Json& list) {

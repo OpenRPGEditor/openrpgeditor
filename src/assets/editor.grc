@@ -259,6 +259,10 @@
       "alias": "layouts/EventTemplateSave.json"
     },
     {
+      "path": "../Editor/Map/EventTemplateDialog.ui.json",
+      "alias": "layouts/EventTemplateDialog.json"
+    },
+    {
       "path": "../Editor/App/Managers/DownloadView.ui.json",
       "alias": "layouts/DownloadView.json"
     },

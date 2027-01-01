@@ -1,0 +1,187 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 5,
+  "children": [
+    {
+      "type": "HBox",
+      "height": 29,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "Label",
+          "text": "ID:",
+          "translatable": true,
+          "buddy": "slot",
+          "width": 80
+        },
+        {
+          "type": "SpinBox",
+          "id": "slot",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "height": 29,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "Label",
+          "text": "Name:",
+          "translatable": true,
+          "buddy": "name",
+          "width": 80
+        },
+        {
+          "type": "LineEdit",
+          "id": "name",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "height": 29,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "Label",
+          "text": "Note:",
+          "translatable": true,
+          "buddy": "note",
+          "width": 80
+        },
+        {
+          "type": "LineEdit",
+          "id": "note",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "GroupBox",
+      "text": "Initial Direction",
+      "translatable": true,
+      "padding": 5,
+      "spacing": 3,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "height": 30,
+          "spacing": 3,
+          "children": [
+            {
+              "type": "Spring"
+            },
+            {
+              "type": "PushButton",
+              "id": "up",
+              "text": "↑",
+              "toolTip": "Face up",
+              "translatable": true,
+              "width": 32
+            },
+            {
+              "type": "Spring"
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "height": 30,
+          "spacing": 3,
+          "children": [
+            {
+              "type": "Spring"
+            },
+            {
+              "type": "PushButton",
+              "id": "left",
+              "text": "←",
+              "toolTip": "Face left",
+              "translatable": true,
+              "width": 32
+            },
+            {
+              "type": "Label",
+              "id": "direction",
+              "text": "↓",
+              "width": 12
+            },
+            {
+              "type": "PushButton",
+              "id": "right",
+              "text": "→",
+              "toolTip": "Face right",
+              "translatable": true,
+              "width": 32
+            },
+            {
+              "type": "Spring"
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "height": 30,
+          "spacing": 3,
+          "children": [
+            {
+              "type": "Spring"
+            },
+            {
+              "type": "PushButton",
+              "id": "down",
+              "text": "↓",
+              "toolTip": "Face down",
+              "translatable": true,
+              "width": 32
+            },
+            {
+              "type": "Spring"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "MultiLineLabel",
+      "id": "status",
+      "wordWrap": true,
+      "scrollable": true
+    },
+    {
+      "type": "HBox",
+      "id": "footer",
+      "padding": 0,
+      "spacing": 6,
+      "height": 40,
+      "children": [
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "ok",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

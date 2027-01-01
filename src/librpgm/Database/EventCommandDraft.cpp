@@ -35,6 +35,7 @@
 #include "Database/PictureEasing.hpp"
 #include "Utils/Translation.hpp"
 #include <algorithm>
+#include <cstddef>
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
@@ -365,6 +366,39 @@ bool EventCommandDraft::setControlRange(int first, int last) {
   }
 
   return first <= last;
+}
+
+void EventCommandDraft::setVariableOperand(const ControlVariables& command) {
+  if (type() != command.code() || !validCommandParameters(code(), std::as_const(*this).parameters()) || !magic_enum::enum_contains(command.operation) || !magic_enum::enum_contains(command.operand)) {
+    return;
+  }
+
+  auto& args = parameters();
+  auto next = serializedParameters(command);
+  constexpr std::size_t operation = 2;
+  constexpr std::size_t operand = 3;
+  if (args.at(operand) == next.at(operand)) {
+    for (std::size_t index = operation; index < next.size(); ++index) {
+      if (args.at(index) != next.at(index)) {
+        args.at(index) = std::move(next.at(index));
+      }
+    }
+
+    return;
+  }
+
+  // Only the operand kind determines its width. Let the model serializer
+  // locate the plugin fields without copying the previous script.
+  ControlVariables previous;
+  args.at(operand).get_to(previous.operand);
+  const auto end = serializedParameters(previous).size();
+  next.at(0) = args.at(0);
+  next.at(1) = args.at(1);
+  for (std::size_t index = end; index < args.size(); ++index) {
+    next.push_back(std::move(args.at(index)));
+  }
+
+  args = std::move(next);
 }
 
 void EventCommandDraft::setSwitch(ValueControl value) {

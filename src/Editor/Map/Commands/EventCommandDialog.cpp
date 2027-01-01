@@ -6,6 +6,7 @@
 #include "Database/EventCommands/ControlSelfSwitch.hpp"
 #include "Database/EventCommands/ControlSwitches.hpp"
 #include "Database/EventCommands/ControlTimer.hpp"
+#include "Database/EventCommands/ControlVariables.hpp"
 #include "Database/EventCommands/ScrollingText.hpp"
 #include "Database/EventCommands/Wait.hpp"
 #include "Database/Globals.hpp"
@@ -483,7 +484,7 @@ EventCommandDialog::EventCommandDialog()
 
   m_variables->changed.connect([this] {
     if (!m_loading && m_mode == Mode::Variables) {
-      m_variables->write(m_draft.parameters());
+      m_draft.setVariableOperand(m_variables->command());
       updateSwitches();
     }
   });
@@ -1320,7 +1321,7 @@ void EventCommandDialog::populate() {
   const bool variables = m_mode == Mode::Variables;
   m_variables->setVisible(variables);
   if (variables) {
-    m_variables->load(args, m_switchSource != nullptr, m_mz);
+    m_variables->load(ControlVariables(std::nullopt, args), m_switchSource != nullptr, m_mz);
   }
 
   m_waitRow->setVisible(m_mode == Mode::Wait);

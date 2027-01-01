@@ -7,8 +7,9 @@
 #include "glacier/widgets/input/SpinBox.hpp"
 #include <array>
 #include <magic_enum/magic_enum.hpp>
-#include <nlohmann/json.hpp>
 #include <utility>
+
+struct ControlVariables;
 
 namespace editor {
 class VariableOperandForm final : public glacier::Widget {
@@ -19,8 +20,8 @@ public:
     return m_ready;
   }
 
-  void load(const nlohmann::ordered_json& parameters, bool named, bool mz);
-  void write(nlohmann::ordered_json& parameters) const;
+  void load(const ControlVariables& command, bool named, bool mz);
+  [[nodiscard]] ControlVariables command() const;
   void translate(bool mz);
 
   int variableId() const {

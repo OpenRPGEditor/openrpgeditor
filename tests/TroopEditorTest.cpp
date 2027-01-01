@@ -382,9 +382,13 @@ int main() {
   require(command == "/1/pages/1/list/0");
   require(view.handle({.type = KeyInput, .key = glacier::Key::Insert}, bounds));
   require(command == "/1/pages/1/list/0/new");
+  const auto watch = pages.watchList("/1/pages/1/list");
+  require(watch.valid() && !pages.watchList("/1/pages/1/span").valid());
+  require(pages.set("/1/pages/0/span", 0) && watch.valid() && pages.undo() && watch.valid());
+  require(pages.set("/1/pages/1/extra", true) && watch.valid() && pages.undo() && watch.valid());
   const auto beforeCut = record.at("pages");
   require(view.handle({.type = KeyCut}, bounds));
-  require(record.at("pages").at(1).at("list").size() == 1 && commands->isFocused());
+  require(!watch.valid() && record.at("pages").at(1).at("list").size() == 1 && commands->isFocused());
   require(view.handle({.type = KeyPaste}, bounds) && record.at("pages") == beforeCut);
   view.handle({.type = KeyDelete}, bounds);
   require(record["pages"][1]["list"].size() == 1);

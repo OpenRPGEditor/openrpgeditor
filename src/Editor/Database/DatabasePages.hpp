@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Database/DatabaseField.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -87,6 +88,8 @@ public:
 
   [[nodiscard]] RecordWatch watchRecord(std::string_view pointer) const;
 
+  [[nodiscard]] RecordWatch watchList(std::string_view pointer) const;
+
   // Bind a raw field to its record, or to its document for non-record pages.
   [[nodiscard]] RecordWatch watchField(const Json::json_pointer& field) const;
 
@@ -122,7 +125,7 @@ private:
     Templates,
   };
 
-  [[nodiscard]] RecordWatch watchSlot(std::size_t slot) const;
+  [[nodiscard]] RecordWatch watchPath(rpgm::FieldPath path) const;
   bool stageConstants(rpgm::DatabaseSave& batch);
   bool stagePages(rpgm::DatabaseSave& batch, SaveScope scope);
   bool selectEventTemplate(const EventTemplates& choices, int slot);

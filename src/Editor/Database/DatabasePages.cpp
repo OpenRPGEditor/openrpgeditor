@@ -116,6 +116,7 @@ struct Change {
   rpgm::FieldPath path;
   Json value;
   std::optional<size_t> targetSize;
+  rpgm::FieldPath insertedField;
 };
 
 struct Document {
@@ -131,7 +132,7 @@ struct Document {
   std::map<size_t, Json> originals;
   std::optional<Json> baseline;
   std::optional<size_t> originalSize;
-  std::map<std::size_t, std::weak_ptr<bool>> watches;
+  std::map<rpgm::FieldPath, std::weak_ptr<bool>> watches;
 
   void syncName(const Json& row, std::size_t slot) const {
     if (!generation.current()) {
@@ -171,9 +172,12 @@ struct Document {
     }
   }
 
-  void invalidate(std::optional<std::size_t> slot = std::nullopt) {
-    std::erase_if(watches, [slot](const auto& item) {
-      if (slot && item.first != *slot) {
+  void invalidate(const rpgm::FieldPath& path = {}) {
+    std::erase_if(watches, [&path](const auto& item) {
+      // An edit affects either direction of containment. A sibling stays valid.
+      const auto& watched = item.first;
+      const auto mismatch = std::ranges::mismatch(path, watched);
+      if (mismatch.in1 != path.end() && mismatch.in2 != watched.end()) {
         return false;
       }
 
@@ -337,9 +341,6 @@ struct Document {
 
         if (depth == 0) {
           slot = *index;
-        } else if (schema == Schema::Templates && depth == 1 && change.path.front() == "templates") {
-          // Slot zero watches the whole template picker.
-          slot = *index + 1;
         }
 
         target = &target->at(*index);
@@ -350,6 +351,8 @@ struct Document {
           }
 
           auto next = *target;
+          // Undo swaps the containing object, but only the new field changed.
+          change.insertedField = change.path;
           next[key] = std::move(change.value);
           change.value = std::move(next);
           change.path.pop_back();
@@ -381,19 +384,16 @@ struct Document {
     const bool accepted = record ? rpgm::validRecord(data.at(slot), slot) : valid(data, schema);
     if (!accepted) {
       target->swap(change.value);
-    } else if (record) {
-      invalidate(slot);
+    } else {
+      invalidate(change.insertedField.empty() ? change.path : change.insertedField);
+    }
+
+    if (accepted && record) {
       if (change.path.size() == 1 || (change.path.size() == 2 && change.path.back() == "name")) {
         syncName(data.at(slot), slot);
       }
-    } else if (schema == Schema::Templates && slot != 0) {
-      invalidate(0);
-      invalidate(slot);
-    } else {
-      invalidate();
-      if (schema != Schema::System || change.path.empty() || change.path.front() == "switches" || change.path.front() == "variables") {
-        syncNames(data, change.value.size());
-      }
+    } else if (accepted && (schema != Schema::System || change.path.empty() || change.path.front() == "switches" || change.path.front() == "variables")) {
+      syncNames(data, change.value.size());
     }
 
     if (baseline) {
@@ -725,7 +725,7 @@ DatabasePages::EventTemplates DatabasePages::eventTemplates() {
     }
 
     choices.count = records.size();
-    choices.watch = watchSlot(0);
+    choices.watch = watchPath({});
     for (int index = 0; std::cmp_less(index, choices.count); ++index) {
       const int slot = index + 1;
       if (const auto name = rpgm::TemplateRecords::eventName(records, slot)) {
@@ -835,7 +835,7 @@ DatabasePages::RecordWatch DatabasePages::watchRecord(std::string_view pointer) 
   if (page != nullptr && page->schema == Schema::Templates && pointer.starts_with(prefix)) {
     const auto& items = page->data.at("templates");
     const auto index = rpgm::fieldIndex(pointer.substr(prefix.size()), items.size());
-    return index && items.at(*index).is_object() ? watchSlot(*index + 1) : RecordWatch{};
+    return index && items.at(*index).is_object() ? watchPath({"templates", std::to_string(*index)}) : RecordWatch{};
   }
 
   if (page == nullptr || page->schema != Schema::Records || !pointer.starts_with('/')) {
@@ -847,7 +847,27 @@ DatabasePages::RecordWatch DatabasePages::watchRecord(std::string_view pointer) 
     return {};
   }
 
-  return watchSlot(*slot);
+  return watchPath({std::to_string(*slot)});
+}
+
+DatabasePages::RecordWatch DatabasePages::watchList(std::string_view pointer) const {
+  auto path = rpgm::fieldPath(pointer);
+  if (m->current == nullptr || !path) {
+    return {};
+  }
+
+  const bool recordList = m->current->schema == Schema::Records && path->size() >= 2;
+  const bool systemList = m->current->schema == Schema::System && path->size() == 1;
+  if (!recordList && !systemList) {
+    return {};
+  }
+
+  const auto* list = rpgm::databaseField(document(), *path);
+  if (list == nullptr || !list->is_array()) {
+    return {};
+  }
+
+  return watchPath(std::move(*path));
 }
 
 DatabasePages::RecordWatch DatabasePages::watchField(const Json::json_pointer& field) const {
@@ -857,7 +877,7 @@ DatabasePages::RecordWatch DatabasePages::watchField(const Json::json_pointer& f
   }
 
   if (m->current->schema != Schema::Records) {
-    return watchSlot(0);
+    return watchPath({});
   }
 
   return watchRecord(std::string_view(pointer).substr(0, pointer.find('/', 1)));
@@ -868,7 +888,7 @@ DatabasePages::RecordWatch DatabasePages::watchDocumentation() const {
     return {};
   }
 
-  return watchSlot(0);
+  return watchPath({});
 }
 
 DatabasePages::RecordWatch DatabasePages::watchSystem() const {
@@ -876,16 +896,16 @@ DatabasePages::RecordWatch DatabasePages::watchSystem() const {
     return {};
   }
 
-  return watchSlot(0);
+  return watchPath({});
 }
 
-DatabasePages::RecordWatch DatabasePages::watchSlot(std::size_t slot) const {
+DatabasePages::RecordWatch DatabasePages::watchPath(rpgm::FieldPath path) const {
   auto* const page = m->current;
   std::erase_if(page->watches, [](const auto& item) {
     return item.second.expired();
   });
 
-  auto& entry = page->watches.try_emplace(slot).first->second;
+  auto& entry = page->watches.try_emplace(std::move(path)).first->second;
   auto unchanged = entry.lock();
   if (!unchanged) {
     unchanged = std::make_shared<bool>(true);

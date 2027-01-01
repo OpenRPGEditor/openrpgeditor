@@ -7,6 +7,7 @@
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 
+#include "Editor/Map/MergePlacementController.hpp"
 #include "Editor/Map/MergeTilePreview.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
@@ -24,6 +25,7 @@
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/ListWidget.hpp"
 
+#include <cstddef>
 #include <functional>
 #include <optional>
 #include <string>
@@ -52,7 +54,7 @@ private:
     int width{}, height{};
     std::string badge;
     std::optional<MergeTilePreview> tiles;
-    bool overlaps{};
+    std::size_t overlapCount{};
 
     [[nodiscard]] MapMergeBounds bounds() const {
       return MapMergeBounds::from(position, width, height);
@@ -124,7 +126,7 @@ private:
   MapTiles m_tiles;
   int m_tileset{};
   std::vector<Part> m_parts;
-  MapMergeBounds m_bounds;
+  MergePlacementController m_placement;
   std::optional<Drag> m_drag;
   MapPieceViewport m_canvas;
   glacier::Vec2 m_pointer{.x = -1, .y = -1};

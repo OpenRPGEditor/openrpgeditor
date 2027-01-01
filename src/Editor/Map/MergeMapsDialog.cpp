@@ -182,7 +182,7 @@ bool MergeMapsDialog::open(const Project& project, MapTreeDocument& document, in
   m_list->handleScrollBarEvent({.type = render::InputEventType::FocusLost});
   m_parts.clear();
   m_canvas.reset();
-  m_bounds = {};
+  m_placement = {};
   m_list->clear();
   m_document = &document;
   m_catalog.clear();
@@ -364,11 +364,12 @@ bool MergeMapsDialog::add(int id) {
 
   const int width = map->at("width").get<int>();
   const int height = map->at("height").get<int>();
-  const auto position = m_bounds.adjacent(id, width, height, {.minimum = m_x->minimum(), .maximum = m_x->maximum()}, {.minimum = m_y->minimum(), .maximum = m_y->maximum()});
+  const auto position = m_placement.bounds().adjacent(id, width, height, {.minimum = m_x->minimum(), .maximum = m_x->maximum()}, {.minimum = m_y->minimum(), .maximum = m_y->maximum()});
 
   m_canvas.reset();
   MergeTilePreview image(m_tiles, width, height, map->at("data").get<std::vector<int>>());
   m_parts.push_back({.position = position, .width = width, .height = height, .badge = std::format("{:04}", id), .tiles = std::move(image)});
+  m_placement.added(m_parts);
   m_list->addItem(std::format("{}  {}", m_parts.back().badge, m_catalog.at(id)));
   m_list->setCurrentRow(m_list->count() - 1);
   refreshEvents();
@@ -384,7 +385,7 @@ void MergeMapsDialog::remove() {
   }
 
   m_canvas.reset();
-  m_parts.erase(m_parts.begin() + row);
+  m_placement.remove(m_parts, row);
 
   if (m_parts.empty()) {
     m_tiles = {};
@@ -427,17 +428,9 @@ void MergeMapsDialog::previewOffset() {
     return;
   }
 
-  auto& position = m_parts.at(row).position;
-  const int column = m_x->previewValue();
-  const int rowOffset = m_y->previewValue();
-
-  if (column == position.x && rowOffset == position.y) {
-    return;
+  if (m_placement.move(m_parts, row, m_x->previewValue(), m_y->previewValue())) {
+    update();
   }
-
-  position.x = column;
-  position.y = rowOffset;
-  update();
 }
 
 void MergeMapsDialog::message(std::string text) {
@@ -449,33 +442,19 @@ void MergeMapsDialog::update() {
   m_warning.clear();
   m_warnings->setVisible(false);
   m_warnings->setText({});
-  m_bounds = {};
-  bool overlap = false;
-
-  for (auto it = m_parts.begin(); it != m_parts.end(); ++it) {
-    const auto bounds = it->bounds();
-    m_bounds.include(bounds);
-    it->overlaps = false;
-    for (auto other = m_parts.begin(); other != it; ++other) {
-      if (bounds.overlaps(other->bounds())) {
-        overlap = true;
-        it->overlaps = true;
-        other->overlaps = true;
-      }
-    }
-  }
+  const auto& bounds = m_placement.bounds();
 
   m_add->setEnabled(m_parts.size() < m_catalog.size());
-  m_dimensions->setText(trFormat("{} × {} tiles", m_bounds.width, m_bounds.height));
+  m_dimensions->setText(trFormat("{} × {} tiles", bounds.width, bounds.height));
   m_settings->setText(m_parts.empty() ? tr("The first map supplies the tileset and map settings.") : trFormat("Settings and tileset {} from {}", m_tileset, m_list->cellText(0, 0)));
   m_settings->setToolTip(std::string(m_settings->text()));
   std::string issue;
 
   if (m_parts.size() < 2) {
     issue = tr("Add at least two maps to merge.");
-  } else if (overlap) {
+  } else if (m_placement.overlaps()) {
     issue = tr("Maps overlap. Drag them apart or change the offsets.");
-  } else if (!m_bounds.fits()) {
+  } else if (!bounds.fits()) {
     issue = tr("The merged map must fit within 256 × 256 tiles.");
   } else if (m_name->text().find_first_not_of(" \t\r\n") == std::string_view::npos) {
     issue = tr("Enter a name for the merged map.");
@@ -552,7 +531,7 @@ void MergeMapsDialog::placeControls() {
   m_form->setGeometry(contentsRect().inset(Margins::uniform(10)));
   m_box.layout(m_buttonRow->geometry(), m_footer);
   if (!m_drag) {
-    m_canvas.layout(m_preview->geometry(), m_bounds);
+    m_canvas.layout(m_preview->geometry(), m_placement.bounds());
   }
 }
 
@@ -682,7 +661,7 @@ void MergeMapsDialog::handle(const render::InputEvent& event, Rect area) {
     m_list->clearHover();
   }
 
-  if (!m_drag && m_canvas.handle(event, m_pointer, m_preview->geometry(), m_bounds, m_tiles.tileSize)) {
+  if (!m_drag && m_canvas.handle(event, m_pointer, m_preview->geometry(), m_placement.bounds(), m_tiles.tileSize)) {
     return;
   }
 
@@ -831,7 +810,7 @@ void MergeMapsDialog::paintPreview(render::Renderer& renderer, const Theme& them
     const bool hover = row == hovered;
     auto edge = hover ? palette.hoverBorder.value_or(palette.accentHover) : palette.border;
     float weight = hover ? 2.F : 1.F;
-    if (active || part.overlaps) {
+    if (active || part.overlapCount != 0) {
       edge = active ? palette.accent : palette.danger;
       weight = 2.F;
     }
@@ -841,7 +820,7 @@ void MergeMapsDialog::paintPreview(render::Renderer& renderer, const Theme& them
       weight = 3.F;
     }
 
-    if (part.overlaps) {
+    if (part.overlapCount != 0) {
       edge = palette.danger;
     }
 
@@ -874,13 +853,13 @@ void MergeMapsDialog::paintPreview(render::Renderer& renderer, const Theme& them
       }
     }
 
-    if (hover || part.overlaps) {
+    if (hover || part.overlapCount != 0) {
       auto tint = edge;
       tint.a *= dragging ? .22F : .12F;
       renderer.drawRectFilled(rect, tint);
     }
 
-    if (!part.overlaps) {
+    if (part.overlapCount == 0) {
       weight = 1.F;
       edge.a *= active ? .9F : .55F;
     }

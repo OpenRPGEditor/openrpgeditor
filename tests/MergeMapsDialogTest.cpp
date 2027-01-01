@@ -148,6 +148,25 @@ int main() {
   require(ready() && dialog.placements() == std::vector<MapPlacement>{{.mapId = 1, .x = 0, .y = 0}, {.mapId = 4, .x = 6, .y = 0}});
   require(text("dimensions") == "12 × 4 tiles" && text("settings").contains("West"));
 
+  // A third map can overlap both neighbours. Removing it must leave the
+  // original collision active until those maps touch only along their edges.
+  const auto setColumn = [&](std::string value) {
+    click("x");
+    send({.type = KeySelectAll, .control = true});
+    send({.type = TextInput, .text = std::move(value)});
+  };
+
+  setColumn("3");
+  require(!ready() && text("dimensions") == "9 × 4 tiles");
+  add("Bridge");
+  require(dialog.placements().size() == 3 && !ready());
+  setColumn("2");
+  require(!ready() && text("dimensions") == "9 × 4 tiles");
+  click("remove");
+  require(dialog.placements().size() == 2 && !ready() && text("status").contains("overlap"));
+  setColumn("6");
+  require(ready() && text("dimensions") == "12 × 4 tiles");
+
   auto center = util::rectCenter(control("preview")->geometry());
   const auto drag = [&](float dx, float dy) {
     // Grab the centre of the right-hand map and move in logical pixels.
@@ -160,6 +179,11 @@ int main() {
     send({.type = MouseMove, .x = center.x, .y = center.y});
     send({.type = MouseWheel, .y = steps});
   };
+
+  drag(-48, 0);
+  require(!ready());
+  send({.type = MouseMove, .x = center.x, .y = center.y, .leftButtonHeld = false});
+  require(!control("preview")->isPressed() && ready() && dialog.placements().back().x == 6);
 
   zoom(3);
   drag(-15, 0);

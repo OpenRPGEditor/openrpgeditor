@@ -19,8 +19,10 @@
 #include "Database/Template.hpp"
 #include "Database/Templates.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
+#include "Editor/Database/DatabaseFieldController.hpp"
 #include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/ItemController.hpp"
+#include "Editor/Database/RecordSelection.hpp"
 #include "Editor/Database/TemplateController.hpp"
 #include <array>
 #include <chrono>
@@ -361,6 +363,48 @@ bool checkSystemNames(const fs::path& root) {
   }
 
   return read(system) == Json::parse(R"({"switches":["reserved","door","light"],"variables":["","count"],"extra":1})", nullptr, false);
+}
+
+bool checkTemplateIds(const fs::path& root) {
+  using Controller = editor::TemplateController;
+  using Fields = editor::DatabaseFieldController;
+  const auto data = root / "data";
+  const auto file = data / editor::extensionFiles::TEMPLATES;
+  std::error_code error;
+  if (!fs::create_directories(data, error) || !fs::create_directory(root / "oreconfig", error)) {
+    return false;
+  }
+
+  const Json original{{"id", 2}, {"name", "Village greeting"}, {"plugin", "retained"}};
+  std::ofstream(file) << Json{{"templates", Json::array({original})}};
+  editor::DatabasePages pages;
+  pages.setDirectory(data);
+  if (!pages.select(Controller::CATEGORY)) {
+    return false;
+  }
+
+  editor::record::Selection selected{.pages = pages, .category = Controller::CATEGORY, .path = "/templates/0"};
+  Controller controller(selected);
+  controller.load();
+  if (controller.add("Second") != 1 || controller.records().front() != original || controller.records().back().at("id") != 1) {
+    return false;
+  }
+
+  const auto imported = controller.records();
+  selected.path = "/templates/1";
+  controller.load();
+  if (controller.remove(1) != 0 || controller.records().front().at("id") != 1 || controller.records().front().at("plugin") != "retained" || !pages.undo() || controller.records() != imported ||
+      !pages.undo()) {
+    return false;
+  }
+
+  Fields fields(pages);
+  static_cast<void>(fields.select(nullptr));
+  if (fields.create("Second") != Fields::Result::Applied || fields.selected() != Json::json_pointer("/templates/1/name") || controller.records() != imported) {
+    return false;
+  }
+
+  return pages.saveTemplates() && read(file).at("templates") == imported;
 }
 
 bool checkEventTemplates(const fs::path& root) {
@@ -1031,6 +1075,10 @@ int main(int argc, char** argv) {
 
   if (!checkCommandNames(root / "command-names") || !checkSpecialNames(root / "special-names")) {
     return 215;
+  }
+
+  if (!checkTemplateIds(root / "template-ids")) {
+    return 221;
   }
 
   if (!checkEventTemplates(root / "event-templates")) {

@@ -49,5 +49,24 @@ public:
 
     return Template(id, name, "", type, commands, {});
   }
+
+  // Deleting a template restores positional IDs, including imported rows before the deletion.
+  [[nodiscard]] static Json without(Json records, std::size_t index) {
+    if (!records.is_array() || index >= records.size() || std::cmp_greater(records.size(), std::numeric_limits<int>::max())) {
+      return nullptr;
+    }
+
+    records.erase(index);
+    int id = 0;
+    for (auto& record : records) {
+      if (!record.is_object()) {
+        return nullptr;
+      }
+
+      record.update(Json{{"id", ++id}});
+    }
+
+    return records;
+  }
 };
 } // namespace rpgm

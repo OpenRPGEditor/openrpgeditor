@@ -169,7 +169,7 @@ struct AnimationDetails::Builder {
         return;
       }
     } else if (mode == Mode::Sound) {
-      if (!field(value, "name").is_string()) {
+      if (!(cells && value.is_null()) && !field(value, "name").is_string()) {
         return;
       }
     } else if (mode == Mode::Filename) {
@@ -205,10 +205,11 @@ struct AnimationDetails::Builder {
     if (field(sound, "name").is_string()) {
       item(rows, tr("Filename"), text(sound, "name"));
       target(field(sound, "name"), "/se/name", 0, 0, Mode::Filename);
-      if (view->m_soundPicker) {
-        item(rows, tr("Sound Effect"), tr("Choose…"));
-        target(sound, "/se", 0, 0, Mode::Sound);
-      }
+    }
+
+    if (view->m_soundPicker && (field(sound, "name").is_string() || (cells && sound.is_null()))) {
+      item(rows, tr("Sound Effect"), tr("Choose…"));
+      target(sound, "/se", 0, 0, Mode::Sound);
     }
   }
 
@@ -313,6 +314,10 @@ struct AnimationDetails::Builder {
       auto& rows = group(Kind::Flash, index, trFormat("Flash {}", index + 1), hasColor ? rgba : scopeName, &timing);
       timingFrame(rows, timing);
       scopeField(rows, timing, scope);
+      // A flash can be the only visible track for a shared MV timing.
+      if (cells && !hasSound(timing) && view->m_soundPicker) {
+        soundName(rows, field(timing, "se"));
+      }
 
       if (rawDuration.is_number()) {
         item(rows, tr("Duration"), frameCount(duration));
@@ -864,13 +869,14 @@ void AnimationDetails::showTracks(const Json& record, int frame, const Animation
       count = util::max(count, 9);
       break;
     case AnimationActions::Kind::Sound:
+      count = util::max(count, (legacy ? 6 : 5) + (m_soundPicker ? 1 : 0));
+      break;
     case AnimationActions::Kind::Flash:
-      // MV also exposes flash scope on a timing.
-      count = util::max(count, legacy ? 6 : 5);
+      count = util::max(count, legacy && m_soundPicker ? 8 : 6);
       break;
     case AnimationActions::Kind::Timing:
       // The first timing row also owns the animation settings.
-      count = util::max(count, 3 + animationFields);
+      count = util::max(count, 3 + animationFields + (m_soundPicker ? 1 : 0));
       break;
     case AnimationActions::Kind::Effect:
       break;

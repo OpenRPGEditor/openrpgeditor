@@ -499,7 +499,12 @@ void AnimationEditor::render(render::Renderer& renderer, const glacier::Theme& t
 }
 
 void AnimationEditor::chooseSound(int index, const Json& cue) {
-  if (editingOverlay() || !m_state->canEdit() || !m_state->controller.beginSound(index, cue)) {
+  if (editingOverlay() || !m_state->canEdit()) {
+    return;
+  }
+
+  const auto initial = m_state->controller.beginSound(index, cue);
+  if (!initial) {
     return;
   }
 
@@ -517,7 +522,7 @@ void AnimationEditor::chooseSound(int index, const Json& cue) {
     });
   }
 
-  m_state->soundPicker->open(AudioCategory::Se, cue);
+  m_state->soundPicker->open(AudioCategory::Se, *initial);
 }
 
 glacier::Dialog* AnimationEditor::activeDialog() const {

@@ -1,6 +1,7 @@
 #ifndef ORE_ANIMATION_CONTROLLER_HPP
 #define ORE_ANIMATION_CONTROLLER_HPP
 
+#include "Database/Audio.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordBindingPriv.hpp"
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -78,19 +80,24 @@ public:
     return m_watch.valid() && canEdit();
   }
 
-  [[nodiscard]] bool beginSound(int index, const Json& cue) {
-    if (index < 0 || !field(cue, "name").is_string() || !begin()) {
-      return false;
+  [[nodiscard]] std::optional<Json> beginSound(int index, const Json& cue) {
+    const bool empty = cells() && cue.is_null();
+    if (index < 0 || (!empty && !field(cue, "name").is_string()) || !begin()) {
+      return {};
     }
 
-    const auto path = std::format("{}/{}/se", cells() ? "timings" : "soundTimings", index);
-    if (lookup(row(), path) != cue) {
+    m_sound = std::format("{}/{}", cells() ? "timings" : "soundTimings", index);
+    const auto& timing = lookup(row(), m_sound);
+    if (!timing.is_object() || field(timing, "se") != cue) {
       cancel();
-      return false;
+      return {};
     }
 
-    m_sound = path;
-    return true;
+    if (empty) {
+      return std::make_optional<Json>(Audio{});
+    }
+
+    return std::make_optional(cue);
   }
 
   [[nodiscard]] bool acceptSound(const Json& cue, const Json& initial) {
@@ -105,7 +112,18 @@ public:
     }
 
     // Picker defaults are for preview. Preserve sparse and plugin-defined fields.
-    const auto& original = lookup(row(), path);
+    const auto& timing = lookup(row(), path);
+    const auto& original = field(timing, "se");
+    if (original.is_null()) {
+      if (!cells() || name.empty()) {
+        return false;
+      }
+
+      auto updated = timing;
+      updated.update(Json{{"se", cue}});
+      return m_selected.set(path, std::move(updated));
+    }
+
     auto updated = original;
     for (const auto* key : {"name", "volume", "pitch", "pan"}) {
       if (cue.contains(key) && field(cue, key) != field(initial, key)) {
@@ -113,7 +131,7 @@ public:
       }
     }
 
-    return updated != original && m_selected.set(path, std::move(updated));
+    return updated != original && m_selected.set(path + "/se", std::move(updated));
   }
 
   [[nodiscard]] bool write(std::string_view key, Json value) const {

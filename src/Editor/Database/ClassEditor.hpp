@@ -20,7 +20,7 @@ public:
   EffectList* effects() const;
   ~ClassEditor() override;
   void refresh();
-  void restoreLearning(int row);
+  [[nodiscard]] bool selectLearning(int row, bool focus);
   [[nodiscard]] const glacier::Dialog* activeDialog() const;
   void renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   void setRecord(std::string path);

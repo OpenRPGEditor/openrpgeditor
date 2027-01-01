@@ -606,7 +606,7 @@ std::optional<int> DatabasePages::troopSlot(const SearchResult& result) {
   return result.troopSlot(m->documents.at(path)->data);
 }
 
-bool DatabasePages::hasReference(int category, int id, int entry) {
+bool DatabasePages::hasReference(int category, int id, int entry, int learningSkill) {
   if (category < 0 || std::cmp_greater_equal(category, FILES.size()) || id <= 0) {
     return false;
   }
@@ -617,7 +617,7 @@ bool DatabasePages::hasReference(int category, int id, int entry) {
   }
 
   const auto path = rpgm::files::dataFile(m->directory, file);
-  return m->prepare(path, Schema::Records, false) && rpgm::references::hasEntry(m->documents.at(path)->data, file, id, entry);
+  return m->prepare(path, Schema::Records, false) && rpgm::references::hasEntry(m->documents.at(path)->data, file, id, entry, learningSkill);
 }
 
 bool DatabasePages::select(int category) {

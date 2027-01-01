@@ -73,6 +73,7 @@ private:
     Trait,
     MapProperty,
     Troop,
+    Learning,
   };
 
   struct Entry {

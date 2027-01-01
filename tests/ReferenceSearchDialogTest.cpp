@@ -794,6 +794,16 @@ int main() {
     CHECK(finish() && results->rowCount() == 0 && status->text().contains("changed"));
     edits.clear();
 
+    const Json learning{{"skillId", 174}, {"level", 15}};
+    edits.emplace(std::string(rpgm::files::CLASSES), Json::array({nullptr, Json{{"id", 1}, {"name", "Swordsman"}, {"learnings", Json::array({nullptr, learning})}}}));
+    CHECK(request(SearchType::Skill, 174) && results->rowCount() == 1);
+    CHECK(results->cellText(0, 0) == "Learning" && results->cellText(0, 4) == "2" && results->cellText(0, 6).contains("15"));
+    opened.reset();
+    send({.type = KeyEnter});
+    CHECK(opened && opened->learningSkill() == 174 && opened->getDataId() == 1 && opened->getParentId() == 1);
+    opened.reset();
+    edits.clear();
+
     // Reuse the same typed snapshot for subsequent queries until the cache changes.
     editor::ReferenceSearchSource source(project, canvas, {}, overlay);
     const auto collect = [&](SearchType type) {

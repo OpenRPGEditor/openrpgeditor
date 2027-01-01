@@ -14,6 +14,7 @@
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Math.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/dialogs/DialogButtonBox.hpp"
 #include "glacier/widgets/display/Label.hpp"
@@ -586,16 +587,25 @@ void ClassEditor::setRecord(std::string path) {
   m->refresh(changed ? 0 : -1);
 }
 
-void ClassEditor::restoreLearning(int row) {
+bool ClassEditor::selectLearning(int row, bool focus) {
   if (m->active != &m->main) {
-    return;
+    return false;
   }
 
   auto* table = m->main.table("learnings");
-  if (row >= 0 && row < table->rowCount()) {
-    table->setSelectedRow(row);
-    table->scrollToRow(row);
+  if (row < 0 || row >= table->rowCount()) {
+    return false;
   }
+
+  table->setSelectedRow(row);
+  table->scrollToRow(row);
+  if (focus) {
+    for (auto* widget : glacier::FocusChain(*m->main.layout).tabStops()) {
+      widget->setFocused(widget == table);
+    }
+  }
+
+  return true;
 }
 
 void ClassEditor::refresh() {

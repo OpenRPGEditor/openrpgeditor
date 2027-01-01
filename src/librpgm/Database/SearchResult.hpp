@@ -44,12 +44,18 @@ struct ReferenceSearchData {
     MapLinks links;
   };
 
+  struct Learning {
+    int skillId{};
+    int level{};
+  };
+
   // A record snapshot contains only the fields required for reference search.
   // Preserve original slots, including unrecognized or incomplete properties.
   struct Record {
     std::string name;
     std::vector<Effect> effects;
     std::vector<Trait> traits;
+    std::vector<Learning> learnings;
   };
 
   using Records = std::map<int, Record>;
@@ -106,9 +112,15 @@ public:
     return m_generation.current() && Database::instance() && (!m_data || m_data->owner.lock().get() == Database::instance());
   }
 
+  [[nodiscard]] static SearchResult learning(int classId, int slot, int skillId);
+
+  [[nodiscard]] int learningSkill() const {
+    return m_learningSkill;
+  }
+
   struct Property {
     std::string name;
-    std::variant<EffectCode, TraitCode> code;
+    std::variant<EffectCode, TraitCode, ReferenceSearchData::Learning> code;
   };
 
   [[nodiscard]] std::optional<Property> property(int target, SearchType type) const;
@@ -182,5 +194,6 @@ private:
   int m_page{0};
   SpecialDataParent m_type{};
   int m_parentId{0}; // Parent id
-  int m_dataId{0};   // Effect/Trait id
+  int m_dataId{0};   // Original row in the record
+  int m_learningSkill{};
 };

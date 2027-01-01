@@ -544,22 +544,26 @@ bool DatabaseEditor::showReference(const SearchResult& result) {
 
   const auto& files = rpgm::files::CORE;
   const auto category = std::ranges::find(files, catalogue->file) - files.begin();
-  return category < std::ssize(files) && showReference(static_cast<int>(category), result.getParentId(), result.getDataId());
+  return category < std::ssize(files) && showReference(static_cast<int>(category), result.getParentId(), result.getDataId(), result.learningSkill() > 0 ? &result : nullptr);
 }
 
 bool DatabaseEditor::showReference(int category, int id, int entry) {
   return showReference(category, id, entry, nullptr);
 }
 
-bool DatabaseEditor::showReference(int category, int id, int entry, const SearchResult* battle) {
+bool DatabaseEditor::showReference(int category, int id, int entry, const SearchResult* source) {
   if (!categoryAvailable(category) || id <= 0 || editingOverlay()) {
     return false;
   }
 
   // Validate against all staged rows before activation can change the active undo stack.
   const auto valid = [&] {
-    if (battle != nullptr) {
-      return m_databasePage->pages().troopSlot(*battle).has_value();
+    if (source != nullptr) {
+      if (source->learningSkill() > 0) {
+        return m_databasePage->pages().hasReference(category, id, entry, source->learningSkill());
+      }
+
+      return m_databasePage->pages().troopSlot(*source).has_value();
     }
 
     switch (category) {
@@ -596,7 +600,7 @@ bool DatabaseEditor::showReference(int category, int id, int entry, const Search
       return m_items->selectItem(id, entry);
     }
 
-    return showingPage() && m_databasePage->selectReference(id, entry, battle);
+    return showingPage() && m_databasePage->selectReference(id, entry, source);
   };
 
   if (select()) {

@@ -409,6 +409,7 @@ void ReferenceSearch::findAllReferences(int targetId, SearchType type) {
   attach(m_troops);
   searchAllEffectsByTarget(targetId, type);
   searchAllTraitsByTarget(targetId, type);
+  searchLearnings(targetId, type);
 }
 
 void ReferenceSearch::findAllReferences(const std::string& text, SearchType type) {
@@ -493,6 +494,42 @@ void ReferenceSearch::searchAllEffectsByTarget(int id, SearchType type) {
   });
 
   attach(m_effects);
+}
+
+void ReferenceSearch::searchLearnings(int target, SearchType type) {
+  m_learnings.clear();
+  const auto* db = Database::instance();
+  if (target <= 0 || type != SearchType::Skill || db == nullptr || (m_data && m_data->owner.lock().get() != db)) {
+    return;
+  }
+
+  const auto inspect = [&](int id, const auto& skills, auto skillId) {
+    for (std::size_t slot = 0; slot < skills.size() && std::in_range<int>(slot); ++slot) {
+      if (skillId(skills.at(slot)) == target) {
+        m_learnings.push_back(SearchResult::learning(id, static_cast<int>(slot), target));
+      }
+    }
+  };
+
+  if (m_data && m_data->records.contains(SpecialDataParent::Classes)) {
+    if (const auto& records = m_data->records.at(SpecialDataParent::Classes)) {
+      for (const auto& [id, record] : *records) {
+        inspect(id, record.learnings, [](const auto& skill) {
+          return skill.skillId;
+        });
+      }
+    }
+  } else if (db->classes) {
+    for (const auto& job : db->classes->classes()) {
+      if (job.id() > 0 && job.isValid()) {
+        inspect(job.id(), job.learnings(), [](const auto& skill) {
+          return skill.skillId();
+        });
+      }
+    }
+  }
+
+  attach(m_learnings);
 }
 
 void ReferenceSearch::searchAllTraitsByTarget(int id, SearchType type) {

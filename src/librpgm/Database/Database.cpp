@@ -22,6 +22,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "Database/Serializable/FileQueue.hpp"
 
@@ -89,6 +90,59 @@ RecordNameBatch::~RecordNameBatch() {
   --updates.depth;
   if (updates.depth == 0 && std::exchange(updates.changed, false)) {
     emit_signal(recordNameChanged(), std::nullopt);
+  }
+}
+
+void syncSystemNames(const std::filesystem::path& file, const nlohmann::ordered_json& data) {
+  if (file.filename() != files::SYSTEM || activeDocuments(file.parent_path()) == nullptr || !data.is_object()) {
+    return;
+  }
+
+  auto& db = *Database::instance();
+  if (!db.system || db.commandReferences() == nullptr) {
+    return;
+  }
+
+  // Single renames only invalidate commands referring to that ID.
+  std::optional<RecordNameChange> change;
+  bool bulk = false;
+  const auto sync = [&](std::string_view key, SearchType type, const std::vector<std::string>& current, auto setter) {
+    const auto rows = data.find(key);
+    if (rows != data.end() && !rows->is_array()) {
+      return;
+    }
+
+    const std::size_t size = rows == data.end() ? 0 : rows->size();
+    bool changed = size != current.size();
+    for (std::size_t slot = 0; slot < size; ++slot) {
+      const auto* name = rows->at(slot).get_ptr<const std::string*>();
+      if (name == nullptr) {
+        return;
+      }
+
+      if (slot >= current.size() || *name != current.at(slot)) {
+        bulk |= changed || change.has_value() || slot == 0 || !std::in_range<int>(slot);
+        if (!bulk) {
+          change = RecordNameChange{.type = type, .id = static_cast<int>(slot)};
+        }
+
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      bulk |= size != current.size();
+      const EditStamp::Loading loading;
+      (db.system.value().*setter)(size == 0 ? std::vector<std::string>{} : rows->get<std::vector<std::string>>());
+    }
+  };
+
+  sync("switches", SearchType::Switch, db.system->switches(), &System::setSwitches);
+  sync("variables", SearchType::Variable, db.system->variables(), &System::setVariables);
+  if (bulk) {
+    emit_signal(recordNameChanged(), std::nullopt);
+  } else if (change) {
+    notifyName(change->type, change->id);
   }
 }
 

@@ -7,6 +7,7 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
 #include "Database/RecordNameChange.hpp"
 #include "Database/TrackedVector.hpp"
 #include "Editor/Map/Commands/CommandController.hpp"
@@ -14,6 +15,7 @@
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "glacier/core/Font.hpp"
 #include "glacier/core/Types.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <fstream>
 #include <magic_enum/magic_enum.hpp>
@@ -71,6 +73,41 @@ Json parameters(EventCode code) {
   }
 
   return {"Line"};
+}
+
+bool checkSystemLabels() {
+  Database database(".", "", "", false, Database::Purpose::CommandFormatting);
+  database.documents = std::make_shared<rpgm::DatabaseDocuments>("data");
+  database.system.emplace();
+  const auto file = rpgm::files::dataFile("data", rpgm::files::SYSTEM);
+  Json names{{"switches", {"", "Door"}}, {"variables", {"", "Count"}}};
+  rpgm::syncSystemNames(file, names);
+  const auto door = command(EventCode::Control_Switches, {1, 1, magic_enum::enum_integer(ValueControl::ON)});
+  const auto count = command(EventCode::Control_Variables, {1, 1, magic_enum::enum_integer(VariableControlOperation::_set__del_Set), magic_enum::enum_integer(VariableControlOperand::Constant), 5});
+  const auto list = Json::array({door, count});
+  editor::CommandDocument document;
+  document.load(list);
+  std::vector<int> changed;
+  document.onLineChanged([&](int row) {
+    changed.push_back(row);
+  });
+  const auto contains = [&](int row, std::string_view label) {
+    return std::ranges::any_of(document.line(row).runs, [label](const auto& run) {
+      return run.text.contains(label);
+    });
+  };
+
+  names.at("switches").at(1) = "Gate";
+  rpgm::syncSystemNames(file, names);
+  if (changed != std::vector{0} || !contains(0, "Gate") || !contains(1, "Count")) {
+    return false;
+  }
+
+  changed.clear();
+  names.at("variables").at(1) = "Score";
+  rpgm::syncSystemNames(file, names);
+  rpgm::syncSystemNames(file, names);
+  return changed == std::vector{1} && contains(1, "Score") && contains(0, "Gate");
 }
 
 bool checkLiveNames() {
@@ -274,7 +311,7 @@ int main(int argc, char** argv) {
     return 2;
   }
 
-  if (!checkLiveNames()) {
+  if (!checkLiveNames() || !checkSystemLabels()) {
     return 8;
   }
 

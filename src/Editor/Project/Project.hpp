@@ -4,6 +4,7 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventState.hpp"
+#include "Database/Globals.hpp"
 #include "Database/MapData.hpp"
 #include "Database/ProjectFiles.hpp"
 #include "Editor/Logging/Log.hpp"
@@ -260,14 +261,19 @@ private:
     return projectRoot() / "oreconfig" / std::format("Regions{:03}.json", entry.id);
   }
 
-  struct EventChange {
-    int id;
+  struct EventEdit {
+    int id{};
     Json before;
     Json after;
-    size_t previousSize;
   };
 
-  Json m_events;
+  struct EventChange : EventEdit {
+    std::size_t previousSize{};
+    std::size_t insertedSize{};
+    std::vector<EventEdit> related;
+  };
+
+  Json m_events = Json::array();
   std::optional<EventPreviewPages> m_gamePages;
   bool m_eventsModified{};
   std::map<int, EventChange> m_previews;
@@ -747,24 +753,34 @@ private:
     }
   }
 
-  void applyEvent(const EventChange& change, bool reverse) {
+  void rememberEvent(EventChange change) {
+    constexpr std::size_t historyLimit = 128;
+    if (m_eventUndo.size() == historyLimit) {
+      m_eventUndo.pop_front();
+    }
+
+    m_eventUndo.push_back(std::move(change));
+    m_eventRedo.clear();
+  }
+
+  void applyEventSlot(const EventEdit& change, bool reverse) {
     const auto& next = reverse ? change.before : change.after;
     const int id = change.id;
     auto it = std::ranges::lower_bound(actors, id, {}, &rpgm::EventState::id);
     const int row = int(it - actors.begin());
     const bool exists = it != actors.end() && it->id == id;
-    m_events[id] = next;
+    auto& slots = m_events.get_ref<Json::array_t&>();
+    const auto index = static_cast<std::size_t>(id);
+    if (index >= slots.size()) {
+      slots.resize(index + 1);
+    }
+
+    slots.at(index) = next;
     if (next.is_null()) {
       if (exists) {
         actors.erase(it);
         graphics.erase(graphics.begin() + row);
         routes.erase(routes.begin() + row);
-      }
-
-      if (reverse) {
-        while (m_events.size() > change.previousSize && m_events.back().is_null()) {
-          m_events.erase(m_events.end() - 1);
-        }
       }
     } else {
       if (!exists) {
@@ -774,6 +790,22 @@ private:
       }
 
       decodeEvent(row, id, next);
+    }
+  }
+
+  void applyEvent(const EventChange& change, bool reverse) {
+    applyEventSlot(change, reverse);
+    for (const auto& edit : change.related) {
+      applyEventSlot(edit, reverse);
+    }
+
+    auto& slots = m_events.get_ref<Json::array_t&>();
+    if (change.insertedSize != 0) {
+      slots.resize(reverse ? change.previousSize : change.insertedSize);
+    } else if (reverse && change.before.is_null()) {
+      while (slots.size() > change.previousSize && slots.back().is_null()) {
+        slots.pop_back();
+      }
     }
 
     m_eventsModified = m_events != rpgm::mapData::events(source);
@@ -816,6 +848,8 @@ public:
   std::string eventName(const rpgm::EventState& actor) const {
     return actor.id == 0 ? "Player Start" : eventData(actor.id).value("name", "");
   }
+
+  [[nodiscard]] bool insertEventTemplate(Json event, int slot, int column, int row, Direction direction, std::vector<std::string>& warnings);
 
   bool editEvent(int id, Json next) {
     if (m_previews.contains(id) || !previewEvent(id, std::move(next))) {
@@ -882,13 +916,7 @@ public:
         m_committedEventCount = static_cast<std::size_t>(id) + 1;
       }
 
-      constexpr std::size_t historyLimit = 128;
-      if (m_eventUndo.size() == historyLimit) {
-        m_eventUndo.pop_front();
-      }
-
-      m_eventUndo.push_back(std::move(change));
-      m_eventRedo.clear();
+      rememberEvent(std::move(change));
     }
 
     m_previews.erase(preview);

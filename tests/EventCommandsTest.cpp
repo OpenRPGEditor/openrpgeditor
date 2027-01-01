@@ -1,8 +1,15 @@
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Database/CommandRows.hpp"
 #include "Database/CommandValidation.hpp"
+#include "Database/Database.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/EventCommands/ChangeSkill.hpp"
+#include "Database/EventCommands/ChangeWeapons.hpp"
+#include "Database/EventCommands/ConditionalBranch.hpp"
+#include "Database/EventCommands/ControlSwitches.hpp"
+#include "Database/EventCommands/MovePicture.hpp"
 #include "Database/EventCommands/ShowChoice.hpp"
+#include "Database/Globals.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/CommandPresets.hpp"
 #include "Editor/Map/Commands/MoveRouteController.hpp"
@@ -15,6 +22,36 @@ using Json = EventCommandEditor::Json;
 namespace {
 Json command(int code, Json args = Json::array()) {
   return {{"code", code}, {"indent", 0}, {"parameters", std::move(args)}};
+}
+
+bool checkStandaloneLabels() {
+  Database db("", "", "", false, Database::Purpose::CommandFormatting);
+  ControlSwitches control;
+  control.start = control.end = 1;
+  ChangeSkillCommand skill;
+  skill.comparison = ActorComparisonSource::Variable;
+  skill.value = 1;
+  const ChangeWeaponsCommand weapon{};
+  ConditionalBranchCommand branch;
+  branch.type = ConditionType::Variable;
+  branch.variable.id = 1;
+  MovePictureCommand move;
+  move.pictureLocation = PictureDesignationSource::Designation_with_variables;
+  move.x = 1;
+  move.y = 2;
+
+  for (const bool colored : {false, true}) {
+    if (!control.stringRep(db, colored).contains("#0001 = ") || !skill.stringRep(db, colored).contains("{0001}") || !weapon.stringRep(db, colored).contains("+1") ||
+        !branch.stringRep(db, colored).contains("#0001") || !move.stringRep(db, colored).contains("({#0001},{#0002})")) {
+      return false;
+    }
+  }
+
+  db.system.emplace();
+  db.system->setSwitches({"", "Night"});
+  db.system->setVariables({"", "East", "West"});
+  return control.stringRep(db, false).contains("#0001 Night") && skill.stringRep(db, false).contains("East") && branch.stringRep(db, false).contains("East") &&
+         move.stringRep(db, false).contains("({East},{West})");
 }
 
 bool checkEditTargets() {
@@ -208,6 +245,10 @@ bool checkMovementRoute() {
 } // namespace
 
 int main() {
+  if (!checkStandaloneLabels()) {
+    return 187;
+  }
+
   if (!checkRouteHistory()) {
     return 186;
   }

@@ -21,7 +21,7 @@ std::string ControlSwitches::stringRep(const Database& db, const bool colored) c
            DecodeEnumName(turnOff) + ColorFormatter::popColor(colored);
   }
 
-  const auto swName = db.system->switche(start);
+  const auto swName = db.system ? db.system->switche(start) : std::string{};
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Control Switches") + COLON.data() + db.nameAndId(swName, start) + " = " +
          DecodeEnumName(turnOff) + ColorFormatter::popColor(colored);
 }

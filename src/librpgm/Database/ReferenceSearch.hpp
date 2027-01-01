@@ -65,8 +65,11 @@ public:
 
   [[nodiscard]] static bool preservesQuery(const IEventCommand& row, int variable);
 
-  // Pass the most recent assignment that can affect the compared variable.
-  [[nodiscard]] static bool matchesTarget(IEventCommand& row, const IEventCommand* previous, int id, SearchType type);
+  // Follow a comparison backwards through independent writes and exact copies.
+  [[nodiscard]] static std::optional<int> queryInput(const IEventCommand& row, int variable);
+
+  // The source slot can differ from the tested slot after a copy.
+  [[nodiscard]] static bool matchesTarget(IEventCommand& row, const IEventCommand* previous, int id, SearchType type, std::optional<int> sourceSlot = {});
   [[nodiscard]] static std::optional<int> comparedConstant(const ConditionalBranchCommand& branch, int variable);
 
   void findAllReferences(int targetId, SearchType type);

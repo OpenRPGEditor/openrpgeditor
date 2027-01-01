@@ -68,19 +68,24 @@ struct RowContext {
   bool matches(IEventCommand& command, int id, SearchType type) {
     if (script == nullptr || (type != SearchType::Variable && type != SearchType::Switch)) {
       const IEventCommand* source = nullptr;
+      std::optional<int> sourceSlot;
       if (!writes.empty() && command.code() == EventCode::Conditional_Branch && (type == SearchType::Map || type == SearchType::Event)) {
         const auto* branch = dynamic_cast<const ConditionalBranchCommand*>(&command);
         if (branch != nullptr && branch->type == ConditionType::Variable) {
+          int variable = branch->variable.id;
           for (const auto* write : std::views::reverse(writes)) {
-            if (!ReferenceSearch::preservesQuery(*write, branch->variable.id)) {
+            if (const auto input = ReferenceSearch::queryInput(*write, variable)) {
+              variable = *input;
+            } else {
               source = write;
+              sourceSlot = variable;
               break;
             }
           }
         }
       }
 
-      return ReferenceSearch::matchesTarget(command, source, id, type);
+      return ReferenceSearch::matchesTarget(command, source, id, type, sourceSlot);
     }
 
     // One scan per group, even when several continuation rows match.
@@ -315,7 +320,22 @@ bool ReferenceSearch::preservesQuery(const IEventCommand& row, int variable) {
   }
 }
 
-bool ReferenceSearch::matchesTarget(IEventCommand& row, const IEventCommand* previous, int id, SearchType type) {
+std::optional<int> ReferenceSearch::queryInput(const IEventCommand& row, int variable) {
+  if (preservesQuery(row, variable)) {
+    return variable;
+  }
+
+  // Both engines read the source once before assigning the inclusive range.
+  const auto* copy = dynamic_cast<const ControlVariables*>(&row);
+  if (copy != nullptr && copy->operation == VariableControlOperation::_set__del_Set && copy->operand == VariableControlOperand::Variable && copy->variable > 0 && copy->start > 0 &&
+      copy->start <= variable && variable <= copy->end) {
+    return copy->variable;
+  }
+
+  return {};
+}
+
+bool ReferenceSearch::matchesTarget(IEventCommand& row, const IEventCommand* previous, int id, SearchType type, std::optional<int> sourceSlot) {
   if (row.hasRowReference(id, type)) {
     return true;
   }
@@ -326,14 +346,14 @@ bool ReferenceSearch::matchesTarget(IEventCommand& row, const IEventCommand* pre
   }
 
   const auto* branch = dynamic_cast<const ConditionalBranchCommand*>(&row);
-  if (branch == nullptr) {
+  if (branch == nullptr || comparedConstant(*branch, branch->variable.id) != id) {
     return false;
   }
 
+  const int slot = sourceSlot.value_or(branch->variable.id);
   if (type == SearchType::Event) {
     const auto* location = dynamic_cast<const GetLocationInfoCommand*>(previous);
-    return location != nullptr && location->type == TileType::Event_ID && location->source == LocationSource::Direct_designation && location->x >= 0 && location->y >= 0 &&
-           comparedConstant(*branch, location->variable) == id;
+    return location != nullptr && location->type == TileType::Event_ID && location->source == LocationSource::Direct_designation && location->x >= 0 && location->y >= 0 && location->variable == slot;
   }
 
   const auto* control = dynamic_cast<const ControlVariables*>(previous);
@@ -344,7 +364,7 @@ bool ReferenceSearch::matchesTarget(IEventCommand& row, const IEventCommand* pre
 
   // Game Data stores the Other selector as an integer operand.
   const int selector = control->gameData.value; // NOLINT(cppcoreguidelines-pro-type-union-access) Active member set by ControlVariables.
-  return selector == magic_enum::enum_integer(OtherDataSource::Map_ID) && comparedConstant(*branch, control->start) == id;
+  return selector == magic_enum::enum_integer(OtherDataSource::Map_ID) && control->start == slot;
 }
 
 bool ReferenceSearch::matches(const SearchResult& result, int id, SearchType type) {

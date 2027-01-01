@@ -1,12 +1,10 @@
-#ifndef ORE_MAP_MAPASSEMBLY_HPP
-#define ORE_MAP_MAPASSEMBLY_HPP
+#pragma once
 
 #include "Database/MapEventLinks.hpp"
+#include "Database/MapMerge.hpp"
 #include "Database/MapPlacement.hpp"
 
-#include <cstdint>
 #include <functional>
-#include <map>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
@@ -19,14 +17,9 @@ class MapAssembly {
 public:
   using Json = nlohmann::ordered_json;
 
-  struct Region {
-    std::string name;
-    std::optional<std::uint32_t> color;
-  };
-
-  using Regions = std::map<int, Region>;
-  using MapRegions = std::map<int, Regions>;
-
+  using Region = rpgm::MapMerge::Region;
+  using Regions = rpgm::MapMerge::Regions;
+  using MapRegions = rpgm::MapMerge::MapRegions;
   using Source = rpgm::MapEventLinks::Source;
 
   // On failure only error is changed. Successful source offsets are relative
@@ -43,5 +36,3 @@ public:
                          const Locate& locate = {});
 };
 } // namespace editor
-
-#endif

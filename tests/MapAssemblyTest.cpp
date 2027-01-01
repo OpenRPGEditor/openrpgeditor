@@ -4,6 +4,7 @@
 #include "Database/EventCode.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/MapData.hpp"
+#include "Database/MapMerge.hpp"
 #include "Database/MapPlacement.hpp"
 #include "Database/MergeEventSlots.hpp"
 #include "Editor/Map/MapOperations.hpp"
@@ -88,6 +89,27 @@ struct Fixture {
 
 Json event(int id, int column, int row) {
   return {{"id", id}, {"name", "Gate"}, {"x", column}, {"y", row}, {"pages", Json::array()}, {"plugin", {{"tag", id}}}};
+}
+
+void modelMerge() {
+  using Merge = rpgm::MapMerge;
+  const auto first = MapOperations::create(2, 1);
+  auto second = first;
+  const auto lookup = [&](int id) {
+    return id == 1 ? &first : &second;
+  };
+
+  const std::vector parts{place(2, 2, 0), place(1, 0, 0)};
+  const auto merged = Merge::compose(parts, DEFAULT_DESTINATION, lookup);
+  require(merged.error == Merge::Error::None && merged.map.at("width") == 4);
+  require(merged.sources.size() == 2 && merged.sources.front().x == 2 && merged.sources.back().x == 0);
+
+  second.at("encounterList") = Json::array({Json::object()});
+  const auto invalid = Merge::compose(parts, DEFAULT_DESTINATION, lookup);
+  require(invalid.error == Merge::Error::InvalidEncounters && invalid.mapId == 2);
+  require(invalid.map.is_null() && invalid.sources.empty());
+  require(Merge::compose(parts, 1, lookup).error == Merge::Error::InvalidDestination);
+  require(Merge::compose(parts, DEFAULT_DESTINATION, {}).error == Merge::Error::InvalidSource);
 }
 
 void planesAndEvents() {
@@ -424,6 +446,7 @@ void boundaries() {
 } // namespace
 
 int main() {
+  modelMerge();
   planesAndEvents();
   sharedEncounters();
   regions();

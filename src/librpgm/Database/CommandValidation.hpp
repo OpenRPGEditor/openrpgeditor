@@ -11,6 +11,19 @@
 #include <algorithm>
 #include <initializer_list>
 #include <nlohmann/json.hpp>
+#include <optional>
+
+namespace rpgm {
+[[nodiscard]] inline std::optional<int> movementRouteTarget(const nlohmann::ordered_json& parameters) {
+  constexpr int player = -1;
+  if (!parameters.is_array() || parameters.size() < 2 || !parameters.at(1).is_object()) {
+    return std::nullopt;
+  }
+
+  const auto target = wholeNumber(parameters.front());
+  return target && *target >= player ? target : std::nullopt;
+}
+} // namespace rpgm
 
 // Check the fields read by CommandParser and its command constructors before
 // assigning a typed representation. Keep trailing engine/plugin extensions.
@@ -279,7 +292,7 @@
   case EventCode::Change_Window_Color:
     return has({Array}) && color(parameters[0], 3);
   case EventCode::Set_Movement_Route: {
-    if (!has({Integer, Object})) {
+    if (!rpgm::movementRouteTarget(parameters)) {
       return false;
     }
 

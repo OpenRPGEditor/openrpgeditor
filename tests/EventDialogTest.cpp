@@ -249,6 +249,38 @@ bool checkRouteActions(const editor::MapState& map, glacier::render::Renderer& r
     return false;
   }
 
+  const auto* ok = dynamic_cast<const glacier::AbstractButton*>(route.findChild("ok"));
+  if (ok == nullptr) {
+    return false;
+  }
+
+  const auto confirm = glacier::util::rectCenter(ok->geometry());
+  for (const bool mz : {false, true}) {
+    auto page = editor::defaultEventPage();
+    auto& movement = page.at("moveRoute");
+    auto& steps = movement.at("list");
+    steps.insert(steps.begin(), Json{{"code", magic_enum::enum_integer(EventCode::Move_Down)}});
+    Json expected{{"code", magic_enum::enum_integer(EventCode::Set_Movement_Route)}, {"parameters", {1.0, movement, "extension"}}};
+    editor::EventCommandDialog form;
+    form.setMZ(mz);
+    form.setRouteContext(&map, {{"id", 1}, {"x", 10}, {"y", 10}}, page);
+    form.open(expected);
+    renderer.beginFrame(theme);
+    renderer.pushClipRect(area);
+    form.render(renderer, theme);
+    renderer.popClipRect();
+    renderer.endFrame(false);
+
+    form.handle({.type = KeyDelete}, area);
+    form.handle({.type = MouseDown, .x = confirm.x, .y = confirm.y, .button = 1}, area);
+    form.handle({.type = MouseUp, .x = confirm.x, .y = confirm.y, .button = 1}, area);
+    auto& saved = expected.at("parameters").at(1).at("list");
+    saved.erase(saved.begin());
+    if (form.isOpen() || form.result() != glacier::DialogCode::Accepted || form.command().dump() != expected.dump()) {
+      return false;
+    }
+  }
+
   route.open({{"list", Json::array({{{"code", 44}, {"parameters", Json::array({{{"name", "Bell"}, {"volume", 90}, {"pitch", 100}, {"pan", 0}}})}}})}});
   const auto audio = route.route();
   if (!click("chooseAudio")) {

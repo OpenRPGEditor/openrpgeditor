@@ -5,10 +5,12 @@
 #include "Database/TilePainter.hpp"
 #include <cstddef>
 
+#include <algorithm>
 #include <array>
 #include <climits>
 #include <optional>
 #include <print>
+#include <vector>
 
 namespace {
 constexpr int FLOOR = TileHelper::TILE_ID_A2;
@@ -328,9 +330,104 @@ int upperLayer() {
   return map.tileAt(1, 1, 3) == TileHelper::TILE_ID_A2 + 46 && map.tileAt(1, 1, 4) == 0x40000 && map.tileAt(1, 1, 5) == 37 && writes == 1 && writes == changed ? 0 : 1;
 }
 
+bool joinedRuns() {
+  // The outer columns reconnect at both ends. The middle tile is isolated.
+  constexpr int width = 7;
+  constexpr int height = 5;
+  std::array<int, static_cast<std::size_t>(width) * height> reads{};
+  const TilePainter::Grid grid{
+      .width = width,
+      .height = height,
+      .read =
+          [&](int column, int row, int layer) {
+            const int offset = (row * width) + column;
+            ++reads.at(offset);
+            const bool border = row == 0 || row == height - 1 || column == 0 || column == width - 1;
+            const bool island = row == height / 2 && column == width / 2;
+            return layer == 2 && (border || island) ? FLOOR + offset : 0;
+          },
+  };
+
+  std::vector<TilePainter::Cell> expected;
+  for (int row = 0; row < height; ++row) {
+    for (int column = 0; column < width; ++column) {
+      if (row == 0 || row == height - 1 || column == 0 || column == width - 1) {
+        expected.push_back({.x = column, .y = row});
+      }
+    }
+  }
+
+  if (grid.floodCells(width / 2, height - 1, 2) != expected) {
+    return false;
+  }
+
+  return std::ranges::all_of(reads, [](int count) {
+    return count <= 1;
+  });
+}
+
+bool reverseBranches() {
+  // Enter the center prong from its tip. Both outer prongs require turning back.
+  const TilePainter::Grid grid{
+      .width = 5,
+      .height = 2,
+      .read =
+          [](int column, int row, int) {
+            return row == 1 || column % 2 == 0 ? FLOOR : 0;
+          },
+  };
+  const std::vector<TilePainter::Cell> expected{
+      {.x = 0, .y = 0}, {.x = 2, .y = 0}, {.x = 4, .y = 0}, {.x = 0, .y = 1}, {.x = 1, .y = 1}, {.x = 2, .y = 1}, {.x = 3, .y = 1}, {.x = 4, .y = 1},
+  };
+  return grid.floodCells(2, 0) == expected;
+}
+
+bool floodQueries() {
+  Map map(3, 2);
+  map.setTileAt(FLOOR, 0, 0, 0);
+  map.setTileAt(FLOOR + 47, 1, 0, 0);
+  map.setTileAt(FLOOR, 1, 1, 0);
+  map.setTileAt(7, 1, 1, 3);
+  map.setTileAt(8, 0, 0, TilePainter::SHADOW_LAYER);
+  map.setTileAt(4, 0, 0, TilePainter::REGION_LAYER);
+  map.setTileAt(4, 0, 1, TilePainter::REGION_LAYER);
+  map.setTileAt(4, 2, 1, TilePainter::REGION_LAYER);
+  const TilePainter::Grid grid{
+      .width = map.width(),
+      .height = map.height(),
+      .read =
+          [&map](int column, int row, int layer) {
+            return map.tileAt(column, row, layer);
+          },
+  };
+  using Cells = std::vector<TilePainter::Cell>;
+  const Cells automatic{{.x = 0, .y = 0}, {.x = 1, .y = 0}};
+  const Cells regions{{.x = 0, .y = 0}, {.x = 0, .y = 1}};
+  const Cells ground{{.x = 0, .y = 0}, {.x = 1, .y = 0}, {.x = 1, .y = 1}};
+  return TilePainter::floodCells(map, 1, 0, false) == automatic && TilePainter::floodCells(map, 0, 1, true) == regions && grid.floodCells(1, 1, 0) == ground &&
+         grid.floodCells(0, 0, TilePainter::SHADOW_LAYER).empty() && grid.floodCells(0, 0, -1).empty() && grid.floodCells(INT_MAX, 0).empty();
+}
+
+bool invalidGrid() {
+  const TilePainter::Grid empty{.width = 1, .height = 1};
+  const TilePainter::Grid oversized{
+      .width = INT_MAX,
+      .height = 2,
+      .read =
+          [](int, int, int) {
+            return 0;
+          },
+  };
+  return empty.floodCells(0, 0).empty() && oversized.floodCells(0, 0).empty();
+}
+
 } // namespace
 
 int main() {
+  if (!joinedRuns() || !reverseBranches() || !floodQueries() || !invalidGrid()) {
+    return 9;
+  }
+
   if (!paintAndErase()) {
     return 8;
   }

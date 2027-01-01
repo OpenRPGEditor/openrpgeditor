@@ -4,6 +4,7 @@
 
 #include <array>
 #include <functional>
+#include <optional>
 #include <vector>
 
 class Map;
@@ -25,6 +26,16 @@ public:
     int x{0};
     int y{0};
     bool operator==(const Cell&) const = default;
+  };
+
+  // Read a map or a set of live layers without materializing another Map.
+  struct Grid {
+    int width{};
+    int height{};
+    AutotileUpdater::Read read;
+
+    // Omit the plane to match all four tile layers. Regions match by exact ID.
+    [[nodiscard]] std::vector<Cell> floodCells(int tileX, int tileY, std::optional<int> plane = std::nullopt) const;
   };
 
   /**
@@ -74,10 +85,10 @@ public:
   // The cells of the ellipse that fits in that rectangle
   [[nodiscard]] static std::vector<Cell> ellipseCells(int x0, int y0, int x1, int y1);
   /**
-   * The cells joined to @p x, @p y, up, down, left or right, that have the same tiles on layers 0 to 3, or with
+   * The cells joined to @p tileX, @p tileY, up, down, left or right, that have the same tiles on layers 0 to 3, or with
    * @p regions the same region. Autotiles of the same kind count as the same, whatever their shape.
    */
-  [[nodiscard]] static std::vector<Cell> floodCells(const Map& map, int x, int y, bool regions);
+  [[nodiscard]] static std::vector<Cell> floodCells(const Map& map, int tileX, int tileY, bool regions);
 
 private:
   void write(int x, int y, int layer, int tileId);

@@ -529,6 +529,12 @@
               "stretch": 1
             },
             {
+              "type": "ComboBox",
+              "id": "characterChoice",
+              "stretch": 1,
+              "visible": false
+            },
+            {
               "type": "Label",
               "text": "is facing",
               "translatable": true

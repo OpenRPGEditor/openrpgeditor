@@ -194,7 +194,40 @@ inline bool testCommandReferences() {
       return false;
     }
 
+    const auto character = magic_enum::enum_integer(ConditionType::Character);
+    const auto down = magic_enum::enum_integer(Direction::Down);
+    for (const bool mz : {true, false}) {
+      form.setMZ(mz);
+      open({character, 1, down, "tail"});
+      auto* choice = dynamic_cast<glacier::ComboBox*>(form.findChild("characterChoice"));
+      if (choice == nullptr || !choice->isVisible() || choice->currentText() != "001: Sentinel") {
+        return false;
+      }
+
+      choice->setCurrentIndex(3);
+      if (choice->currentText() != "003: Door" || form.command().at("parameters") != Json{character, 3, down, "tail"}) {
+        return false;
+      }
+
+      open({character, 2, down, "tail"});
+      auto* direction = dynamic_cast<glacier::ComboBox*>(form.findChild("direction"));
+      if (direction == nullptr || choice->currentText() != "Event 2") {
+        return false;
+      }
+
+      direction->setCurrentIndex(1);
+      if (form.command().at("parameters") != Json{character, 2, magic_enum::enum_integer(Direction::Left), "tail"}) {
+        return false;
+      }
+    }
+
     form.setRouteContext(nullptr, {}, {});
+    open({character, 3, down});
+    const auto* id = dynamic_cast<glacier::SpinBox*>(form.findChild("characterId"));
+    if (id == nullptr || !id->isVisible() || id->value() != 3) {
+      return false;
+    }
+
     form.setTroopMembers({});
   }
 

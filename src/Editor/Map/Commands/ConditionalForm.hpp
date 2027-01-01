@@ -1,5 +1,6 @@
 #pragma once
 #include "Database/Globals.hpp"
+#include "Editor/Map/Commands/CharacterTargetsPriv.hpp"
 #include "Editor/Map/Commands/CommandReference.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/Glacier.hpp"
@@ -27,6 +28,10 @@ public:
     return m_drafts.at(static_cast<std::size_t>(m_type));
   }
 
+  void setMap(const MapState* map, const nlohmann::ordered_json& draft) {
+    m_characters.setMap(map, draft);
+  }
+
   void setTroopMembers(const std::vector<std::string>& names) {
     m_members = names;
   }
@@ -44,6 +49,7 @@ public:
 
 private:
   void updateEnemy(bool hide);
+  void updateCharacter(bool hide);
   void update();
   void store();
   void showPage(int page);
@@ -61,6 +67,9 @@ private:
   std::array<glacier::SpinBox*, 3> m_ids{};
   glacier::RadioButton *m_constant{}, *m_variable{}, *m_appeared{}, *m_state{};
   glacier::SpinBox *m_threshold{}, *m_minutes{}, *m_seconds{}, *m_character{}, *m_gold{};
+  CharacterTargets m_characters;
+  std::vector<int> m_characterIds;
+  glacier::ComboBox* m_characterChoice{};
   glacier::ComboBox* m_enemy{};
   std::vector<std::string> m_members;
   std::vector<int> m_slots;

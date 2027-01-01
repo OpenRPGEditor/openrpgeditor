@@ -14,6 +14,7 @@
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Database/RecordPanel.hpp"
+#include "Editor/Database/TemplateController.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Map/EventExtensions.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
@@ -324,6 +325,17 @@ EventExtensions DatabaseEditor::eventExtensions(int mapId) {
       .locale =
           [this, mapId] {
             return m_databasePage->pages().localeDocument("en", mapId);
+          },
+      .templates =
+          [this] {
+            return TemplateController::eventTarget(
+                m_databasePage->pages(),
+                [this] {
+                  return m_databasePage->commitProperty();
+                },
+                [this] {
+                  m_databasePage->refresh();
+                });
           },
   };
 }

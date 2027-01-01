@@ -5,9 +5,12 @@
 #include "Database/TemplateCommands.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordSelection.hpp"
+#include "Editor/Map/EventExtensions.hpp"
+#include "glacier/core/Translation.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <format>
+#include <functional>
 #include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <memory>
@@ -33,6 +36,61 @@ public:
     }
 
     return Template(static_cast<int>(count + 1), name, "", Type::Command, "", {});
+  }
+
+  [[nodiscard]] static EventExtensions::TemplateTarget eventTarget(DatabasePages& pages, std::function<bool()> commit, std::function<void()> refresh) {
+    EventExtensions::TemplateTarget target;
+    if (pages.category() == CATEGORY && !commit()) {
+      target.error = glacier::tr("Unable to apply this value.");
+      return target;
+    }
+
+    auto choices = pages.eventTemplates();
+    if (!choices.watch.valid()) {
+      target.error = pages.error();
+      return target;
+    }
+
+    target.names.swap(choices.names);
+    target.names.emplace(0, glacier::trFormat("New Event Template {}", choices.count + 1));
+    target.load = [&pages, choices](int slot) {
+      return pages.readEventTemplate(choices, slot);
+    };
+
+    target.save = [&pages, commit = std::move(commit), refresh = std::move(refresh), choices = std::move(choices), appended = 0](int slot, std::string_view name,
+                                                                                                                                 const Json& event) mutable -> std::string {
+      const bool active = pages.category() == CATEGORY;
+      if (active && !commit()) {
+        return glacier::tr("Unable to apply this value.");
+      }
+
+      if (slot == 0) {
+        slot = appended;
+      }
+
+      if (!pages.saveEventTemplate(choices, slot, name, event)) {
+        return pages.error();
+      }
+
+      const bool saved = pages.saveTemplates();
+      const auto error = pages.error();
+      if (!saved) {
+        // Our edit invalidated the picker. Retry the staged row, even for a new template.
+        const auto staged = pages.eventTemplates();
+        choices.watch = staged.watch;
+        if (slot == 0) {
+          appended = static_cast<int>(staged.count);
+        }
+      }
+
+      if (active) {
+        refresh();
+      }
+
+      return saved ? std::string{} : error;
+    };
+
+    return target;
   }
 
   [[nodiscard]] const Json& records() const {

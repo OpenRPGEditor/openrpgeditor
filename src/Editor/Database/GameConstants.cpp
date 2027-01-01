@@ -109,6 +109,12 @@ struct GameConstants::Impl {
       status(controller.save() ? glacier::tr("Saved Constants.json.") : controller.error());
     });
 
+    alias->textChanged.connect([this](std::string_view text) {
+      if (!updating) {
+        validate(text);
+      }
+    });
+
     apply->clicked.connect([this] {
       commit(false);
     });
@@ -127,11 +133,28 @@ struct GameConstants::Impl {
     });
   }
 
+  void validate(std::string_view text) const {
+    using Result = GameConstantsController::Result;
+    const int row = table->selectedRow();
+    const auto result = controller.checkAlias(row, text);
+    // A stale selection must still reach commit so it can refresh the view.
+    apply->setEnabled(row >= 0 && result != Result::Invalid && result != Result::Duplicate);
+    if (result == Result::Invalid) {
+      status(glacier::tr("Use letters A–Z, numbers, underscores or $ in aliases."));
+    } else if (result == Result::Duplicate) {
+      status(glacier::tr("This ID or alias is already exported."));
+    } else {
+      status(controller.adding() ? glacier::tr("Select a record and apply its alias to add it.") : glacier::trFormat("Constants.js prefix: {}", group().prefix));
+    }
+  }
+
   void select() {
     const auto* entry = controller.select(table->selectedRow());
     alias->setEnabled(entry != nullptr);
+    updating = true;
     alias->setText(entry != nullptr ? entry->alias : "");
-    apply->setEnabled(entry != nullptr);
+    updating = false;
+    validate(alias->text());
     remove->setEnabled(entry != nullptr && !controller.adding());
   }
 
@@ -151,10 +174,8 @@ struct GameConstants::Impl {
       status(glacier::tr("The constant changed. Review the updated list and try again."));
       break;
     case Result::Duplicate:
-      status(glacier::tr("This ID or alias is already exported."));
-      break;
     case Result::Invalid:
-      status(glacier::tr("Use letters A–Z, numbers, underscores or $ in aliases."));
+      validate(alias->text());
       break;
     case Result::Failed:
       status(controller.error());
@@ -191,7 +212,6 @@ struct GameConstants::Impl {
       table->addRow({entry.number, entry.name, entry.alias});
     }
 
-    status(controller.adding() ? glacier::tr("Select a record and apply its alias to add it.") : glacier::trFormat("Constants.js prefix: {}", group().prefix));
     add->setText(controller.adding() ? glacier::tr("Cancel") : glacier::tr("Add"));
     table->setSelectedRow(selection);
     if (selection >= 0) {
@@ -266,7 +286,10 @@ bool GameConstants::handle(const glacier::render::InputEvent& event, glacier::Re
   }
 
   if (event.type == KeyEnter && m->alias->isFocused()) {
-    m->commit(false);
+    if (m->apply->isEnabled()) {
+      m->commit(false);
+    }
+
     return true;
   }
 
@@ -293,6 +316,10 @@ bool GameConstants::handle(const glacier::render::InputEvent& event, glacier::Re
 void GameConstants::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
   if (isVisible() && m->tabs != nullptr && m->controller.active()) {
     m->form->render(renderer, theme);
+    if (m->alias->isEnabled() && (m->alias->isFocused() || !m->apply->isEnabled())) {
+      const auto color = m->apply->isEnabled() ? theme.palette.success : theme.palette.danger;
+      renderer.drawRectBorder(m->alias->geometry(), color, theme.metrics.borderWidth * 2, theme.metrics.cornerRadius);
+    }
   }
 }
 } // namespace editor

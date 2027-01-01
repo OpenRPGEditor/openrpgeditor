@@ -1,6 +1,7 @@
 #ifndef ORE_GAME_CONSTANTS_CONTROLLER_HPP
 #define ORE_GAME_CONSTANTS_CONTROLLER_HPP
 
+#include "Database/ConstantAlias.hpp"
 #include "Database/GameConstants.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
@@ -142,6 +143,16 @@ public:
 
     const auto selected = std::ranges::find(m_rows, m_adding ? m_candidateId : m_exportId, &Entry::id);
     return selected == m_rows.end() ? 0 : static_cast<int>(selected - m_rows.begin());
+  }
+
+  [[nodiscard]] Result checkAlias(int row, std::string_view alias) const {
+    if (!current() || row < 0 || !std::cmp_less(row, m_rows.size())) {
+      return Result::Stale;
+    }
+
+    const auto& entry = m_rows.at(static_cast<std::size_t>(row));
+    const auto original = m_adding ? std::nullopt : std::optional<std::string_view>(entry.alias);
+    return rpgm::checkAlias(entries(), entry.id, original, alias);
   }
 
   [[nodiscard]] Result commit(int row, std::string_view alias, bool remove) {

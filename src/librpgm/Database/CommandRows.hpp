@@ -3,7 +3,7 @@
 
 #include "Database/CommandPairs.hpp"
 #include "Database/EventCode.hpp"
-#include <limits>
+#include "Database/JsonInteger.hpp"
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
@@ -42,6 +42,14 @@ public:
     return first < 0 ? nullptr : m_rows.at(first).node.get();
   }
 
+  [[nodiscard]] static int codeOf(const nlohmann::ordered_json& record) {
+    return field(record, "code", -1);
+  }
+
+  [[nodiscard]] static int levelOf(const nlohmann::ordered_json& record) {
+    return field(record, "indent", 0);
+  }
+
   void load(const nlohmann::ordered_json& list) {
     m_rows.clear();
     if (!list.is_array()) {
@@ -50,7 +58,7 @@ public:
 
     m_rows.reserve(list.size());
     for (const auto& record : list) {
-      const int code = field(record, "code", -1);
+      const int code = codeOf(record);
       const int owner = parentCode(code);
       int first = rowCount();
       // CommandParser consumes adjacent continuation codes even when their saved depth differs.
@@ -65,7 +73,7 @@ public:
       // depth only. The typed node keeps the original optional indent.
       const auto depth = record.find("indent");
       const bool inherited = first < rowCount() && (depth == record.end() || depth->is_null());
-      const int indent = inherited ? m_rows.at(first).indent : field(record, "indent", 0);
+      const int indent = inherited ? m_rows.at(first).indent : levelOf(record);
       m_rows.push_back({.code = code, .indent = indent, .first = first, .last = rowCount(), .node = nullptr});
       m_rows.at(first).last = rowCount() - 1;
     }
@@ -102,7 +110,8 @@ private:
       return fallback;
     }
 
-    return value->is_number_integer() && *value >= 0 && *value <= std::numeric_limits<int>::max() ? value->get<int>() : -1;
+    const auto number = rpgm::wholeNumber(*value);
+    return number && *number >= 0 ? *number : -1;
   }
 
   std::vector<Row> m_rows;

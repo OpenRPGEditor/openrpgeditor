@@ -1,4 +1,5 @@
 #include "Database/EventCommandDraft.hpp"
+#include "Database/CommandRows.hpp"
 #include "Database/CommandValidation.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/ChangeArmors.hpp"
@@ -34,7 +35,6 @@
 #include "Database/PictureEasing.hpp"
 #include "Utils/Translation.hpp"
 #include <algorithm>
-#include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
@@ -498,9 +498,10 @@ void EventCommandDraft::open(const Json& record) {
   auto& current = m_record;
   current = record.is_object() ? record : Json::object();
   m_original = current;
-  const auto code = current.find("code");
-  m_picking = code == current.end() || *code == magic_enum::enum_integer(EventCode::Event_Dummy);
-  m_code = code != current.end() && code->is_number_integer() && *code > magic_enum::enum_integer(EventCode::Event_Dummy) && *code <= std::numeric_limits<int>::max() ? code->get<int>() : -1;
+  const int code = CommandRows::codeOf(current);
+  m_picking = !current.contains("code") || code == magic_enum::enum_integer(EventCode::Event_Dummy);
+  m_code = m_picking ? -1 : code;
+
   if (m_picking && !current.contains("indent")) {
     current.emplace("indent", 0);
   }

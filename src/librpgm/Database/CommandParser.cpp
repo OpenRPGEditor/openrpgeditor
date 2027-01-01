@@ -1,5 +1,6 @@
 #include "Database/CommandParser.hpp"
 #include "Database/CommandPairs.hpp"
+#include "Database/CommandRows.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/MovementParameters.hpp"
 
@@ -16,6 +17,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <iostream>
+#include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
@@ -23,6 +25,15 @@
 #include <vector>
 
 using json = nlohmann::ordered_json;
+
+EventCode CommandParser::nextEventCommand() const {
+  if (index < 0 || static_cast<std::size_t>(index) + 1 >= parser.size()) {
+    return EventCode::Event_Dummy;
+  }
+
+  const auto& next = parser.at(static_cast<std::size_t>(index) + 1);
+  return magic_enum::enum_cast<EventCode>(CommandRows::codeOf(next)).value_or(EventCode::Event_Dummy);
+}
 
 TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& data) {
   TrackedVector<std::shared_ptr<IEventCommand>> ret;

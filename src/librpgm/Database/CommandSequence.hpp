@@ -108,14 +108,6 @@ protected:
   Json& m_list;
   int size() const;
 
-private:
-  static int integer(const Json& row, const char* field, int fallback = -1);
-
-  static int codeOf(const Json& row);
-
-  static int levelOf(const Json& row);
-
-protected:
   static int endCode(int code);
 
   int code(int row) const;

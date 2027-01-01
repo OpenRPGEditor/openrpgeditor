@@ -484,6 +484,33 @@ bool checkCommandNames(const fs::path& root) {
     if (label() != "Draft" || !pages.set("/2/name", "") || !label().empty() || !pages.reload() || label() != "Draft") {
       return false;
     }
+
+    const auto added = [&] {
+      return (database.*catalogue.name)(3);
+    };
+
+    const auto missing = Database::INVALID_DATA_NAME;
+    if (!pages.setMaximum(3, false) || !added().empty() || !pages.set("/3/name", "Added") || added() != "Added") {
+      return false;
+    }
+
+    if (!pages.setMaximum(1, false) || label() != missing || added() != missing || !pages.undo() || label() != "Draft" || added() != "Added") {
+      return false;
+    }
+
+    if (!pages.undo() || !added().empty() || !pages.undo() || added() != missing || !pages.set("/2", nullptr) || label() != missing) {
+      return false;
+    }
+
+    pages.discard();
+    if (label() != "Draft" || !pages.setMaximum(3, true) || !pages.set("/3/name", "Reused") || added() != "Reused") {
+      return false;
+    }
+
+    pages.discard();
+    if (added() != missing || !pages.setMaximum(1, false) || !pages.reload() || label() != "Draft" || EditStamp::current() != stamp) {
+      return false;
+    }
   }
 
   if (!pages.set("/2/name", "Abandoned")) {

@@ -15,6 +15,7 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -49,21 +50,41 @@ DatabaseDocuments* activeDocuments(const std::filesystem::path& directory) {
   return db->documents.get();
 }
 
-void syncRecordName(const std::filesystem::path& file, size_t slot, std::string_view name) {
-  if (!activeDocuments(file.parent_path())) {
+void syncRecordName(const std::filesystem::path& file, std::size_t slot, std::optional<std::string_view> name) {
+  if (slot == 0 || !std::in_range<int>(slot) || activeDocuments(file.parent_path()) == nullptr) {
     return;
   }
 
+  const auto id = static_cast<int>(slot);
   auto& db = *Database::instance();
   const auto sync = [&](auto& rows) {
-    // Both serializers preserve null slots. A filtered view's row number
-    // can differ from the source slot.
-    if (slot >= rows.size() || !rows[slot].isValid() || rows[slot].name() == name) {
-      return;
+    const EditStamp::Loading loading;
+    if (slot >= rows.size()) {
+      if (!name || !db.m_references) {
+        return;
+      }
+
+      rows.resize(slot + 1);
     }
 
-    const EditStamp::Loading loading;
-    rows[slot].setName(std::string(name));
+    auto& record = rows.at(slot);
+    // Only the formatting database mirrors draft slots. Retain the other
+    // fields on removal so undo can reactivate the same record.
+    if (db.m_references && record.isValid() != name.has_value()) {
+      if (name) {
+        record.setId(id);
+      }
+
+      if constexpr (requires { record.setValid(true); }) {
+        record.setValid(name.has_value());
+      } else {
+        record.setIsValid(name.has_value());
+      }
+    }
+
+    if (record.isValid() && name && record.name() != *name) {
+      record.setName(std::string(*name));
+    }
   };
 
   const auto catalogue = file.filename();
@@ -85,10 +106,12 @@ void syncRecordName(const std::filesystem::path& file, size_t slot, std::string_
     sync(db.troops->troops());
   } else if (db.states && catalogue == files::STATES) {
     sync(db.states->states());
-  } else if (db.m_references && std::in_range<int>(slot) && (catalogue == files::ANIMATIONS || catalogue == files::COMMON_EVENTS)) {
+  } else if (db.m_references && (catalogue == files::ANIMATIONS || catalogue == files::COMMON_EVENTS)) {
     auto& names = catalogue == files::ANIMATIONS ? db.m_references->animations : db.m_references->commonEvents;
-    if (const auto entry = names.find(static_cast<int>(slot)); entry != names.end()) {
-      entry->second = name;
+    if (name) {
+      names.insert_or_assign(id, *name);
+    } else {
+      names.erase(id);
     }
   }
 }

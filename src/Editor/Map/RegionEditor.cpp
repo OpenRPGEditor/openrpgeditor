@@ -12,8 +12,10 @@
 #include <array>
 #include <cctype>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <iterator>
+#include <optional>
 #include <string>
 
 namespace editor {
@@ -280,6 +282,7 @@ void RegionEditor::filter(bool selectFirst) {
 
 void RegionEditor::select(int row) {
   m_loading = true;
+  m_preview.reset();
   const int region = row >= 0 && row < std::ssize(m_ids) ? m_ids.at(row) : 0;
   if (region != m_selected) {
     // Different regions can share a name, so setText may leave the old undo history intact.
@@ -304,17 +307,26 @@ void RegionEditor::select(int row) {
   m_loading = false;
 }
 
+std::optional<std::uint32_t> RegionEditor::inputColor() const {
+  if (m_selected == 0 || !m_custom->isChecked()) {
+    return std::nullopt;
+  }
+
+  constexpr unsigned bitsPerChannel = 8;
+  std::uint32_t rgb{};
+  for (const auto* channel : m_rgb) {
+    rgb = (rgb << bitsPerChannel) | static_cast<std::uint32_t>(channel->previewValue());
+  }
+
+  return rgb;
+}
+
 void RegionEditor::updateColor() {
   if (m_loading || !m_selected) {
     return;
   }
 
-  std::optional<uint32_t> rgb;
-  if (m_custom->isChecked()) {
-    rgb = (m_rgb[0]->value() << 16) | (m_rgb[1]->value() << 8) | m_rgb[2]->value();
-  }
-
-  if (m_draft.setColor(m_selected, rgb)) {
+  if (m_draft.setColor(m_selected, inputColor())) {
     m_icons[m_selected] = swatch(color(m_selected));
     m_table->setCellIcon(m_table->selectedRow(), 0, m_icons[m_selected]);
     select(m_table->selectedRow());
@@ -354,7 +366,20 @@ void RegionEditor::layout(glacier::Rect area) {
   const auto bounds = geometry();
   m_form->setGeometry(bounds);
   m_box.layout({bounds.x + 12, bounds.bottom() - 45, bounds.width - 24, 40}, m_footer);
-  setModifiedTitle(*this, m_draft.isModified());
+
+  // Keep uncommitted digits out of the region history and the cached list icons.
+  std::optional<glacier::Color> preview;
+  if (const auto rgb = inputColor(); rgb && rgb != m_draft.color(m_selected)) {
+    preview = glacier::Color::fromHex(*rgb, regionColor(m_selected).a);
+  }
+
+  if (preview != m_preview) {
+    m_preview = preview;
+    const auto icon = preview ? swatch(*preview) : m_icons.at(m_selected);
+    m_table->setCellIcon(m_table->selectedRow(), 0, icon);
+  }
+
+  setModifiedTitle(*this, m_draft.isModified() || preview.has_value());
 }
 
 void RegionEditor::handle(glacier::render::Renderer&, const glacier::render::InputEvent& event, glacier::Rect area) {
@@ -406,7 +431,7 @@ void RegionEditor::render(glacier::render::Renderer& renderer, const glacier::Th
   }
 
   const auto bounds = m_sample->geometry();
-  renderer.drawRectFilled(bounds, color(m_selected), theme.metrics.cornerRadius);
+  renderer.drawRectFilled(bounds, m_preview.value_or(color(m_selected)), theme.metrics.cornerRadius);
   const auto label = std::format("{}", m_selected);
   renderer.drawText(glacier::util::centerTextInRect(bounds, renderer.measureText(label), 0, 0), label, theme.palette.textPrimary);
 }

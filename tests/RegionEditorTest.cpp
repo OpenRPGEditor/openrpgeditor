@@ -213,6 +213,39 @@ int main() {
   CHECK(!dialog.isOpen() && map.regions.name(2) == "Forest" && map.regions.name(9) == "Lake" && map.regions.color(2) == 0x9d6024u);
   CHECK(map.regions.undo() && !map.regions.isModified() && !map.regions.canUndo());
   CHECK(map.regions.redo());
+
+  CHECK(dialog.open(map, 2));
+  draw();
+  const auto setChannel = [&](const char* id, const char* value) {
+    hit(id);
+    send({.type = KeySelectAll, .control = true});
+    send({.type = TextInput, .text = value});
+    draw();
+  };
+
+  const auto originalIcon = table->cellIcon(1, 0);
+  setChannel("blue", "230");
+  CHECK(dialog.title().ends_with(" *") && map.regions.color(2) == 0x9d6024U);
+  const auto previewIcon = table->cellIcon(1, 0);
+  CHECK(previewIcon != originalIcon);
+  draw();
+  CHECK(table->cellIcon(1, 0) == previewIcon);
+  setChannel("blue", "36");
+  CHECK(!dialog.title().ends_with(" *") && table->cellIcon(1, 0) == originalIcon);
+  setChannel("green", "154");
+  hit("cancel");
+  CHECK(!dialog.isOpen() && map.regions.color(2) == 0x9d6024U);
+
+  CHECK(dialog.open(map, 2));
+  draw();
+  setChannel("red", "16");
+  setChannel("green", "154");
+  setChannel("blue", "230");
+  CHECK(map.regions.color(2) == 0x9d6024U);
+  hit("ok");
+  CHECK(!dialog.isOpen() && map.regions.color(2) == 0x109ae6U);
+  CHECK(map.regions.undo() && map.regions.color(2) == 0x9d6024U);
+
   CHECK(dialog.open(map, 2));
   draw();
   hit("reset");

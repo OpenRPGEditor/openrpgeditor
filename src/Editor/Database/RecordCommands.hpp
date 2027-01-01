@@ -14,6 +14,7 @@
 #include <functional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace editor::record {
 class RecordCommands {
@@ -34,6 +35,10 @@ public:
   }
 
   // Templates store their lists inside a serialized event or command field.
+  void setTroopMembers(std::vector<std::string> names) {
+    m_commandController.setTroopMembers(std::move(names));
+  }
+
   void bindEncoded(std::string pointer, const Json& list, std::function<bool()> current, std::function<bool(const Json&)> apply) {
     m_decoded = &list;
     m_current = std::move(current);

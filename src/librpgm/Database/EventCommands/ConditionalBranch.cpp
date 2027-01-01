@@ -2,6 +2,7 @@
 
 #include "Database/Database.hpp"
 #include "Database/Globals.hpp"
+#include "Database/TroopNameScope.hpp"
 #include <cstddef>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -360,10 +361,8 @@ std::string ConditionalBranchCommand::stringRep(const Database& db, const bool c
     }
   }
   if (type == ConditionType::Enemy) {
-    auto name = db.troopMemberName(m_troopId, enemy.id);
-    if (enemy.id >= 0) {
-      name = std::format("#{} {}", enemy.id + 1, name);
-    }
+    const auto name = rpgm::TroopNameScope::label(db, m_troopId, enemy.id);
+
     if (enemy.type == EnemyConditionType::State) {
       return conditionalFormat(rpgm::i18n::trFormat("{0} is affected by {1}", name, db.stateNameOrId(enemy.stateId)), colored);
     }

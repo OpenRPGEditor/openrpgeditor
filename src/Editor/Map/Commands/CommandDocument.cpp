@@ -7,6 +7,7 @@
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
 #include "Database/RecordNameChange.hpp"
+#include "Database/TroopNameScope.hpp"
 #include "Editor/Map/Commands/CommandTheme.hpp"
 #include "glacier/core/Translation.hpp"
 #include <functional>
@@ -29,6 +30,7 @@ using Json = nlohmann::ordered_json;
 struct CommandDocument::State {
   std::unique_ptr<Database> empty;
   std::vector<Line> lines;
+  std::vector<std::string> members;
   CommandRows rows;
   const Json* events{};
   const Json* draft{};
@@ -49,6 +51,7 @@ struct CommandDocument::State {
       return;
     }
 
+    const rpgm::TroopNameScope troop(*db, members);
     const Database::EventNameScope names(*db, events, draft);
     for (int row = 0; row < rows.rowCount(); row = rows.at(row).last + 1) {
       const auto& command = rows.at(row);
@@ -102,9 +105,17 @@ void CommandDocument::setEventContext(const Json* events, const Json& draft) {
   m_state->draft = &draft;
 }
 
+void CommandDocument::setTroopMembers(std::vector<std::string> names) {
+  if (m_state->members != names) {
+    m_state->members = std::move(names);
+    m_state->refresh(std::nullopt);
+  }
+}
+
 void CommandDocument::load(const Json& list) {
   auto& state = *m_state;
   const auto& database = state.database();
+  const rpgm::TroopNameScope troop(database, state.members);
   const Database::EventNameScope names(database, state.events, state.draft);
   state.generation = rpgm::DatabaseGeneration{};
   state.rows.parse(list);

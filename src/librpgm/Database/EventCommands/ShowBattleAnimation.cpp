@@ -2,8 +2,8 @@
 #include "Database/ColorFormatter.hpp"
 #include "Database/Database.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/TroopNameScope.hpp"
 #include "Utils/Translation.hpp"
-#include <format>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
@@ -27,10 +27,7 @@ std::string ShowBattleAnimationCommand::stringRep(const Database& db, const bool
   if (targetAllEnemies || enemy < 0) {
     target = rpgm::i18n::tr("Entire Troop");
   } else {
-    target = std::format("#{}", static_cast<long long>(enemy) + 1);
-    if (m_troopId > 0) {
-      target += " " + db.troopMemberName(m_troopId, enemy);
-    }
+    target = rpgm::TroopNameScope::label(db, m_troopId, enemy);
   }
 
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Show Battle Animation") + COLON.data() + target + ", " + db.animationNameOrId(animation) +

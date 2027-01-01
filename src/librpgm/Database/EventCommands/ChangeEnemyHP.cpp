@@ -1,5 +1,15 @@
 #include "Database/EventCommands/ChangeEnemyHP.hpp"
+#include "Database/ColorFormatter.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
+#include "Database/TroopNameScope.hpp"
+#include "Utils/Translation.hpp"
+#include <format>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
 
 ChangeEnemyHPCommand::ChangeEnemyHPCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
@@ -19,10 +29,7 @@ void ChangeEnemyHPCommand::serializeParameters(nlohmann::ordered_json& out) cons
 }
 
 std::string ChangeEnemyHPCommand::stringRep(const Database& db, const bool colored) const {
-  std::string enemyStr = db.troopMemberName(m_troopId, troopMember);
-  if (troopMember >= 0) {
-    enemyStr = std::format("#{} {}", troopMember + 1, enemyStr);
-  }
+  const auto enemyStr = rpgm::TroopNameScope::label(db, m_troopId, troopMember);
 
   std::string quantityStr;
   if (quantitySource == QuantityChangeSource::Variable) {
@@ -33,9 +40,9 @@ std::string ChangeEnemyHPCommand::stringRep(const Database& db, const bool color
 
   std::string suffix;
   if (allowKnockOut) {
-    suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + " " + db.parentheses(trNOOP("Allow Knockout")) + ColorFormatter::popColor(colored);
+    suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + " " + Database::parentheses(trNOOP("Allow Knockout")) + ColorFormatter::popColor(colored);
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Enemy HP") + COLON.data() + enemyStr + DecodeEnumName(troopMemberOp) + " " +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Enemy HP") + COLON.data() + enemyStr + ", " + DecodeEnumName(troopMemberOp) + " " +
          quantityStr + ColorFormatter::popColor(colored) + suffix;
 }

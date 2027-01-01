@@ -1,6 +1,15 @@
 #include "Database/EventCommands/ChangeEnemyTP.hpp"
+#include "Database/TroopNameScope.hpp"
 
+#include "Database/ColorFormatter.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
+#include "Utils/Translation.hpp"
+#include <format>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
 
 ChangeEnemyTPCommand::ChangeEnemyTPCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
@@ -18,10 +27,7 @@ void ChangeEnemyTPCommand::serializeParameters(nlohmann::ordered_json& out) cons
 }
 
 std::string ChangeEnemyTPCommand::stringRep(const Database& db, const bool colored) const {
-  std::string enemyStr = db.troopMemberName(m_troopId, troopMember);
-  if (troopMember >= 0) {
-    enemyStr = std::format("#{} {}", troopMember + 1, enemyStr);
-  }
+  const auto enemyStr = rpgm::TroopNameScope::label(db, m_troopId, troopMember);
 
   std::string quantityStr;
   if (quantitySource == QuantityChangeSource::Variable) {

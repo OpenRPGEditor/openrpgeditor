@@ -5,6 +5,7 @@
 #include "Database/Globals.hpp"
 #include "Database/Plugins.hpp"
 #include "Database/SearchResult.hpp"
+#include "Database/TilePainter.hpp"
 #include "Editor/App/EditorCommandLine.hpp"
 #include "Editor/App/EditorTools.hpp"
 #include "Editor/App/EngineRequirements.hpp"
@@ -432,7 +433,7 @@ public:
 
     const int quarterX = inside ? int(2 * (e.x - bounds.x) / tile) : -1;
     const int quarterY = inside ? int(2 * (e.y - bounds.y) / tile) : -1;
-    const bool region = layerIndex == 5;
+    const bool region = layerIndex == ::TilePainter::REGION_LAYER;
 
     if (!painting.shadowPen && pluginBrush.handle(e, index, region ? document : layers.front(), brush, region, quarterX, quarterY)) {
       return;
@@ -451,18 +452,7 @@ public:
       return;
     }
 
-    if (e.type == MouseDown && inside && e.button == 1) {
-      document.begin(index, tool, brush);
-    } else if (e.type == MouseMove && document.editing()) {
-      if (e.leftButtonHeld == false) {
-        document.commit();
-      } else {
-        document.drag(index);
-      }
-    } else if (e.type == MouseUp && e.button == 1) {
-      document.drag(index);
-      document.commit();
-    }
+    editor::MapPaintInput::handleRegion(e, document, tool, index, brush);
   }
 
   void layoutViewport() {
@@ -1618,24 +1608,24 @@ int main(int argc, char** argv) {
     }
   });
 
-  const auto localHistory = [&](bool forward) {
+  const auto regionLayer = [&] {
+    return canvas.layerIndex == ::TilePainter::REGION_LAYER ? &canvas.document : nullptr;
+  };
+
+  const auto localHistory = [&](bool forward) -> editor::MapPaintInput::HistoryAction {
     if (!canvas.prisonMode || canvas.editing()) {
-      return false;
+      return {};
     }
 
     if (canvas.events) {
-      return canvas.canUndoEvent(forward);
+      return {.enabled = canvas.canUndoEvent(forward), .label = {}};
     }
 
-    if (canvas.layerIndex == 5) {
-      return canvas.painting.painter.canRestoreRegion(forward);
-    }
-
-    return forward ? canvas.painting.painter.canRedo() : canvas.painting.painter.canUndo();
+    return canvas.painting.history(forward, regionLayer());
   };
 
-  const auto treeHistory = [&](bool forward) {
-    if (databaseActive || (!tree.isFocused() && localHistory(forward))) {
+  const auto treeHistory = [&](bool forward, bool localAvailable) {
+    if (databaseActive || (!tree.isFocused() && localAvailable)) {
       return false;
     }
 
@@ -1643,19 +1633,13 @@ int main(int argc, char** argv) {
   };
 
   const auto restoreMapHistory = [&](bool forward) {
-    if (localHistory(forward)) {
+    if (localHistory(forward).enabled) {
       if (canvas.events) {
         updateEvents(canvas.undoEvent(forward));
       } else {
         canvas.regionOverlay.cancel();
         canvas.cancelStroke();
-        if (canvas.layerIndex == 5) {
-          canvas.painting.painter.restoreRegion(forward);
-        } else if (forward) {
-          canvas.painting.painter.redo();
-        } else {
-          canvas.painting.painter.undo();
-        }
+        canvas.painting.restore(forward, regionLayer());
       }
     }
   };
@@ -1663,7 +1647,7 @@ int main(int argc, char** argv) {
   const auto restoreHistory = [&](bool forward) {
     if (databaseActive) {
       databaseEditor.undo(forward);
-    } else if (treeHistory(forward)) {
+    } else if (treeHistory(forward, localHistory(forward).enabled)) {
       if (forward) {
         mapWorkspace.redo();
       } else {
@@ -3400,21 +3384,25 @@ int main(int argc, char** argv) {
   std::string redoLabel;
   const auto refreshDocumentActions = [&] {
     load.setEnabled(hasProject() && (!databaseActive || databaseEditor.canChangeDocument()));
-    const bool painting = hasProject() && !databaseActive && !canvas.events;
-    const auto historyLabel = [&](bool forward) -> std::string_view {
-      if (!painting || treeHistory(forward)) {
+    const auto action = [&](bool forward) -> editor::MapPaintInput::HistoryAction {
+      if (!hasProject()) {
         return {};
       }
 
-      if (canvas.layerIndex == 5) {
-        return forward ? canvas.document.redoText() : canvas.document.undoText();
+      if (databaseActive) {
+        return {.enabled = forward ? databaseEditor.canRedo() : databaseEditor.canUndo(), .label = {}};
       }
 
-      return forward ? canvas.painting.painter.redoText() : canvas.painting.painter.undoText();
+      const auto local = localHistory(forward);
+      if (treeHistory(forward, local.enabled)) {
+        return {.enabled = true, .label = {}};
+      }
+
+      return local;
     };
 
-    const auto previous = historyLabel(false);
-    const auto next = historyLabel(true);
+    const auto [canUndo, previous] = action(false);
+    const auto [canRedo, next] = action(true);
     if (undoLabel != previous) {
       undoLabel = previous;
       undo.setToolTip(undoLabel.empty() ? glacier::tr("Undo the last edit") : glacier::trFormat("Undo {}", undoLabel));
@@ -3425,16 +3413,8 @@ int main(int argc, char** argv) {
       redo.setToolTip(redoLabel.empty() ? glacier::tr("Redo the last undone edit") : glacier::trFormat("Redo {}", redoLabel));
     }
 
-    if (!hasProject()) {
-      undo.setEnabled(false);
-      redo.setEnabled(false);
-    } else if (databaseActive) {
-      undo.setEnabled(databaseEditor.canUndo());
-      redo.setEnabled(databaseEditor.canRedo());
-    } else {
-      undo.setEnabled(treeHistory(false) || localHistory(false));
-      redo.setEnabled(treeHistory(true) || localHistory(true));
-    }
+    undo.setEnabled(canUndo);
+    redo.setEnabled(canRedo);
   };
 
   unsigned completed = 0;

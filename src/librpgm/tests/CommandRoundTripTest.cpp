@@ -20,6 +20,7 @@
 #include "Database/EventCommands/Wait.hpp"
 #include "Database/EventPage.hpp"
 #include "Database/Globals.hpp"
+#include "Database/MapEvents.hpp"
 #include "Database/PictureEasing.hpp"
 #include "Database/TrackedVector.hpp"
 #include <limits>
@@ -72,6 +73,52 @@ bool checkInventoryEdit() {
   auto saved = Json::array();
   CommandParser::serialize(saved, commands);
   return saved == record();
+}
+
+bool checkImportedMessage() {
+  using Json = nlohmann::ordered_json;
+  constexpr auto message = magic_enum::enum_integer(EventCode::Show_Text);
+  constexpr auto line = magic_enum::enum_integer(EventCode::Next_Text);
+  const Json header{{"code", static_cast<double>(message)}, {"indent", 1.0}, {"parameters", {"", 0, 0, 2}}};
+  const Json text{{"code", static_cast<double>(line)}, {"indent", 1.0}, {"parameters", {"Hello"}}, {"plugin", true}};
+  auto input = Json::array({header, text});
+  rpgm::EventCommandDraft draft;
+  draft.open(header);
+  if (draft.code() != message || draft.picking() || draft.modified() || draft.record().dump() != header.dump()) {
+    return false;
+  }
+
+  const rpgm::CommandSequence sequence(input);
+  const auto block = sequence.block(1);
+  if (block.first != 0 || block.last != 1 || !rpgm::mapData::validEventCommands(input)) {
+    return false;
+  }
+
+  CommandRows rows;
+  rows.parse(input);
+  if (rows.command(0) == nullptr || rows.command(1) != rows.command(0) || rows.at(1).indent != 1) {
+    return false;
+  }
+
+  TrackedVector<std::shared_ptr<IEventCommand>> commands;
+  CommandRows::parseList(input, commands);
+  auto saved = Json::array();
+  CommandParser::serialize(saved, commands);
+  if (commands.size() != 1 || saved != input) {
+    return false;
+  }
+
+  for (const auto& invalid : {Json(line + 0.5), Json(4294967296ULL + line), Json(std::to_string(line)), Json(true)}) {
+    auto child = text;
+    child.at("code") = invalid;
+    draft.open(child);
+    rows.parse(Json::array({header, child}));
+    if (draft.picking() || draft.code() >= 0 || rows.command(0) == nullptr || rows.command(1) != nullptr || rows.selectionRow(1) != 1) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 bool checkCommandMetadata() {
@@ -243,6 +290,11 @@ bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, Event
 int main() {
   if (!checkInventoryEdit<ChangeGoldCommand>() || !checkInventoryEdit<ChangeItemsCommand>() || !checkInventoryEdit<ChangeWeaponsCommand>() || !checkInventoryEdit<ChangeArmorsCommand>()) {
     std::println(stderr, "Inventory edit changed plugin operands");
+    return EXIT_FAILURE;
+  }
+
+  if (!checkImportedMessage()) {
+    std::println(stderr, "Imported message lost its draft or continuation");
     return EXIT_FAILURE;
   }
 

@@ -16,25 +16,25 @@ namespace rpgm::mapData {
 
   int parent = -1;
   for (const auto& command : list) {
-    const auto code = command.find("code");
+    const int code = CommandRows::codeOf(command);
     const auto params = command.find("parameters");
-    if (code == command.end() || !fitsInt(*code) || code->get<int>() < 0 || params == command.end() || !params->is_array()) {
+    if (code < 0 || params == command.end() || !params->is_array()) {
       return false;
     }
 
-    const int owner = CommandRows::parentCode(code->get<int>());
+    const int owner = CommandRows::parentCode(code);
     const bool attached = owner >= 0 && parent == owner;
     const auto indent = command.find("indent");
     if (indent == command.end() || indent->is_null()) {
       if (!attached) {
         return false;
       }
-    } else if (!fitsInt(*indent) || indent->get<int>() < 0) {
+    } else if (CommandRows::levelOf(command) < 0) {
       return false;
     }
 
     if (!attached) {
-      parent = code->get<int>();
+      parent = code;
     }
   }
 

@@ -22,19 +22,7 @@ struct CommandParser {
   using RowVisitor = std::function<void(const std::shared_ptr<IEventCommand>&, int)>;
   static void visitRows(const TrackedVector<std::shared_ptr<IEventCommand>>& list, const RowVisitor& visit);
 
-  [[nodiscard]] EventCode nextEventCommand() const {
-    if (index < 0 || std::cmp_greater_equal(static_cast<std::size_t>(index) + 1, parser.size())) {
-      return EventCode::Event_Dummy;
-    }
-
-    const auto& next = parser.at(static_cast<std::size_t>(index) + 1);
-    const auto code = next.find("code");
-    if (code == next.end() || !code->is_number_integer()) {
-      return EventCode::Event_Dummy;
-    }
-
-    return code->get<EventCode>();
-  }
+  [[nodiscard]] EventCode nextEventCommand() const;
 
   nlohmann::ordered_json& currentCommand() {
     return parser.at(index);

@@ -258,9 +258,10 @@ int CommandSequence::insert(int before, const Json& commands) {
     return -1;
   }
 
-  if (!commands.is_array() && (codeOf(commands) == magic_enum::enum_integer(EventCode::Next_Text) || codeOf(commands) == magic_enum::enum_integer(EventCode::Next_Scrolling_Text))) {
-    const int head = parent(codeOf(commands));
-    if (before > 0 && (code(before - 1) == head || code(before - 1) == codeOf(commands)) && indent(before - 1) == indent(before)) {
+  if (!commands.is_array() &&
+      (CommandRows::codeOf(commands) == magic_enum::enum_integer(EventCode::Next_Text) || CommandRows::codeOf(commands) == magic_enum::enum_integer(EventCode::Next_Scrolling_Text))) {
+    const int head = parent(CommandRows::codeOf(commands));
+    if (before > 0 && (code(before - 1) == head || code(before - 1) == CommandRows::codeOf(commands)) && indent(before - 1) == indent(before)) {
       if (!reindent(rows, before)) {
         return -1;
       }
@@ -275,7 +276,7 @@ int CommandSequence::insert(int before, const Json& commands) {
       ShowScrollTextCommand{}.serializeParameters(parameters);
     }
 
-    rows.insert(rows.begin(), make(head, levelOf(commands), std::move(parameters)));
+    rows.insert(rows.begin(), make(head, CommandRows::levelOf(commands), std::move(parameters)));
   }
 
   if (!reindent(rows, target)) {
@@ -296,8 +297,8 @@ int CommandSequence::insert(int before, const Json& commands) {
 }
 
 CommandSequence::Json CommandSequence::expand(const Json& command) {
-  const int type = codeOf(command);
-  const int depth = levelOf(command);
+  const int type = CommandRows::codeOf(command);
+  const int depth = CommandRows::levelOf(command);
   if (type <= magic_enum::enum_integer(EventCode::Event_Dummy) || depth < 0 || depth == std::numeric_limits<int>::max()) {
     return Json::array();
   }
@@ -482,7 +483,7 @@ std::optional<std::string> CommandSequence::messageText(int row) const {
 }
 
 int CommandSequence::setMessage(int row, const Json& header, std::string_view text, bool inserting, bool batch) {
-  const int type = codeOf(header);
+  const int type = CommandRows::codeOf(header);
   if ((type != magic_enum::enum_integer(EventCode::Show_Text) && type != magic_enum::enum_integer(EventCode::Show_Scrolling_Text)) || continuations::parameters(header) == nullptr) {
     return -1;
   }
@@ -581,7 +582,7 @@ std::optional<CommandSequence::Target> CommandSequence::prepare(int row, bool in
 
 int CommandSequence::apply(int row, const Json& command, Edit edit) {
   using enum EventCode;
-  const int type = codeOf(command);
+  const int type = CommandRows::codeOf(command);
   const bool conditional = type == magic_enum::enum_integer(Conditional_Branch);
   if (edit.inserting && !conditional) {
     if (edit.message && command.is_object()) {
@@ -659,14 +660,14 @@ int CommandSequence::replace(int row, const Json& command) {
   }
 
   const auto range = lines(row);
-  if (range.first < 0 || codeOf(command) != code(range.first)) {
+  if (range.first < 0 || CommandRows::codeOf(command) != code(range.first)) {
     return -1;
   }
 
   auto edited = m_list[range.first];
   edited.update(command);
   edited["indent"] = indent(range.first);
-  const int type = codeOf(edited);
+  const int type = CommandRows::codeOf(edited);
   if (type == magic_enum::enum_integer(EventCode::Show_Choices) || type == magic_enum::enum_integer(EventCode::Battle_Processing)) {
     return replaceBranches(range.first, edited);
   }
@@ -729,7 +730,7 @@ int CommandSequence::replaceBranches(int row, const Json& command) {
   auto result = Json::array({skeleton.front()});
 
   for (std::size_t i = 1; i + 1 < skeleton.size(); i += 2) {
-    const int type = codeOf(skeleton.at(i));
+    const int type = CommandRows::codeOf(skeleton.at(i));
     const bool choice = type == magic_enum::enum_integer(EventCode::When_Selected);
     const int slot = choice ? skeleton.at(i).at("parameters").front().get<int>() : 0;
     const auto branch = bodies.find({type, slot});
@@ -769,29 +770,12 @@ int CommandSequence::size() const {
   return m_list.is_array() ? int(m_list.size()) : -1;
 }
 
-int CommandSequence::integer(const Json& row, const char* field, int fallback) {
-  auto it = row.find(field);
-  if (it == row.end()) {
-    return fallback;
-  }
-
-  return it->is_number_integer() && *it >= 0 && *it <= std::numeric_limits<int>::max() ? it->get<int>() : -1;
-}
-
-int CommandSequence::codeOf(const Json& row) {
-  return integer(row, "code");
-}
-
-int CommandSequence::levelOf(const Json& row) {
-  return integer(row, "indent", 0);
-}
-
 int CommandSequence::code(int row) const {
-  return row >= 0 && row < size() ? codeOf(m_list[row]) : -1;
+  return row >= 0 && row < size() ? CommandRows::codeOf(m_list.at(row)) : -1;
 }
 
 int CommandSequence::indent(int row) const {
-  return row >= 0 && row < size() ? levelOf(m_list[row]) : -1;
+  return row >= 0 && row < size() ? CommandRows::levelOf(m_list.at(row)) : -1;
 }
 
 CommandSequence::Json CommandSequence::make(int code, int indent, Json parameters) {
@@ -851,15 +835,15 @@ bool CommandSequence::reindent(Json& rows, int target) const {
     return false;
   }
 
-  const int base = levelOf(rows.front());
+  const int base = CommandRows::levelOf(rows.front());
   const int depth = target == size() ? 0 : indent(target);
   if (base < 0 || depth < 0) {
     return false;
   }
 
   for (auto& row : rows) {
-    const int level = levelOf(row);
-    if (codeOf(row) < 0 || level < base || level - base > std::numeric_limits<int>::max() - depth) {
+    const int level = CommandRows::levelOf(row);
+    if (CommandRows::codeOf(row) < 0 || level < base || level - base > std::numeric_limits<int>::max() - depth) {
       return false;
     }
 

@@ -198,9 +198,8 @@ void TemplateEditor::changeType(int index) {
 void TemplateEditor::show() {
   m_sync = true;
   m_record.path = m_index < 0 ? "" : std::format("/templates/{}", m_index);
-  m_controller.load();
-  const auto& item = m_record.value();
-  const bool valid = item.is_object();
+  const auto item = m_controller.load();
+  const bool valid = item.has_value();
   const auto type = m_controller.type();
   const bool event = type == Type::Event;
   const bool color = Color::supports(type);
@@ -213,10 +212,10 @@ void TemplateEditor::show() {
   m_form.layout->widget("tone")->setVisible(valid && color);
   m_form.layout->widget("spacer")->setVisible(!valid || color);
   if (valid) {
-    m_form.edit("name")->setText(record::text(item, "name"));
+    m_form.edit("name")->setText(item->name());
     auto* const note = m_form.get<glacier::TextEdit>("note");
     note->clearHistory();
-    note->setText(record::text(item, "note"));
+    note->setText(item->note());
     auto* types = m_form.get<glacier::ComboBox>("type");
     types->setItems(event ? std::vector<std::string>{glacier::tr("Event")} : std::vector<std::string>{glacier::tr("Command"), glacier::tr("Tint"), glacier::tr("Flash")});
     types->setEnabled(!event);
@@ -226,7 +225,7 @@ void TemplateEditor::show() {
       for (std::size_t channel = 0; channel < CHANNELS.size(); ++channel) {
         auto* spin = m_form.spin(CHANNELS.at(channel));
         spin->setRange(Color::minimum(type, channel), Color::MAXIMUM);
-        spin->setValue(record::number(record::at(record::field(item, "parameters"), channel)));
+        spin->setValue(channel < item->parameters().size() ? item->parameters().at(channel) : 0);
       }
     } else {
       m_form.layout->widget("pages")->setVisible(event);

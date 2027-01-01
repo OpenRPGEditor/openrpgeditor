@@ -127,29 +127,21 @@ public:
   }
 
   bool setType(Type type) {
-    if (!current() || m_type == Type::Event || type == m_type || (type != Type::Command && !rpgm::TemplateColor::supports(type))) {
+    if (!current() || type == m_type) {
       return false;
     }
 
-    auto item = m_selected->value();
-    item.update(Json{{"type", magic_enum::enum_integer(type)}});
-    if (rpgm::TemplateColor::supports(type)) {
-      auto values = rpgm::TemplateColor::parameters(type, record::field(item, "parameters"));
-      item.update(Json{{"parameters", std::move(values)}});
-    }
-
-    return m_selected->pages.set(m_path, std::move(item));
+    auto item = rpgm::TemplateRecords::converted(m_selected->value(), type);
+    return !item.is_null() && m_selected->pages.set(m_path, std::move(item));
   }
 
   bool setChannel(std::size_t channel, int value) {
-    using Color = rpgm::TemplateColor;
-    if (!current() || !Color::supports(m_type) || channel >= Color::CHANNELS) {
+    if (!current()) {
       return false;
     }
 
-    auto values = Color::parameters(m_type, record::field(m_selected->value(), "parameters"));
-    values.at(channel) = std::clamp(value, Color::minimum(m_type, channel), Color::MAXIMUM);
-    return setField("parameters", std::move(values));
+    auto values = rpgm::TemplateColor::edited(m_type, record::field(m_selected->value(), "parameters"), channel, value);
+    return !values.is_null() && setField("parameters", std::move(values));
   }
 
   bool setName(std::string_view name) {
@@ -160,23 +152,23 @@ public:
     return current() && setField("note", std::string(note));
   }
 
-  void load() {
+  [[nodiscard]] std::optional<Template> load() {
     const auto owner = m_selected->pages.watchField(Json::json_pointer("/templates")).document.lock();
     m_document = std::shared_ptr<const Json>(owner, &m_selected->pages.document());
-    const auto& item = m_selected->value();
-    m_type = typeOf(item);
-    m_id = record::integer(item, "id");
+    auto item = rpgm::TemplateRecords::read(m_selected->value());
+    m_type = item ? item->type() : Type::Command;
+    m_id = item ? item->id() : 0;
     m_path = m_selected->path;
     m_watch = m_selected->pages.watchRecord(m_path);
     m_list = nullptr;
     m_source.clear();
     m_commands = {};
-    if (!item.is_object() || (m_type != Type::Event && m_type != Type::Command)) {
-      return;
+    if (item && (m_type == Type::Event || m_type == Type::Command)) {
+      m_source = item->commands();
+      m_commands = rpgm::TemplateCommands(m_type, m_source);
     }
 
-    m_source = record::text(item, "commands");
-    m_commands = rpgm::TemplateCommands(m_type, m_source);
+    return item;
   }
 
   [[nodiscard]] int pageCount() const {

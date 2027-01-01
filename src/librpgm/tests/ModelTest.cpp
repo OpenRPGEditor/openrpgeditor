@@ -13,6 +13,8 @@
 #include "Database/SystemImages.hpp"
 #include "Database/SystemPositions.hpp"
 #include "Database/Template.hpp"
+#include "Database/TemplateColor.hpp"
+#include "Database/TemplateRecords.hpp"
 #include "Database/Templates.hpp"
 #include "Database/WindowTone.hpp"
 #include "Utils/SignalSlot.hpp"
@@ -239,6 +241,31 @@ bool checkEncounter() {
   return !encounter.isModified() && encounter.troopId() == 2 && encounter.weight() == 0 && encounter.regionSet().empty();
 }
 
+bool checkTemplateRecords() {
+  using Json = nlohmann::ordered_json;
+  using Type = Template::TemplateType;
+  using Color = rpgm::TemplateColor;
+  const Json channels = Json::array({12, 42, 700, -17, 733});
+  const Json tint = {{"type", Type::Tint}, {"parameters", channels}, {"plugin", true}, {"commands", "[]"}};
+  const auto typed = rpgm::TemplateRecords::read(tint);
+  if (!typed || typed->type() != Type::Tint || typed->parameters().at(2) != 700 || rpgm::TemplateRecords::read(Json{{"name", false}})) {
+    return false;
+  }
+
+  const auto flash = rpgm::TemplateRecords::converted(tint, Type::Flash);
+  if (flash.at("parameters") != Json::array({12, 42, 255, 0, 733}) || !flash.at("plugin").get<bool>() || flash.at("commands") != "[]" || tint.at("parameters") != channels) {
+    return false;
+  }
+
+  if (Color::edited(Type::Tint, channels, 1, -32) != Json::array({12, -32, 700, -17, 733}) || Color::edited(Type::Flash, nullptr, 2, -32) != Json::array({0, 0, 0, 0}) ||
+      !Color::edited(Type::Command, channels, 0, 1).is_null() || !Color::edited(Type::Tint, channels, Color::CHANNELS, 1).is_null()) {
+    return false;
+  }
+
+  const Json event{{"type", Type::Event}};
+  return rpgm::TemplateRecords::converted(event, Type::Tint).is_null() && rpgm::TemplateRecords::converted(tint, Type::Event).is_null();
+}
+
 bool checkCommandPresets() {
   using Json = nlohmann::ordered_json;
   using Type = Template::TemplateType;
@@ -296,7 +323,7 @@ bool checkSignals() {
 } // namespace
 
 int main() {
-  if (!checkCommandPresets()) {
+  if (!checkTemplateRecords() || !checkCommandPresets()) {
     return EXIT_FAILURE;
   }
 

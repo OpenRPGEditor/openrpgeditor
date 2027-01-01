@@ -5,6 +5,7 @@
 #include "Database/ClassCurves.hpp"
 #include "Database/ClassLearnings.hpp"
 #include "Database/EditStamp.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordBindingPriv.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include <array>
@@ -64,12 +65,13 @@ public:
     return merge(values, m_experience, draft) && (draft == m_experience || m_selected->set("expParams", rpgm::curves::writeExperience(source, values)));
   }
 
-  [[nodiscard]] std::optional<Class::Learning> openLearning(int index) {
+  [[nodiscard]] std::optional<Class::Learning> openLearning(int index, int selectedRow) {
     if (!currentLearning(index)) {
       return std::nullopt;
     }
 
     m_index = index;
+    m_previousRow = index < 0 ? selectedRow : index;
     if (index == -1) {
       return Class::Learning{};
     }
@@ -94,7 +96,8 @@ public:
 
     int position = m_index;
     auto rows = rpgm::ClassLearnings(object).withLearning(m_index, entry, &position);
-    if (!rows || !m_selected->set("learnings", std::move(*rows))) {
+    const DatabasePages::RowHistory selection{.before = m_previousRow, .after = position};
+    if (!rows || !m_selected->set("learnings", std::move(*rows), selection)) {
       return false;
     }
 
@@ -112,7 +115,12 @@ public:
     }
 
     auto rows = rpgm::ClassLearnings(m_selected->value()).withoutLearning(index);
-    return rows && m_selected->set("learnings", std::move(*rows));
+    if (!rows) {
+      return false;
+    }
+
+    const DatabasePages::RowHistory selection{.before = index, .after = std::cmp_less(index, rows->size()) ? index : index - 1};
+    return m_selected->set("learnings", std::move(*rows), selection);
   }
 
 private:
@@ -156,6 +164,7 @@ private:
   Selection* m_selected;
   RecordBinding m_binding;
   int m_index{-1};
+  int m_previousRow{-1};
   Json m_learnings;
   rpgm::curves::Parameters m_parameters{};
   rpgm::curves::Experience m_experience{};

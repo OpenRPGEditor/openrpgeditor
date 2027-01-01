@@ -471,7 +471,7 @@ struct ClassEditor::Impl {
   }
 
   void editLearning(int index) {
-    const auto entry = controller.openLearning(index);
+    const auto entry = controller.openLearning(index, main.table("learnings")->selectedRow());
     if (!entry) {
       refresh(index);
       return;
@@ -584,6 +584,18 @@ void ClassEditor::setRecord(std::string path) {
   const bool changed = m->selected.path != path;
   m->selected.path = std::move(path);
   m->refresh(changed ? 0 : -1);
+}
+
+void ClassEditor::restoreLearning(int row) {
+  if (m->active != &m->main) {
+    return;
+  }
+
+  auto* table = m->main.table("learnings");
+  if (row >= 0 && row < table->rowCount()) {
+    table->setSelectedRow(row);
+    table->scrollToRow(row);
+  }
 }
 
 void ClassEditor::refresh() {

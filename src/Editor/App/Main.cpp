@@ -3272,6 +3272,12 @@ int main(int argc, char** argv) {
       }
     }
 
+    if ((e.type == InputEventType::KeyCharacter || e.type == InputEventType::KeyInput) && project.extensionsEnabled && !canvas.events && canvas.prisonMode &&
+        canvas.layerIndex == ::TilePainter::REGION_LAYER && (targets(mapDock) || targets(mapPanel)) && !databaseActive && !mapBrowser.focused() && !mapBrowser.menuOpen() && !canvas.zoomBlocked() &&
+        regionTools.handleShortcut(e)) {
+      return;
+    }
+
     if (targets(databaseDock)) {
       if (e.type == InputEventType::MouseDown && databaseEditor.geometry().contains(pos)) {
         databaseActive = true;

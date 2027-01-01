@@ -1,8 +1,11 @@
 #pragma once
 #include "Editor/Map/RegionDefinitions.hpp"
 #include "Editor/Map/RegionOverlay.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Signal.hpp"
 #include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/buttons/AbstractButton.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
@@ -25,6 +28,7 @@ public:
   }
 
   [[nodiscard]] float heightForWidth(float width);
+  [[nodiscard]] bool handleShortcut(const glacier::render::InputEvent& event);
   void reset();
   void setPolygon(bool active);
   void setRegion(int id, const RegionDefinitions& regions);
@@ -32,6 +36,12 @@ public:
   glacier::Signal<bool> polygonChanged;
 
 private:
+  struct Shortcut {
+    glacier::Key key{};
+    glacier::AbstractButton* button{};
+  };
+
+  std::array<Shortcut, 6> m_shortcuts{};
   RegionOverlay& m_overlay;
   glacier::JsonLayout m_form;
   glacier::Widget* m_controls{};

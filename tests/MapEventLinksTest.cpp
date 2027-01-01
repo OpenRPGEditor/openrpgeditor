@@ -146,6 +146,27 @@ void idComparisons() {
                            command(magic_enum::enum_integer(EventCode::Conditional_Branch), {1, 6, 0, 1, 5}),
                        })));
 
+  const auto write = [](int first, int last, VariableControlOperand operand) {
+    return command(magic_enum::enum_integer(EventCode::Control_Variables), {
+                                                                               first,
+                                                                               last,
+                                                                               magic_enum::enum_integer(VariableControlOperation::_set__del_Set),
+                                                                               magic_enum::enum_integer(operand),
+                                                                               operand == VariableControlOperand::Script ? Json("tick()") : Json(0),
+                                                                           });
+  };
+  const auto independent = write(7, std::numeric_limits<int>::max(), VariableControlOperand::Constant);
+  auto separate = event(Json::array({location, independent, note, condition}));
+  require(remap(separate).empty());
+  const auto& rows = separate.at("pages").at(0).at("list");
+  require(rows.at(1) == independent && rows.at(2) == note && rows.at(3).at("parameters").at(3) == 1);
+
+  for (const auto& barrier : {write(4, 6, VariableControlOperand::Constant), write(7, 12, VariableControlOperand::Script), write(12, 7, VariableControlOperand::Constant)}) {
+    auto blocked = event(Json::array({location, barrier, condition}));
+    require(!remap(blocked).empty());
+    require(blocked.at("pages").at(0).at("list").at(2) == condition);
+  }
+
   auto nested = note;
   nested.at("indent") = 1;
   auto differentScope = event(Json::array({location, nested, condition}));

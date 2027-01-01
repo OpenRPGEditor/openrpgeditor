@@ -42,6 +42,7 @@
 #include "Database/SearchResult.hpp"
 #include "Database/Serializable/FileQueue.hpp"
 #include "Database/TrackedVector.hpp"
+#include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <memory>
@@ -536,6 +537,36 @@ void comparisons(ReferenceSearch& refs, Event& event, CommonEvent& common) {
   note->setIndent(1);
   refs.searchAllListsByTarget(7, SearchType::Event);
   check(refs.getListSize() == 0, "Do not cross a scope change in a comment");
+  const auto write = std::make_shared<ControlVariables>();
+  write->setIndent(0);
+  write->start = 5;
+  write->end = std::numeric_limits<int>::max();
+  list.clear();
+  list.push_back(location);
+  list.push_back(write);
+  list.push_back(equal);
+  refs.searchAllListsByTarget(7, SearchType::Event);
+  check(refs.getListSize() == 1, "Keep an event ID across an independent write");
+  if (!refs.getCommands().empty()) {
+    const auto& hit = refs.getCommands().front();
+    check(hit.getStep() == 2 && ReferenceSearch::matches(hit, 7, SearchType::Event), "Revalidate the branch at its original step");
+    write->start = location->variable;
+    check(!ReferenceSearch::matches(hit, 7, SearchType::Event), "An overlapping write invalidates the ID");
+    write->start = 5;
+    write->operand = VariableControlOperand::Script;
+    check(!ReferenceSearch::matches(hit, 7, SearchType::Event), "Scripts may change other variables");
+    write->operand = VariableControlOperand::Constant;
+  }
+
+  const auto tile = std::make_shared<GetLocationInfoCommand>(0, Json::array({5, magic_enum::enum_integer(TileType::Terrain_Tag), magic_enum::enum_integer(LocationSource::Direct_designation), 2, 1}));
+  list.at(0) = map;
+  list.at(1) = tile;
+  refs.searchAllListsByTarget(7, SearchType::Map);
+  check(refs.getListSize() == 1, "Keep a map ID across a tile read into a different variable");
+  tile->variable = map->start;
+  refs.searchAllListsByTarget(7, SearchType::Map);
+  check(refs.getListSize() == 0, "A tile read replaces the previous map ID");
+
   list.clear();
   list.push_back(map);
   list.push_back(unequal);

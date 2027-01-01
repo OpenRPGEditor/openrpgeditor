@@ -219,8 +219,53 @@ struct PageLinks {
     return candidate;
   }
 
-  // An ID returned in a variable is safe to follow only into an adjacent
-  // constant equality test. A label, write, wait or branch ends that proof.
+  // Scan backwards once per branch. The preceding branch is a barrier, so
+  // even a long run of independent writes is visited only once.
+  static Json* assignment(Json& list, std::size_t step) {
+    const auto& branch = list.at(step);
+    const auto indent = field(branch, "indent");
+    const auto test = branch.find("parameters");
+    if (!indent || *indent < 0 || test == branch.end() || !integerPrefix(*test, 5) || test->at(0) != magic_enum::enum_integer(ConditionType::Variable)) {
+      return nullptr;
+    }
+
+    const int variable = test->at(1).get<int>();
+    while (step > 0) {
+      auto& row = list.at(--step);
+      if (field(row, "indent") != indent) {
+        break;
+      }
+
+      const auto kind = code(row);
+      if (ReferenceSearch::isComment(kind)) {
+        continue;
+      }
+
+      if (kind != EventCode::Get_Location_Info && kind != EventCode::Control_Variables) {
+        break;
+      }
+
+      const auto params = row.find("parameters");
+      if (params == row.end() || !validCommandParameters(magic_enum::enum_integer(kind), *params)) {
+        break;
+      }
+
+      if (kind == EventCode::Control_Variables) {
+        const ControlVariables write(std::nullopt, *params);
+        if (!ReferenceSearch::preservesQuery(write, variable)) {
+          return &row;
+        }
+      } else {
+        const GetLocationInfoCommand location(std::nullopt, *params);
+        if (!ReferenceSearch::preservesQuery(location, variable)) {
+          return &row;
+        }
+      }
+    }
+
+    return nullptr;
+  }
+
   bool compare(const Json& query, Json* next, int variable, const std::unordered_map<int, int>& ids, bool eventId = false) {
     const auto indent = field(query, "indent");
     if (next == nullptr || variable <= 0 || !indent || *indent < 0 || code(*next) != EventCode::Conditional_Branch || field(*next, "indent") != indent) {
@@ -427,18 +472,26 @@ std::vector<MapEventLinks::Issue> MapEventLinks::remap(Json& event, int sourceId
     }
 
     if (const auto list = page.find("list"); list != page.end() && list->is_array()) {
+      std::size_t first = 0;
       for (std::size_t step = 0; step < list->size(); ++step) {
-        auto& row = list->at(step);
-        auto next = step + 1;
-        const auto kind = code(row);
-        if (kind == EventCode::Get_Location_Info || kind == EventCode::Control_Variables) {
-          const auto indent = field(row, "indent");
-          while (next < list->size() && ReferenceSearch::isComment(code(list->at(next))) && field(list->at(next), "indent") == indent) {
-            ++next;
-          }
+        auto& branch = list->at(step);
+        if (code(branch) != EventCode::Conditional_Branch) {
+          continue;
         }
 
-        links.remap(kind, row, next < list->size() ? &list->at(next) : nullptr);
+        const auto* source = PageLinks::assignment(*list, step);
+        for (; first < step; ++first) {
+          auto& row = list->at(first);
+          links.remap(code(row), row, &row == source ? &branch : nullptr);
+        }
+
+        links.remap(EventCode::Conditional_Branch, branch, nullptr);
+        first = step + 1;
+      }
+
+      for (; first < list->size(); ++first) {
+        auto& row = list->at(first);
+        links.remap(code(row), row, nullptr);
       }
     }
 

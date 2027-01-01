@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <magic_enum/magic_enum.hpp>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -59,14 +60,27 @@ void visitLoadedEvents(const ReferenceSearchData* data, const auto& visit) {
 }
 
 struct RowContext {
-  const IEventCommand* previous{};
+  std::vector<const IEventCommand*> writes;
   ScriptCommand* script{};
   size_t index{};
   std::vector<bool> hits;
 
   bool matches(IEventCommand& command, int id, SearchType type) {
     if (script == nullptr || (type != SearchType::Variable && type != SearchType::Switch)) {
-      return ReferenceSearch::matchesTarget(command, previous, id, type);
+      const IEventCommand* source = nullptr;
+      if (!writes.empty() && command.code() == EventCode::Conditional_Branch && (type == SearchType::Map || type == SearchType::Event)) {
+        const auto* branch = dynamic_cast<const ConditionalBranchCommand*>(&command);
+        if (branch != nullptr && branch->type == ConditionType::Variable) {
+          for (const auto* write : std::views::reverse(writes)) {
+            if (!ReferenceSearch::preservesQuery(*write, branch->variable.id)) {
+              source = write;
+              break;
+            }
+          }
+        }
+      }
+
+      return ReferenceSearch::matchesTarget(command, source, id, type);
     }
 
     // One scan per group, even when several continuation rows match.
@@ -82,11 +96,11 @@ void visitCommandRows(const auto& commands, const auto& visit) {
   RowContext context;
   int expected = 0;
   CommandParser::visitRows(commands, [&](const auto& command, int step) {
-    if (step != expected) {
-      context.previous = nullptr;
+    if (step != expected || (!context.writes.empty() && context.writes.back()->indent() != command->indent())) {
+      context.writes.clear();
     }
 
-    if (context.previous != nullptr && context.script != nullptr && command->code() == EventCode::Next_Script) {
+    if (step == expected && context.script != nullptr && command->code() == EventCode::Next_Script) {
       ++context.index;
     } else {
       context.script = command->code() == EventCode::Script ? dynamic_cast<ScriptCommand*>(command.get()) : nullptr;
@@ -95,8 +109,10 @@ void visitCommandRows(const auto& commands, const auto& visit) {
     }
 
     visit(command, step, context);
-    if (context.previous == nullptr || command->indent() != context.previous->indent() || !ReferenceSearch::isComment(command->code())) {
-      context.previous = command.get();
+    if (command->code() == EventCode::Control_Variables || command->code() == EventCode::Get_Location_Info) {
+      context.writes.push_back(command.get());
+    } else if (!ReferenceSearch::isComment(command->code())) {
+      context.writes.clear();
     }
 
     expected = step + 1;
@@ -274,6 +290,29 @@ std::optional<int> ReferenceSearch::comparedConstant(const ConditionalBranchComm
 
 bool ReferenceSearch::isComment(EventCode code) {
   return code == EventCode::Comment || code == rpgm::CommandPairs::continuation(EventCode::Comment);
+}
+
+bool ReferenceSearch::preservesQuery(const IEventCommand& row, int variable) {
+  if (const auto* location = dynamic_cast<const GetLocationInfoCommand*>(&row)) {
+    return location->variable > 0 && location->variable != variable && magic_enum::enum_contains(location->type) && magic_enum::enum_contains(location->source);
+  }
+
+  const auto* write = dynamic_cast<const ControlVariables*>(&row);
+  if (write == nullptr || write->start <= 0 || write->end < write->start || (variable >= write->start && variable <= write->end) || !magic_enum::enum_contains(write->operation)) {
+    return false;
+  }
+
+  // A script can change variables outside the destination range.
+  switch (write->operand) {
+  case VariableControlOperand::Constant:
+  case VariableControlOperand::Random:
+  case VariableControlOperand::Variable:
+    return true;
+  case VariableControlOperand::Game_Data:
+    return magic_enum::enum_contains(write->gameData.type);
+  default:
+    return false;
+  }
 }
 
 bool ReferenceSearch::matchesTarget(IEventCommand& row, const IEventCommand* previous, int id, SearchType type) {

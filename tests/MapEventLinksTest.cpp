@@ -133,6 +133,25 @@ void idComparisons() {
                        command(111, {1, 4, 0, 40, 0}),
                    })));
 
+  const auto note = command(magic_enum::enum_integer(EventCode::Comment), {"Door"});
+  const auto line = command(magic_enum::enum_integer(EventCode::Next_Comment), {"Preserve the target"});
+  const auto location = command(magic_enum::enum_integer(EventCode::Get_Location_Info), {6, 1, 0, 2, 1});
+  const auto condition = command(magic_enum::enum_integer(EventCode::Conditional_Branch), {1, 6, 0, 2, 5});
+  auto annotated = event(Json::array({location, note, line, condition}));
+  require(remap(annotated).empty());
+  require(annotated == event(Json::array({
+                           command(magic_enum::enum_integer(EventCode::Get_Location_Info), {6, 1, 0, 12, 5}),
+                           note,
+                           line,
+                           command(magic_enum::enum_integer(EventCode::Conditional_Branch), {1, 6, 0, 1, 5}),
+                       })));
+
+  auto nested = note;
+  nested.at("indent") = 1;
+  auto differentScope = event(Json::array({location, nested, condition}));
+  require(!remap(differentScope).empty());
+  require(differentScope.at("pages").at(0).at("list").at(2) == condition);
+
   for (const int comparison : {0, 5}) {
     const auto mapId = command(122, {4, 4, 0, 3, 7, 0, 0});
     auto mapCheck = event(Json::array({mapId, command(111, {1, 4, 0, 40, comparison})}));

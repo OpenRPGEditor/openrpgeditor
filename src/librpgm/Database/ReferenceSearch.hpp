@@ -1,6 +1,7 @@
 #ifndef RPGM_DATABASE_REFERENCESEARCH_HPP
 #define RPGM_DATABASE_REFERENCESEARCH_HPP
 
+#include "Database/EventCode.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
 #include "Database/SearchResult.hpp"
@@ -60,7 +61,9 @@ public:
   [[nodiscard]] static bool matches(const SearchResult& result, int id, SearchType type);
   [[nodiscard]] static bool matches(const SearchResult& result, const std::string& text, SearchType type);
 
-  // The previous row must be adjacent in the serialized command list.
+  [[nodiscard]] static bool isComment(EventCode code);
+
+  // Only same-scope comments may separate the assignment and comparison.
   [[nodiscard]] static bool matchesTarget(IEventCommand& row, const IEventCommand* previous, int id, SearchType type);
   [[nodiscard]] static std::optional<int> comparedConstant(const ConditionalBranchCommand& branch, int variable);
 

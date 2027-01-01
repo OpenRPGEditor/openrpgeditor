@@ -3,9 +3,11 @@
 
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseGeneration.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Database/ItemDocument.hpp"
 #include "Database/ItemFields.hpp"
+#include "Database/RecordNameChange.hpp"
 #include "Editor/Database/RecordFilter.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "glacier/core/Translation.hpp"
@@ -177,6 +179,8 @@ public:
 
     cancelIcon();
     m_filter = {};
+    const int previous = m_generation.current() ? m_document->maximum() : 0;
+    m_generation = rpgm::DatabaseGeneration{};
     m_file = file;
     m_document = std::move(candidate);
     m_past.clear();
@@ -184,7 +188,7 @@ public:
     error.clear();
     if (reload) {
       publish(m_file, input);
-      syncNames(1);
+      syncNames(1, previous);
     }
 
     return true;
@@ -196,10 +200,11 @@ public:
 
   void discard() {
     cancelIcon();
+    const int previous = m_document->maximum();
     m_document->discard();
     m_past.clear();
     m_future.clear();
-    syncNames(1);
+    syncNames(1, previous);
   }
 
   bool update(int slot, const std::string& key, Json value) {
@@ -233,7 +238,7 @@ public:
 
     cancelIcon();
     remember({.slot = selected, .data = std::move(suffix), .maximum = previous});
-    syncNames(previous + 1);
+    syncNames(std::min(previous, m_document->maximum()) + 1, previous);
     return true;
   }
 
@@ -252,7 +257,7 @@ public:
       const auto previous = m_document->maximum();
       auto suffix = m_document->resize(change.maximum, std::move(change.data));
       to.push_back({.slot = selected, .data = std::move(suffix), .maximum = previous});
-      syncNames(previous + 1);
+      syncNames(std::min(previous, m_document->maximum()) + 1, previous);
       return std::min(slot, change.maximum);
     }
 
@@ -338,15 +343,28 @@ private:
   }
 
   void syncName(int slot) const {
-    rpgm::syncRecordName(m_file, static_cast<std::size_t>(slot), m_document->name(slot));
-  }
-
-  void syncNames(int first) const {
-    if (rpgm::activeDocuments(m_file.parent_path()) == nullptr) {
+    if (!m_generation.current()) {
       return;
     }
 
-    for (int slot = first; slot <= m_document->maximum(); ++slot) {
+    const auto index = static_cast<std::size_t>(slot);
+    const auto& rows = m_document->rows();
+    if (index >= rows.size() || rows.at(index).is_null()) {
+      rpgm::syncRecordName(m_file, index, std::nullopt);
+      return;
+    }
+
+    rpgm::syncRecordName(m_file, index, m_document->name(slot));
+  }
+
+  void syncNames(int first, int previous) const {
+    if (!m_generation.current() || rpgm::activeDocuments(m_file.parent_path()) == nullptr) {
+      return;
+    }
+
+    const rpgm::RecordNameBatch batch;
+    const int last = std::max(previous, m_document->maximum());
+    for (int slot = first; slot <= last; ++slot) {
       syncName(slot);
     }
   }
@@ -357,6 +375,7 @@ private:
     }
   }
 
+  rpgm::DatabaseGeneration m_generation;
   Path m_file;
   std::shared_ptr<rpgm::ItemDocument> m_document = std::make_shared<rpgm::ItemDocument>();
   std::vector<Change> m_past;

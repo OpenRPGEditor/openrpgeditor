@@ -262,11 +262,10 @@ public:
   editor::MapZoomOverlay zoomOverlay;
 
   MapCanvas() {
-    pluginBrush.applyTiles = [this](const editor::MapDocument::Stroke& cells, const std::string& label, bool exact) {
-      if (painting.painter.stamp(cells, label, exact)) {
-        batchedMap.clear();
-      }
-    };
+    pluginBrush.bindMap(layers, document);
+    pluginBrush.bindPainter(painting.painter, [this] {
+      batchedMap.clear();
+    });
 
     zoomOverlay.zoomRequested.connect([this](int step) {
       zoomTo(step);

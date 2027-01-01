@@ -372,6 +372,58 @@ int pluginOrder() {
     return 92;
   }
 
+  // A mouse release from the previous document must not write to its replacement.
+  using enum glacier::render::InputEventType;
+  brush.handle({.type = MouseDown, .button = 1}, 0, regions, 95, true);
+  regions.reset(2, 1, {4, 4});
+  brush.handle({.type = MouseUp, .button = 1}, 1, regions, 95, true);
+  if (regions.isModified() || regions.canUndo() || brush.drawing()) {
+    return 94;
+  }
+
+  if (!painter.undo()) {
+    return 95;
+  }
+
+  brush.applyTiles = {};
+  brush.bindMap(map.layers, regions);
+  brush.bindPainter(painter);
+  for (const bool region : {false, true}) {
+    auto& active = region ? regions : map.layers.front();
+    for (int plane = 0; plane <= ::TilePainter::REGION_LAYER; ++plane) {
+      auto& replaced = plane == ::TilePainter::REGION_LAYER ? regions : map.layers.at(plane);
+      brush.handle({.type = MouseDown, .button = 1}, 0, active, 95, region);
+      replaced.reset(replaced.width, replaced.height, replaced.cells());
+      if (brush.drawing()) {
+        return 96;
+      }
+
+      brush.handle({.type = MouseUp, .button = 1}, 1, active, 95, region);
+      if (regions.isModified() || painter.isModified() || regions.canUndo() || painter.canUndo()) {
+        return 97;
+      }
+    }
+  }
+
+  painter.reset();
+  painter.setBrush(0);
+  brush.handle({.type = MouseDown, .button = 1}, 0, map.layers.front(), 0, false);
+  painter.setMode(Mode::Layer4);
+  brush.handle({.type = MouseUp, .button = 1}, 1, map.layers.front(), 0, false);
+  brush.handle({.type = MouseDown, .button = 1}, 0, regions, 95, true);
+  brush.handle({.type = MouseUp, .button = 1}, 1, map.layers.front(), 0, false);
+  if (painter.isModified() || painter.canUndo() || regions.canUndo()) {
+    return 98;
+  }
+
+  stroke(map.layers.front(), 95, false);
+  if (map.cell(0) != Cell{A5, 9, 8, 95, 0x9000} || map.cell(1) != Cell{A5, 9, 8, 0, 0x9000} || !painter.undo() || painter.isModified()) {
+    return 99;
+  }
+
+  stroke(regions, 95, true);
+  regions.undo();
+
   // Accessing a handle from an earlier callback aborts the whole stroke.
   brush.select(&panel, tool);
   stroke(regions, 95, true);

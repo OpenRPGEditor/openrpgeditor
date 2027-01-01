@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <limits>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <print>
 #include <source_location>
@@ -150,5 +151,31 @@ int main() {
   }
 
   check(!warnings.empty() && maps.front().at("events").at(1).at("pages").at(0).at("list") == gap);
+
+  const auto facing = magic_enum::enum_integer(Direction::Retain);
+  const auto remote = command(EventCode::Set_Event_Location, {1, direct, 1, 1, facing});
+  const auto local = command(EventCode::Set_Event_Location, {1, direct, 4, 1, facing});
+  const MapSplit::Rect east{.x = 3, .width = 2, .height = 3};
+  const MapSplit::Rect west{.width = 3, .height = 3};
+  const auto insertWait = [&](const Json& rows) -> std::shared_ptr<const rpgm::MapSplitLinks> {
+    auto map = MapOperations::create(5, 3);
+    map.at("events") = Json::array({nullptr, unit(1, 3, rows)});
+    std::shared_ptr<const rpgm::MapSplitLinks> origin;
+    if (!MapSplit::compose(map, 7, {east, west}, {12, 11}, maps, error, warnings, 0, &origin) || !origin) {
+      check(false);
+      return {};
+    }
+
+    auto edited = maps.front();
+    auto& steps = edited.at("events").at(1).at("pages").front().at("list");
+    check(steps.front() == steps.back());
+    steps.insert(steps.begin(), command(EventCode::Wait, {1}));
+    return rpgm::MapSplit::updatedLinks(maps.front(), edited, origin);
+  };
+
+  const auto repeated = insertWait(Json::array({remote, remote}));
+  check(repeated && repeated->destinations.size() == 2 && repeated->destinations.contains({1, 0, 1}) && repeated->destinations.contains({1, 0, 2}));
+  check(!insertWait(Json::array({local, remote})));
+  check(!insertWait(Json::array({remote, local})));
   return passed ? 0 : 1;
 }

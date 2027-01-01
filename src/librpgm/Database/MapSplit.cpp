@@ -1,18 +1,31 @@
 #include "Database/MapSplit.hpp"
+#include "Database/CommandValidation.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/EventCommands/GetLocationInfo.hpp"
+#include "Database/EventCommands/SetEventLocation.hpp"
+#include "Database/Globals.hpp"
+#include "Database/JsonInteger.hpp"
 #include "Database/MapData.hpp"
 #include "Database/MapEventLinks.hpp"
 #include "Database/MapTransform.hpp"
 #include "Database/TilePainter.hpp"
 
+#include <algorithm>
 #include <array>
+#include <compare>
 #include <cstddef>
 #include <iterator>
+#include <magic_enum/magic_enum.hpp>
+#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace rpgm {
@@ -59,7 +72,231 @@ Json crop(const Json& source, const MapSplit::Rect& rect, int width, int height)
 
   return tiles;
 }
+
+using TileKey = std::tuple<EventCode, int, int>;
+using RowChanges = std::map<MapSplitLinks::Command, MapSplitLinks::Command>;
+
+using Detail = std::variant<Direction, TileType>;
+
+struct Destination {
+  TileKey tile;
+  int operand;
+  Detail detail;
+};
+
+std::optional<Destination> destination(const Json& row) {
+  const auto code = row.find("code");
+  const auto args = row.find("parameters");
+  if (code == row.end() || !fitsInt(*code) || args == row.end()) {
+    return std::nullopt;
+  }
+
+  const int id = code->get<int>();
+  if (id == magic_enum::enum_integer(EventCode::Set_Event_Location) && validCommandParameters(id, *args)) {
+    const SetEventLocationCommand move(std::nullopt, *args);
+    if (move.mode == TransferMode::Direct) {
+      return Destination{.tile = {move.code(), move.x, move.y}, .operand = move.event, .detail = move.direction};
+    }
+  } else if (id == magic_enum::enum_integer(EventCode::Get_Location_Info) && validCommandParameters(id, *args)) {
+    const GetLocationInfoCommand query(std::nullopt, *args);
+    if (query.source == LocationSource::Direct_designation) {
+      return Destination{.tile = {query.code(), query.x, query.y}, .operand = query.variable, .detail = query.type};
+    }
+  }
+
+  return std::nullopt;
+}
+
+struct TileRow {
+  int operand;
+  Detail detail;
+  MapSplitLinks::Command position;
+
+  std::strong_ordering operator<=>(const TileRow&) const = default;
+};
+
+using Positions = std::map<TileKey, std::vector<TileRow>>;
+
+bool indexDestinations(const Json& pages, int event, Positions& positions) {
+  for (std::size_t page = 0; page < pages.size(); ++page) {
+    const auto& data = pages.at(page);
+    const auto list = data.find("list");
+    if (list == data.end() || !list->is_array()) {
+      return false;
+    }
+
+    for (std::size_t row = 0; row < list->size(); ++row) {
+      if (const auto target = destination(list->at(row))) {
+        positions[target->tile].push_back({.operand = target->operand, .detail = target->detail, .position = {event, page, row}});
+      }
+    }
+  }
+
+  for (auto& entry : positions) {
+    std::ranges::sort(entry.second);
+  }
+
+  return true;
+}
+
+bool trackDestinations(const Json& before, const Json& after, const MapSplitLinks& origin, int event, RowChanges& changes) {
+  const auto& anchors = origin.destinations;
+  const auto first = anchors.lower_bound({event, 0, 0});
+  if (first == anchors.end() || std::get<0>(first->first) != event) {
+    return true;
+  }
+
+  Positions original;
+  Positions edited;
+  if (!indexDestinations(before, event, original) || !indexDestinations(after, event, edited)) {
+    return false;
+  }
+
+  for (auto entry = first; entry != anchors.end() && std::get<0>(entry->first) == event; ++entry) {
+    const auto& [owner, page, step] = entry->first;
+    if (page >= before.size()) {
+      return false;
+    }
+
+    const auto& list = before.at(page).at("list");
+    if (step >= list.size()) {
+      return false;
+    }
+
+    const auto target = destination(list.at(step));
+    if (!target) {
+      return false;
+    }
+
+    const auto found = edited.find(target->tile);
+    if (found == edited.end()) {
+      return false;
+    }
+
+    auto previous = std::ranges::subrange(original.at(target->tile));
+    auto candidates = std::ranges::subrange(found->second);
+    if (previous.size() != candidates.size()) {
+      return false;
+    }
+
+    // A split can give local and remote tiles identical coordinates. Use the
+    // event or variable first, then facing or query type only to break ties.
+    const auto narrow = [&](const auto& value, auto member) {
+      if (previous.size() > 1) {
+        previous = std::ranges::equal_range(previous, value, {}, member);
+        candidates = std::ranges::equal_range(candidates, value, {}, member);
+      }
+
+      return previous.size() == candidates.size();
+    };
+
+    if (!narrow(target->operand, &TileRow::operand) || !narrow(target->detail, &TileRow::detail)) {
+      return false;
+    }
+
+    // Identical rows are interchangeable only when every one points to
+    // the same remote tile. A local row has no anchor. Check each group once.
+    const auto& firstRow = previous.front().position;
+    if (firstRow != entry->first) {
+      if (!anchors.contains(firstRow)) {
+        return false;
+      }
+
+      continue;
+    }
+
+    const auto& tile = entry->second;
+    auto candidate = candidates.begin();
+    for (const auto& row : previous) {
+      const auto anchor = anchors.find(row.position);
+      if (anchor == anchors.end() || anchor->second.mapId != tile.mapId || anchor->second.x != tile.x || anchor->second.y != tile.y) {
+        return false;
+      }
+
+      if (row.position != candidate->position) {
+        changes.emplace(row.position, candidate->position);
+      }
+
+      ++candidate;
+    }
+  }
+
+  return true;
+}
+
+bool trackLinks(const Json& before, const Json& after, const MapSplitLinks& origin, RowChanges& changes) {
+  const auto same = [](const Json& left, const Json& right, const char* key) {
+    const auto original = left.find(key);
+    const auto current = right.find(key);
+    return original != left.end() && current != right.end() && *original == *current;
+  };
+
+  if (!same(before, after, "width") || !same(before, after, "height")) {
+    return false;
+  }
+
+  const auto& original = mapData::events(before);
+  const auto& current = mapData::events(after);
+  if (!original.is_array() || !current.is_array() || original.size() != current.size()) {
+    return false;
+  }
+
+  for (std::size_t slot = 0; slot < original.size(); ++slot) {
+    const auto& previous = original.at(slot);
+    const auto& event = current.at(slot);
+    if (previous == event) {
+      continue;
+    }
+
+    if (!same(previous, event, "id") || !same(previous, event, "x") || !same(previous, event, "y")) {
+      return false;
+    }
+
+    const auto pages = previous.find("pages");
+    const auto edited = event.find("pages");
+    if (pages == previous.end() || edited == event.end() || !pages->is_array() || !edited->is_array()) {
+      return false;
+    }
+
+    const auto sameList = [&](const Json& left, const Json& right) {
+      return same(left, right, "list");
+    };
+    if (std::ranges::equal(*pages, *edited, sameList)) {
+      continue;
+    }
+
+    if (!std::in_range<int>(slot) || !trackDestinations(*pages, *edited, origin, static_cast<int>(slot), changes)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 } // namespace
+
+std::shared_ptr<const MapSplitLinks> MapSplit::updatedLinks(const Json& before, const Json& after, const std::shared_ptr<const MapSplitLinks>& origin) {
+  RowChanges changes;
+  if (!origin || !trackLinks(before, after, *origin, changes)) {
+    return {};
+  }
+
+  if (changes.empty()) {
+    return origin;
+  }
+
+  // Adjacent rows can shift into each other's old slots.
+  auto updated = std::make_shared<MapSplitLinks>(*origin);
+  for (const auto& change : changes) {
+    updated->destinations.erase(change.first);
+  }
+
+  for (const auto& [previous, current] : changes) {
+    updated->destinations.emplace(current, origin->destinations.at(previous));
+  }
+
+  return updated;
+}
 
 MapSplit::Error MapSplit::compose(const Json& source, int sourceId, const std::vector<Rect>& pieces, const std::vector<int>& ids, std::vector<Json>& maps, std::vector<MapEventLinks::Issue>& issues,
                                   int eventLimit, std::shared_ptr<const rpgm::MapSplitLinks>* origin) {

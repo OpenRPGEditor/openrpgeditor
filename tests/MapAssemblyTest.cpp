@@ -147,6 +147,30 @@ void rejoinPieces() {
   require(fixture.compose({east, unrelated}) && !fixture.warnings.empty());
   const auto& unresolved = fixture.result.at("events").at(1).at("pages").at(0).at("list");
   require(unresolved.front().at("parameters").front() != 9 && unresolved.back().at("parameters").at(2) == 1);
+
+  auto edited = maps.front();
+  auto& source = edited.at("events").at(1);
+  source.at("name") = "Guard";
+  require(tree.edit(ids.front(), Json::object(), edited) && tree.splitOrigin(ids.front()) == origin);
+
+  auto& pages = source.at("pages");
+  pages.push_back(Json{{"list", Json::array({commands.back()})}});
+  pages.front().at("list").erase(1);
+  require(tree.edit(ids.front(), Json::object(), edited));
+  const auto moved = tree.splitOrigin(ids.front());
+  require(moved && moved != origin && tree.splitOrigin(ids.back()) == moved);
+  require(fixture.compose({east, west}) && fixture.warnings.empty());
+  const auto& relocated = fixture.result.at("events").at(1).at("pages").back().at("list").front();
+  require(relocated.at("parameters") == Json::array({9, 0, 4, 0, 2}));
+  require(tree.undo() && tree.splitOrigin(ids.front()) == origin && tree.splitOrigin(ids.back()) == origin);
+  require(tree.redo() && tree.splitOrigin(ids.front()) == moved && tree.splitOrigin(ids.back()) == moved);
+
+  pages.back().at("list").push_back(commands.back());
+  require(tree.edit(ids.front(), Json::object(), edited) && !tree.splitOrigin(ids.front()));
+  require(tree.undo() && tree.splitOrigin(ids.front()) == moved);
+  require(tree.undo() && tree.splitOrigin(ids.front()) == origin);
+  require(tree.undo() && tree.splitOrigin(ids.front()) == origin);
+
   auto changed = maps.front();
   changed.at("events").at(1).at("pages").front().at("list").clear();
   require(tree.edit(ids.front(), Json::object(), changed) && !tree.splitOrigin(ids.front()));

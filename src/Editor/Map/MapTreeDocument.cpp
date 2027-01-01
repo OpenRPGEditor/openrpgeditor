@@ -4,6 +4,7 @@
 #include "Database/DocumentSource.hpp"
 #include "Database/MapData.hpp"
 #include "Database/MapInfos.hpp"
+#include "Database/MapSplit.hpp"
 #include "Editor/Map/RegionDefinitions.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Project/Project.hpp"
@@ -863,10 +864,20 @@ bool MapTreeDocument::edit(int id, Json details, Json data) {
 
   if (*previous != data) {
     m->remember(id);
-    // Tile painting and property edits leave command addresses intact.
-    if (next.origins.contains(id) &&
-        (field(*previous, "events") != field(data, "events") || field(*previous, "width") != field(data, "width") || field(*previous, "height") != field(data, "height"))) {
-      next.origins.erase(id);
+    const auto origin = next.origins.find(id);
+    if (origin != next.origins.end()) {
+      const auto group = origin->second;
+      const auto updated = rpgm::MapSplit::updatedLinks(*previous, data, group);
+      if (!updated) {
+        next.origins.erase(origin);
+      } else if (updated != group) {
+        // Sibling identity is shared by all the pieces in this history entry.
+        for (auto& piece : next.origins) {
+          if (piece.second == group) {
+            piece.second = updated;
+          }
+        }
+      }
     }
 
     next.edits[id] = std::make_shared<Json>(std::move(data));

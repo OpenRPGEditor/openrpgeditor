@@ -82,7 +82,12 @@ TemplateEditor::TemplateEditor(DatabasePages& pages)
   });
 
   m_form.edit("name")->textChanged.connect([this](std::string_view value) {
-    if (m_sync || !m_controller.setName(value)) {
+    if (m_sync) {
+      return;
+    }
+
+    if (!m_controller.setName(value)) {
+      refresh(m_index);
       return;
     }
 
@@ -101,8 +106,8 @@ TemplateEditor::TemplateEditor(DatabasePages& pages)
   });
 
   m_form.get<glacier::TextEdit>("note")->textChanged.connect([this](std::string_view value) {
-    if (!m_sync) {
-      static_cast<void>(m_controller.setNote(value));
+    if (!m_sync && !m_controller.setNote(value)) {
+      refresh(m_index);
     }
   });
 
@@ -125,8 +130,8 @@ TemplateEditor::TemplateEditor(DatabasePages& pages)
 
   for (std::size_t channel = 0; channel < CHANNELS.size(); ++channel) {
     m_form.spin(CHANNELS.at(channel))->valueChanged.connect([this, channel](int value) {
-      if (!m_sync) {
-        static_cast<void>(m_controller.setChannel(channel, value));
+      if (!m_sync && !m_controller.setChannel(channel, value)) {
+        refresh(m_index);
       }
     });
   }
@@ -190,8 +195,14 @@ void TemplateEditor::refresh(int reveal) {
 }
 
 void TemplateEditor::changeType(int index) {
-  if (index >= 0 && std::cmp_less(index, TYPES.size()) && m_controller.setType(TYPES.at(static_cast<std::size_t>(index)))) {
+  if (index < 0 || std::cmp_greater_equal(index, TYPES.size())) {
+    return;
+  }
+
+  if (m_controller.setType(TYPES.at(static_cast<std::size_t>(index)))) {
     show();
+  } else {
+    refresh(m_index);
   }
 }
 

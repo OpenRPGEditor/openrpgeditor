@@ -294,18 +294,20 @@ bool ReferenceSearchData::sameInput(const nlohmann::ordered_json& left, const nl
 
 void ReferenceSearchData::indexRecord(Records& records, SpecialDataParent parent, int id, const nlohmann::ordered_json& row) {
   const auto* catalogue = rpgm::references::findCatalogue(parent, &rpgm::references::Catalogue::parent);
-  if (catalogue == nullptr) {
+  if (catalogue == nullptr || id <= 0) {
     return;
   }
 
   const bool effects = catalogue->effects();
   const auto entries = row.find(catalogue->field());
-  if (id <= 0 || entries == row.end() || !entries->is_array() || entries->empty()) {
+  if (entries == row.end() || !entries->is_array() || entries->empty()) {
+    records.erase(id);
     return;
   }
 
   const EditStamp::Loading loading;
-  auto& record = records[id];
+  // Skipped slots in a sparse replacement must not inherit the old references.
+  Record record;
   record.name = name(row);
 
   const auto read = [&entries](auto& properties) {
@@ -329,6 +331,8 @@ void ReferenceSearchData::indexRecord(Records& records, SpecialDataParent parent
   } else {
     read(record.traits);
   }
+
+  records.insert_or_assign(id, std::move(record));
 }
 
 SearchResult::SearchResult(int commonId, int step) {

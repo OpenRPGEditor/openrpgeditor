@@ -5,8 +5,8 @@
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
 #include "Editor/App/FormBindings.hpp"
-#include "Editor/Database/TroopLayout.hpp"
 #include "Editor/Map/Commands/ConditionalForm.ui.hpp"
+#include "Editor/Map/Commands/TroopMemberChoicesPriv.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
@@ -21,6 +21,7 @@
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace editor {
 namespace {
@@ -80,7 +81,7 @@ bool supports(ConditionType type, const Json& args) {
            (args.at(2) == magic_enum::enum_integer(ActorConditionType::In_The_Party) ||
             (args.at(2) == magic_enum::enum_integer(ActorConditionType::Name) ? args.size() > 3 && args.at(3).is_string() : id(3)));
   case ConditionType::Enemy:
-    return number(1, 0, TroopLayout::MAX_MEMBERS - 1) && option(2, EnemyConditionType::Appeared, EnemyConditionType::State) &&
+    return number(1, 0, ObjectLimits::UNLIMITED) && option(2, EnemyConditionType::Appeared, EnemyConditionType::State) &&
            (args.at(2) == magic_enum::enum_integer(EnemyConditionType::Appeared) || id(3));
   case ConditionType::Character:
     return number(1, -1, ObjectLimits::UNLIMITED) && option(2, Direction::Down, Direction::Up) && magic_enum::enum_contains<Direction>(args.at(2).get<int>());
@@ -187,7 +188,7 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
     showPage(page);
   });
 
-  m_choices = {m_switch, m_self, m_comparison, m_letter, m_timer, m_direction, m_vehicle, m_goldComparison, m_key, m_keyState};
+  m_choices = {m_enemy, m_switch, m_self, m_comparison, m_letter, m_timer, m_direction, m_vehicle, m_goldComparison, m_key, m_keyState};
   translate();
   for (size_t i = 0; i < m_types.size(); ++i) {
     m_types.at(i)->clicked.connect([this, i] {
@@ -278,7 +279,6 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
   }
 
   range(m_character, -1, ObjectLimits::UNLIMITED);
-  range(m_enemy, 1, TroopLayout::MAX_MEMBERS);
   range(m_gold, 0, MAX_AMOUNT);
   range(m_threshold, -MAX_AMOUNT, MAX_AMOUNT);
   range(m_minutes, 0, MAX_MINUTES);
@@ -364,7 +364,7 @@ bool ConditionalForm::load(const Json& args, EventPageExtras* source, bool mz) {
     m_actorObjects.at(i).load(magic_enum::enum_integer(m_actorTest) == static_cast<int>(i) + FIRST_OBJECT ? parameter(ConditionType::Actor, 3) : 1);
   }
 
-  m_enemy->setValue(parameter(ConditionType::Enemy, 1) + 1);
+  m_enemy->setItems({});
   m_appeared->setChecked(parameter(ConditionType::Enemy, 2) == magic_enum::enum_integer(EnemyConditionType::Appeared));
   m_state->setChecked(parameter(ConditionType::Enemy, 2) == magic_enum::enum_integer(EnemyConditionType::State));
   m_enemyState.load(parameter(ConditionType::Enemy, 2) == magic_enum::enum_integer(EnemyConditionType::State) ? parameter(ConditionType::Enemy, 3) : 1);
@@ -396,6 +396,40 @@ void ConditionalForm::showPage(int page) {
   for (size_t i = 0; i < m_pages.size(); ++i) {
     m_pages.at(i)->setVisible(std::cmp_equal(i, page));
   }
+}
+
+void ConditionalForm::updateEnemy(bool hide) {
+  const bool enabled = m_type == ConditionType::Enemy;
+  m_enemy->setEnabled(enabled);
+  if (!enabled && hide) {
+    if (!m_enemy->items().empty()) {
+      m_enemy->setItems({});
+    }
+
+    return;
+  }
+
+  if (!m_enemy->items().empty()) {
+    return;
+  }
+
+  auto labels = troopMemberChoices(m_members);
+  m_slots.clear();
+  for (std::size_t slot = 0; slot < labels.size(); ++slot) {
+    m_slots.push_back(static_cast<int>(slot));
+  }
+
+  // A saved command can still refer to a slot removed from the formation.
+  const auto member = m_drafts.at(magic_enum::enum_integer(ConditionType::Enemy)).at(1).get<int>();
+  if (std::cmp_greater_equal(member, labels.size())) {
+    labels.push_back(std::format("#{}", static_cast<long long>(member) + 1));
+    m_slots.push_back(member);
+  }
+
+  const bool loading = std::exchange(m_loading, true);
+  m_enemy->setItems(std::move(labels));
+  m_enemy->setCurrentIndex(static_cast<int>(std::ranges::find(m_slots, member) - m_slots.begin()));
+  m_loading = loading;
 }
 
 void ConditionalForm::update() {
@@ -439,7 +473,7 @@ void ConditionalForm::update() {
   }
 
   m_name->setEnabled(m_type == ConditionType::Actor && m_actorTest == ActorConditionType::Name);
-  m_enemy->setEnabled(m_type == ConditionType::Enemy);
+  updateEnemy(hide);
   m_appeared->setEnabled(m_type == ConditionType::Enemy);
   m_state->setEnabled(m_type == ConditionType::Enemy);
   m_enemyState.setEnabled(m_type == ConditionType::Enemy && m_state->isChecked(), hide);
@@ -507,7 +541,10 @@ void ConditionalForm::store() {
 
     break;
   case ConditionType::Enemy:
-    setNumber(1, m_enemy->value() - 1);
+    if (m_enemy->currentIndex() >= 0) {
+      setNumber(1, m_slots.at(static_cast<std::size_t>(m_enemy->currentIndex())));
+    }
+
     setNumber(2, m_state->isChecked() ? magic_enum::enum_integer(EnemyConditionType::State) : magic_enum::enum_integer(EnemyConditionType::Appeared));
     if (m_state->isChecked()) {
       if (args.size() < 4) {

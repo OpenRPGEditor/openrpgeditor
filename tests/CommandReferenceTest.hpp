@@ -17,6 +17,8 @@
 #include <format>
 #include <initializer_list>
 #include <magic_enum/magic_enum.hpp>
+#include <string>
+#include <vector>
 
 inline bool testCommandReferences() {
   using Json = nlohmann::ordered_json;
@@ -213,6 +215,45 @@ inline bool testCommandReferences() {
     }
 
     ++test;
+  }
+
+  {
+    const auto enemy = magic_enum::enum_integer(ConditionType::Enemy);
+    const auto state = magic_enum::enum_integer(EnemyConditionType::State);
+    std::vector<std::string> members{"Bat", "Ogre"};
+    members.resize(9);
+    members.back() = "Wolf";
+    form.setTroopMembers(members);
+    open({enemy, 8, state, 1, "extra"});
+    auto* slot = dynamic_cast<glacier::ComboBox*>(form.findChild("enemyIndex"));
+    if (slot == nullptr || !slot->isEnabled() || slot->currentText() != "#9 Wolf") {
+      return false;
+    }
+
+    slot->setCurrentIndex(1);
+    if (slot->currentText() != "#2 Ogre" || form.command().at("parameters") != Json::array({enemy, 1, state, 1, "extra"})) {
+      return false;
+    }
+
+    form.setTroopMembers({});
+    open({enemy, 1000000, state, 1, "extra"});
+    if (slot->currentText() != "#1000001" || slot->items().size() != 9 || !selectNext("stateIdPicker", "State") ||
+        form.command().at("parameters") != Json::array({enemy, 1000000, state, 7, "extra"})) {
+      return false;
+    }
+
+    open({magic_enum::enum_integer(ConditionType::Character), 0, magic_enum::enum_integer(Direction::Down)});
+    if (slot->isEnabled() || !slot->currentText().empty()) {
+      return false;
+    }
+
+    extras.setHideDisabledValues(false);
+    open({magic_enum::enum_integer(ConditionType::Character), 0, magic_enum::enum_integer(Direction::Down)});
+    if (slot->isEnabled() || slot->currentText() != "#1") {
+      return false;
+    }
+
+    extras.setHideDisabledValues(true);
   }
 
   open({5, 0, 1, 1});

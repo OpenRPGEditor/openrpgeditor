@@ -436,7 +436,7 @@ const ::glacier::LayoutDefinition CONDITIONAL_FORM{
     node86.translatable = true;
     node86.width = 122.0F;
     auto& node87 = node20.children.at(1);
-    node87.type = "SpinBox";
+    node87.type = "ComboBox";
     node87.id = "enemyIndex";
     node87.stretch = 1;
     auto& node88 = node21.children.at(0);

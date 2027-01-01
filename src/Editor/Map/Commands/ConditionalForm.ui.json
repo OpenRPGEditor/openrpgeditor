@@ -452,7 +452,7 @@
               "width": 122
             },
             {
-              "type": "SpinBox",
+              "type": "ComboBox",
               "id": "enemyIndex",
               "stretch": 1
             }

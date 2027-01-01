@@ -625,6 +625,10 @@ void EventCommandDialog::setRouteContext(const MapState* map, const Json& event,
 }
 
 void EventCommandDialog::setTroopMembers(std::vector<std::string> names) {
+  if (m_branch != nullptr) {
+    m_branch->setTroopMembers(names);
+  }
+
   if (m_variables != nullptr) {
     m_variables->setTroopMembers(std::move(names));
   }

@@ -111,7 +111,7 @@ void EventCommandDialog::updateFields() {
       text = std::to_string(value.get<int64_t>());
       for (const auto& [id, name] : field.options) {
         if (value == id) {
-          text = glacier::tr(name);
+          text = field.literalOptions ? name : glacier::tr(name);
         }
       }
     }
@@ -152,7 +152,7 @@ void EventCommandDialog::selectField(int row) {
         m_options->setCurrentRow(value == true ? 1 : 0);
       } else {
         for (const auto& [id, label] : field.options) {
-          m_options->addItem(glacier::tr(label));
+          m_options->addItem(field.literalOptions ? label : glacier::tr(label));
           if (value == id) {
             m_options->setCurrentRow(m_options->count() - 1);
           }
@@ -619,6 +619,8 @@ bool EventCommandDialog::usesVariableNames(const EventFieldController::Field& fi
 
 void EventCommandDialog::setRouteContext(const MapState* map, const Json& event, const Json& page) {
   m_route.setContext(map, event, page);
+  m_controller.setMap(map, event);
+
   if (m_branch != nullptr) {
     m_branch->setMap(map, event);
   }
@@ -847,7 +849,7 @@ void EventCommandDialog::useForm(bool enabled) {
           current = int(names.size());
         }
 
-        names.push_back(glacier::tr(name));
+        names.push_back(field.literalOptions ? name : glacier::tr(name));
       }
 
       row.combo->setItems(std::move(names));

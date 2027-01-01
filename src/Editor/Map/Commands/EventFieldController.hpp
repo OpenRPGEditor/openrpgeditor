@@ -2,6 +2,7 @@
 #define ORE_EVENT_FIELD_CONTROLLER_HPP
 
 #include "Database/EventCode.hpp"
+#include "Editor/Map/Commands/CharacterTargetsPriv.hpp"
 #include "Editor/Map/Commands/CommandReference.hpp"
 #include <cstddef>
 #include <functional>
@@ -21,21 +22,28 @@ class EventFieldController final {
   using Json = nlohmann::ordered_json;
 
 public:
+  using Option = std::pair<int, std::string>;
+
   struct Field {
     size_t index;
     std::string label;
     int low;
     int high;
-    std::vector<std::pair<int, const char*>> options;
+    std::vector<Option> options;
     std::optional<std::string> key;
     std::optional<size_t> component;
     size_t dependents{};
     std::optional<CommandReference::Kind> record;
     Json defaultValue;
+    bool literalOptions{};
   };
 
   explicit EventFieldController(Json& command)
   : m_command(command) {}
+
+  void setMap(const MapState* map, const Json& event) {
+    m_characters.setMap(map, event);
+  }
 
   void reset();
   void load(int code, bool mz = false);
@@ -59,6 +67,7 @@ private:
   EventCode m_code{EventCode::Event_Dummy};
   std::vector<Field> m_fields;
   bool m_mz{};
+  CharacterTargets m_characters;
   Json m_targetMode;
   Json m_weatherType;
   int m_targetIndex{};

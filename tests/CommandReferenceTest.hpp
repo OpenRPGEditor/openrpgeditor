@@ -10,6 +10,7 @@
 #include "Editor/Project/Project.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
@@ -60,6 +61,11 @@ inline bool testCommandReferences() {
   editor::EventPageExtras extras;
   editor::EventCommandDialog form;
   form.setSwitchSource(&extras);
+  const auto command = [&](EventCode code, Json args) {
+    form.open({{"code", magic_enum::enum_integer(code)}, {"parameters", std::move(args)}});
+    form.layout(viewport);
+  };
+
   auto open = [&](Json args) {
     form.open({{"code", 111}, {"parameters", std::move(args)}});
     form.layout(viewport);
@@ -194,10 +200,86 @@ inline bool testCommandReferences() {
       return false;
     }
 
+    const auto combo = [&](std::string_view id) {
+      return dynamic_cast<glacier::ComboBox*>(form.findChild(id));
+    };
+
+    const auto heart = magic_enum::enum_integer(BalloonIcon::Heart);
+    const auto exchange = magic_enum::enum_integer(TransferMode::Exchange_With_Another_Event);
     const auto character = magic_enum::enum_integer(ConditionType::Character);
     const auto down = magic_enum::enum_integer(Direction::Down);
     for (const bool mz : {true, false}) {
       form.setMZ(mz);
+      for (const auto effect : {EventCode::Show_Animation, EventCode::Show_Balloon_Icon}) {
+        command(effect, {3, 1});
+        auto* wait = dynamic_cast<glacier::CheckBox*>(form.findChild("field2"));
+        if (wait == nullptr || !wait->isVisible() || wait->isChecked() || form.command().at("parameters") != Json{3, 1}) {
+          return false;
+        }
+
+        wait->setChecked(true);
+        if (form.command().at("parameters") != Json{3, 1, true}) {
+          return false;
+        }
+      }
+
+      command(EventCode::Show_Balloon_Icon, {3, heart, true, "tail"});
+      auto* event = combo("field0");
+      auto* icon = combo("field1");
+      if (event == nullptr || icon == nullptr || event->items().size() != 4 || event->currentText() != "003: Door" || icon->currentText() != "Heart" ||
+          icon->items().size() != magic_enum::enum_count<BalloonIcon>()) {
+        return false;
+      }
+
+      event->setCurrentIndex(2);
+      icon->setCurrentIndex(0);
+      if (event->currentText() != "001: Sentinel" || form.command().at("parameters") != Json{1, magic_enum::enum_integer(BalloonIcon::Exclamation), true, "tail"}) {
+        return false;
+      }
+
+      command(EventCode::Show_Balloon_Icon, {3, 12000, false});
+      const auto* custom = dynamic_cast<glacier::SpinBox*>(form.findChild("field1"));
+      if (custom == nullptr || custom->value() != 12000) {
+        return false;
+      }
+
+      command(EventCode::Show_Animation, {31, 1, false, "tail"});
+      if (event->currentText() != "Event 31") {
+        return false;
+      }
+
+      event->setCurrentIndex(0);
+      if (event->currentText() != "Player" || form.command().at("parameters") != Json{-1, 1, false, "tail"}) {
+        return false;
+      }
+
+      command(EventCode::Set_Event_Location, {1, exchange, 3, 0, down, "tail"});
+      auto* partner = combo("field2");
+      if (partner == nullptr || partner->currentText() != "003: Door" || event->items().front() != "This Event" || event->items().size() != 3) {
+        return false;
+      }
+
+      event->setCurrentIndex(2);
+      partner->setCurrentIndex(1);
+      if (form.command().at("parameters") != Json{3, exchange, 1, 0, down, "tail"}) {
+        return false;
+      }
+
+      if (mz) {
+        const auto source = magic_enum::enum_integer(LocationSource::Character);
+        const auto region = magic_enum::enum_integer(TileType::Region_ID);
+        command(EventCode::Get_Location_Info, {1, region, source, -1});
+        auto* location = combo("field3");
+        if (location == nullptr || location->currentText() != "Player") {
+          return false;
+        }
+
+        location->setCurrentIndex(3);
+        if (form.command().at("parameters") != Json{1, region, source, 3}) {
+          return false;
+        }
+      }
+
       open({character, 1, down, "tail"});
       auto* choice = dynamic_cast<glacier::ComboBox*>(form.findChild("characterChoice"));
       if (choice == nullptr || !choice->isVisible() || choice->currentText() != "001: Sentinel") {
@@ -308,11 +390,6 @@ inline bool testCommandReferences() {
   if (!selectNext("armorIdPicker", "Armor") || form.command()["parameters"] != Json::array({10, 7, false})) {
     return false;
   }
-
-  const auto command = [&](EventCode code, Json args) {
-    form.open({{"code", magic_enum::enum_integer(code)}, {"parameters", std::move(args)}});
-    form.layout(viewport);
-  };
 
   project.system.emplace().setVariables({"", "Original", "Stored"});
   extras.refreshObjects([](bool, auto& names) -> editor::ObjectPicker::Commit {

@@ -95,7 +95,23 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
     spin->valueChanged.connect(notify);
   }
 
-  m_category->currentIndexChanged.connect(notify);
+  m_category->currentIndexChanged.connect([this](int index) {
+    if (m_loading) {
+      return;
+    }
+
+    const auto type = magic_enum::enum_cast<GameDataType>(index);
+    if (!type || *type == m_type) {
+      return;
+    }
+
+    auto& previous = m_categories.at(magic_enum::enum_integer(m_type));
+    previous.value = m_data->value();
+    previous.property = m_property->value();
+    showCategory(*type);
+    changed.emit();
+  });
+
   m_script->textChanged.connect(notify);
 }
 
@@ -112,10 +128,19 @@ void VariableOperandForm::select(VariableControlOperand operand) {
   m_script->setEnabled(operand == VariableControlOperand::Script);
 }
 
+void VariableOperandForm::showCategory(GameDataType type) {
+  const bool loading = std::exchange(m_loading, true);
+  m_type = type;
+  const auto& data = m_categories.at(magic_enum::enum_integer(type));
+  m_data->setValue(data.value);
+  m_property->setValue(data.property);
+  m_loading = loading;
+}
+
 void VariableOperandForm::translate(bool mz) {
   const bool loading = m_loading;
   m_loading = true;
-  const int index = m_category->currentIndex();
+  const int index = magic_enum::enum_integer(m_type);
   std::vector<std::string> categories{glacier::tr("Item"),  glacier::tr("Weapon"),    glacier::tr("Armor"), glacier::tr("Actor"),
                                       glacier::tr("Enemy"), glacier::tr("Character"), glacier::tr("Party"), glacier::tr("Other")};
   if (mz || index == rpgm::EventCommandDraft::LAST_CATEGORY) {
@@ -141,12 +166,19 @@ void VariableOperandForm::load(const ControlVariables& command, bool named, bool
   m_id->setValue(m_operand == VariableControlOperand::Variable ? command.variable : 1);
   m_minimum->setValue(command.random.min);
   m_maximum->setValue(command.random.max);
-  const bool gameData = m_operand == VariableControlOperand::Game_Data;
-  const auto category = gameData ? command.gameData.type : GameDataType::Item;
-  translate(mz || category == GameDataType::Last);
-  m_category->setCurrentIndex(magic_enum::enum_integer(category));
-  m_data->setValue(gameData ? command.gameData.value : 1);
-  m_property->setValue(command.gameData.rawSource);
+  m_categories = {};
+  for (const auto type : {GameDataType::Item, GameDataType::Weapon, GameDataType::Armor, GameDataType::Actor}) {
+    m_categories.at(magic_enum::enum_integer(type)).value = 1;
+  }
+
+  auto category = GameDataType::Item;
+  if (m_operand == VariableControlOperand::Game_Data && magic_enum::enum_contains(command.gameData.type)) {
+    category = command.gameData.type;
+    m_categories.at(magic_enum::enum_integer(category)) = {.value = command.gameData.value, .property = command.gameData.rawSource};
+  }
+
+  showCategory(category);
+  translate(mz);
   ore::script::configureGameScript(*m_script, mz);
   m_script->setText(command.script);
   m_loading = false;
@@ -167,7 +199,7 @@ ControlVariables VariableOperandForm::command() const {
     result.random = {.min = m_minimum->value(), .max = m_maximum->value()};
     break;
   case VariableControlOperand::Game_Data:
-    result.gameData.type = magic_enum::enum_values<GameDataType>().at(m_category->currentIndex());
+    result.gameData.type = m_type;
     result.gameData.value = m_data->value();
     result.gameData.rawSource = m_property->value();
     break;

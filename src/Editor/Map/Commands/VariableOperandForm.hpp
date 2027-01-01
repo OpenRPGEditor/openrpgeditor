@@ -45,6 +45,15 @@ public:
 
 private:
   void select(VariableControlOperand operand);
+  void showCategory(GameDataType type);
+
+  struct CategoryDraft {
+    int value{};
+    int property{};
+  };
+
+  std::array<CategoryDraft, magic_enum::enum_count<GameDataType>()> m_categories{};
+  GameDataType m_type{GameDataType::Item};
   bool m_ready{}, m_loading{};
   VariableControlOperand m_operand{VariableControlOperand::Constant};
   VariableControlOperation m_operation{VariableControlOperation::_set__del_Set};

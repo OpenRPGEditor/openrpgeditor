@@ -925,6 +925,23 @@ inline bool testEventCommandForm() {
     return false;
   }
 
+  const auto actor = form.command();
+  category->setCurrentIndex(magic_enum::enum_integer(GameDataType::Enemy));
+  if (data->value() != 0 || property->value() != 0 || !enterNumber(*data, 2) || !enterNumber(*property, magic_enum::enum_integer(EnemyDataSource::MP))) {
+    return false;
+  }
+
+  const auto enemy = form.command();
+  category->setCurrentIndex(magic_enum::enum_integer(GameDataType::Actor));
+  if (form.command() != actor || data->value() != 12 || property->value() != magic_enum::enum_integer(ActorDataSource::Max_HP)) {
+    return false;
+  }
+
+  category->setCurrentIndex(magic_enum::enum_integer(GameDataType::Enemy));
+  if (form.command() != enemy || data->value() != 2 || property->value() != magic_enum::enum_integer(EnemyDataSource::MP)) {
+    return false;
+  }
+
   clickControl(*script);
   clickControl(*expression);
   form.handle({.type = TextInput, .text = "Math.PI"}, wide);
@@ -955,6 +972,16 @@ inline bool testEventCommandForm() {
     form.open({{"code", 122}, {"parameters", {1, 1, 0, 3, 0, 1, 0}}});
     form.layout(wide);
     if (category->items().size() != (mz ? 9U : 8U) || category->currentIndex() != 0) {
+      return false;
+    }
+
+    category->setCurrentIndex(magic_enum::enum_integer(GameDataType::Actor));
+    if (data->value() != 1 || property->value() != 0) {
+      return false;
+    }
+
+    category->setCurrentIndex(magic_enum::enum_integer(GameDataType::Enemy));
+    if (data->value() != 0 || property->value() != 0) {
       return false;
     }
   }

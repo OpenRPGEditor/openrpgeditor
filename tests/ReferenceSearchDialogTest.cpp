@@ -667,6 +667,24 @@ int main() {
     const auto originalCommon = project.documents->find(commonPath);
     CHECK(originalCommon);
     edits.emplace(std::string(rpgm::files::COMMON_EVENTS), Json(originalCommon->value()));
+    const auto set = magic_enum::enum_integer(VariableControlOperation::_set__del_Set);
+    const auto constant = magic_enum::enum_integer(VariableControlOperand::Constant);
+    const auto variable = magic_enum::enum_integer(VariableControlOperand::Variable);
+    const auto mode = magic_enum::enum_integer(TransferMode::Variable_Designation);
+    auto& route = edits.at(rpgm::files::COMMON_EVENTS).at(2).at("list");
+    route = Json::array({
+        command(EventCode::Control_Variables, {156, 156, set, constant, 4}),
+        command(EventCode::Control_Variables, {157, 158, set, variable, 156}),
+        command(EventCode::Transfer_Player, {mode, 158, 159, 160, 0, 0}),
+    });
+    CHECK(request(SearchType::Map, 4) && results->rowCount() == 1 && results->cellText(0, 4) == "3");
+    send({.type = KeyEnter});
+    CHECK(opened && opened->getCommonEventId() == 2 && opened->getStep() == 2 && opened->getCommand() && opened->getCommand()->code() == EventCode::Transfer_Player);
+    opened.reset();
+    route.at(0).at("parameters").at(4) = 1;
+    CHECK(request(SearchType::Map, 4) && results->rowCount() == 0);
+    CHECK(project.documents->find(commonPath) == originalCommon);
+
     edits.at(rpgm::files::COMMON_EVENTS).at(2).at("name") = "Edited bell";
     edits.at(rpgm::files::COMMON_EVENTS).at(2).at("list") = Json::array({command(EventCode::Comment, {"pending comment"})});
     const Json effects = Json::array(

@@ -3,8 +3,12 @@
 #include "Editor/Database/ImportMappings.hpp"
 #include "Editor/Database/MappingController.hpp"
 #include "Editor/Database/RecordForm.hpp"
+#include "Editor/Map/Commands/CommandMenu.hpp"
+#include "glacier/core/Action.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #if ORE_COMPILE_LAYOUTS
@@ -21,6 +25,7 @@ namespace editor {
 
 namespace {
 constexpr std::array TABS{trNoop("Variables"), trNoop("Switches"), trNoop("Common Events"), trNoop("LCF Import")};
+constexpr std::array MARKERS{"marker0", "marker1", "marker2", "marker3", "marker4", "marker5"};
 using Controller = MappingController;
 
 } // namespace
@@ -76,8 +81,16 @@ MappingEditor::MappingEditor(DatabasePages& pages)
     }
   });
 
-  for (int i = 0; i < 6; ++i) {
-    auto* button = m_form.button(std::format("marker{}", i));
+  auto* menu = m_markerMenu.addMenu("");
+  for (const auto* id : MARKERS) {
+    auto* button = m_form.button(id);
+    auto* choice = menu->emplaceChild<glacier::Action>(std::string(button->text()));
+    choice->triggered.connect([this, choice](bool) {
+      chooseMarker(choice->text());
+    });
+
+    menu->addAction(choice);
+
     button->clicked.connect([this, button] {
       auto* edit = m_form.edit("entryName");
       if (edit->isEnabled()) {
@@ -145,6 +158,11 @@ void MappingEditor::refresh() {
     return;
   }
 
+  m_form.layout->widget("formatHelp")->setToolTip(glacier::tr("Update ranges and references without game constants manually."));
+  for (const auto* id : MARKERS) {
+    m_form.button(id)->setToolTip(glacier::tr("Click to append this marker. Right-click to choose a different marker."));
+  }
+
   m_tab = m_controller.tabForDocument(m_tab);
   m_sync = true;
   m_tabs->setCurrentIndex(m_tab);
@@ -161,6 +179,8 @@ void MappingEditor::refresh() {
 }
 
 void MappingEditor::rebuild(const Controller::Entry* preferred) {
+  m_markerMenu.closeMenus();
+  m_help.cancel();
   const bool importing = m_tab == Controller::IMPORT_TAB;
   const auto& group = imports::GROUPS.at(static_cast<std::size_t>(m_importTabs->currentIndex()));
   m_sync = true;
@@ -214,8 +234,8 @@ void MappingEditor::select(int row) {
     auto* name = m_form.edit("entryName");
     name->setEnabled(valid);
     name->setText(valid ? std::string(m_table->cellText(row, 1)) : "");
-    for (int i = 0; i < 6; ++i) {
-      m_form.button(std::format("marker{}", i))->setEnabled(valid);
+    for (const auto* id : MARKERS) {
+      m_form.button(id)->setEnabled(valid);
     }
   } else {
     const auto& group = imports::GROUPS.at(static_cast<std::size_t>(m_importTabs->currentIndex()));
@@ -304,6 +324,36 @@ void MappingEditor::editMapping(bool remove) {
   }
 }
 
+void MappingEditor::chooseMarker(std::string_view symbol) {
+  if (m_markerTarget == nullptr || !m_markerTarget->isEnabled()) {
+    return;
+  }
+
+  // Keep all six symbols available for direct insertion.
+  for (const auto* id : MARKERS) {
+    auto* button = m_form.button(id);
+    if (button->text() == symbol && button != m_markerTarget) {
+      button->setText(std::string(m_markerTarget->text()));
+      m_markerTarget->setText(std::string(symbol));
+      break;
+    }
+  }
+}
+
+void MappingEditor::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  if (!isVisible() || m_tabs == nullptr) {
+    return;
+  }
+
+  glacier::Widget::render(renderer, theme);
+  if (m_markerMenu.openMenuIndex() >= 0) {
+    m_markerMenu.renderOpenPopup(renderer, theme);
+  } else {
+    m_help.track(*m_form.layout);
+    m_help.render(renderer, theme, geometry());
+  }
+}
+
 void MappingEditor::setGeometry(const glacier::Rect& rect) {
   glacier::Widget::setGeometry(rect);
   m_form.layout->setGeometry(rect);
@@ -315,12 +365,29 @@ bool MappingEditor::handle(const glacier::render::InputEvent& e, glacier::Rect v
     return false;
   }
 
+  m_help.handleEvent(e);
+  if (CommandMenu::dispatch(m_markerMenu, e)) {
+    return true;
+  }
+
   if (e.type == MouseDown || e.type == MouseMove || e.type == MouseUp) {
     m_pointer = {e.x, e.y};
   }
 
   if ((e.type == MouseDown || e.type == MouseWheel) && !viewport.contains(m_pointer)) {
     return false;
+  }
+
+  if (m_tab != Controller::IMPORT_TAB && ((e.type == MouseDown && e.button == 3) || e.type == KeyMenu)) {
+    for (const auto* id : MARKERS) {
+      auto* button = m_form.button(id);
+      if (button->isEnabled() && (e.type == KeyMenu ? button->isFocused() : button->geometry().contains(m_pointer))) {
+        m_markerTarget = button;
+        m_markerMenu.setLayoutDirection(layoutDirection());
+        CommandMenu::popup(m_markerMenu, e, button->geometry(), viewport);
+        return true;
+      }
+    }
   }
 
   if (m_tabs->handleEvent(e) || (m_tab == Controller::IMPORT_TAB && m_importTabs->handleEvent(e)) || m_form.tableInput(*m_table, e, m_pointer)) {

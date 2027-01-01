@@ -248,6 +248,33 @@ int main() {
   require(pages.file() == data / "System.json" && list->rowCount() == 1);
   name("entryName")->setText("Count");
   constexpr std::array markers{"ඞ", "⇄", "⌘", "≈", "∞", "▼"};
+  const auto* firstMarker = find.operator()<glacier::PushButton>("marker0");
+  const auto* secondMarker = find.operator()<glacier::PushButton>("marker1");
+  require(!firstMarker->toolTip().empty() && !find.operator()<glacier::Widget>("formatHelp")->toolTip().empty());
+  const auto origin = glacier::util::rectCenter(firstMarker->geometry());
+  const auto openMarkers = [&] {
+    for (const auto type : {MouseDown, MouseUp}) {
+      require(host.handle({.type = type, .x = origin.x, .y = origin.y, .button = 3}, origin));
+    }
+  };
+
+  openMarkers();
+  require(host.handle({.type = KeyEscape}, origin));
+  require(firstMarker->text() == markers.front() && name("entryName")->text() == "Count");
+  openMarkers();
+  const glacier::Vec2 second{.x = origin.x + 16, .y = origin.y + 39};
+  require(host.handle({.type = MouseDown, .x = second.x, .y = second.y, .button = 1}, second));
+  host.handle({.type = MouseUp, .x = second.x, .y = second.y, .button = 1}, second);
+  require(firstMarker->text() == markers.at(1) && secondMarker->text() == markers.front());
+  require(pages.document().at("variables").at(1) == "Count");
+  click("marker0");
+  require(pages.document().at("variables").at(1) == "Count⇄" && pages.undo());
+  host.refresh();
+  openMarkers();
+  const glacier::Vec2 first{.x = origin.x + 16, .y = origin.y + 12};
+  require(host.handle({.type = MouseDown, .x = first.x, .y = first.y, .button = 1}, first));
+  host.handle({.type = MouseUp, .x = first.x, .y = first.y, .button = 1}, first);
+
   std::string expected = "Count";
   for (std::size_t index = 0; index < markers.size(); ++index) {
     const auto id = std::format("marker{}", index);

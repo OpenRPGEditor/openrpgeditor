@@ -167,6 +167,27 @@ void idComparisons() {
     require(blocked.at("pages").at(0).at("list").at(2) == condition);
   }
 
+  const auto copy = [](int source, int target) {
+    const auto operation = magic_enum::enum_integer(VariableControlOperation::_set__del_Set);
+    const auto operand = magic_enum::enum_integer(VariableControlOperand::Variable);
+    return command(magic_enum::enum_integer(EventCode::Control_Variables), {target, target, operation, operand, source});
+  };
+  const auto first = copy(6, 7);
+  const auto second = copy(7, 8);
+  const auto reset = write(6, 7, VariableControlOperand::Constant);
+  const auto copied = command(magic_enum::enum_integer(EventCode::Conditional_Branch), {1, 8, 0, 2, 5});
+  auto chain = event(Json::array({location, first, second, reset, copied}));
+  require(remap(chain).empty());
+  const auto& commands = chain.at("pages").at(0).at("list");
+  require(commands.at(1) == first && commands.at(2) == second && commands.at(3) == reset);
+  require(commands.at(4).at("parameters").at(1) == 8 && commands.at(4).at("parameters").at(3) == 1);
+
+  for (const auto& invalid : {copy(0, 7), copy(9, 7), write(7, 7, VariableControlOperand::Script)}) {
+    auto blocked = event(Json::array({location, invalid, second, copied}));
+    require(!remap(blocked).empty());
+    require(blocked.at("pages").at(0).at("list").at(3) == copied);
+  }
+
   auto nested = note;
   nested.at("indent") = 1;
   auto differentScope = event(Json::array({location, nested, condition}));

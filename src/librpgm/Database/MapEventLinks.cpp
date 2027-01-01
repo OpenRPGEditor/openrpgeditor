@@ -229,7 +229,7 @@ struct PageLinks {
       return nullptr;
     }
 
-    const int variable = test->at(1).get<int>();
+    int variable = test->at(1).get<int>();
     while (step > 0) {
       auto& row = list.at(--step);
       if (field(row, "indent") != indent) {
@@ -252,13 +252,15 @@ struct PageLinks {
 
       if (kind == EventCode::Control_Variables) {
         const ControlVariables write(std::nullopt, *params);
-        if (!ReferenceSearch::preservesQuery(write, variable)) {
-          return &row;
+        if (const auto input = ReferenceSearch::queryInput(write, variable)) {
+          variable = *input;
+        } else {
+          return write.start == variable && write.end == variable ? &row : nullptr;
         }
       } else {
         const GetLocationInfoCommand location(std::nullopt, *params);
         if (!ReferenceSearch::preservesQuery(location, variable)) {
-          return &row;
+          return location.variable == variable ? &row : nullptr;
         }
       }
     }
@@ -266,9 +268,9 @@ struct PageLinks {
     return nullptr;
   }
 
-  bool compare(const Json& query, Json* next, int variable, const std::unordered_map<int, int>& ids, bool eventId = false) {
+  bool compare(const Json& query, Json* next, const std::unordered_map<int, int>& ids, bool eventId = false) {
     const auto indent = field(query, "indent");
-    if (next == nullptr || variable <= 0 || !indent || *indent < 0 || code(*next) != EventCode::Conditional_Branch || field(*next, "indent") != indent) {
+    if (next == nullptr || !indent || *indent < 0 || code(*next) != EventCode::Conditional_Branch || field(*next, "indent") != indent) {
       return false;
     }
 
@@ -278,7 +280,7 @@ struct PageLinks {
     }
 
     const ConditionalBranchCommand branch(std::nullopt, *params);
-    const auto compared = ReferenceSearch::comparedConstant(branch, variable);
+    const auto compared = ReferenceSearch::comparedConstant(branch, branch.variable.id);
     if (!compared) {
       return false;
     }
@@ -336,7 +338,7 @@ struct PageLinks {
     // Only a literal tile identifies the source of the returned ID.
     if (command.type == TileType::Event_ID || (command.type == TileType::Region_ID && !local->regionIds.empty())) {
       const auto& ids = command.type == TileType::Event_ID ? local->eventIds : local->regionIds;
-      indirect |= command.source != LocationSource::Direct_designation || !compare(row, next, command.variable, ids, command.type == TileType::Event_ID);
+      indirect |= command.source != LocationSource::Direct_designation || !compare(row, next, ids, command.type == TileType::Event_ID);
     }
   }
 
@@ -360,7 +362,7 @@ struct PageLinks {
       dynamic |= (command.gameData.rawSource == magic_enum::enum_integer(CharacterDataSource::Map_X) && local->x != 0) ||
                  (command.gameData.rawSource == magic_enum::enum_integer(CharacterDataSource::Map_Y) && local->y != 0);
     } else if (command.gameData.type == GameDataType::Other && command.gameData.value == magic_enum::enum_integer(OtherDataSource::Map_ID)) {
-      indirect |= command.operation != VariableControlOperation::_set__del_Set || command.start != command.end || !compare(row, next, command.start, {{local->mapId, destination}});
+      indirect |= command.operation != VariableControlOperation::_set__del_Set || command.start != command.end || !compare(row, next, {{local->mapId, destination}});
     }
   }
 

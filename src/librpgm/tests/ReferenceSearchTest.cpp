@@ -567,6 +567,50 @@ void comparisons(ReferenceSearch& refs, Event& event, CommonEvent& common) {
   refs.searchAllListsByTarget(7, SearchType::Map);
   check(refs.getListSize() == 0, "A tile read replaces the previous map ID");
 
+  const auto copy = std::make_shared<ControlVariables>();
+  copy->setIndent(0);
+  copy->start = location->variable;
+  copy->end = 6;
+  copy->operand = VariableControlOperand::Variable;
+  copy->variable = location->variable;
+  const auto reset = std::make_shared<ControlVariables>(*copy);
+  reset->end = reset->start;
+  reset->operand = VariableControlOperand::Constant;
+  reset->constant = 22;
+  const auto adjust = std::make_shared<ControlVariables>(*reset);
+  adjust->start = 5;
+  adjust->end = 5;
+  adjust->operation = VariableControlOperation::_pl__del_Add;
+  adjust->constant = 1;
+  const auto copied = std::make_shared<ConditionalBranchCommand>(*equal);
+  copied->variable.id = copy->end;
+  list.clear();
+  list.push_back(location);
+  list.push_back(copy);
+  list.push_back(reset);
+  list.push_back(adjust);
+  list.push_back(copied);
+  refs.searchAllListsByTarget(7, SearchType::Event);
+  check(refs.getListSize() == 1 && refs.getCommands().front().getStep() == 4, "Find a copied event ID after replacing the source and adjusting a sibling");
+  if (!refs.getCommands().empty()) {
+    const auto& hit = refs.getCommands().front();
+    check(ReferenceSearch::matches(hit, 7, SearchType::Event), "Revalidate the copied event ID");
+    copy->operation = VariableControlOperation::_pl__del_Add;
+    check(!ReferenceSearch::matches(hit, 7, SearchType::Event), "Arithmetic is not an ID copy");
+    copy->operation = VariableControlOperation::_set__del_Set;
+  }
+
+  for (const int changed : {reset->start, adjust->start}) {
+    copied->variable.id = changed;
+    refs.searchAllListsByTarget(7, SearchType::Event);
+    check(refs.getListSize() == 0, "Reject a changed copy");
+  }
+
+  list.at(0) = map;
+  copied->variable.id = copy->end;
+  refs.searchAllListsByTarget(7, SearchType::Map);
+  check(refs.getListSize() == 1, "Find a copied map ID");
+
   list.clear();
   list.push_back(map);
   list.push_back(unequal);

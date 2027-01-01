@@ -2,6 +2,8 @@
 #include "AnimationRoundTrip.hpp"
 #include "CollectionChanges.hpp"
 #include "Database/Database.hpp"
+#include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/TrackedVector.hpp"
 #include "SystemRoundTrip.hpp"
@@ -10,6 +12,9 @@
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <semaphore>
 #include <string>
 #include <string_view>
@@ -117,6 +122,15 @@ bool checkNames(const fs::path& root) {
     return false;
   }
 
+  // A malformed resident document must not fall back to the valid file on disk.
+  const auto invalid = nlohmann::ordered_json::array({nullptr, {{"id", 30}, {"name", 42}}});
+  queue.enqueueRecordNames("records.json", collect, std::make_shared<rpgm::JsonTransaction>(invalid, invalid.dump()));
+  queue.wait();
+  if (published != 1 || queue.snapshot().failed != 1) {
+    return false;
+  }
+
+  queue.reset();
   for (const auto* broken : {"{}", "[null,12]", R"([{"id":"oops"}])", R"([{"name":42}])", R"([{"name":"first"},{"list":[1,]}])", "[] true"}) {
     std::ofstream(path) << broken;
     queue.enqueueRecordNames("records.json", collect);
@@ -193,6 +207,25 @@ bool checkCommandReferences(const fs::path& root) {
         return false;
       }
     } else if (!db.animations || !db.tilesets || !db.commonEvents || db.tilesets->tileset(20)->flags().size() != 2) {
+      return false;
+    }
+  }
+
+  {
+    Database db(root.string(), "Game.rpgproject", "1.6", false, Database::Purpose::CommandFormatting);
+    db.documents = std::make_shared<rpgm::DatabaseDocuments>(data);
+    const auto publish = [&](std::string_view file, int id, std::string_view name) {
+      using Json = nlohmann::ordered_json;
+      const auto rows = Json::array({nullptr, {{"id", id}, {"name", name}}, {{"id", id}, {"name", "Duplicate"}}});
+      db.documents->publish(rpgm::files::dataFile(data, file), std::make_shared<rpgm::JsonTransaction>(rows, rows.dump()));
+    };
+
+    publish(rpgm::files::ANIMATIONS, 7, "Resident flame");
+    publish(rpgm::files::TILESETS, 20, "Resident town");
+    publish(rpgm::files::COMMON_EVENTS, 33, "Resident start");
+    db.load();
+    files.wait();
+    if (files.snapshot().failed != 0 || db.animationName(7) != "Resident flame" || db.tilesetName(20) != "Resident town" || db.commonEventName(33) != "Resident start") {
       return false;
     }
   }

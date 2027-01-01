@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Database/JsonTransaction.hpp"
 #include "Database/RecordNames.hpp"
 #include "Database/Serializable/ISerializable.hpp"
 #include "Database/Serializable/Task.hpp"
@@ -12,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -41,7 +43,7 @@ public:
   bool enqueue(const std::shared_ptr<ISerializable>& fileData, const TaskCallback& callback, bool sync = false);
 
   // Read-only ID lookup for command labels. Never publish a partial database object.
-  bool enqueueRecordNames(std::string_view path, std::function<void(rpgm::RecordNames)> callback);
+  bool enqueueRecordNames(std::string_view path, std::function<void(rpgm::RecordNames)> callback, std::shared_ptr<const rpgm::JsonTransaction> snapshot = {});
 
   // Stop scheduling work, wait for active serializers and discard unpublished results.
   void reset();

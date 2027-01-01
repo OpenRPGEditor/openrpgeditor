@@ -2,13 +2,18 @@
 
 #include "Database/TilePainter.hpp"
 #include "glacier/util/Math.hpp"
+#include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <functional>
+#include <numeric>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace editor {
@@ -209,21 +214,89 @@ private:
   // A gesture records one undo step for all affected layers and neighbors.
   friend class TilePainter;
 
+  struct Change {
+    int index;
+    std::uint16_t value;
+    std::uint16_t length{1};
+  };
+
   struct History {
+    std::vector<Change> changes;
     Layer cells;
     std::string label;
   };
 
+  [[nodiscard]] std::size_t sparseLimit() const {
+    return m_cells.size() * sizeof(Layer::value_type) / sizeof(Change);
+  }
+
+  static bool uniform(const Layer& layer, int first, int end) {
+    return end - first < 2 || std::equal(layer.begin() + first, layer.begin() + end - 1, layer.begin() + first + 1);
+  }
+
+  // Check the storage cost before allocating individual changes for a dense edit.
+  std::size_t collectChanges(std::vector<Change>* output) const {
+    constexpr int blockSize = 256;
+    const auto limit = sparseLimit();
+    std::size_t size{};
+    for (int start = 0; start < count;) {
+      const int end = start + std::min(blockSize, count - start);
+      if (std::equal(m_before.begin() + start, m_before.begin() + end, m_cells.begin() + start)) {
+        start = end;
+        continue;
+      }
+
+      // Both sides must be uniform so undo and redo can exchange a single value.
+      if (uniform(m_before, start, end) && uniform(m_cells, start, end)) {
+        ++size;
+        if (output != nullptr) {
+          output->push_back({.index = start, .value = m_before.at(start), .length = static_cast<std::uint16_t>(end - start)});
+        }
+      } else if (output == nullptr) {
+        size = std::inner_product(m_before.begin() + start, m_before.begin() + end, m_cells.begin() + start, size, std::plus<>{}, std::not_equal_to<>{});
+      } else {
+        for (int index = start; index < end; ++index) {
+          if (m_before.at(index) != m_cells.at(index)) {
+            output->push_back({.index = index, .value = m_before.at(index)});
+            ++size;
+          }
+        }
+      }
+
+      if (size >= limit) {
+        break;
+      }
+
+      start = end;
+    }
+
+    return size;
+  }
+
   void record(std::string label) {
-    if (m_before == m_cells) {
+    const auto size = collectChanges(nullptr);
+    if (size == 0) {
       return;
     }
 
-    if (m_undo.size() == 128) {
+    History entry{.changes = {}, .cells = {}, .label = std::move(label)};
+    if (size >= sparseLimit()) {
+      entry.cells = std::move(m_before);
+    } else {
+      entry.changes.reserve(size);
+      collectChanges(&entry.changes);
+    }
+
+    pushHistory(std::move(entry));
+  }
+
+  void pushHistory(History&& entry) {
+    constexpr std::size_t historyLimit = 128;
+    if (m_undo.size() == historyLimit) {
       m_undo.pop_front();
     }
 
-    m_undo.push_back({std::move(m_before), std::move(label)});
+    m_undo.push_back(std::move(entry));
     m_redo.clear();
   }
 
@@ -234,8 +307,21 @@ private:
     }
 
     touch();
-    to.push_back({std::move(m_cells), std::move(from.back().label)});
-    m_cells = std::move(from.back().cells);
+    auto& entry = from.back();
+    if (!entry.cells.empty()) {
+      m_cells.swap(entry.cells);
+    } else {
+      for (auto& change : entry.changes) {
+        if (change.length == 1) {
+          std::swap(m_cells.at(change.index), change.value);
+        } else {
+          const auto value = std::exchange(change.value, m_cells.at(change.index));
+          std::fill_n(m_cells.begin() + change.index, change.length, value);
+        }
+      }
+    }
+
+    to.push_back(std::move(entry));
     m_modified = m_cells != m_saved;
     from.pop_back();
   }

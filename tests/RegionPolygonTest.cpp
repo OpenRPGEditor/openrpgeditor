@@ -189,6 +189,42 @@ void translation() {
   tool.cancel();
 }
 
+void regionHistory() {
+  using Document = editor::MapDocument;
+  constexpr int width = 513;
+  constexpr int height = 3;
+  Document map;
+  const Document::Layer original(static_cast<std::size_t>(width) * height, 7);
+  map.reset(width, height, original);
+  map.applyStroke({{0, 1}, {map.count - 1, 2}}, "Corners");
+  const auto corners = map.cells();
+  map.begin(width, Document::Tool::Fill, 3);
+  map.commit();
+  const auto filled = map.cells();
+  map.checkpoint();
+
+  auto mixed = original;
+  for (int index = 0; index < map.count; index += 2) {
+    mixed.at(index) = 11;
+  }
+
+  check(map.applyLayer(mixed, "Replace"));
+  for (int pass = 0; pass < 2; ++pass) {
+    map.undo();
+    check(!map.isModified() && map.cells() == filled && map.redoText() == "Replace");
+    map.undo();
+    check(map.isModified() && map.cells() == corners && map.undoText() == "Corners");
+    map.undo();
+    check(map.cells() == original && !map.canUndo());
+    map.redo();
+    check(map.cells() == corners && map.undoText() == "Corners");
+    map.redo();
+    check(!map.isModified() && map.cells() == filled);
+    map.redo();
+    check(map.isModified() && map.cells() == mixed && !map.canRedo());
+  }
+}
+
 void cacheAndSnap() {
   using enum glacier::render::InputEventType;
   editor::MapDocument map;
@@ -414,5 +450,6 @@ int main() {
 
   large();
   translation();
+  regionHistory();
   cacheAndSnap();
 }

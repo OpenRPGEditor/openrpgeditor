@@ -37,7 +37,8 @@ public:
   [[nodiscard]] bool openTemplate(TemplateController& source) {
     resetTarget();
     m_template = &source;
-    return source.matches(m_path) && prepare(source.list());
+    m_watch = source.watch();
+    return m_watch.valid() && source.matches(m_path) && prepare(source.list());
   }
 
   [[nodiscard]] const Json& command() const {
@@ -57,11 +58,11 @@ public:
   }
 
   [[nodiscard]] bool current() const {
-    if (!m_list.is_array() || m_pages->file() != m_file) {
+    if (!m_watch.valid() || !m_list.is_array() || m_pages->file() != m_file) {
       return false;
     }
 
-    return m_template != nullptr ? m_template->matches(m_path) && m_template->list() == m_list : m_watch.valid();
+    return m_template == nullptr || (m_template->matches(m_path) && m_template->list() == m_list);
   }
 
   [[nodiscard]] bool apply(const Json& command, rpgm::CommandSequence::Edit edit) {

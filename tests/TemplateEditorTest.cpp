@@ -1,6 +1,7 @@
 #include "Database/EventCode.hpp"
 #include "Database/Template.hpp"
 #include "Database/TemplateCommands.hpp"
+#include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Map/Commands/CommandPicker.hpp"
@@ -278,6 +279,51 @@ int main() {
   editMessage()->click();
   entries.at(1).at("list").at(1).at("parameters").front() = "Second";
   require(stored == event.dump());
+
+  // Refreshing the panel must not transfer an open dialog to a replacement
+  // with the same ID, page and command list.
+  require(pages.undo());
+  host.refresh();
+  page->setCurrentIndex(1);
+  auto* stale = editMessage();
+  auto replacement = pages.document().at("templates").at(1);
+  replacement.at("name") = "Imported gate";
+  require(pages.set("/templates/1", replacement));
+  host.refresh();
+  page->setCurrentIndex(1);
+  if (host.commandEditor() != nullptr && host.commandEditor()->isOpen()) {
+    stale->click();
+  }
+
+  require(pages.document().at("templates").at(1) == replacement);
+  auto* active = editMessage();
+  require(pages.set("/templates/0/name", "Other template"));
+  active->click();
+  require(pages.document().at("templates").at(1).at("commands") == event.dump());
+
+  // The old selection must not publish its commands to the clipboard.
+  const auto& clipboard = ClipboardManager::instance();
+  constexpr auto kind = ClipboardManager::Kind::EventCommand;
+  const auto copied = clipboard.get(kind);
+  require(copied.has_value());
+  require(pages.set("/templates/1", replacement));
+  list->setFocused(true);
+  list->setSelectedRow(0);
+  for (const auto action : {KeyDelete, KeyCut, KeyCopy, KeyPaste, KeyEnter}) {
+    require(host.handle({.type = action}, {}));
+    require(pages.document().at("templates").at(1) == replacement);
+    require(clipboard.get(kind) == copied);
+    require(!host.commandEditor()->isOpen());
+  }
+
+  host.refresh();
+  page->setCurrentIndex(1);
+  list->setFocused(true);
+  list->setSelectedRow(0);
+  require(host.handle({.type = KeyCopy}, {}));
+  const auto fresh = clipboard.get(kind);
+  require(fresh.has_value() && fresh != copied);
+
   require(pages.set("/templates/1/commands", "{bad"));
   host.refresh();
   require(!list->isVisible() && pages.document()["templates"][1]["commands"] == "{bad");

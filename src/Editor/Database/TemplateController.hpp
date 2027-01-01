@@ -194,6 +194,10 @@ public:
     return m_list;
   }
 
+  [[nodiscard]] DatabasePages::RecordWatch watch() const {
+    return m_watch;
+  }
+
   [[nodiscard]] bool matches(std::string_view path) const {
     if (!m_list.is_array() || !current() || path != m_path + "/" + m_key) {
       return false;

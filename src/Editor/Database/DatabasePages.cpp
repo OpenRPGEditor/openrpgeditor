@@ -2,6 +2,7 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseField.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseGeneration.hpp"
 #include "Database/DatabaseRecord.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Database/GameConstants.hpp"
@@ -27,6 +28,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -116,6 +118,8 @@ struct Change {
 
 struct Document {
   Schema schema;
+  fs::path file;
+  rpgm::DatabaseGeneration generation;
   Json data;
   std::optional<std::string> bytes;
   std::deque<Change> past;
@@ -126,6 +130,25 @@ struct Document {
   std::optional<Json> baseline;
   std::optional<size_t> originalSize;
   std::map<std::size_t, std::weak_ptr<bool>> watches;
+
+  void syncName(const Json& row, std::size_t slot) const {
+    if (!generation.current() || !row.is_object()) {
+      return;
+    }
+
+    const auto name = row.find("name");
+    rpgm::syncRecordName(file, slot, name == row.end() ? std::string_view{} : name->get_ref<const std::string&>());
+  }
+
+  void syncNames(const Json& rows) const {
+    if (schema != Schema::Records || !generation.current() || rpgm::activeDocuments(file.parent_path()) == nullptr) {
+      return;
+    }
+
+    for (std::size_t slot = 1; slot < rows.size(); ++slot) {
+      syncName(rows.at(slot), slot);
+    }
+  }
 
   void invalidate(std::optional<std::size_t> slot = std::nullopt) {
     std::erase_if(watches, [slot](const auto& item) {
@@ -183,7 +206,23 @@ struct Document {
     originals.clear();
   }
 
+  void restoreNames() const {
+    if (schema != Schema::Records || !generation.current()) {
+      return;
+    }
+
+    if (baseline) {
+      syncNames(*baseline);
+      return;
+    }
+
+    for (const auto& [slot, row] : originals) {
+      syncName(row, slot);
+    }
+  }
+
   void discard() {
+    restoreNames();
     invalidate();
     if (baseline) {
       data = std::move(*baseline);
@@ -312,8 +351,12 @@ struct Document {
       target->swap(change.value);
     } else if (record) {
       invalidate(slot);
+      if (change.path.size() == 1 || (change.path.size() == 2 && change.path.back() == "name")) {
+        syncName(data.at(slot), slot);
+      }
     } else {
       invalidate();
+      syncNames(data);
     }
 
     if (baseline) {
@@ -364,6 +407,7 @@ struct DatabasePages::State {
     // Readers may retain a snapshot after the editor closes or changes project.
     for (const auto& [path, page] : documents) {
       page->invalidate();
+      page->restoreNames();
     }
   }
 
@@ -428,7 +472,7 @@ struct DatabasePages::State {
     }
 
     if (reload || !documents.contains(path)) {
-      Document next{schema};
+      Document next{.schema = schema, .file = path};
       if (!safeDirectory(path)) {
         return fail(trFormat("Cannot read {}.", path.filename().string()));
       }
@@ -468,6 +512,10 @@ struct DatabasePages::State {
       // Leave pending edits valid when reading or validating a replacement fails.
       if (const auto previous = documents.find(path); previous != documents.end()) {
         previous->second->invalidate();
+      }
+
+      if (reload) {
+        next.syncNames(next.data);
       }
 
       documents.insert_or_assign(path, std::make_shared<Document>(std::move(next)));

@@ -1,7 +1,8 @@
-#include "Editor/Map/Tilemap/TilePainter.hpp"
+#include "Database/TilePainter.hpp"
 #include "Database/TileHelper.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/MapPaintInput.hpp"
+#include "Editor/Map/Tilemap/TilePainter.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -478,10 +479,102 @@ int invalidInputs() {
 
   return 0;
 }
+
+int roofJoins() {
+  constexpr std::array modes{Mode::Layer1, Mode::Layer2, Mode::Layer3, Mode::Layer4};
+  constexpr Cell original{A5, 2, 3, 4, 0x800a};
+  for (std::size_t plane = 0; plane < modes.size(); ++plane) {
+    Fixture map(5, 7, original);
+    auto& painter = map.painter;
+    painter.setMode(modes.at(plane));
+    painter.setBrush(A3);
+    if (!painter.begin(6, Tool::Rectangle) || !painter.drag(28) || !painter.commit()) {
+      return 83;
+    }
+
+    painter.checkpoint();
+    const auto joined = map.layers.at(plane).cells();
+    // Extending the center column separates the entire roof, including the far end.
+    if (!map.draw(2, A3)) {
+      return 84;
+    }
+
+    for (const int row : {2, 3, 4, 5}) {
+      for (const int column : {1, 2, 3}) {
+        auto expected = original;
+        expected.at(plane) = A3 + (row == 5 ? 13 : 5);
+        if (map.cell((row * 5) + column) != expected) {
+          return 85;
+        }
+      }
+    }
+
+    const auto separated = map.layers.at(plane).cells();
+    if (!painter.undo() || painter.isModified() || map.layers.at(plane).cells() != joined || !painter.redo() || map.layers.at(plane).cells() != separated) {
+      return 86;
+    }
+
+    if (!map.draw(2, original.at(plane)) || map.layers.at(plane).cells() != joined || painter.isModified()) {
+      return 87;
+    }
+
+    // A floor change above the roof must not erase a hand-painted seam below.
+    if (!map.draw(22, A3 + 5, true) || !map.draw(2, A2) || map.cell(22).at(plane) != A3 + 5 || !painter.undo() || !painter.undo() || painter.isModified()) {
+      return 90;
+    }
+
+    // A two-column rectangle at the bottom changes the joins at the top.
+    painter.setBrush(A3);
+    if (!painter.begin(31, Tool::Rectangle) || !painter.drag(32) || map.cell(7).at(plane) != A3 + 6 || map.cell(8).at(plane) != A3 + 7 || !painter.cancel() || map.layers.at(plane).cells() != joined ||
+        painter.isModified()) {
+      return 89;
+    }
+
+    // Each mouse move must use the joins left by the preceding move.
+    if (!painter.begin(1, Tool::Pencil) || !painter.drag(2) || !painter.drag(3) || map.cell(22).at(plane) != A3 || !painter.commit() || !painter.undo() || map.layers.at(plane).cells() != joined) {
+      return 91;
+    }
+
+    // Shift-painting an exact shape must leave adjoining columns untouched.
+    if (!map.draw(32, A3, true) || map.layers.at(plane).cells().at(27) != joined.at(27) || !painter.undo() || painter.isModified()) {
+      return 88;
+    }
+  }
+
+  return 0;
+}
+
+int groundShadows() {
+  // Replacing grass with sand must not erase hand-painted shadows on adjacent ground.
+  for (const auto tool : {Tool::Pencil, Tool::Rectangle}) {
+    Fixture grass(5, 5, {A2, 0, 0, 0, 0x4005});
+    auto& pen = grass.painter;
+    pen.setBrush(A2 + 48);
+    if (!pen.begin(6, tool) || (tool == Tool::Rectangle && !pen.drag(12)) || !pen.commit()) {
+      return 17;
+    }
+
+    const int last = tool == Tool::Rectangle ? 2 : 1;
+    for (int row = 0; row < 5; ++row) {
+      for (int column = 0; column < 5; ++column) {
+        const bool painted = row >= 1 && row <= last && column >= 1 && column <= last;
+        if (grass.cell((row * 5) + column).at(::TilePainter::SHADOW_LAYER) != (painted ? 0x4000 : 0x4005)) {
+          return 18;
+        }
+      }
+    }
+
+    if (!pen.undo() || pen.isModified() || !pen.redo() || !pen.isModified()) {
+      return 19;
+    }
+  }
+
+  return 0;
+}
 } // namespace
 
 int main() {
-  for (auto check : {automatic, autotiles, selectedLayers, previews, fills, shadowsAndPlugins, savedState, importedMaps, pointerStrokes, invalidInputs}) {
+  for (auto check : {automatic, autotiles, groundShadows, roofJoins, selectedLayers, previews, fills, shadowsAndPlugins, savedState, importedMaps, pointerStrokes, invalidInputs}) {
     if (const int error = check()) {
       return error;
     }

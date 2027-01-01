@@ -7,6 +7,7 @@
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 
+#include "Editor/Map/MergeEventController.hpp"
 #include "Editor/Map/MergePlacementController.hpp"
 #include "Editor/Map/MergeTilePreview.hpp"
 #include "glacier/core/Theme.hpp"
@@ -73,15 +74,9 @@ private:
     MapPlacement original;
   };
 
-  struct EventSlot {
-    int row{};
-    int original{};
-    int destination{};
-    std::string label;
-  };
-
+  [[nodiscard]] std::string eventLabel(const MergeEventController::Entry& entry) const;
+  void showEvent();
   void refreshEvents();
-  void selectEvent(int destination);
   void assignSlot(int destination);
   void choose();
   bool add(int id);
@@ -107,8 +102,7 @@ private:
   glacier::SpinBox* m_slot{};
   glacier::PushButton* m_assign{};
   glacier::PushButton* m_auto{};
-  std::vector<EventSlot> m_events;
-  int m_selectedSlot{};
+  MergeEventController m_events;
   bool m_choosingEvent{};
   glacier::SpinBox* m_x{};
   glacier::SpinBox* m_y{};

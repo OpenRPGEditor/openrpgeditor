@@ -4,10 +4,10 @@
 #include "Database/EventCode.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/MapData.hpp"
+#include "Database/MergeEventSlots.hpp"
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/MapPlacement.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
-#include "Editor/Map/MergeEventSlots.hpp"
 #include "Editor/Project/Project.hpp"
 #include <magic_enum/magic_enum.hpp>
 
@@ -352,7 +352,7 @@ void customSlots() {
   invalid(3, 1);
   invalid(3, 0);
   invalid(3, -1);
-  invalid(3, editor::MergeEventSlots::MAX_MANUAL_SLOT + 1);
+  invalid(3, rpgm::MergeEventSlots::MAX_MANUAL_SLOT + 1);
   invalid(0, 2);
   invalid(2, 2);
   invalid(4, 2);

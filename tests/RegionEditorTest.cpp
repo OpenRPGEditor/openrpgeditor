@@ -4,6 +4,7 @@
 #include "Editor/Map/RegionTools.hpp"
 #include "Editor/Project/Project.hpp"
 #include "glacier/core/Application.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -131,6 +132,33 @@ int main() {
   toggle("define");
   CHECK(definitions == 1);
   CHECK(panel.widget("define")->isEnabled());
+
+  using glacier::Key;
+  const auto press = [&](Key key) {
+    return tools.handleShortcut({.type = KeyCharacter, .key = key});
+  };
+
+  CHECK(!tools.handleShortcut({.type = TextInput, .text = "p", .key = Key::P}));
+  CHECK(!tools.handleShortcut({.type = KeyInput, .control = true, .key = Key::R}));
+  CHECK(!tools.handleShortcut({.type = KeyCharacter, .altGr = true, .key = Key::P}));
+  CHECK(!tools.handleShortcut({.type = KeyCharacter, .key = Key::X, .physicalKey = Key::P}));
+  CHECK(!overlay.enabled && definitions == 1);
+  panel.widget("polygon")->setVisible(false);
+  CHECK(!press(Key::P) && !overlay.enabled && calls == 1);
+  panel.widget("polygon")->setVisible(true);
+  CHECK(press(Key::P) && overlay.enabled && calls == 2);
+  CHECK(press(Key::I) && overlay.isolate);
+  CHECK(press(Key::D) && !overlay.showIds);
+  CHECK(press(Key::N) && !overlay.showNames);
+  CHECK(press(Key::E) && !overlay.showOutlines);
+  CHECK(press(Key::R) && definitions == 2);
+  CHECK(tools.handleShortcut({.type = KeyInput, .physicalKey = Key::P}) && !overlay.enabled && calls == 3);
+  CHECK(panel.widget("polygon")->toolTip().ends_with("(P)"));
+  tools.setRegion(2, editor::RegionDefinitions{});
+  CHECK(!press(Key::R) && definitions == 2);
+  tools.setRegion(2, map.regions);
+  tools.reset();
+
   auto send = [&](glacier::render::InputEvent event) {
     dialog.handle(renderer, event, area);
     dialog.layout(area);

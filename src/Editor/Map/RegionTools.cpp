@@ -3,9 +3,11 @@
 #include "Editor/Map/RegionDefinitions.hpp"
 #include "Editor/Map/RegionOverlay.hpp"
 #include "Editor/Map/RegionTools.ui.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/layout/GridLayout.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 
 #include <algorithm>
@@ -46,6 +48,16 @@ RegionTools::RegionTools(RegionOverlay& overlay)
   m_names->setToolTip(glacier::tr("Display region names where they fit"));
   m_edges->setToolTip(glacier::tr("Outline islands and holes"));
   m_define->setToolTip(glacier::tr("Edit region names and colors or jump to a region"));
+
+  using glacier::Key;
+  m_shortcuts = {
+      Shortcut{.key = Key::P, .button = m_polygon}, Shortcut{.key = Key::I, .button = m_isolate}, Shortcut{.key = Key::D, .button = m_ids},
+      Shortcut{.key = Key::N, .button = m_names},   Shortcut{.key = Key::E, .button = m_edges},   Shortcut{.key = Key::R, .button = m_define},
+  };
+  for (const auto& [key, button] : m_shortcuts) {
+    button->setToolTip(std::format("{} ({})", button->toolTip(), glacier::shortcutName(key)));
+  }
+
   m_define->clicked.connect([this] {
     defineRequested.emit();
   });
@@ -141,6 +153,29 @@ float RegionTools::heightForWidth(float width) {
   }
 
   return m_height;
+}
+
+bool RegionTools::handleShortcut(const glacier::render::InputEvent& event) {
+  using enum glacier::render::InputEventType;
+  if (!m_ready || m_overlay.active() || (event.type != KeyCharacter && event.type != KeyInput) || event.modifiers() != glacier::KeyModifier::NoModifier) {
+    return false;
+  }
+
+  const auto key = event.key == glacier::Key::Unknown ? event.physicalKey : event.key;
+  for (const auto& [binding, button] : m_shortcuts) {
+    if (key != binding) {
+      continue;
+    }
+
+    if (!button->isEnabled() || !button->isVisible()) {
+      return false;
+    }
+
+    button->click();
+    return true;
+  }
+
+  return false;
 }
 
 void RegionTools::reset() {

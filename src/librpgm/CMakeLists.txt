@@ -252,6 +252,7 @@ add_library(librpgm STATIC
     Database/MovementSequence.cpp
     Database/MovementDraft.cpp
     Database/MapEventLinks.cpp
+    Database/MapSplit.cpp
 )
 set_source_files_properties(Utils/AtomicFile.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 target_compile_features(librpgm PUBLIC cxx_std_23)

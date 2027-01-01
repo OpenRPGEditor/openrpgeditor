@@ -1,7 +1,9 @@
-#include "Editor/Map/MapSplit.hpp"
+#include "Database/MapSplit.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
+#include "Database/MapEventLinks.hpp"
 #include "Editor/Map/MapOperations.hpp"
+#include "Editor/Map/MapSplit.hpp"
 #include <magic_enum/magic_enum.hpp>
 
 #include <cstddef>
@@ -71,6 +73,19 @@ int main() {
   }
 
   check(source == before && warnings.size() == 3 && error.empty());
+  const auto savedMaps = maps;
+  const auto savedWarnings = warnings;
+  check(!MapSplit::compose(source, 7, {right, left}, {12, 11}, maps, error, warnings, 7));
+  check(maps == savedMaps && warnings == savedWarnings && !error.empty());
+  check(MapSplit::compose(source, 7, {right, left}, {12, 11}, maps, error, warnings, 8));
+  check(maps == savedMaps && warnings == savedWarnings && error.empty());
+
+  std::vector<rpgm::MapEventLinks::Issue> issues;
+  using Error = rpgm::MapSplit::Error;
+  check(rpgm::MapSplit::compose(source, 7, {right, left}, {12, 11}, maps, issues) == Error::None);
+  check(maps == savedMaps && issues.size() == warnings.size());
+  check(rpgm::MapSplit::compose(source, 7, {right, left}, {12, 11}, maps, issues, 7) == Error::EventLimit);
+  check(maps == savedMaps && issues.size() == warnings.size());
   check(MapOperations::valid(maps.front()) && MapOperations::valid(maps.back()));
   check(maps.front().at("plugin") == source.at("plugin"));
   for (std::size_t layer = 0; layer < 6; ++layer) {

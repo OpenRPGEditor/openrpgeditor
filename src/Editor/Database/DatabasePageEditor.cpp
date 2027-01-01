@@ -434,6 +434,7 @@ void DatabasePageEditor::choosePanel() {
     if (page == ANIMATIONS_CATEGORY && m_pages.document().is_array()) {
       if (m_animations == nullptr) {
         m_animations = emplaceChild<AnimationEditor>(m_pages);
+        m_animations->setObjectName("animationEditor");
         m_animations->previewChanged.connect([this] {
           if (m_panel == m_animations && m_pages.category() == ANIMATIONS_CATEGORY && m_rows.valid(m_record)) {
             showTimeline(m_rows.lookup(m_pages.document(), m_record));
@@ -1100,6 +1101,16 @@ void DatabasePageEditor::showTimeline(const Json* record) {
       return active() && finish(controller->edit(snapshot, path, std::move(value)), false);
     });
 
+    if (m_animations != nullptr && m_panel == m_animations) {
+      m_timeline->setSoundPicker([this, active](int index, const Json& cue) {
+        if (active() && m_panel == m_animations) {
+          m_animations->chooseSound(index, cue);
+        }
+      });
+    } else {
+      m_timeline->setSoundPicker({});
+    }
+
     m_timeline->setFlashPicker([this, controller, active, finish](const Json& snapshot, const std::string& path, const Json& color) {
       if (!active() || (m_command && m_command->isOpen())) {
         return;
@@ -1142,6 +1153,7 @@ void DatabasePageEditor::showTimeline(const Json* record) {
     m_timeline->setRecordWriter({});
     m_timeline->setPropertyWriter({});
     m_timeline->setFlashPicker({});
+    m_timeline->setSoundPicker({});
     m_timeline->setTrackWriter({});
     m_timeline->setPlaying(false);
     m_timeline->setFrame(0);

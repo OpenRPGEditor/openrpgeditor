@@ -109,6 +109,8 @@ public:
   void setPropertyWriter(PropertyWriter write);
   using FlashPicker = std::function<void(const nlohmann::ordered_json&, const std::string&, const nlohmann::ordered_json&)>;
   void setFlashPicker(FlashPicker picker);
+  using SoundPicker = std::function<void(int, const nlohmann::ordered_json&)>;
+  void setSoundPicker(SoundPicker picker);
   // Validate and persist a lane before changing the timeline or notifying observers.
   void setTrackWriter(PropertyWriter write);
   [[nodiscard]] glacier::LineEdit* propertyInput() const;

@@ -203,6 +203,23 @@ void AnimationTimeline::setFlashPicker(FlashPicker picker) {
   });
 }
 
+void AnimationTimeline::setSoundPicker(SoundPicker picker) {
+  if (m_details == nullptr) {
+    return;
+  }
+
+  if (!picker) {
+    m_details->setSoundPicker({});
+    return;
+  }
+
+  m_details->setSoundPicker([this, picker = std::move(picker)](int index, const Json& cue) {
+    if (isVisible() && detailsVisible() && !m_playing && m_drag == Drag::None) {
+      picker(index, cue);
+    }
+  });
+}
+
 void AnimationTimeline::setPropertyWriter(PropertyWriter write) {
   if (m_details == nullptr) {
     return;

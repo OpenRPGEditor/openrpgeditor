@@ -15,6 +15,7 @@
 #include "Database/EventCommands/TransferPlayer.hpp"
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
+#include "Database/QueryVariablesPriv.hpp"
 #include "Database/ReferenceSearch.hpp"
 
 #include <algorithm>
@@ -67,12 +68,118 @@ bool hasScript(const Json& route) {
          });
 }
 
+// Keep only values known on every path. A transfer reads the original
+// command stream, so later uses of its variables keep their original values.
+class TransferVariables {
+public:
+  void observe(EventCode kind, const Json& row) {
+    const auto indent = field(row, "indent");
+    const auto params = row.find("parameters");
+    // Unknown opcodes also decode to Event_Dummy. Only an actual terminator
+    // can carry known values to the end of a conditional arm.
+    const bool unknown = kind == EventCode::Event_Dummy && field(row, "code") != magic_enum::enum_integer(EventCode::Event_Dummy);
+    if (unknown || !indent || *indent < 0 || params == row.end() || !params->is_array()) {
+      clear();
+      return;
+    }
+
+    if (kind == EventCode::Else || kind == EventCode::End) {
+      if (m_branches.empty() || std::cmp_not_equal(*indent, m_branches.size() - 1)) {
+        clear();
+        return;
+      }
+
+      auto& branch = m_branches.back();
+      if (kind == EventCode::Else) {
+        if (branch.hasElse) {
+          clear();
+          return;
+        }
+
+        branch.hasElse = true;
+        std::swap(m_values, branch.other);
+      } else {
+        m_values.retain(branch.other);
+        m_branches.pop_back();
+      }
+
+      return;
+    }
+
+    if (std::cmp_not_equal(*indent, m_branches.size())) {
+      clear();
+      return;
+    }
+
+    if (kind == EventCode::Conditional_Branch) {
+      if (!validCommandParameters(magic_enum::enum_integer(kind), *params) || params->at(0) == magic_enum::enum_integer(ConditionType::Script)) {
+        m_values.clear();
+      }
+
+      m_branches.push_back({.other = m_values});
+    } else if (kind == EventCode::Control_Variables && validCommandParameters(magic_enum::enum_integer(kind), *params)) {
+      const ControlVariables write(std::nullopt, *params);
+      if (!writesOnlyRange(write)) {
+        m_values.clear();
+      } else if (write.operation == VariableControlOperation::_set__del_Set && write.operand == VariableControlOperand::Constant) {
+        m_values.assign({.first = write.start, .last = write.end}, write.constant);
+      } else {
+        m_values.apply(write);
+      }
+    } else if (kind == EventCode::Get_Location_Info && validCommandParameters(magic_enum::enum_integer(kind), *params)) {
+      const GetLocationInfoCommand location(std::nullopt, *params);
+      if (location.variable > 0) {
+        m_values.assign(location.variable, std::nullopt);
+      } else {
+        m_values.clear();
+      }
+    } else if (kind != EventCode::Set_Vehicle_Location && kind != EventCode::Transfer_Player && !ReferenceSearch::isComment(kind) && kind != EventCode::Event_Dummy) {
+      m_values.clear();
+    }
+  }
+
+  template <typename Command>
+  bool resolve(Command& command) const {
+    const auto map = m_values.lookup(command.mapId);
+    const auto column = m_values.lookup(command.x);
+    const auto row = m_values.lookup(command.y);
+    if (!map || *map <= 0 || !column || *column < 0 || !row || *row < 0) {
+      return false;
+    }
+
+    command.mode = TransferMode::Direct;
+    command.mapId = *map;
+    command.x = *column;
+    command.y = *row;
+    return true;
+  }
+
+  void invalidate() {
+    m_values.clear();
+  }
+
+private:
+  struct Branch {
+    QueryVariables<int> other;
+    bool hasElse{};
+  };
+
+  void clear() {
+    m_values.clear();
+    m_branches.clear();
+  }
+
+  QueryVariables<int> m_values;
+  std::vector<Branch> m_branches;
+};
+
 struct PageLinks {
   const Source* local;
   int destination{};
   std::span<const Source> sources;
   const MapEventLinks::Locate* locate{};
   bool custom{}, dynamic{}, unresolved{}, indirect{};
+  std::optional<TransferVariables> transfers;
 
   bool shift(int& column, int& row, const Source& target) {
     if (locate != nullptr) {
@@ -101,7 +208,7 @@ struct PageLinks {
 
   template <typename Command>
   void transfer(Command& command, Json& params, std::size_t mapSlot) {
-    if (command.mode == TransferMode::Variable_Designation) {
+    if (command.mode == TransferMode::Variable_Designation && (!transfers || !transfers->resolve(command))) {
       dynamic = true;
       return;
     }
@@ -113,6 +220,7 @@ struct PageLinks {
     if (locate != nullptr) {
       if (command.mapId == local->mapId) {
         if (const auto tile = (*locate)(command.x, command.y)) {
+          params.at(mapSlot - 1) = magic_enum::enum_integer(TransferMode::Direct);
           params.at(mapSlot) = tile->mapId;
           params.at(mapSlot + 1) = tile->x;
           params.at(mapSlot + 2) = tile->y;
@@ -131,6 +239,7 @@ struct PageLinks {
     }
 
     command.remapReferences(SearchType::Map, {{target->mapId, destination}});
+    params.at(mapSlot - 1) = magic_enum::enum_integer(TransferMode::Direct);
     params.at(mapSlot) = command.mapId;
     params.at(mapSlot + 1) = command.x;
     params.at(mapSlot + 2) = command.y;
@@ -367,6 +476,10 @@ struct PageLinks {
   }
 
   void remap(EventCode kind, Json& row, Json* next) {
+    if (transfers) {
+      transfers->observe(kind, row);
+    }
+
     if (kind == EventCode::Script || kind == EventCode::Next_Script || kind == EventCode::Plugin_Command_del_MV || kind == EventCode::Plugin_Command_del_MZ ||
         kind == EventCode::Next_PluginMZ_Command) {
       custom = true;
@@ -385,6 +498,10 @@ struct PageLinks {
       if (integerPrefix(params, 6)) {
         TransferPlayerCommand command(std::nullopt, params);
         transfer(command, params, 1);
+      }
+
+      if (transfers) {
+        transfers->invalidate();
       }
 
       break;
@@ -474,6 +591,22 @@ std::vector<MapEventLinks::Issue> MapEventLinks::remap(Json& event, int sourceId
     }
 
     if (const auto list = page.find("list"); list != page.end() && list->is_array()) {
+      const auto usesVariables = [](const Json& row) {
+        const auto opcode = field(row, "code");
+        const bool vehicle = opcode == magic_enum::enum_integer(EventCode::Set_Vehicle_Location);
+        if (!vehicle && opcode != magic_enum::enum_integer(EventCode::Transfer_Player)) {
+          return false;
+        }
+
+        const auto params = row.find("parameters");
+        const std::size_t mode = vehicle ? 1 : 0;
+        return params != row.end() && params->is_array() && params->size() > mode && params->at(mode) == magic_enum::enum_integer(TransferMode::Variable_Designation);
+      };
+
+      if (std::ranges::any_of(*list, usesVariables)) {
+        links.transfers.emplace();
+      }
+
       std::size_t first = 0;
       for (std::size_t step = 0; step < list->size(); ++step) {
         auto& branch = list->at(step);

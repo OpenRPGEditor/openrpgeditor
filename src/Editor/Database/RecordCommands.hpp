@@ -44,7 +44,7 @@ public:
   void bind(std::string pointer) {
     m_menu.closeMenus();
     m_key = std::move(pointer);
-    m_snapshot = listValue();
+    readList();
     m_commandController.bind(m_commands, m_snapshot);
   }
 
@@ -59,7 +59,7 @@ public:
   }
 
   void refreshCommand(int index, bool replacing = false) {
-    m_snapshot = listValue();
+    readList();
     m_commandController.update(m_commands, m_snapshot, {.selected = index}, replacing);
     m_commands.setFocused(true);
   }
@@ -168,9 +168,19 @@ private:
   CommandMenu m_menu;
   Json m_snapshot;
 
+  DatabasePages::RecordWatch m_watch;
+
+  void readList() {
+    if (m_decoded == nullptr) {
+      m_watch = m_selected.pages.watchList(m_selected.path + "/" + m_key);
+    }
+
+    m_snapshot = listValue();
+  }
+
   void invoke(CommandAction action) {
     const int index = m_commandController.sourceRow(m_commands.selectedRow());
-    if (index < 0 || (m_current && !m_current())) {
+    if (index < 0 || !(m_current ? m_current() : m_watch.valid())) {
       return;
     }
 

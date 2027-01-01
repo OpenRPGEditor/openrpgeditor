@@ -1062,6 +1062,20 @@ int main(int argc, char* const* argv) {
   {
     auto& clipboard = glacier::ClipboardManager::instance();
     auto& pages = host.pages();
+    auto replacement = pages.document().at(3);
+    replacement.at("name") = "Imported gate";
+    commands->setFocused(true);
+    require(clipboard.setText("Keep this"));
+    require(pages.set("/3", replacement));
+    for (const auto action : {KeyCopy, KeyCut, KeyDelete, KeyEnter}) {
+      require(host.handle({.type = action}, {}));
+      require(pages.document().at(3) == replacement && !host.editingEffects());
+      require(clipboard.text() == "Keep this");
+    }
+
+    require(pages.undo() && !pages.isModified());
+    host.refresh();
+    require(host.selectReference(3, 1));
     const auto original = pages.document().at(1).at("list");
     const auto& source = pages.document().at(3).at("list");
     const auto group = Json::array({source.front(), source.at(1)});

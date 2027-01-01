@@ -60,6 +60,7 @@ public:
   glacier::Signal<int> battleTestRequested;
   void refreshChoices();
   void refresh();
+  void undo(bool redo);
   glacier::Signal<std::string, std::string, std::string, std::string> imagePairRequested;
   void setImagePair(const std::string& first, const std::string& second);
 

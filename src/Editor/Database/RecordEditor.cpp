@@ -203,7 +203,7 @@ struct RecordEditor::Impl {
     effects = catalogue != nullptr ? main.get<EffectList>(catalogue->field()) : nullptr;
     if (effects) {
       effects->changed.connect([this](record::Json entries) {
-        if (!syncing && active == &main && !effectController.apply(selected, std::move(entries))) {
+        if (!syncing && active == &main && !effectController.apply(selected, std::move(entries), effects->rowChange())) {
           refresh();
         }
       });

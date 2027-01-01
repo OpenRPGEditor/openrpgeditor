@@ -31,6 +31,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <limits>
@@ -50,6 +51,53 @@ void require(bool passed, std::source_location line = std::source_location::curr
     std::fprintf(stderr, "Record editor test failed at %u\n", line.line());
     std::exit(EXIT_FAILURE);
   }
+}
+
+void checkEntryHistory(const fs::path& data, editor::DatabaseCategory category) {
+  editor::DatabasePageEditor host;
+  auto& pages = host.pages();
+  pages.setDirectory(data);
+  host.setGeometry({.width = 960, .height = 665});
+  host.open(editor::categoryId(category));
+  const bool skill = category == editor::DatabaseCategory::Skill;
+  const auto* field = skill ? "effects" : "traits";
+  Json rows = Json::array();
+  for (const int amount : {5, 7, 9}) {
+    if (skill) {
+      rows.push_back({{"code", magic_enum::enum_integer(EffectCode::Recover_HP)}, {"dataId", 0}, {"value1", 0.25}, {"value2", amount}});
+    } else {
+      rows.push_back({{"code", magic_enum::enum_integer(TraitCode::Parameter)}, {"dataId", 1}, {"value", amount * 0.1}});
+    }
+  }
+
+  require(pages.set(std::format("/1/{}", field), rows));
+  host.refresh();
+  editor::EffectList* list = nullptr;
+  for (const auto& child : host.children()) {
+    if (const auto* panel = dynamic_cast<editor::RecordEditor*>(child.get())) {
+      list = panel->effects();
+    }
+  }
+
+  require(list != nullptr && list->selectEntry(1));
+  glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null, .initialWidth = 960, .initialHeight = 665});
+  const auto remove = [&] {
+    list->setFocused(true);
+    require(list->handle(renderer, {.type = glacier::render::InputEventType::KeyDelete}, {}));
+    require(!list->rowChange());
+    return pages.document().at(1).at(field);
+  };
+
+  const auto remaining = Json::array({rows.at(0), rows.at(2)});
+  require(remove() == remaining);
+  host.undo(false);
+  require(pages.document().at(1).at(field) == rows);
+  require(remove() == remaining);
+  host.undo(false);
+  host.undo(true);
+  require(remove() == Json::array({rows.front()}));
+  host.undo(false);
+  require(remove() == Json::array({rows.front()}));
 }
 } // namespace
 
@@ -99,6 +147,9 @@ int main(int argc, char* const* argv) {
           {"code":108,"indent":0,"parameters":["Barred"]},{"code":408,"indent":0,"parameters":["Locked"]},
           {"code":230,"indent":0,"parameters":[5]},{"code":0,"indent":0,"parameters":[]}
         ]}])";
+  checkEntryHistory(data, DatabaseCategory::Skill);
+  checkEntryHistory(data, DatabaseCategory::Weapon);
+
   {
     const auto choices = std::make_shared<editor::EffectChoices>();
     editor::DatabasePageEditor panel(choices);

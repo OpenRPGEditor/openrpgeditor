@@ -165,7 +165,7 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   m_effects->changed.connect([this](Json entries) {
     if (m_effectController.hasList() && m_rows.valid(m_record)) {
       const record::Selection selected{.pages = m_pages, .category = m_pages.category(), .path = m_rows.path(m_record).to_string()};
-      const bool saved = m_effectController.apply(selected, std::move(entries));
+      const bool saved = m_effectController.apply(selected, std::move(entries), m_effects->rowChange());
       finishEdit(saved ? DatabaseFieldController::Result::Applied : DatabaseFieldController::Result::Stale);
     }
   });
@@ -611,6 +611,23 @@ bool DatabasePageEditor::setMaximum(int count) {
   }
 
   return true;
+}
+
+void DatabasePageEditor::undo(bool redo) {
+  DatabasePages::RestoredRow restored;
+  if (!m_pages.undo(redo, &restored)) {
+    return;
+  }
+
+  refreshChoices();
+  refresh();
+  if (restored.row < 0 || restored.path.size() != 2 || !m_rows.valid(m_record) || m_rows.path(m_record) != Path{} / restored.path.front()) {
+    return;
+  }
+
+  if (auto* list = activeEffects(); list != nullptr && (restored.path.back() == "effects" || restored.path.back() == "traits")) {
+    (void)list->selectEntry(restored.row);
+  }
 }
 
 void DatabasePageEditor::refresh() {

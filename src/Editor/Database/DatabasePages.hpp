@@ -97,15 +97,28 @@ public:
   [[nodiscard]] RecordWatch watchDocumentation() const;
   [[nodiscard]] RecordWatch watchSystem() const;
 
+  struct RowHistory {
+    int before{-1};
+    int after{-1};
+  };
+
+  struct RestoredRow {
+    rpgm::FieldPath path;
+    int row{-1};
+  };
+
   // Absolute JSON pointer. The empty pointer replaces the complete document.
   // Replace a containing array or object for structural edits.
   bool set(std::string_view pointer, Json value);
+  bool set(std::string_view pointer, Json value, std::optional<RowHistory> rows);
+
   // Indexed pages reserve slot zero. Other documents report -1.
   [[nodiscard]] int maximum() const;
   bool setMaximum(int count, bool mz);
   [[nodiscard]] bool canUndo() const;
   [[nodiscard]] bool canRedo() const;
   bool undo(bool redo = false);
+  bool undo(bool redo, RestoredRow* restored);
   [[nodiscard]] bool isModified() const;
   [[nodiscard]] bool currentModified() const;
   [[nodiscard]] const Json* modifiedDocument(std::string_view file) const;

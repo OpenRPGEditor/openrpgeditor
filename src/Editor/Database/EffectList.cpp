@@ -9,6 +9,7 @@
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
 #include "Editor/App/TranslationKey.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectEntryControllerPriv.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
@@ -343,6 +344,7 @@ struct EffectList::Impl {
   std::vector<int> ids;
   std::vector<const Type*> group;
   Json entries;
+  std::optional<DatabasePages::RowHistory> change;
   int index = -1;
   const Type* selected{};
   effect::EntryController controller;
@@ -591,6 +593,13 @@ struct EffectList::Impl {
     buttons();
   }
 
+  void commit(int before, int after) {
+    refresh(after);
+    const auto previous = std::exchange(change, DatabasePages::RowHistory{.before = before, .after = after});
+    owner.changed.emit(entries);
+    change = previous;
+  }
+
   void remove() {
     const int row = table->selectedRow();
     if (row < 0 || row >= int(entries.size())) {
@@ -598,8 +607,7 @@ struct EffectList::Impl {
     }
 
     entries.erase(size_t(row));
-    refresh(glacier::util::min(row, int(entries.size()) - 1));
-    owner.changed.emit(entries);
+    commit(row, std::cmp_less(row, entries.size()) ? row : row - 1);
   }
 
   void open(int row) {
@@ -841,6 +849,7 @@ struct EffectList::Impl {
       return;
     }
 
+    const int before = index < 0 ? table->selectedRow() : index;
     if (index < 0) {
       index = static_cast<int>(entries.size());
       entries.push_back(std::move(updated));
@@ -848,8 +857,7 @@ struct EffectList::Impl {
       entries.at(static_cast<std::size_t>(index)) = std::move(updated);
     }
 
-    refresh(index);
-    owner.changed.emit(entries);
+    commit(before, index);
   }
 
   void layout(glacier::Rect area) {
@@ -957,6 +965,10 @@ void EffectList::setEntries(bool traits, const Json& entries, bool reset) {
   m->entries = entries.is_array() ? entries : Json::array();
   m->isTrait = traits;
   m->refresh(m->entries.empty() ? -1 : 0);
+}
+
+std::optional<DatabasePages::RowHistory> EffectList::rowChange() const {
+  return m->change;
 }
 
 bool EffectList::selectEntry(int row) {

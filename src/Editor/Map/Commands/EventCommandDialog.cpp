@@ -489,15 +489,20 @@ EventCommandDialog::EventCommandDialog()
     }
   });
 
+  m_variables->chooseData.connect([this] {
+    m_pickerTarget = PickerTarget::GameData;
+    m_variables->openDataPicker(m_objectPicker, m_switchSource && m_switchSource->groupedObjects());
+  });
+
   m_variables->chooseVariable.connect([this] {
-    m_operandPicker = true;
+    m_pickerTarget = PickerTarget::Variable;
     if (m_switchSource) {
       m_switchSource->openControlPicker(m_objectPicker, m_variables->variableId(), true);
     }
   });
 
   m_pickSwitch->clicked.connect([this] {
-    m_operandPicker = false;
+    m_pickerTarget = PickerTarget::Destination;
     if (m_switchSource) {
       m_switchSource->openControlPicker(m_objectPicker, m_singleId->value(), m_mode == Mode::Variables);
     }
@@ -512,7 +517,9 @@ EventCommandDialog::EventCommandDialog()
       if (field.record && m_controller.fieldEnabled(field) && (draft ? m_switchSource->variableNames().contains(id) : CommandReference::contains(m_controller.recordSource(*field.record), id))) {
         m_rows.at(index).spin->setValue(id);
       }
-    } else if (m_operandPicker) {
+    } else if (m_pickerTarget == PickerTarget::GameData) {
+      m_variables->acceptData(m_objectPicker.selectedId());
+    } else if (m_pickerTarget == PickerTarget::Variable) {
       m_variables->setVariableId(m_objectPicker.selectedId());
     } else {
       m_singleId->setValue(m_objectPicker.selectedId());

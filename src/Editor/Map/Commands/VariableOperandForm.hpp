@@ -13,6 +13,8 @@
 struct ControlVariables;
 
 namespace editor {
+class ObjectPicker;
+
 class VariableOperandForm final : public glacier::Widget {
 public:
   explicit VariableOperandForm(glacier::Widget* parent = nullptr);
@@ -41,12 +43,17 @@ public:
   void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   void hidePopups();
 
+  void openDataPicker(ObjectPicker& picker, bool grouped) const;
+  void acceptData(int id);
+
+  glacier::Signal<> chooseData;
   glacier::Signal<> chooseVariable;
   glacier::Signal<> changed;
 
 private:
   void select(VariableControlOperand operand);
   void showCategory(GameDataType type);
+  void refreshRecord();
   void refreshSources();
   [[nodiscard]] bool usesValue() const;
 
@@ -63,6 +70,7 @@ private:
   std::array<glacier::RadioButton*, magic_enum::enum_integer(VariableControlOperation::_mod__del_Mod) + 1> m_operations{};
   std::array<glacier::RadioButton*, magic_enum::enum_integer(VariableControlOperand::Script) + 1> m_sources{};
   glacier::SpinBox *m_constant{}, *m_id{}, *m_minimum{}, *m_maximum{}, *m_data{}, *m_property{};
+  glacier::PushButton* m_dataPicker{};
   glacier::PushButton* m_pick{};
   glacier::ComboBox *m_category{}, *m_source{};
   std::vector<int> m_selectors;

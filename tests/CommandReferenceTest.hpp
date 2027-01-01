@@ -82,6 +82,37 @@ inline bool testCommandReferences() {
     return pick->text().starts_with("#0007 ") && pick->text().contains(caption);
   };
 
+  for (const bool mz : {true, false}) {
+    form.setMZ(mz);
+    for (const auto type : {GameDataType::Item, GameDataType::Weapon, GameDataType::Armor, GameDataType::Actor}) {
+      const int property = type == GameDataType::Actor ? magic_enum::enum_integer(ActorDataSource::Max_HP) : 99;
+      auto args = Json::array(
+          {1, 1, magic_enum::enum_integer(VariableControlOperation::_set__del_Set), magic_enum::enum_integer(VariableControlOperand::Game_Data), magic_enum::enum_integer(type), 1, property, "extra"});
+      form.open({{"code", magic_enum::enum_integer(EventCode::Control_Variables)}, {"parameters", args}});
+      form.layout(viewport);
+      if (form.command().at("parameters") != args || !selectNext("dataIdPicker", magic_enum::enum_name(type))) {
+        return false;
+      }
+
+      args.at(5) = 7;
+      if (form.command().at("parameters") != args) {
+        return false;
+      }
+
+      const auto* pick = button("dataIdPicker");
+      const auto point = glacier::util::rectCenter(pick->geometry());
+      for (const auto event : {MouseMove, MouseDown, MouseUp}) {
+        form.handle({.type = event, .x = point.x, .y = point.y, .button = 1}, viewport);
+      }
+
+      form.handle({.type = KeyUp}, viewport);
+      form.handle({.type = KeyEscape}, viewport);
+      if (!form.isOpen() || form.command().at("parameters") != args || !pick->text().starts_with("#0007 ")) {
+        return false;
+      }
+    }
+  }
+
   open({4, 1, 0});
   if (!selectNext("actorIdPicker", "Actor") || form.command()["parameters"] != Json::array({4, 7, 0})) {
     return false;

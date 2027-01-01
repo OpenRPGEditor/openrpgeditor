@@ -153,6 +153,7 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
   form.bind(m_enemy, "enemyIndex");
   m_enemyState.bind(form, "stateId", Kind::State);
   form.bind(m_character, "characterId");
+  form.bind(m_characterChoice, "characterChoice");
   form.bind(m_gold, "gold");
   m_item.bind(form, "itemId", Kind::Item);
   m_weapon.bind(form, "weaponId", Kind::Weapon);
@@ -188,7 +189,7 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
     showPage(page);
   });
 
-  m_choices = {m_enemy, m_switch, m_self, m_comparison, m_letter, m_timer, m_direction, m_vehicle, m_goldComparison, m_key, m_keyState};
+  m_choices = {m_characterChoice, m_enemy, m_switch, m_self, m_comparison, m_letter, m_timer, m_direction, m_vehicle, m_goldComparison, m_key, m_keyState};
   translate();
   for (size_t i = 0; i < m_types.size(); ++i) {
     m_types.at(i)->clicked.connect([this, i] {
@@ -368,6 +369,7 @@ bool ConditionalForm::load(const Json& args, EventPageExtras* source, bool mz) {
   m_appeared->setChecked(parameter(ConditionType::Enemy, 2) == magic_enum::enum_integer(EnemyConditionType::Appeared));
   m_state->setChecked(parameter(ConditionType::Enemy, 2) == magic_enum::enum_integer(EnemyConditionType::State));
   m_enemyState.load(parameter(ConditionType::Enemy, 2) == magic_enum::enum_integer(EnemyConditionType::State) ? parameter(ConditionType::Enemy, 3) : 1);
+  m_characterChoice->setItems({});
   m_character->setValue(parameter(ConditionType::Character, 1));
   m_direction->setCurrentIndex(static_cast<int>(std::ranges::find(DIRECTIONS, static_cast<Direction>(parameter(ConditionType::Character, 2))) - DIRECTIONS.begin()));
   m_gold->setValue(parameter(ConditionType::Gold, 1));
@@ -432,6 +434,39 @@ void ConditionalForm::updateEnemy(bool hide) {
   m_loading = loading;
 }
 
+void ConditionalForm::updateCharacter(bool hide) {
+  const bool enabled = m_type == ConditionType::Character;
+  const bool mapped = m_characters.hasMap();
+  m_character->setVisible(!mapped);
+  m_character->setEnabled(enabled && !mapped);
+  m_characterChoice->setVisible(mapped);
+  m_characterChoice->setEnabled(enabled && mapped);
+  if (!mapped || (!enabled && hide)) {
+    if (!m_characterChoice->items().empty()) {
+      m_characterChoice->setItems({});
+    }
+
+    return;
+  }
+
+  if (!m_characterChoice->items().empty()) {
+    return;
+  }
+
+  const auto target = m_drafts.at(magic_enum::enum_integer(ConditionType::Character)).at(1).get<int>();
+  m_characterIds.clear();
+  std::vector<std::string> labels;
+  for (auto& [id, label] : m_characters.choices(true, target)) {
+    m_characterIds.push_back(id);
+    labels.push_back(std::move(label));
+  }
+
+  const bool loading = std::exchange(m_loading, true);
+  m_characterChoice->setItems(std::move(labels));
+  m_characterChoice->setCurrentIndex(static_cast<int>(std::ranges::find(m_characterIds, target) - m_characterIds.begin()));
+  m_loading = loading;
+}
+
 void ConditionalForm::update() {
   for (size_t i = 0; i < m_types.size(); ++i) {
     m_types.at(i)->setChecked(static_cast<std::size_t>(m_type) == i);
@@ -477,7 +512,7 @@ void ConditionalForm::update() {
   m_appeared->setEnabled(m_type == ConditionType::Enemy);
   m_state->setEnabled(m_type == ConditionType::Enemy);
   m_enemyState.setEnabled(m_type == ConditionType::Enemy && m_state->isChecked(), hide);
-  m_character->setEnabled(m_type == ConditionType::Character);
+  updateCharacter(hide);
   m_direction->setEnabled(m_type == ConditionType::Character);
   m_vehicle->setEnabled(m_type == ConditionType::Vehicle);
   m_gold->setEnabled(m_type == ConditionType::Gold);
@@ -558,7 +593,12 @@ void ConditionalForm::store() {
 
     break;
   case ConditionType::Character:
-    setNumber(1, m_character->value());
+    if (!m_characters.hasMap()) {
+      setNumber(1, m_character->value());
+    } else if (m_characterChoice->currentIndex() >= 0) {
+      setNumber(1, m_characterIds.at(static_cast<std::size_t>(m_characterChoice->currentIndex())));
+    }
+
     setNumber(2, magic_enum::enum_integer(DIRECTIONS.at(static_cast<std::size_t>(m_direction->currentIndex()))));
     break;
   case ConditionType::Gold:

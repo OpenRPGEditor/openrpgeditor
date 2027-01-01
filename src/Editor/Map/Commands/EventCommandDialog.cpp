@@ -619,6 +619,10 @@ bool EventCommandDialog::usesVariableNames(const EventFieldController::Field& fi
 
 void EventCommandDialog::setRouteContext(const MapState* map, const Json& event, const Json& page) {
   m_route.setContext(map, event, page);
+  if (m_branch != nullptr) {
+    m_branch->setMap(map, event);
+  }
+
   if (m_variables != nullptr) {
     m_variables->setMap(map, event);
   }

@@ -3,6 +3,7 @@
 #include "Database/Template.hpp"
 #include "Database/TemplateColor.hpp"
 #include "Database/TemplateCommands.hpp"
+#include "Database/TemplateRecords.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include "Editor/Map/EventExtensions.hpp"
@@ -11,7 +12,6 @@
 #include <cstddef>
 #include <format>
 #include <functional>
-#include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <optional>
@@ -29,14 +29,6 @@ public:
 
   explicit TemplateController(record::Selection& selected)
   : m_selected(&selected) {}
-
-  [[nodiscard]] static Json newTemplate(std::size_t count, std::string_view name) {
-    if (count >= std::numeric_limits<int>::max()) {
-      return nullptr;
-    }
-
-    return Template(static_cast<int>(count + 1), name, "", Type::Command, "", {});
-  }
 
   [[nodiscard]] static EventExtensions::TemplateTarget eventTarget(DatabasePages& pages, std::function<bool()> commit, std::function<void()> refresh) {
     EventExtensions::TemplateTarget target;
@@ -104,7 +96,8 @@ public:
     }
 
     const auto index = items.size();
-    if (!m_selected->pages.set("/templates/-", newTemplate(index, name))) {
+    auto item = rpgm::TemplateRecords::create(items, name);
+    if (item.is_null() || !m_selected->pages.set("/templates/-", std::move(item))) {
       return {};
     }
 
@@ -116,10 +109,9 @@ public:
       return {};
     }
 
-    auto items = records();
-    items.erase(static_cast<std::size_t>(index));
-    for (auto slot = static_cast<std::size_t>(index); slot < items.size(); ++slot) {
-      items.at(slot).update(Json{{"id", slot + 1}});
+    auto items = rpgm::TemplateRecords::without(records(), static_cast<std::size_t>(index));
+    if (items.is_null()) {
+      return {};
     }
 
     const int next = std::min(index, static_cast<int>(items.size()) - 1);

@@ -1,10 +1,10 @@
 #ifndef ORE_DATABASE_FIELD_CONTROLLER_HPP
 #define ORE_DATABASE_FIELD_CONTROLLER_HPP
 
+#include "Database/TemplateRecords.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/DocumentationController.hpp"
 #include "Editor/Database/SystemController.hpp"
-#include "Editor/Database/TemplateController.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cstddef>
@@ -188,8 +188,10 @@ public:
       return selectCreated(Path("/docs/0/names") / std::to_string(index));
     }
     case DatabasePages::TEMPLATES_CATEGORY: {
-      const auto slot = doc.at("templates").size();
-      if (write(Path("/templates/-"), TemplateController::newTemplate(slot, text)) != Result::Applied) {
+      const auto& records = doc.at("templates");
+      const auto slot = records.size();
+      auto item = rpgm::TemplateRecords::create(records, text);
+      if (item.is_null() || write(Path("/templates/-"), std::move(item)) != Result::Applied) {
         return Result::Rejected;
       }
 

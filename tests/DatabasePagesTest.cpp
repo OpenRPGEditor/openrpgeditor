@@ -21,6 +21,7 @@
 #include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/ItemController.hpp"
+#include "Editor/Database/TemplateController.hpp"
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -428,6 +429,69 @@ bool checkEventTemplates(const fs::path& root) {
   std::ofstream(path) << original;
   if (!pages.saveTemplates() || pages.file() != file || !pages.currentModified() || fs::exists(file, error) || !pages.undo() || pages.isModified() || !pages.select(Pages::TEMPLATES_CATEGORY) ||
       !pages.reload()) {
+    return false;
+  }
+
+  bool valid = false;
+  int refreshes = 0;
+  const auto target = [&] {
+    return editor::TemplateController::eventTarget(
+        pages,
+        [&] {
+          return valid;
+        },
+        [&] {
+          ++refreshes;
+        });
+  };
+
+  if (target().save) {
+    return false;
+  }
+
+  valid = true;
+  const auto append = target();
+  if (!append.save || !append.load || !append.names.contains(0) || append.names.contains(1) || append.load(2) != replacement) {
+    return false;
+  }
+
+  valid = false;
+  if (append.save(0, "Pending", event).empty() || pages.isModified() || refreshes != 0) {
+    return false;
+  }
+
+  valid = true;
+  // Restore the original bytes after the conflict so the file guard can verify them.
+  const auto backup = root / "saved-templates";
+  const auto conflict = [&](const auto& picker, int slot) {
+    fs::rename(path, backup, error);
+    if (error) {
+      return false;
+    }
+
+    std::ofstream(path) << "null";
+    if (picker.save(slot, "Pending", event).empty() || picker.save(slot, "Retry", event).empty() || !read(path).is_null() || !fs::remove(path, error)) {
+      return false;
+    }
+
+    fs::rename(backup, path, error);
+    return !error;
+  };
+
+  if (!conflict(append, 0) || refreshes != 2) {
+    return false;
+  }
+
+  if (!append.save(0, "Added", event).empty() || refreshes != 3 || read(path).at("templates").size() != 5 || target().names.at(5) != "Added") {
+    return false;
+  }
+
+  const auto interrupted = target();
+  if (!conflict(interrupted, 5)) {
+    return false;
+  }
+
+  if (!target().save(5, "Newer", replacement).empty() || interrupted.save(5, "Stale", event).empty() || target().load(5) != replacement || read(path).at("templates").back().at("name") != "Newer") {
     return false;
   }
 

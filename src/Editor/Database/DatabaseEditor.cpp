@@ -814,10 +814,7 @@ void DatabaseEditor::undo(bool redo) {
   }
 
   if (showingPage()) {
-    if (m_databasePage->pages().undo(redo)) {
-      m_databasePage->refreshChoices();
-      m_databasePage->refresh();
-    }
+    m_databasePage->undo(redo);
 
     return;
   }

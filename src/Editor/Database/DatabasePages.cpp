@@ -117,6 +117,7 @@ struct Change {
   Json value;
   std::optional<size_t> targetSize;
   rpgm::FieldPath insertedField;
+  std::optional<DatabasePages::RowHistory> rows;
 };
 
 struct Document {
@@ -466,13 +467,13 @@ struct DatabasePages::State {
     return false;
   }
 
-  bool edit(Document* target, std::string_view pointer, Json value) {
+  bool edit(Document* target, std::string_view pointer, Json value, std::optional<RowHistory> rows = {}) {
     auto path = rpgm::fieldPath(pointer);
     if (target == nullptr || !path || !rpgm::storableField(value)) {
       return fail(tr("Invalid database field or value."));
     }
 
-    Change change{.path = std::move(*path), .value = std::move(value), .targetSize = std::nullopt};
+    Change change{.path = std::move(*path), .value = std::move(value), .targetSize = std::nullopt, .rows = rows};
     bool changed = false;
     if (!target->exchange(change, changed)) {
       return fail(tr("Invalid database field or value."));
@@ -916,12 +917,16 @@ DatabasePages::RecordWatch DatabasePages::watchPath(rpgm::FieldPath path) const 
 }
 
 bool DatabasePages::set(std::string_view pointer, Json value) {
+  return set(pointer, std::move(value), {});
+}
+
+bool DatabasePages::set(std::string_view pointer, Json value, std::optional<RowHistory> rows) {
   m->error.clear();
   if (m->category >= STANDARD_CATEGORIES && !extensionsEnabled()) {
     return m->fail(tr("Project extensions are disabled."));
   }
 
-  return m->edit(m->current, pointer, std::move(value));
+  return m->edit(m->current, pointer, std::move(value), rows);
 }
 
 int DatabasePages::maximum() const {
@@ -977,6 +982,14 @@ bool DatabasePages::canRedo() const {
 }
 
 bool DatabasePages::undo(bool redo) {
+  return undo(redo, nullptr);
+}
+
+bool DatabasePages::undo(bool redo, RestoredRow* restored) {
+  if (restored != nullptr) {
+    *restored = {};
+  }
+
   m->error.clear();
   if (redo ? !canRedo() : !canUndo()) {
     return false;
@@ -988,6 +1001,12 @@ bool DatabasePages::undo(bool redo) {
   bool changed = false;
   if (!page.exchange(from.back(), changed)) {
     return false;
+  }
+
+  const auto& change = from.back();
+  if (restored != nullptr && change.rows) {
+    restored->path = change.path;
+    restored->row = redo ? change.rows->after : change.rows->before;
   }
 
   to.push_back(std::move(from.back()));

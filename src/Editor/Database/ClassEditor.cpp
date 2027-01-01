@@ -103,7 +103,7 @@ struct ClassEditor::Impl {
     }
 
     traits->changed.connect([this](record::Json entries) {
-      if (!updating && active == &main && !traitController.apply(selected, std::move(entries))) {
+      if (!updating && active == &main && !traitController.apply(selected, std::move(entries), traits->rowChange())) {
         refresh();
       }
     });

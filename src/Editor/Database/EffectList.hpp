@@ -1,6 +1,8 @@
 #pragma once
 #include "Database/DatabaseGeneration.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "glacier/widgets/containers/WidgetType.hpp"
+#include <optional>
 #include <vector>
 
 #include "glacier/widgets/core/Widget.hpp"
@@ -78,6 +80,7 @@ public:
   void setProject(const std::filesystem::path& dataDirectory, const nlohmann::ordered_json* events = nullptr);
   void setEntries(bool traits, const nlohmann::ordered_json& entries, bool reset = false);
   [[nodiscard]] bool selectEntry(int row);
+  [[nodiscard]] std::optional<DatabasePages::RowHistory> rowChange() const;
   [[nodiscard]] bool isEditing() const;
   void poll();
   bool handle(glacier::render::Renderer&, const glacier::render::InputEvent&, glacier::Vec2 cursor);

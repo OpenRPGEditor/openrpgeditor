@@ -6,6 +6,7 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include <cstddef>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -67,8 +68,8 @@ struct Selection {
     return selected == nullptr ? empty : *selected;
   }
 
-  [[nodiscard]] bool set(std::string_view key, Json data) const {
-    return value().is_object() && pages.set(std::format("{}/{}", path, key), std::move(data));
+  [[nodiscard]] bool set(std::string_view key, Json data, std::optional<DatabasePages::RowHistory> rows = {}) const {
+    return value().is_object() && pages.set(std::format("{}/{}", path, key), std::move(data), rows);
   }
 };
 } // namespace editor::record

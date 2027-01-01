@@ -5,6 +5,7 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordSelection.hpp"
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -50,13 +51,13 @@ public:
     return m_original;
   }
 
-  [[nodiscard]] bool apply(const Selection& selected, Json entries) {
+  [[nodiscard]] bool apply(const Selection& selected, Json entries, std::optional<DatabasePages::RowHistory> rows) {
     // Only this array is replaced. Edits to other fields can safely coexist.
     if (m_catalogue == nullptr || !entries.is_array() || !matches(selected, selected.pages.watchRecord(selected.path)) || field(selected.value(), fieldName()) != m_original) {
       return false;
     }
 
-    if (!selected.set(fieldName(), std::move(entries))) {
+    if (!selected.set(fieldName(), std::move(entries), rows)) {
       return false;
     }
 

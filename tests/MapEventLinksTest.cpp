@@ -57,6 +57,7 @@ void importedDestinations() {
   const auto direct = magic_enum::enum_integer(TransferMode::Direct);
   const auto facing = magic_enum::enum_integer(Direction::Retain);
   const auto fade = magic_enum::enum_integer(Fade::Black);
+  const auto transfer = magic_enum::enum_integer(EventCode::Transfer_Player);
   const auto vehicle = magic_enum::enum_integer(VehicleType::Airship);
   const auto boat = magic_enum::enum_integer(VehicleType::Boat);
   const auto balloon = magic_enum::enum_integer(BalloonIcon::Heart);
@@ -66,7 +67,11 @@ void importedDestinations() {
   translated(move, {1, direct, 0, 1}, {2, direct, 10, 5});
   translated(move, {1, direct, 0, nullptr}, {1, direct, 0, nullptr});
   translated(move, {1, exchange, 2.5}, {1, exchange, 2.5});
-  translated(magic_enum::enum_integer(EventCode::Transfer_Player), {direct, 7.0, 0, 1, facing, fade}, {direct, 40, 10, 5, facing, fade});
+  translated(transfer, {direct, 7, 1, 2}, {direct, 40, 11, 6});
+  translated(transfer, {direct, 7, 1, 2, facing}, {direct, 40, 11, 6, facing});
+  const auto variables = magic_enum::enum_integer(TransferMode::Variable_Designation);
+  translated(transfer, {variables, 7, 1, 2}, {variables, 7, 1, 2}, true);
+  translated(transfer, {direct, 7.0, 0, 1, facing, fade}, {direct, 40, 10, 5, facing, fade});
   translated(magic_enum::enum_integer(EventCode::Set_Vehicle_Location), {vehicle, direct, 9.0, 0, 4}, {vehicle, direct, 40, 2, 15});
   translated(magic_enum::enum_integer(EventCode::Set_Vehicle_Location), {boat, direct, 7, 1.0, 2}, {boat, direct, 40, 11, 6});
   translated(magic_enum::enum_integer(EventCode::Show_Animation), {1.0, 3, false}, {2, 3, false});
@@ -435,7 +440,7 @@ void malformedAndOpaque() {
       Json{{"code", 201}},
       Json{{"code", "203"}, {"parameters", {1, 0, 1, 1, 2}}},
       command(9876, {1, 2, 7, 9}),
-      command(201, {0, 7, 1, 2}),
+      command(magic_enum::enum_integer(EventCode::Transfer_Player), {magic_enum::enum_integer(TransferMode::Direct), 7, 1}),
       command(201, {0, 7, 1, nullptr, 2, 0}),
       command(magic_enum::enum_integer(EventCode::Set_Vehicle_Location), {magic_enum::enum_integer(VehicleType::Boat), magic_enum::enum_integer(TransferMode::Direct), 7, 1.5, 2}),
       command(203, {1, 9, 2, 0, 0}),

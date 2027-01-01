@@ -78,6 +78,8 @@ void EventFieldController::select(size_t row, size_t option) {
     } else if (option < field.options.size() && field.options.at(option).first != field.defaultValue) {
       if (m_code == EventCode::Set_Event_Location && args.size() == 3) {
         args.push_back(0);
+      } else if (m_code == EventCode::Transfer_Player && args.size() == 4 && field.index == 5) {
+        args.push_back(magic_enum::enum_integer(Direction::Retain));
       }
 
       args.push_back(field.options.at(option).first);
@@ -283,6 +285,18 @@ void EventFieldController::rebuild() {
     field(index, label, 0, 0, std::move(options), dependents);
   };
 
+  const auto transferOption = [&](size_t index, const char* label, auto initial, Options options) {
+    if (args.size() <= index && validCommandParameters(magic_enum::enum_integer(m_code), args)) {
+      m_fields.push_back({.index = index, .label = label, .low = 0, .high = 0, .options = std::move(options), .key = {}, .component = {}, .defaultValue = magic_enum::enum_integer(initial)});
+    } else {
+      select(index, label, std::move(options));
+    }
+  };
+
+  const auto direction = [&] {
+    transferOption(4, trNoop("Direction"), Direction::Retain, DIRECTIONS);
+  };
+
   // MV plugins can use these slots. In MZ, present omitted options without changing the command.
   const auto mzOption = [&](size_t index, const char* label, const Json& initial, Options options = {}) {
     if (!m_mz || args.size() < index) {
@@ -419,13 +433,7 @@ void EventFieldController::rebuild() {
       coordinates(2, is(1, TransferMode::Variable_Designation));
     }
 
-    if (args.size() < 5 && validCommandParameters(magic_enum::enum_integer(m_code), args)) {
-      m_fields.push_back(
-          {.index = 4, .label = trNoop("Direction"), .low = 0, .high = 0, .options = DIRECTIONS, .key = {}, .component = {}, .defaultValue = magic_enum::enum_integer(Direction::Retain)});
-    } else {
-      select(4, trNoop("Direction"), DIRECTIONS);
-    }
-
+    direction();
     break;
   }
   case EventCode::Scroll_Map:
@@ -906,8 +914,8 @@ void EventFieldController::rebuild() {
   case EventCode::Transfer_Player:
     select(0, trNoop("Destination"), {enumOption(TransferMode::Direct, trNoop("Direct")), enumOption(TransferMode::Variable_Designation, trNoop("Variables"))}, 3);
     destination(0);
-    select(4, trNoop("Direction"), DIRECTIONS);
-    select(5, trNoop("Fade"), {enumOption(Fade::Black, trNoop("Black")), enumOption(Fade::White, trNoop("White")), enumOption(Fade::None, trNoop("None"))});
+    direction();
+    transferOption(5, trNoop("Fade"), Fade::None, {enumOption(Fade::Black, trNoop("Black")), enumOption(Fade::White, trNoop("White")), enumOption(Fade::None, trNoop("None"))});
     break;
   case EventCode::Set_Movement_Route:
     field(0, trNoop("Target (−1 player, 0 this event)"), -1);

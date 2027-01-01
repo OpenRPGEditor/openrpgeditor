@@ -17,6 +17,7 @@
 #include "Database/EventCommands/ShakeScreen.hpp"
 #include "Database/EventCommands/ShowPicture.hpp"
 #include "Database/EventCommands/TintScreen.hpp"
+#include "Database/EventCommands/TransferPlayer.hpp"
 #include "Database/EventCommands/Wait.hpp"
 #include "Database/EventPage.hpp"
 #include "Database/Globals.hpp"
@@ -75,6 +76,50 @@ bool checkInventoryEdit() {
   auto saved = Json::array();
   CommandParser::serialize(saved, commands);
   return saved == record();
+}
+
+bool checkCompactTransfers() {
+  using Json = nlohmann::ordered_json;
+  const auto code = magic_enum::enum_integer(EventCode::Transfer_Player);
+  const auto direct = magic_enum::enum_integer(TransferMode::Direct);
+  const auto retain = magic_enum::enum_integer(Direction::Retain);
+  const auto up = magic_enum::enum_integer(Direction::Up);
+  const auto white = magic_enum::enum_integer(Fade::White);
+  if (TransferPlayerCommand{}.fade != Fade::Black || validCommandParameters(code, Json{direct, 7, 1}) || validCommandParameters(code, Json{direct, 7, 1, 2, 1.5}) ||
+      validCommandParameters(code, Json{direct, 7, 1, 2, up, "bad"})) {
+    return false;
+  }
+
+  for (const auto& args : {Json{direct, 7, 1, 2}, Json{direct, 7, 1, 2, up}}) {
+    const auto rows = Json::array({{{"code", code}, {"indent", 0}, {"parameters", args}, {"plugin", true}}});
+    TrackedVector<std::shared_ptr<IEventCommand>> commands;
+    CommandRows::parseList(rows, commands);
+    if (commands.size() != 1) {
+      return false;
+    }
+
+    const auto player = std::dynamic_pointer_cast<TransferPlayerCommand>(commands.at(0));
+    if (!player || player->fade != Fade::None) {
+      return false;
+    }
+
+    auto saved = Json::array();
+    CommandParser::serialize(saved, commands);
+    if (saved != rows || !player->setReference(7, 9, SearchType::Map)) {
+      return false;
+    }
+
+    player->fade = Fade::White;
+    saved.clear();
+    CommandParser::serialize(saved, commands);
+    auto expected = rows;
+    expected.front().at("parameters") = Json{direct, 9, 1, 2, args.size() == 4 ? retain : up, white};
+    if (saved != expected) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 bool checkImportedLocations() {
@@ -338,6 +383,11 @@ bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, Event
 int main() {
   if (!checkInventoryEdit<ChangeGoldCommand>() || !checkInventoryEdit<ChangeItemsCommand>() || !checkInventoryEdit<ChangeWeaponsCommand>() || !checkInventoryEdit<ChangeArmorsCommand>()) {
     std::println(stderr, "Inventory edit changed plugin operands");
+    return EXIT_FAILURE;
+  }
+
+  if (!checkCompactTransfers()) {
+    std::println(stderr, "Compact transfer lost its destination or transition");
     return EXIT_FAILURE;
   }
 

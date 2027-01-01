@@ -174,6 +174,52 @@ bool checkRouteScroll(const editor::MapState& map) {
   return key(Key::Equal) && preview.visibleArea().width < fitted.width && preview.handle({.type = MouseWheel, .y = -1}) && at(9.5F, 10.5F) && key(Key::Minus) && at(9.5F, 9.5F);
 }
 
+bool checkTransferOptions() {
+  using Json = nlohmann::ordered_json;
+  const auto code = magic_enum::enum_integer(EventCode::Transfer_Player);
+  const auto retain = magic_enum::enum_integer(Direction::Retain);
+  const auto down = magic_enum::enum_integer(Direction::Down);
+  const auto white = magic_enum::enum_integer(Fade::White);
+  const auto none = magic_enum::enum_integer(Fade::None);
+  for (const bool mz : {false, true}) {
+    for (const auto mode : {TransferMode::Direct, TransferMode::Variable_Designation}) {
+      const auto source = magic_enum::enum_integer(mode);
+      Json row{{"code", code}, {"parameters", {source, 7, 1, 2}}};
+      const auto before = row.dump();
+      editor::EventFieldController fields(row);
+      fields.load(code, mz);
+      if (fields.fields().size() != 6 || fields.fieldValue(fields.fields().at(4)) != retain || fields.fieldValue(fields.fields().at(5)) != none) {
+        return false;
+      }
+
+      fields.select(4, 0);
+      fields.select(5, none);
+      if (row.dump() != before) {
+        return false;
+      }
+
+      fields.select(5, white);
+      if (row.at("parameters") != Json{source, 7, 1, 2, retain, white}) {
+        return false;
+      }
+
+      row.at("parameters") = Json{source, 7, 1, 2};
+      fields.load(code, mz);
+      fields.select(4, 1);
+      if (row.at("parameters") != Json{source, 7, 1, 2, down}) {
+        return false;
+      }
+
+      fields.select(5, white);
+      if (row.at("parameters") != Json{source, 7, 1, 2, down, white}) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
 bool checkDestinationDrafts() {
   using Json = nlohmann::ordered_json;
   const auto code = magic_enum::enum_integer(EventCode::Set_Event_Location);
@@ -2482,6 +2528,11 @@ int main() {
   }
 
   map.tiles.flags = {0};
+  if (!checkTransferOptions()) {
+    std::println(stderr, "Transfer Player changed an omitted option");
+    return EXIT_FAILURE;
+  }
+
   if (!checkDestinationDrafts()) {
     std::println(stderr, "Set Event Location lost a destination draft");
     return EXIT_FAILURE;

@@ -9,18 +9,41 @@
 #include "Database/EventCommands/CommandReference.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/ControlVariables.hpp"
+#include "Database/EventCommands/FlashScreen.hpp"
 #include "Database/EventCommands/GetLocationInfo.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/EventCommands/JumpToLabel.hpp"
+#include "Database/EventCommands/Label.hpp"
+#include "Database/EventCommands/MovePicture.hpp"
 #include "Database/EventCommands/Script.hpp"
+#include "Database/EventCommands/SetMovementRoute.hpp"
+#include "Database/EventCommands/SetVehicleLocation.hpp"
+#include "Database/EventCommands/SetWeatherEffect.hpp"
+#include "Database/EventCommands/ShakeScreen.hpp"
+#include "Database/EventCommands/ShowAnimation.hpp"
+#include "Database/EventCommands/ShowBalloonIcon.hpp"
+#include "Database/EventCommands/TintPicture.hpp"
+#include "Database/EventCommands/TintScreen.hpp"
+#include "Database/EventCommands/TransferPlayer.hpp"
 #include "Database/Globals.hpp"
+#include "Database/MovementRoute.hpp"
 #include "Database/SearchResult.hpp"
+#include "Database/TrackedVector.hpp"
 #include "Database/Troop.hpp"
 #include "Database/Troops.hpp"
+#include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <magic_enum/magic_enum.hpp>
+#include <map>
+#include <memory>
 #include <optional>
 #include <ranges>
+#include <set>
 #include <string>
+#include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -59,13 +82,331 @@ void visitLoadedEvents(const ReferenceSearchData* data, const auto& visit) {
   }
 }
 
+bool preservesDestination(EventCode code) {
+  switch (code) {
+  case EventCode::Control_Timer:
+  case EventCode::Change_Gold:
+  case EventCode::Change_Items:
+  case EventCode::Change_Weapons:
+  case EventCode::Change_Armors:
+  case EventCode::Change_Battle_BGM:
+  case EventCode::Change_Victory_ME:
+  case EventCode::Change_Defeat_ME:
+  case EventCode::Change_Vehicle_BGM:
+  case EventCode::Change_Name:
+  case EventCode::Change_Actor_Images:
+  case EventCode::Change_Vehicle_Image:
+  case EventCode::Change_Nickname:
+  case EventCode::Change_Profile:
+  case EventCode::Change_Save_Access:
+  case EventCode::Change_Menu_Access:
+  case EventCode::Change_Encounter:
+  case EventCode::Change_Formation_Access:
+  case EventCode::Change_Window_Color:
+  case EventCode::Change_Transparency:
+  case EventCode::Change_Player_Followers:
+  case EventCode::Set_Event_Location:
+  case EventCode::Set_Vehicle_Location:
+  case EventCode::Control_Switches:
+  case EventCode::Control_Self_Switch:
+  case EventCode::Comment:
+  case EventCode::Next_Comment:
+  case EventCode::Show_Picture:
+  case EventCode::Rotate_Picture:
+  case EventCode::Erase_Picture:
+  case EventCode::Change_Map_Display_Name:
+  case EventCode::Change_Battle_Back:
+  case EventCode::Change_Parallax:
+  case EventCode::Play_BGM:
+  case EventCode::Fadeout_BGM:
+  case EventCode::Save_BGM:
+  case EventCode::Resume_BGM:
+  case EventCode::Play_BGS:
+  case EventCode::Fadeout_BGS:
+  case EventCode::Play_ME:
+  case EventCode::Play_SE:
+  case EventCode::Stop_SE:
+    return true;
+  default:
+    return false;
+  }
+}
+
+using CommandList = TrackedVector<std::shared_ptr<IEventCommand>>;
+
+template <typename Effect>
+bool runsWithoutWaiting(const IEventCommand& row) {
+  const auto* effect = dynamic_cast<const Effect*>(&row);
+  return effect != nullptr && !effect->waitForCompletion;
+}
+
+bool immediateEffect(const IEventCommand& row) {
+  switch (row.code()) {
+  case EventCode::Set_Movement_Route: {
+    const auto* command = dynamic_cast<const SetMovementRouteCommand*>(&row);
+    if (command == nullptr || command->route.wait() || command->route.list().empty()) {
+      return false;
+    }
+
+    return std::ranges::all_of(command->route.list(), [](const auto& step) {
+      return step && step->code() != EventCode::Script_del_Movement;
+    });
+  }
+  case EventCode::Movement_Route_Step: {
+    const auto* display = dynamic_cast<const MovementRouteStepCommand*>(&row);
+    return display != nullptr && display->step && display->step->code() != EventCode::Script_del_Movement;
+  }
+  case EventCode::Show_Animation:
+    return runsWithoutWaiting<ShowAnimationCommand>(row);
+  case EventCode::Show_Balloon_Icon:
+    return runsWithoutWaiting<ShowBalloonIconCommand>(row);
+  case EventCode::Move_Picture:
+    return runsWithoutWaiting<MovePictureCommand>(row);
+  case EventCode::Tint_Picture:
+    return runsWithoutWaiting<TintPictureCommand>(row);
+  case EventCode::Tint_Screen:
+    return runsWithoutWaiting<TintScreenCommand>(row);
+  case EventCode::Flash_Screen:
+    return runsWithoutWaiting<FlashScreenCommand>(row);
+  case EventCode::Shake_Screen:
+    return runsWithoutWaiting<ShakeScreenCommand>(row);
+  case EventCode::Set_Weather_Effect:
+    return runsWithoutWaiting<SetWeatherEffectCommand>(row);
+  default:
+    return false;
+  }
+}
+
+int destinationVariable(const IEventCommand& row) {
+  if (const auto* transfer = dynamic_cast<const TransferPlayerCommand*>(&row); transfer != nullptr && transfer->mode == TransferMode::Variable_Designation) {
+    return transfer->mapId;
+  }
+
+  if (const auto* vehicle = dynamic_cast<const SetVehicleLocationCommand*>(&row); vehicle != nullptr && vehicle->mode == TransferMode::Variable_Designation) {
+    return vehicle->mapId;
+  }
+
+  return 0;
+}
+
+struct JumpRange {
+  int first;
+  int last;
+};
+
+struct MapAssignment {
+  int step;
+  int indent;
+  bool matches;
+};
+
+// Match only a player position read with an optional integer tile offset.
+// Never evaluate script operands while searching a project.
+bool readsPlayerPosition(std::string_view expression) {
+  const auto trim = [](std::string_view text) {
+    constexpr std::string_view spaces = " \t\r\n";
+    const auto first = text.find_first_not_of(spaces);
+    if (first == std::string_view::npos) {
+      return std::string_view{};
+    }
+
+    return text.substr(first, text.find_last_not_of(spaces) - first + 1);
+  };
+
+  const auto position = [](std::string_view value) {
+    return value == "$gamePlayer._x" || value == "$gamePlayer._y" || value == "$gamePlayer.x" || value == "$gamePlayer.y";
+  };
+
+  const auto offset = [](std::string_view value) {
+    return !value.empty() && value.find_first_not_of("0123456789") == std::string_view::npos;
+  };
+
+  expression = trim(expression);
+  if (expression.starts_with('(') && expression.ends_with(')')) {
+    expression = trim(expression.substr(1, expression.size() - 2));
+  }
+
+  for (const std::string_view comparison : {"<=", ">=", "===", "==", "!==", "!=", "<", ">"}) {
+    const auto split = expression.find(comparison);
+    if (split != std::string_view::npos) {
+      return position(trim(expression.substr(0, split))) && offset(trim(expression.substr(split + comparison.size())));
+    }
+  }
+
+  const auto sign = expression.find_first_of("+-");
+  if (sign == std::string_view::npos) {
+    return position(expression);
+  }
+
+  const auto left = trim(expression.substr(0, sign));
+  const auto right = trim(expression.substr(sign + 1));
+  return (position(left) && offset(right)) || (offset(left) && position(right));
+}
+
+// Coordinate writes can leave the destination intact. Discard a branch-local
+// assignment when execution leaves its scope, including the transition to Else.
+std::unordered_set<int> destinationSteps(const CommandList& list, int mapId) {
+  std::unordered_map<std::string, JumpRange> jumps;
+  std::set<int> variables;
+  CommandParser::visitRows(list, [&](const auto& row, int step) {
+    if (const auto* jump = dynamic_cast<const JumpToLabelCommand*>(row.get())) {
+      jumps.try_emplace(jump->label, step, step).first->second.last = step;
+    } else if (const int variable = destinationVariable(*row); variable > 0) {
+      variables.insert(variable);
+    } else if (const auto* write = dynamic_cast<const ControlVariables*>(row.get());
+               write && write->operation == VariableControlOperation::_set__del_Set && write->operand == VariableControlOperand::Variable && write->variable > 0) {
+      variables.insert(write->variable);
+    }
+  });
+
+  std::unordered_set<int> steps;
+  using Assignments = std::unordered_map<int, MapAssignment>;
+
+  Assignments assignments;
+  std::map<int, Assignments> branches;
+  int expected = 0;
+  CommandParser::visitRows(list, [&](const auto& row, int step) {
+    const int indent = row->indent().value_or(-1);
+    if (step != expected || indent < 0) {
+      assignments.clear();
+      branches.clear();
+    }
+
+    expected = step + 1;
+    if (indent < 0) {
+      return;
+    }
+
+    const auto code = row->code();
+    branches.erase(branches.upper_bound(indent), branches.end());
+    const auto branch = branches.find(indent);
+    if (branch != branches.end()) {
+      auto& other = branch->second;
+      if (code == EventCode::Else) {
+        // Else starts with the incoming variables. Save the completed true
+        // arm in their place for the join at End.
+        assignments.swap(other);
+      } else {
+        if (code == EventCode::End) {
+          // Without Else, the skipped path still has the incoming values.
+          // Only retain variables with a known destination on both paths.
+          std::erase_if(assignments, [&](const auto& entry) {
+            return !other.contains(entry.first);
+          });
+
+          for (auto& [variable, value] : assignments) {
+            const auto& alternative = other.at(variable);
+            if (value.step != alternative.step) {
+              value = {.step = step, .indent = indent, .matches = value.matches || alternative.matches};
+            }
+          }
+        }
+
+        branches.erase(branch);
+      }
+    }
+
+    std::erase_if(assignments, [indent](const auto& entry) {
+      return entry.second.indent > indent;
+    });
+
+    if (const auto* control = dynamic_cast<const ControlVariables*>(row.get()); control != nullptr) {
+      if (control->start <= 0 || control->end < control->start || !magic_enum::enum_contains(control->operation) || !magic_enum::enum_contains(control->operand) ||
+          (control->operand == VariableControlOperand::Script && !readsPlayerPosition(control->script))) {
+        assignments.clear();
+        return;
+      }
+
+      // Both engines read the operand once, even if the write range includes its source.
+      std::optional<MapAssignment> value;
+      if (control->operation == VariableControlOperation::_set__del_Set) {
+        if (control->operand == VariableControlOperand::Constant && control->constant > 0) {
+          value = MapAssignment{.step = step, .indent = indent, .matches = control->constant == mapId};
+        } else if (control->operand == VariableControlOperand::Variable) {
+          if (const auto source = assignments.find(control->variable); source != assignments.end()) {
+            value = MapAssignment{.step = step, .indent = indent, .matches = source->second.matches};
+          }
+        }
+      }
+
+      // Limit wide ranges to variables read by transfers or copies.
+      for (auto target = variables.lower_bound(control->start); target != variables.end() && *target <= control->end; ++target) {
+        if (value) {
+          assignments.insert_or_assign(*target, *value);
+        } else {
+          assignments.erase(*target);
+        }
+      }
+
+      return;
+    }
+
+    if (code == EventCode::Get_Location_Info) {
+      std::erase_if(assignments, [&](const auto& entry) {
+        return !ReferenceSearch::preservesQuery(*row, entry.first);
+      });
+
+      return;
+    }
+
+    // A vehicle reads its destination immediately and leaves the variables
+    // available to the next command. A player transfer waits after the read.
+    if (code == EventCode::Transfer_Player || code == EventCode::Set_Vehicle_Location) {
+      const auto target = assignments.find(destinationVariable(*row));
+      if (target != assignments.end() && target->second.matches) {
+        steps.insert(step);
+      }
+    }
+
+    if (preservesDestination(code) || immediateEffect(*row) || code == EventCode::End || code == EventCode::Else || code == EventCode::Event_Dummy || code == EventCode::Jump_To_Label) {
+      return;
+    }
+
+    if (const auto* branch = dynamic_cast<const ConditionalBranchCommand*>(row.get()); branch != nullptr) {
+      if (!magic_enum::enum_contains(branch->type) || (branch->type == ConditionType::Script && !readsPlayerPosition(branch->script))) {
+        assignments.clear();
+      } else {
+        branches.emplace(indent, assignments);
+      }
+
+      return;
+    }
+
+    if (const auto* label = dynamic_cast<const LabelCommand*>(row.get())) {
+      // A jump from outside this interval could bypass the assignment.
+      if (const auto incoming = jumps.find(label->label); incoming != jumps.end()) {
+        std::erase_if(assignments, [&](const auto& entry) {
+          return incoming->second.first < entry.second.step || incoming->second.last > step;
+        });
+      }
+
+      return;
+    }
+
+    assignments.clear();
+  });
+
+  return steps;
+}
+
 struct RowContext {
+  std::reference_wrapper<const CommandList> list;
+  int step{};
+  std::optional<std::unordered_set<int>> destinations;
   std::vector<const IEventCommand*> writes;
   ScriptCommand* script{};
   size_t index{};
   std::vector<bool> hits;
 
   bool matches(IEventCommand& command, int id, SearchType type) {
+    if (type == SearchType::Map && id > 0 && (command.code() == EventCode::Transfer_Player || command.code() == EventCode::Set_Vehicle_Location) && destinationVariable(command) > 0) {
+      if (!destinations) {
+        destinations = destinationSteps(list.get(), id);
+      }
+
+      return destinations->contains(step);
+    }
+
     if (script == nullptr || (type != SearchType::Variable && type != SearchType::Switch)) {
       const IEventCommand* source = nullptr;
       std::optional<int> sourceSlot;
@@ -98,7 +439,7 @@ struct RowContext {
 };
 
 void visitCommandRows(const auto& commands, const auto& visit) {
-  RowContext context;
+  RowContext context{.list = commands};
   int expected = 0;
   CommandParser::visitRows(commands, [&](const auto& command, int step) {
     if (step != expected || (!context.writes.empty() && context.writes.back()->indent() != command->indent())) {
@@ -113,6 +454,7 @@ void visitCommandRows(const auto& commands, const auto& visit) {
       context.hits.clear();
     }
 
+    context.step = step;
     visit(command, step, context);
     if (command->code() == EventCode::Control_Variables || command->code() == EventCode::Get_Location_Info) {
       context.writes.push_back(command.get());

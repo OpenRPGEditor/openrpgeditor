@@ -19,14 +19,22 @@
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/ControlSwitches.hpp"
 #include "Database/EventCommands/ControlVariables.hpp"
+#include "Database/EventCommands/End.hpp"
+#include "Database/EventCommands/EventDummy.hpp"
+#include "Database/EventCommands/FlashScreen.hpp"
 #include "Database/EventCommands/GetLocationInfo.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/EventCommands/JumpToLabel.hpp"
+#include "Database/EventCommands/Label.hpp"
 #include "Database/EventCommands/MovementRoute/Script.hpp"
+#include "Database/EventCommands/MovePicture.hpp"
 #include "Database/EventCommands/PlaySE.hpp"
 #include "Database/EventCommands/Script.hpp"
 #include "Database/EventCommands/SetEventLocation.hpp"
 #include "Database/EventCommands/SetMovementRoute.hpp"
 #include "Database/EventCommands/SetVehicleLocation.hpp"
+#include "Database/EventCommands/SetWeatherEffect.hpp"
+#include "Database/EventCommands/ShakeScreen.hpp"
 #include "Database/EventCommands/ShopProcessing.hpp"
 #include "Database/EventCommands/ShowAnimation.hpp"
 #include "Database/EventCommands/ShowBalloonIcon.hpp"
@@ -34,7 +42,10 @@
 #include "Database/EventCommands/ShowChoice.hpp"
 #include "Database/EventCommands/ShowPicture.hpp"
 #include "Database/EventCommands/ShowText.hpp"
+#include "Database/EventCommands/TintPicture.hpp"
+#include "Database/EventCommands/TintScreen.hpp"
 #include "Database/EventCommands/TransferPlayer.hpp"
+#include "Database/EventCommands/Wait.hpp"
 #include "Database/EventPage.hpp"
 #include "Database/Globals.hpp"
 #include "Database/MovementRoute.hpp"
@@ -480,6 +491,334 @@ void roundtrip() {
   Json result = Json::array();
   CommandParser::serialize(result, list);
   check(result == source, "Serialized child order, IDs, message escapes and indentation");
+}
+
+void variableDestinations(ReferenceSearch& refs, Event& event) {
+  using Json = nlohmann::ordered_json;
+  auto& list = event.pages().front().list();
+  list.clear();
+  const auto assign = std::make_shared<ControlVariables>();
+  assign->setIndent(0);
+  assign->start = 157;
+  assign->end = 157;
+  assign->constant = 509;
+  const auto branch = std::make_shared<ConditionalBranchCommand>();
+  branch->setIndent(0);
+  branch->type = ConditionType::Variable;
+  const auto copy = std::make_shared<ControlVariables>();
+  copy->setIndent(1);
+  copy->start = 159;
+  copy->end = 159;
+  copy->operand = VariableControlOperand::Variable;
+  copy->variable = 12;
+  const auto jump = std::make_shared<JumpToLabelCommand>(1, Json::array({"exit"}));
+  const auto target = std::make_shared<LabelCommand>(0, Json::array({"exit"}));
+  const auto transfer = std::make_shared<TransferPlayerCommand>();
+  transfer->setIndent(0);
+  transfer->mode = TransferMode::Variable_Designation;
+  transfer->mapId = 157;
+  transfer->x = 158;
+  transfer->y = 159;
+  list.push_back(assign);
+  list.push_back(branch);
+  list.push_back(copy);
+  list.push_back(jump);
+  list.push_back(std::make_shared<EndCommand>(0));
+  list.push_back(target);
+  list.push_back(transfer);
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 1 && refs.getCommands().front().getStep() == 6, "Resolve a constant map across a conditional coordinate copy and shared exit");
+
+  if (!refs.getCommands().empty()) {
+    const auto hit = refs.getCommands().front();
+    check(ReferenceSearch::matches(hit, 509, SearchType::Map), "Revalidate the destination using the same command flow");
+    assign->constant = 508;
+    check(!ReferenceSearch::matches(hit, 509, SearchType::Map), "Reject a stale transfer after the map constant changes");
+    assign->constant = 509;
+  }
+
+  const auto lookup = std::make_shared<GetLocationInfoCommand>();
+  lookup->setIndent(1);
+  lookup->type = TileType::Event_ID;
+  lookup->source = LocationSource::Direct_designation;
+  lookup->variable = transfer->y;
+  list.at(2) = lookup;
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 1 && refs.getCommands().front().getCommand() == transfer, "A conditional location lookup into a coordinate preserves the map at the shared exit");
+  if (!refs.getCommands().empty()) {
+    const auto hit = refs.getCommands().front();
+    lookup->variable = transfer->mapId;
+    check(!ReferenceSearch::matches(hit, 509, SearchType::Map), "A branch that replaces the map with an event ID invalidates the transfer result");
+  }
+
+  list.at(2) = copy;
+  copy->start = 157;
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 0, "A conditional range write invalidates the map");
+  copy->start = 159;
+  list.push_back(jump->clone());
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 0, "Reject an incoming jump from outside the assignment");
+  refs.searchAllListsByTarget(157, SearchType::Variable);
+  check(refs.getListSize() == 2, "Preserve references to both the assignment and transfer variable");
+  list.clear();
+  list.push_back(assign);
+  const auto vehicle = std::make_shared<SetVehicleLocationCommand>();
+  vehicle->setIndent(0);
+  vehicle->mode = TransferMode::Variable_Designation;
+  vehicle->mapId = 157;
+  list.push_back(vehicle);
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 1 && refs.getCommands().front().getCommand() == vehicle, "Resolve a vehicle destination from its map variable");
+
+  const auto range = std::make_shared<ControlVariables>(*assign);
+  range->start = 156;
+  range->end = 158;
+  list.at(0) = range;
+  list.push_back(transfer);
+  for (const int variable : {155, 156, 157, 158, 159}) {
+    vehicle->mapId = variable;
+    transfer->mapId = variable;
+    refs.searchAllListsByTarget(509, SearchType::Map);
+    if (variable < range->start || variable > range->end) {
+      check(refs.getListSize() == 0, "Leave transfers outside a constant range unresolved");
+    } else {
+      check(refs.getListSize() == 2 && refs.getCommands().front().getCommand() == vehicle && refs.getCommands().back().getCommand() == transfer,
+            "Resolve both vehicle and player destinations inside an inclusive constant range");
+    }
+  }
+
+  range->end = std::numeric_limits<int>::max();
+  vehicle->mapId = range->end;
+  transfer->mapId = range->end;
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 2, "Resolve the last slot of a wide assignment without expanding the range");
+  range->end = 158;
+
+  const auto source = std::make_shared<ControlVariables>(*assign);
+  source->start = 156;
+  source->end = 156;
+  range->operand = VariableControlOperand::Variable;
+  range->variable = source->start;
+  const auto overwrite = std::make_shared<ControlVariables>(*source);
+  overwrite->constant = 508;
+  vehicle->mapId = 157;
+  transfer->mapId = 158;
+  list.clear();
+  list.push_back(source);
+  list.push_back(range);
+  list.push_back(overwrite);
+  list.push_back(vehicle);
+  list.push_back(transfer);
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 2, "Read the source before writing an overlapping range and keep both copied destinations after the source changes");
+  if (!refs.getCommands().empty()) {
+    const auto hit = refs.getCommands().back();
+    check(ReferenceSearch::matches(hit, 509, SearchType::Map), "Revalidate a copied transfer destination");
+    source->constant = 508;
+    check(!ReferenceSearch::matches(hit, 509, SearchType::Map), "Reject the stale copy when the original assignment changes");
+    source->constant = 509;
+  }
+
+  refs.searchAllListsByTarget(508, SearchType::Map);
+  check(refs.getListSize() == 0, "Later writes to the source do not change an earlier copy");
+  range->operation = VariableControlOperation::_pl__del_Add;
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 0, "Arithmetic using a known map ID is not a copy");
+
+  vehicle->mapId = 157;
+  transfer->mapId = 157;
+  list.clear();
+  list.push_back(assign);
+  list.push_back(std::make_shared<ScriptCommand>());
+  list.push_back(vehicle);
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 0, "Do not infer a map from a script");
+
+  assign->setIndent(1);
+  transfer->setIndent(1);
+  list.clear();
+  list.push_back(branch);
+  list.push_back(assign);
+  list.push_back(copy);
+  list.push_back(transfer);
+  list.push_back(std::make_shared<EndCommand>(0));
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 1 && refs.getCommands().front().getStep() == 3, "Resolve a map assigned inside the same branch");
+
+  copy->operand = VariableControlOperand::Script;
+  for (const auto* read : {"$gamePlayer._x", "$gamePlayer._y + 58", " $gamePlayer.x-7 ", "$gamePlayer.y", "(5 - $gamePlayer._y)", "$gamePlayer._y + 43\r\n"}) {
+    copy->script = read;
+    refs.searchAllListsByTarget(509, SearchType::Map);
+    check(refs.getListSize() == 1, "A player position read preserves the map assignment");
+  }
+
+  for (const auto* expression : {
+           "$gamePlayer._x++",
+           "$gamePlayer._y = 2",
+           "$gamePlayer.x()",
+           "$gamePlayer._x + 2; update()",
+           "$gamePlayer._y +",
+           "$gamePlayer._x - change()",
+           "($gamePlayer._x + 2",
+           "$gamePlayer.x\nupdate()",
+           "5 - $gamePlayer.x++",
+       }) {
+    copy->script = expression;
+    refs.searchAllListsByTarget(509, SearchType::Map);
+    check(refs.getListSize() == 0, "Do not assume arbitrary script operands preserve the map assignment");
+  }
+
+  copy->script = "$gamePlayer._x";
+  copy->start = 157;
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 0, "A position written to the map slot replaces its constant");
+
+  list.at(2) = std::make_shared<ElseCommand>(0);
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 0, "Do not carry a map assignment into Else");
+  list.at(2) = std::make_shared<EndCommand>(0);
+  list.at(3) = vehicle;
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 0, "Do not carry a map assignment past the branch");
+
+  list.clear();
+  assign->setIndent(0);
+  const auto switches = std::make_shared<ControlSwitches>();
+  switches->setIndent(0);
+  switches->start = 157;
+  switches->end = 157;
+  branch->type = ConditionType::Switch;
+  list.push_back(assign);
+  list.push_back(switches);
+  list.push_back(branch);
+  list.push_back(transfer);
+  list.push_back(std::make_shared<ElseCommand>(0));
+  list.push_back(transfer->clone());
+  list.push_back(std::make_shared<EndCommand>(0));
+  list.push_back(vehicle);
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 2 && refs.getCommands().front().getStep() == 3 && refs.getCommands().back().getStep() == 5,
+        "Switch writes and mutually exclusive transfers preserve the map in each arm");
+
+  list.at(3) = copy;
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 1 && refs.getCommands().front().getStep() == 5, "The skipped write does not affect Else but still prevents inference after End");
+  branch->type = ConditionType::Script;
+  branch->script = "$gamePlayer._x >= 15";
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 1 && refs.getCommands().front().getStep() == 5, "Recognize a player coordinate comparison");
+  branch->script = "$gamePlayer._x >= 15 && update()";
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 0, "A script call in a condition can change the destination");
+
+  list.clear();
+  list.push_back(assign);
+  list.push_back(vehicle);
+  transfer->setIndent(0);
+  const auto ship = std::make_shared<SetVehicleLocationCommand>(*vehicle);
+  ship->vehicle = VehicleType::Ship;
+  list.push_back(ship);
+  list.push_back(transfer);
+  list.push_back(vehicle->clone());
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 3 && refs.getCommands().back().getCommand() == transfer, "Vehicle placement preserves the destination until the player transfer waits");
+
+  ship->mode = TransferMode::Direct;
+  ship->mapId = 508;
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 2 && refs.getCommands().back().getCommand() == transfer, "A direct vehicle placement leaves a separate map variable intact");
+
+  const auto checkTransfer = [&](const auto& effect) {
+    list.clear();
+    list.push_back(assign);
+    list.push_back(effect);
+    list.push_back(transfer);
+    refs.searchAllListsByTarget(509, SearchType::Map);
+    check(refs.getListSize() == 1 && refs.getCommands().front().getCommand() == transfer, "An immediate effect preserves the transfer destination");
+    effect->waitForCompletion = true;
+    refs.searchAllListsByTarget(509, SearchType::Map);
+    check(refs.getListSize() == 0, "A waiting effect interrupts the destination assignment");
+  };
+
+  checkTransfer(std::make_shared<MovePictureCommand>(0, Json::array({1, nullptr, 0, 0, 16, 32, 100, 100, 255, 0, 60, false})));
+  checkTransfer(std::make_shared<TintPictureCommand>(0, Json::array({1, {10, 20, 30, 40}, 60, false})));
+  checkTransfer(std::make_shared<TintScreenCommand>(0, Json::array({{10, 20, 30, 40}, 60, false})));
+  checkTransfer(std::make_shared<FlashScreenCommand>(0, Json::array({{10, 20, 30, 40}, 60, false})));
+  checkTransfer(std::make_shared<ShakeScreenCommand>(0, Json::array({2, 3, 60, false})));
+  checkTransfer(std::make_shared<SetWeatherEffectCommand>(0, Json::array({"rain", 2, 60, false})));
+  checkTransfer(std::make_shared<ShowAnimationCommand>(0, Json::array({-1, 1, false})));
+  checkTransfer(std::make_shared<ShowBalloonIconCommand>(0, Json::array({-1, 1, false})));
+
+  list.clear();
+  branch->type = ConditionType::Switch;
+  assign->setIndent(1);
+  const auto alternate = std::make_shared<ControlVariables>(*assign);
+  alternate->constant = 508;
+  list.push_back(branch);
+  list.push_back(assign);
+  list.push_back(std::make_shared<EventDummy>(1));
+  list.push_back(std::make_shared<ElseCommand>(0));
+  list.push_back(alternate);
+  list.push_back(std::make_shared<EventDummy>(1));
+  list.push_back(std::make_shared<EndCommand>(0));
+  list.push_back(transfer);
+
+  for (const int destination : {508, 509}) {
+    refs.searchAllListsByTarget(destination, SearchType::Map);
+    check(refs.getListSize() == 1 && refs.getCommands().front().getStep() == 7, "Find a shared transfer for either branch destination");
+    if (!refs.getCommands().empty()) {
+      const auto hit = refs.getCommands().front();
+      check(ReferenceSearch::matches(hit, destination, SearchType::Map), "Revalidate each possible destination");
+      for (const auto step : {2, 5}) {
+        list.at(step) = std::make_shared<WaitCommand>(1, Json::array({1}));
+        check(!ReferenceSearch::matches(hit, destination, SearchType::Map), "A wait in either path prevents a known destination after End");
+        list.at(step) = std::make_shared<EventDummy>(1);
+      }
+    }
+  }
+
+  alternate->constant = assign->constant;
+  refs.searchAllListsByTarget(508, SearchType::Map);
+  check(refs.getListSize() == 0, "Discard a destination removed from the alternate path");
+  refs.searchAllListsByTarget(509, SearchType::Map);
+  check(refs.getListSize() == 1, "Count a shared transfer once when both branches set the same map");
+
+  const auto initial = std::make_shared<ControlVariables>(*assign);
+  initial->setIndent(0);
+  initial->constant = 509;
+  alternate->constant = 508;
+  for (const bool overrideOnTrue : {true, false}) {
+    list.clear();
+    list.push_back(initial);
+    list.push_back(branch);
+    if (!overrideOnTrue) {
+      list.push_back(std::make_shared<EventDummy>(1));
+      list.push_back(std::make_shared<ElseCommand>(0));
+    }
+
+    list.push_back(alternate);
+    list.push_back(std::make_shared<EventDummy>(1));
+    list.push_back(std::make_shared<EndCommand>(0));
+    list.push_back(transfer);
+    const int last = static_cast<int>(list.size()) - 1;
+    for (const int destination : {508, 509}) {
+      refs.searchAllListsByTarget(destination, SearchType::Map);
+      check(refs.getListSize() == 1 && refs.getCommands().front().getStep() == last, "Find the default and override destinations of a single shared transfer");
+      if (!refs.getCommands().empty()) {
+        const auto hit = refs.getCommands().front();
+        check(ReferenceSearch::matches(hit, destination, SearchType::Map), "Revalidate the conditional destination");
+        list.at(list.size() - 3) = std::make_shared<WaitCommand>(1, Json::array({1}));
+        check(!ReferenceSearch::matches(hit, destination, SearchType::Map), "Do not keep a shared destination across a wait in the override");
+        list.at(list.size() - 3) = std::make_shared<EventDummy>(1);
+      }
+    }
+
+    initial->constant = 508;
+    refs.searchAllListsByTarget(509, SearchType::Map);
+    check(refs.getListSize() == 0, "Drop a replaced default destination");
+    initial->constant = 509;
+  }
 }
 
 void comparisons(ReferenceSearch& refs, Event& event, CommonEvent& common) {
@@ -954,6 +1293,7 @@ void search(ReferenceSearch& refs) {
   refs.findAllReferences(7, SearchType::Switch);
   check(refs.getListSize() == 2 && refs.getCommands()[1].getStep() == 7, "Continue counting after attached rows");
   if (auto& common = commons.at(2); common) {
+    variableDestinations(refs, event);
     comparisons(refs, event, *common);
   }
 

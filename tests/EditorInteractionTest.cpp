@@ -812,6 +812,7 @@ int main() {
   frame(objects);
   auto* results = child<glacier::TableView>(objects, "objects");
   CHECK(results && results->firstVisibleRow() == 0);
+  CHECK(results->sortColumn() == 0 && results->sortOrder() == glacier::TableView::SortOrder::Ascending);
   const auto* query = child<glacier::LineEdit>(objects, "search");
   CHECK(query != nullptr && query->isFocused());
   objects.handle({.type = TextInput, .text = "Entry 1"});
@@ -871,12 +872,34 @@ int main() {
     objects.handle(event);
   };
 
+  const auto sortBy = [&](int column) {
+    const auto bounds = results->geometry();
+    const float left = column == 0 ? bounds.x : bounds.x + results->columnWidth(0);
+    click(browseObjects, {.x = left, .y = bounds.y, .width = results->columnWidth(column), .height = results->rowRect(results->firstVisibleRow()).y - bounds.y});
+  };
+
+  objects.open("Items", {{0, "None"}, {7, "Amber"}, {9999, "Staff"}, {10000, "Amber"}}, 10000, false);
+  frame(objects);
+  sortBy(0);
+  CHECK(results->cellText(0, 0) == "10000" && results->cellText(3, 0) == "0000" && objects.selectedId() == 10000);
+  sortBy(1);
+  CHECK(results->cellText(0, 0) == "0007" && results->selectedRow() == 1 && objects.selectedId() == 10000);
+  sortBy(1);
+  CHECK(results->cellText(0, 1) == "Staff" && results->selectedRow() == 3);
+  browseObjects({.type = TextInput, .text = "Amber"});
+  frame(objects);
+  CHECK(results->rowCount() == 2 && results->selectedRow() == 1 && objects.selectedId() == 10000);
+  browseObjects({.type = KeyUp});
+  browseObjects({.type = KeyEnter});
+  CHECK(!objects.isOpen() && objects.selectedId() == 7 && objects.result() == glacier::DialogCode::Accepted);
+
   auto* ranges = child<glacier::TableView>(objects, "ranges");
   auto* clearQuery = child<glacier::PushButton>(objects, "clearSearch");
   auto* rename = child<glacier::LineEdit>(objects, "objectName");
   auto* resize = child<glacier::PushButton>(objects, "changeMaximum");
   auto* applyNames = child<glacier::PushButton>(objects, "apply");
-  CHECK(ranges && clearQuery && rename && resize && applyNames);
+  auto* groupObjects = child<glacier::PushButton>(objects, "groupObjects");
+  CHECK(ranges && clearQuery && rename && resize && applyNames && groupObjects);
   editor::ObjectPicker::Objects labels;
   for (int id = 1; id <= 41; ++id) {
     labels.emplace(id, std::format("Gate {}", id));
@@ -896,6 +919,18 @@ int main() {
   objects.open("Switches", labels, 20, true, commitNames, 42);
   frame(objects);
   CHECK(ranges->rowCount() == 3 && results->rowCount() == 20 && rename->text() == "Gate 20");
+  CHECK(groupObjects->isChecked() && cancelsPress(*groupObjects, browseObjects) && ranges->isVisible());
+  click(browseObjects, groupObjects->geometry());
+  frame(objects);
+  CHECK(!groupObjects->isChecked() && !ranges->isVisible() && results->rowCount() == 41 && objects.selectedId() == 20);
+  browseObjects({.type = KeyDown});
+  CHECK(objects.selectedId() == 21);
+  browseObjects({.type = KeySpace});
+  frame(objects);
+  CHECK(groupObjects->isChecked() && ranges->selectedRow() == 1 && results->rowCount() == 20 && objects.selectedId() == 21);
+  browseObjects({.type = KeyUp});
+  click(browseObjects, query->geometry());
+  CHECK(objects.selectedId() == 20 && ranges->selectedRow() == 0 && edits == 0);
   browseObjects({.type = KeyInput, .key = glacier::Key::PageDown});
   CHECK(objects.selectedId() == 20 && ranges->selectedRow() == 0 && edits == 0);
   browseObjects({.type = KeyInput, .key = glacier::Key::PageUp});
@@ -906,6 +941,7 @@ int main() {
   browseObjects({.type = TextInput, .text = "gAtE 41"});
   frame(objects);
   CHECK(!ranges->isVisible() && results->rowCount() == 1 && objects.selectedId() == 41);
+  CHECK(!groupObjects->isEnabled());
   CHECK(cancelsPress(*clearQuery, browseObjects));
   CHECK(!ranges->isVisible());
   click(browseObjects, clearQuery->geometry());
@@ -918,6 +954,12 @@ int main() {
   click(browseObjects, rename->geometry());
   browseObjects({.type = TextInput, .text = "New name"});
   CHECK(results->cellText(19, 1) == "New name" && labels[20] == "Gate 20");
+  sortBy(1);
+  CHECK(objects.selectedId() == 20 && results->rowCount() == 20 && rename->text() == "New name");
+  sortBy(1);
+  CHECK(results->selectedRow() == 0 && objects.selectedId() == 20 && results->cellText(0, 1) == "New name");
+  sortBy(0);
+  CHECK(results->selectedRow() == 19 && objects.selectedId() == 20);
   CHECK(cancelsPress(*resize, browseObjects));
   click(browseObjects, resize->geometry());
   frame(objects);
@@ -947,7 +989,13 @@ int main() {
   browseObjects({.type = KeyEscape});
   objects.open("Items", {{0, "None"}, {88, "Staff"}}, 0, false);
   frame(objects);
-  CHECK(!applyNames->isVisible() && !ranges->isVisible());
+  CHECK(!applyNames->isVisible() && !ranges->isVisible() && !groupObjects->isChecked());
+  click(browseObjects, groupObjects->geometry());
+  frame(objects);
+  CHECK(ranges->rowCount() == 2 && results->rowCount() == 1 && objects.selectedId() == 0);
+  click(browseObjects, groupObjects->geometry());
+  frame(objects);
+  CHECK(!ranges->isVisible() && results->rowCount() == 2 && objects.selectedId() == 0);
   for (const auto* id : {"ok", "cancel"}) {
     auto* button = child<glacier::PushButton>(objects, id);
     CHECK(button != nullptr && cancelsPress(*button, browseObjects) && objects.isOpen());

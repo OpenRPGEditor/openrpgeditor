@@ -20,13 +20,20 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <cstdint>
 #include <format>
+#include <magic_enum/magic_enum.hpp>
 #include <optional>
 #include <utility>
 
 namespace editor {
 namespace {
 constexpr int GROUP_SIZE = 20;
+
+enum class ObjectColumn : std::uint8_t {
+  Id,
+  Name,
+};
 
 int rangeStart(int id) {
   return id <= 0 ? id : ((id - 1) / GROUP_SIZE) * GROUP_SIZE + 1;
@@ -66,6 +73,7 @@ bool ObjectPicker::loadForm() {
 
   bind(m_search, "search");
   bind(m_clear, "clearSearch");
+  bind(m_groupObjects, "groupObjects");
   bind(m_groups, "ranges");
   bind(m_results, "objects");
   bind(m_editing, "editing");
@@ -93,6 +101,16 @@ ObjectPicker::ObjectPicker()
   }
 
   m_results->setFirstColumnWidth(74);
+  m_results->setSortingEnabled(true);
+  m_results->sortRequested.connect([this](int, glacier::TableView::SortOrder) {
+    showGroup(m_groups->selectedRow());
+  });
+
+  m_groupObjects->setCheckable(true);
+  m_groupObjects->clicked.connect([this] {
+    filter();
+  });
+
   m_clear->clicked.connect([this] {
     m_search->setText({});
     focus(m_search);
@@ -120,7 +138,7 @@ ObjectPicker::ObjectPicker()
     }
 
     m_objects.at(m_selected) = text;
-    m_results->setCellText(m_results->selectedRow(), 1, std::string(text));
+    m_results->setCellText(m_results->selectedRow(), magic_enum::enum_integer(ObjectColumn::Name), std::string(text));
     modified();
   });
 
@@ -186,7 +204,7 @@ void ObjectPicker::open(std::string title, Objects objects, int current, bool gr
   m_changeMaximum->setVisible(true);
   m_maximum->setEnabled(true);
   m_selected = m_initial = current;
-  m_grouped = grouped;
+  m_groupObjects->setChecked(grouped);
   m_objects = std::move(objects);
   m_commit = std::move(commit);
   if (m_commit && !m_objects.empty() && (m_objects.begin()->first != 1 || m_objects.rbegin()->first != int(m_objects.size()))) {
@@ -204,6 +222,7 @@ void ObjectPicker::open(std::string title, Objects objects, int current, bool gr
   m_search->setText({});
   m_rebuilding = false;
   editMaximum(false);
+  m_results->setSortIndicator(magic_enum::enum_integer(ObjectColumn::Id), glacier::TableView::SortOrder::Ascending);
   filter();
   setOpen(true);
   focus(m_search);
@@ -300,6 +319,7 @@ void ObjectPicker::translate() {
   m_buttons[1]->setText(glacier::tr("Cancel"));
   m_buttons[2]->setText(glacier::tr("Apply"));
   m_clear->setText(glacier::tr("Clear"));
+  m_groupObjects->setText(glacier::trFormat("Groups of {}", GROUP_SIZE));
   m_nameLabel->setText(m_editingMaximum ? glacier::tr("Maximum") : glacier::tr("Name"));
   m_changeMaximum->setText(m_editingMaximum ? glacier::tr("Set Maximum") : glacier::tr("Change Maximum…"));
 }
@@ -460,7 +480,10 @@ void ObjectPicker::filter() {
   m_rebuilding = true;
   m_ranges.clear();
   m_groups->clearRows();
-  const bool grouped = m_grouped && m_search->text().empty();
+  const bool searching = !m_search->text().empty();
+  m_groupObjects->setEnabled(!searching);
+  m_groupObjects->setToolTip(searching ? glacier::tr("Clear the search to switch views.") : glacier::tr("Switch between a flat list and groups of IDs."));
+  const bool grouped = m_groupObjects->isChecked() && !searching;
   m_groups->setVisible(grouped);
   int group = 0;
   if (grouped) {
@@ -487,24 +510,35 @@ void ObjectPicker::filter() {
 void ObjectPicker::showGroup(int group) {
   m_results->clearRows();
   m_ids.clear();
-  int selection = 0;
   const auto query = m_search->text();
+  const bool grouped = m_groups->isVisible() && group >= 0 && std::cmp_less(group, m_ranges.size());
   for (const auto& [id, name] : m_objects) {
-    if (m_groups->isVisible() && group < int(m_ranges.size()) && rangeStart(id) != m_ranges[group]) {
+    if (grouped && rangeStart(id) != m_ranges.at(group)) {
       continue;
     }
 
-    const auto number = std::format("{:04}", id);
-    if (!matches(name, query) && !number.contains(query)) {
-      continue;
+    if (matches(name, query) || std::format("{:04}", id).contains(query)) {
+      m_ids.push_back(id);
     }
+  }
 
+  const bool descending = m_results->sortOrder() == glacier::TableView::SortOrder::Descending;
+  if (m_results->sortColumn() == magic_enum::enum_integer(ObjectColumn::Name)) {
+    std::ranges::stable_sort(m_ids, [this, descending](int left, int right) {
+      const int order = m_objects.at(left).compare(m_objects.at(right));
+      return descending ? order > 0 : order < 0;
+    });
+  } else if (descending) {
+    std::ranges::reverse(m_ids);
+  }
+
+  int selection = 0;
+  for (const int id : m_ids) {
     if (id == m_selected) {
-      selection = int(m_ids.size());
+      selection = m_results->rowCount();
     }
 
-    m_ids.push_back(id);
-    m_results->addRow({number, name});
+    m_results->addRow({std::format("{:04}", id), m_objects.at(id)});
   }
 
   if (!m_ids.empty()) {

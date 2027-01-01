@@ -625,7 +625,9 @@ void DatabasePageEditor::undo(bool redo) {
     return;
   }
 
-  if (restored.path.back() == "actions" && m_recordsPanel != nullptr && m_panel == m_recordsPanel) {
+  if (restored.path.back() == "learnings" && m_classes != nullptr && m_panel == m_classes) {
+    m_classes->restoreLearning(restored.row);
+  } else if (restored.path.back() == "actions" && m_recordsPanel != nullptr && m_panel == m_recordsPanel) {
     m_recordsPanel->restoreAction(restored.row);
   } else if (auto* list = activeEffects(); list != nullptr && (restored.path.back() == "effects" || restored.path.back() == "traits")) {
     (void)list->selectEntry(restored.row);

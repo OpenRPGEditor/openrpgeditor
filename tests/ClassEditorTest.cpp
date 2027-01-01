@@ -1,10 +1,15 @@
 #include "Editor/Database/ClassEditor.hpp"
+#include "Editor/Database/DatabaseCategory.hpp"
+#include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
@@ -15,6 +20,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <source_location>
@@ -30,6 +36,66 @@ void require(bool passed, std::source_location line = std::source_location::curr
     std::fprintf(stderr, "Class editor test failed at %u\n", line.line());
     std::exit(EXIT_FAILURE);
   }
+}
+
+void checkLearningHistory(const fs::path& data, Json records) {
+  auto& list = records.at(1).at("learnings");
+  list.push_back(Json{{"skillId", 2}, {"level", 10}, {"note", "later"}});
+  std::ofstream(data / "Classes.json") << records;
+  editor::DatabasePageEditor host;
+  host.pages().setDirectory(data);
+  host.setGeometry({.width = 950, .height = 625});
+  host.open(editor::categoryId(editor::DatabaseCategory::Class));
+  const auto control = [&](std::string_view key) -> glacier::Widget* {
+    for (const auto& panel : host.children()) {
+      if (const auto* classes = dynamic_cast<editor::ClassEditor*>(panel.get()); classes != nullptr) {
+        for (const auto& child : classes->children()) {
+          const auto* layout = dynamic_cast<glacier::JsonLayout*>(child.get());
+          if (layout != nullptr && layout->isVisible()) {
+            return layout->widget(key);
+          }
+        }
+      }
+    }
+
+    return nullptr;
+  };
+
+  auto* table = dynamic_cast<glacier::TableView*>(control("learnings"));
+  require(table != nullptr && table->rowCount() == 2);
+  table->setSelectedRow(0);
+
+  const auto click = [&](const char* id) {
+    const auto* button = dynamic_cast<glacier::PushButton*>(control(id));
+    require(button != nullptr && button->isEnabled());
+    button->clicked.emit();
+  };
+
+  click("editSkill");
+  auto* level = dynamic_cast<glacier::SpinBox*>(control("skillLevel"));
+  require(level != nullptr);
+  level->setValue(25);
+  click("accept");
+  require(table->selectedRow() == 1 && table->cellText(1, 1) == "Heal");
+  host.undo(false);
+  require(table->selectedRow() == 0 && table->cellText(0, 1) == "Heal" && host.pages().document() == records);
+  host.undo(true);
+  require(table->selectedRow() == 1 && table->cellText(1, 1) == "Heal");
+  click("removeSkill");
+  require(table->rowCount() == 1 && table->cellText(0, 1) == "Spark");
+  host.undo(false);
+  require(table->selectedRow() == 1 && table->cellText(1, 1) == "Heal");
+  host.undo(true);
+  require(table->selectedRow() == 0 && table->rowCount() == 1);
+  host.undo(false);
+  click("addSkill");
+  level->setValue(1);
+  click("accept");
+  require(table->selectedRow() == 0 && table->rowCount() == 3);
+  host.undo(false);
+  require(table->selectedRow() == 1 && table->rowCount() == 2);
+  host.undo(true);
+  require(table->selectedRow() == 0 && table->rowCount() == 3);
 }
 } // namespace
 
@@ -54,6 +120,7 @@ int main() {
 
   doc[1]["params"][1].erase(99);
   doc[1]["params"][2].push_back(222);
+  checkLearningHistory(data, doc);
   const auto file = data / "Classes.json";
   std::ofstream(file) << doc;
   editor::DatabasePages pages;

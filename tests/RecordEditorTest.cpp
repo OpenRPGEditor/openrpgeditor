@@ -173,6 +173,28 @@ int main(int argc, char* const* argv) {
     skills.setRecord("/2");
     require(!list->isEditing());
 
+    const auto checkReplacement = [&renderer](editor::DatabasePages& records, editor::RecordEditor& panel, std::size_t slot) {
+      auto* const entries = panel.effects();
+      auto replacement = records.document().at(slot);
+      replacement.update(Json{{"name", "Imported"}});
+      require(entries != nullptr && entries->selectEntry(0));
+      entries->setFocused(true);
+      require(records.set(std::format("/{}", slot), replacement));
+      require(entries->handle(renderer, {.type = KeyDelete}, {}));
+      require(records.document().at(slot) == replacement);
+      require(records.undo());
+      panel.refresh();
+    };
+    checkReplacement(drafts, skills, 2);
+
+    editor::DatabasePages weapons;
+    weapons.setDirectory(data);
+    require(weapons.select(editor::categoryId(DatabaseCategory::Weapon)));
+    require(weapons.set("/1/traits", Json::array({{{"code", magic_enum::enum_integer(TraitCode::Element_Rate)}, {"dataId", 1}, {"value", 0.5}}})));
+    editor::RecordEditor weapon(weapons);
+    weapon.setRecord("/1");
+    checkReplacement(weapons, weapon, 1);
+
     auto newer = initial;
     newer.at(0).emplace("extension", "preserve");
     require(drafts.set("/2/effects", newer));
@@ -181,6 +203,7 @@ int main(int argc, char* const* argv) {
     require(drafts.document().at(2).at("effects") == newer);
     require(list->selectEntry(0));
     require(drafts.set("/2/note", "independent"));
+    require(drafts.set("/2/newProperty", true) && drafts.undo() && drafts.undo(true));
     require(list->handle(renderer, {.type = KeyDelete}, {}));
     require(drafts.document().at(2).at("effects").empty());
     require(drafts.undo() && drafts.document().at(2).at("effects") == newer);

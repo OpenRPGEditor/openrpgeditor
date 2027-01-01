@@ -133,7 +133,7 @@ public:
       } else {
         m_values.clear();
       }
-    } else if (kind != EventCode::Set_Vehicle_Location && kind != EventCode::Transfer_Player && !ReferenceSearch::isComment(kind) && kind != EventCode::Event_Dummy) {
+    } else if (kind != EventCode::Transfer_Player && kind != EventCode::Event_Dummy && !m_values.empty() && !ReferenceSearch::preservesQuery(kind, *params)) {
       m_values.clear();
     }
   }
@@ -350,11 +350,15 @@ struct PageLinks {
         continue;
       }
 
+      const auto params = row.find("parameters");
       if (kind != EventCode::Get_Location_Info && kind != EventCode::Control_Variables) {
+        if (params != row.end() && ReferenceSearch::preservesQuery(kind, *params)) {
+          continue;
+        }
+
         break;
       }
 
-      const auto params = row.find("parameters");
       if (params == row.end() || !validCommandParameters(magic_enum::enum_integer(kind), *params)) {
         break;
       }

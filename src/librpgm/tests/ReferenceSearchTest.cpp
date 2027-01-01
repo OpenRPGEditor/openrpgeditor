@@ -876,6 +876,17 @@ void comparisons(ReferenceSearch& refs, Event& event, CommonEvent& common) {
   note->setIndent(1);
   refs.searchAllListsByTarget(7, SearchType::Event);
   check(refs.getListSize() == 0, "Do not cross a scope change in a comment");
+  const auto flash = std::make_shared<FlashScreenCommand>(0, Json::array({{10, 20, 30, 40}, 60, false}));
+  list.at(1) = flash;
+  refs.searchAllListsByTarget(7, SearchType::Event);
+  check(refs.getListSize() == 1 && refs.getCommands().front().getStep() == 2, "Keep an event ID across a nonwaiting flash");
+  flash->waitForCompletion = true;
+  if (!refs.getCommands().empty()) {
+    check(!ReferenceSearch::matches(refs.getCommands().front(), 7, SearchType::Event), "Recheck the wait flag before navigating");
+  }
+
+  refs.searchAllListsByTarget(7, SearchType::Event);
+  check(refs.getListSize() == 0, "A waiting flash interrupts the event ID query");
   const auto write = std::make_shared<ControlVariables>();
   write->setIndent(0);
   write->start = 5;

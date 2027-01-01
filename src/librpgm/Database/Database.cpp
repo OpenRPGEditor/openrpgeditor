@@ -5,10 +5,13 @@
 #include "Database/Docs.hpp"
 #include "Database/EditStamp.hpp"
 #include "Database/GameConstants.hpp"
+#include "Database/Globals.hpp"
 #include "Database/ProjectExtensions.hpp"
 #include "Database/ProjectFiles.hpp"
+#include "Database/RecordNameChange.hpp"
 #include "Database/RecordNames.hpp"
 #include "Database/Templates.hpp"
+#include "Utils/SignalSlot.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <filesystem>
@@ -50,6 +53,45 @@ DatabaseDocuments* activeDocuments(const std::filesystem::path& directory) {
   return db->documents.get();
 }
 
+namespace {
+struct NameUpdates {
+  unsigned depth{};
+  bool changed{};
+};
+
+NameUpdates& nameUpdates() {
+  static thread_local NameUpdates updates;
+  return updates;
+}
+
+void notifyName(SearchType type, int id) {
+  auto& updates = nameUpdates();
+  if (updates.depth != 0) {
+    updates.changed = true;
+    return;
+  }
+
+  emit_signal(recordNameChanged(), RecordNameChange{.type = type, .id = id});
+}
+} // namespace
+
+RecordNameSignal& recordNameChanged() {
+  static RecordNameSignal signal;
+  return signal;
+}
+
+RecordNameBatch::RecordNameBatch() {
+  ++nameUpdates().depth;
+}
+
+RecordNameBatch::~RecordNameBatch() {
+  auto& updates = nameUpdates();
+  --updates.depth;
+  if (updates.depth == 0 && std::exchange(updates.changed, false)) {
+    emit_signal(recordNameChanged(), std::nullopt);
+  }
+}
+
 void syncRecordName(const std::filesystem::path& file, std::size_t slot, std::optional<std::string_view> name) {
   if (slot == 0 || !std::in_range<int>(slot) || activeDocuments(file.parent_path()) == nullptr) {
     return;
@@ -57,62 +99,76 @@ void syncRecordName(const std::filesystem::path& file, std::size_t slot, std::op
 
   const auto id = static_cast<int>(slot);
   auto& db = *Database::instance();
-  const auto sync = [&](auto& rows) {
-    const EditStamp::Loading loading;
-    if (slot >= rows.size()) {
-      if (!name || !db.m_references) {
+  const auto sync = [&](auto& rows, SearchType type) {
+    {
+      const EditStamp::Loading loading;
+      if (slot >= rows.size()) {
+        if (!name || !db.m_references) {
+          return;
+        }
+
+        rows.resize(slot + 1);
+      }
+
+      auto& record = rows.at(slot);
+      // Only the formatting database mirrors draft slots. Retain the other
+      // fields on removal so undo can reactivate the same record.
+      const bool presenceChanged = db.m_references && record.isValid() != name.has_value();
+      if (presenceChanged) {
+        if (name) {
+          record.setId(id);
+        }
+
+        if constexpr (requires { record.setValid(true); }) {
+          record.setValid(name.has_value());
+        } else {
+          record.setIsValid(name.has_value());
+        }
+      }
+
+      if (record.isValid() && name && record.name() != *name) {
+        record.setName(std::string(*name));
+      } else if (!presenceChanged) {
         return;
       }
-
-      rows.resize(slot + 1);
     }
 
-    auto& record = rows.at(slot);
-    // Only the formatting database mirrors draft slots. Retain the other
-    // fields on removal so undo can reactivate the same record.
-    if (db.m_references && record.isValid() != name.has_value()) {
-      if (name) {
-        record.setId(id);
-      }
-
-      if constexpr (requires { record.setValid(true); }) {
-        record.setValid(name.has_value());
-      } else {
-        record.setIsValid(name.has_value());
-      }
-    }
-
-    if (record.isValid() && name && record.name() != *name) {
-      record.setName(std::string(*name));
-    }
+    notifyName(type, id);
   };
 
   const auto catalogue = file.filename();
   if (db.actors && catalogue == files::ACTORS) {
-    sync(db.actors->actorList());
+    sync(db.actors->actorList(), SearchType::Actor);
   } else if (db.items && catalogue == files::ITEMS) {
-    sync(db.items->items());
+    sync(db.items->items(), SearchType::Items);
   } else if (db.classes && catalogue == files::CLASSES) {
-    sync(db.classes->classes());
+    sync(db.classes->classes(), SearchType::Class);
   } else if (db.skills && catalogue == files::SKILLS) {
-    sync(db.skills->skills());
+    sync(db.skills->skills(), SearchType::Skill);
   } else if (db.weapons && catalogue == files::WEAPONS) {
-    sync(db.weapons->weapons());
+    sync(db.weapons->weapons(), SearchType::Weapons);
   } else if (db.armors && catalogue == files::ARMORS) {
-    sync(db.armors->armors());
+    sync(db.armors->armors(), SearchType::Armors);
   } else if (db.enemies && catalogue == files::ENEMIES) {
-    sync(db.enemies->enemies());
+    sync(db.enemies->enemies(), SearchType::Enemy);
   } else if (db.troops && catalogue == files::TROOPS) {
-    sync(db.troops->troops());
+    sync(db.troops->troops(), SearchType::Troop);
   } else if (db.states && catalogue == files::STATES) {
-    sync(db.states->states());
+    sync(db.states->states(), SearchType::State);
   } else if (db.m_references && (catalogue == files::ANIMATIONS || catalogue == files::COMMON_EVENTS)) {
     auto& names = catalogue == files::ANIMATIONS ? db.m_references->animations : db.m_references->commonEvents;
     if (name) {
+      const auto entry = names.find(id);
+      if (entry != names.end() && entry->second == *name) {
+        return;
+      }
+
       names.insert_or_assign(id, *name);
-    } else {
-      names.erase(id);
+    } else if (names.erase(id) == 0) {
+      return;
     }
+
+    notifyName(catalogue == files::ANIMATIONS ? SearchType::Animation : SearchType::CommonEvent, id);
   }
 }
 

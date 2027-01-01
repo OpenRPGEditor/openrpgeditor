@@ -2,15 +2,20 @@
 #include "Database/ColorFormatter.hpp"
 #include "Database/CommandRows.hpp"
 #include "Database/Database.hpp"
+#include "Database/DatabaseGeneration.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
+#include "Database/RecordNameChange.hpp"
 #include "Editor/Map/Commands/CommandTheme.hpp"
 #include "glacier/core/Translation.hpp"
+#include <functional>
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace editor {
@@ -27,6 +32,38 @@ struct CommandDocument::State {
   CommandRows rows;
   const Json* events{};
   const Json* draft{};
+  rpgm::DatabaseGeneration generation;
+  std::function<void(int)> update;
+
+  State() {
+    rpgm::recordNameChanged().connect<&State::refresh>(this);
+  }
+
+  ~State() {
+    rpgm::recordNameChanged().disconnect<&State::refresh>(this);
+  }
+
+  void refresh(std::optional<rpgm::RecordNameChange> change) {
+    const auto* db = Database::instance();
+    if (db == nullptr || !generation.current() || lines.empty()) {
+      return;
+    }
+
+    const Database::EventNameScope names(*db, events, draft);
+    for (int row = 0; row < rows.rowCount(); row = rows.at(row).last + 1) {
+      const auto& command = rows.at(row);
+      if (command.node == nullptr || (change && !command.node->hasReference(change->id, change->type))) {
+        continue;
+      }
+
+      formatGroup(*db, row);
+      if (update) {
+        for (int index = row; index <= command.last; ++index) {
+          update(index);
+        }
+      }
+    }
+  }
 
   const Database& database() {
     // Standalone command previews have no open project.
@@ -69,6 +106,7 @@ void CommandDocument::load(const Json& list) {
   auto& state = *m_state;
   const auto& database = state.database();
   const Database::EventNameScope names(database, state.events, state.draft);
+  state.generation = rpgm::DatabaseGeneration{};
   state.rows.parse(list);
   state.lines.clear();
   state.lines.resize(state.rows.rowCount());
@@ -77,28 +115,14 @@ void CommandDocument::load(const Json& list) {
   }
 }
 
-std::vector<int> CommandDocument::refreshEventName(int id) {
-  std::vector<int> changed;
-  if (id <= 0 || m_state->lines.empty()) {
-    return changed;
+void CommandDocument::refreshEventName(int id) {
+  if (id > 0) {
+    m_state->refresh(rpgm::RecordNameChange{.type = SearchType::Event, .id = id});
   }
+}
 
-  auto& state = *m_state;
-  const auto& database = state.database();
-  const Database::EventNameScope names(database, state.events, state.draft);
-  for (int row = 0; row < state.rows.rowCount(); row = state.rows.at(row).last + 1) {
-    const auto& command = state.rows.at(row);
-    if (command.node == nullptr || !command.node->hasReference(id, SearchType::Event)) {
-      continue;
-    }
-
-    state.formatGroup(database, row);
-    for (int index = row; index <= command.last; ++index) {
-      changed.push_back(index);
-    }
-  }
-
-  return changed;
+void CommandDocument::onLineChanged(std::function<void(int)> update) {
+  m_state->update = std::move(update);
 }
 
 const CommandDocument::Line& CommandDocument::line(int index) const {

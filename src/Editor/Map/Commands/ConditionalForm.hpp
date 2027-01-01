@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
+#include <string>
+#include <vector>
 
 namespace editor {
 class EventPageExtras;
@@ -25,6 +27,10 @@ public:
     return m_drafts.at(static_cast<std::size_t>(m_type));
   }
 
+  void setTroopMembers(const std::vector<std::string>& names) {
+    m_members = names;
+  }
+
   void translate();
 
   void focusCurrent() {
@@ -37,6 +43,7 @@ public:
   glacier::Signal<> changed;
 
 private:
+  void updateEnemy(bool hide);
   void update();
   void store();
   void showPage(int page);
@@ -53,7 +60,10 @@ private:
   std::array<glacier::PushButton*, 3> m_names{};
   std::array<glacier::SpinBox*, 3> m_ids{};
   glacier::RadioButton *m_constant{}, *m_variable{}, *m_appeared{}, *m_state{};
-  glacier::SpinBox *m_threshold{}, *m_minutes{}, *m_seconds{}, *m_enemy{}, *m_character{}, *m_gold{};
+  glacier::SpinBox *m_threshold{}, *m_minutes{}, *m_seconds{}, *m_character{}, *m_gold{};
+  glacier::ComboBox* m_enemy{};
+  std::vector<std::string> m_members;
+  std::vector<int> m_slots;
   glacier::ComboBox *m_switch{}, *m_comparison{}, *m_letter{}, *m_self{}, *m_timer{}, *m_direction{}, *m_vehicle{}, *m_goldComparison{}, *m_key{}, *m_keyState{};
   std::array<glacier::RadioButton*, magic_enum::enum_integer(ActorConditionType::State) + 1> m_actorTests{};
   std::array<CommandReference, 5> m_actorObjects{};

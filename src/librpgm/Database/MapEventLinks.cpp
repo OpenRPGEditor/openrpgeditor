@@ -319,8 +319,7 @@ struct PageLinks {
     }
   }
 
-  void remap(Json& row, Json* next) {
-    const auto kind = code(row);
+  void remap(EventCode kind, Json& row, Json* next) {
     if (kind == EventCode::Script || kind == EventCode::Next_Script || kind == EventCode::Plugin_Command_del_MV || kind == EventCode::Plugin_Command_del_MZ ||
         kind == EventCode::Next_PluginMZ_Command) {
       custom = true;
@@ -429,7 +428,17 @@ std::vector<MapEventLinks::Issue> MapEventLinks::remap(Json& event, int sourceId
 
     if (const auto list = page.find("list"); list != page.end() && list->is_array()) {
       for (std::size_t step = 0; step < list->size(); ++step) {
-        links.remap(list->at(step), step + 1 < list->size() ? &list->at(step + 1) : nullptr);
+        auto& row = list->at(step);
+        auto next = step + 1;
+        const auto kind = code(row);
+        if (kind == EventCode::Get_Location_Info || kind == EventCode::Control_Variables) {
+          const auto indent = field(row, "indent");
+          while (next < list->size() && ReferenceSearch::isComment(code(list->at(next))) && field(list->at(next), "indent") == indent) {
+            ++next;
+          }
+        }
+
+        links.remap(kind, row, next < list->size() ? &list->at(next) : nullptr);
       }
     }
 

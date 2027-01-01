@@ -15,6 +15,7 @@
 #include "Database/EventCommands/ChangeEquipment.hpp"
 #include "Database/EventCommands/ChangeHP.hpp"
 #include "Database/EventCommands/ChangeTileset.hpp"
+#include "Database/EventCommands/Comment.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/ControlSwitches.hpp"
 #include "Database/EventCommands/ControlVariables.hpp"
@@ -519,6 +520,25 @@ void comparisons(ReferenceSearch& refs, Event& event, CommonEvent& common) {
   list.push_back(equal);
   refs.searchAllListsByTarget(7, SearchType::Event);
   check(refs.getListSize() == 0, "Do not infer targets across holes, indents, other variables, ranges or region queries");
+  const auto note = std::make_shared<CommentCommand>(0, Json::array({"The event at the gate"}));
+  note->nextComments.push_back(std::make_shared<NextCommentCommand>(0, Json::array({"Compare its ID"})));
+  list.clear();
+  list.push_back(location);
+  list.push_back(note);
+  list.push_back(equal);
+  refs.searchAllListsByTarget(7, SearchType::Event);
+  check(refs.getListSize() == 1 && refs.getCommands().front().getStep() == 3 && ReferenceSearch::matches(refs.getCommands().front(), 7, SearchType::Event),
+        "Follow the event ID past a multiline comment");
+  list.at(0) = map;
+  refs.searchAllListsByTarget(7, SearchType::Map);
+  check(refs.getListSize() == 1 && refs.getCommands().front().getStep() == 3, "Follow a map ID past a multiline comment");
+  list.at(0) = location;
+  note->setIndent(1);
+  refs.searchAllListsByTarget(7, SearchType::Event);
+  check(refs.getListSize() == 0, "Do not cross a scope change in a comment");
+  list.clear();
+  list.push_back(map);
+  list.push_back(unequal);
   map->end = 5;
   refs.searchAllListsByTarget(7, SearchType::Map);
   check(refs.getListSize() == 0, "Do not infer a map from a variable range");

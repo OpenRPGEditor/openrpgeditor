@@ -1,5 +1,6 @@
 #include "Database/ReferenceSearch.hpp"
 
+#include "Database/CommandPairs.hpp"
 #include "Database/CommandParser.hpp"
 #include "Database/CommonEvent.hpp"
 #include "Database/Database.hpp"
@@ -94,7 +95,10 @@ void visitCommandRows(const auto& commands, const auto& visit) {
     }
 
     visit(command, step, context);
-    context.previous = command.get();
+    if (context.previous == nullptr || command->indent() != context.previous->indent() || !ReferenceSearch::isComment(command->code())) {
+      context.previous = command.get();
+    }
+
     expected = step + 1;
   });
 }
@@ -266,6 +270,10 @@ std::optional<int> ReferenceSearch::comparedConstant(const ConditionalBranchComm
   }
 
   return test.constant; // NOLINT(cppcoreguidelines-pro-type-union-access) The comparison source selects this member.
+}
+
+bool ReferenceSearch::isComment(EventCode code) {
+  return code == EventCode::Comment || code == rpgm::CommandPairs::continuation(EventCode::Comment);
 }
 
 bool ReferenceSearch::matchesTarget(IEventCommand& row, const IEventCommand* previous, int id, SearchType type) {

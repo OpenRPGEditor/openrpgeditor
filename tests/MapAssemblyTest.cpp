@@ -292,6 +292,27 @@ void largeDestination() {
   require(command.at("parameters") == Json::array({0, 1000, 1, 0, 2, 0}));
 }
 
+void warningSource() {
+  auto gate = event(3, 0, 0);
+  const Json animation{{"code", magic_enum::enum_integer(EventCode::Show_Animation)}, {"indent", 0}, {"parameters", Json::array({1, 1, false})}};
+  gate.at("pages").push_back({{"list", Json::array({animation})}});
+  auto east = strip({0});
+  east.at("events") = Json::array({nullptr, nullptr, nullptr, gate});
+  Fixture fixture{strip({0}), east};
+  auto right = place(2, 1, 0);
+  const auto check = [&](int slot) {
+    require(fixture.compose({place(1, 0, 0), right}));
+    const auto& merged = fixture.result.at("events").at(slot);
+    require(merged.at("id") == slot && merged.at("x") == 1);
+    require(fixture.warnings.size() == 1);
+    require(fixture.warnings.front().contains("Map 2, event 3, page 1, step 1."));
+  };
+
+  check(1);
+  right.eventSlots = {{3, 7}};
+  check(7);
+}
+
 void customSlots() {
   const auto animation = [](int target) -> Json {
     return {{"code", magic_enum::enum_integer(EventCode::Show_Animation)}, {"indent", 0}, {"parameters", Json::array({target, 7, false})}};
@@ -385,6 +406,7 @@ int main() {
   regionDefinitions();
   destinationChecks();
   largeDestination();
+  warningSource();
   customSlots();
   boundaries();
   return 0;

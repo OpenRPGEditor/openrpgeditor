@@ -446,10 +446,10 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
       const int destination = source.eventIds.at(original.at("id").get<int>());
       auto& event = events.at(static_cast<std::size_t>(destination));
       event = original;
-      event.at("id") = destination;
       event.at("x") = original.at("x").get<int>() + source.x;
       event.at("y") = original.at("y").get<int>() + source.y;
       remapEvent(event, {.mapId = source.mapId, .x = source.x, .y = source.y}, destinationMapId, transformed, notices);
+      event.at("id") = destination;
     }
   }
 

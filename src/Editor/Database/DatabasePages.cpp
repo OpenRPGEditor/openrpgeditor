@@ -434,6 +434,7 @@ struct DatabasePages::State {
   std::string error;
 
   void invalidateWatches() const {
+    const rpgm::RecordNameBatch batch;
     // Readers may retain a snapshot after the editor closes or changes project.
     for (const auto& [path, page] : documents) {
       page->invalidate();
@@ -923,6 +924,7 @@ bool DatabasePages::reload() {
 }
 
 void DatabasePages::discard() {
+  const rpgm::RecordNameBatch batch;
   for (auto& [path, page] : m->documents) {
     page->discard();
   }

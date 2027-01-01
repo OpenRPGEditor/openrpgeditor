@@ -13,6 +13,7 @@
 #include "Database/LcfMapping.hpp"
 #include "Database/Locales.hpp"
 #include "Database/ProjectExtensions.hpp"
+#include "Database/RecordNameChange.hpp"
 #include "Database/SearchResult.hpp"
 #include "Database/Serializable/FileQueue.hpp"
 #include "Database/Templates.hpp"
@@ -452,7 +453,32 @@ bool checkLiveSystemNames(const fs::path& root) {
     return false;
   }
 
+  auto animation = rpgm::blankRecord(rpgm::files::ANIMATIONS, false);
+  animation.update(Json{{"id", 1}, {"name", "Spark"}});
+  std::ofstream(data / rpgm::files::ANIMATIONS) << Json::array({nullptr, animation});
+  if (!pages.select(editor::categoryId(editor::DatabaseCategory::Animation)) || !pages.set("/1/name", "Flash") || database.animationName(1) != "Flash") {
+    return false;
+  }
+
+  struct Observer {
+    const Database* database{};
+    int updates{};
+    bool consistent{true};
+
+    void refresh(std::optional<rpgm::RecordNameChange> change) {
+      ++updates;
+      consistent &= !change && database->animationName(1) == "Spark" && database->switchName(1) == "Door" && database->variableName(1) == "Count";
+    }
+  };
+
+  Observer observer{.database = &database};
+  rpgm::recordNameChanged().connect<&Observer::refresh>(&observer);
   pages.discard();
+  rpgm::recordNameChanged().disconnect<&Observer::refresh>(&observer);
+  if (observer.updates != 1 || !observer.consistent || !pages.select(editor::categoryId(editor::DatabaseCategory::System))) {
+    return false;
+  }
+
   if (database.switchName(0) != "reserved" || database.switchName(1) != "Door" || database.variableName(1) != "Count" || EditStamp::current() != stamp) {
     return false;
   }

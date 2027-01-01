@@ -51,6 +51,28 @@ void translated(int code, const Json& before, const Json& after, bool review = f
   require(input == event(Json::array({command(code, after)})), where);
 }
 
+void importedDestinations() {
+  const auto move = magic_enum::enum_integer(EventCode::Set_Event_Location);
+  const auto exchange = magic_enum::enum_integer(TransferMode::Exchange_With_Another_Event);
+  const auto direct = magic_enum::enum_integer(TransferMode::Direct);
+  const auto facing = magic_enum::enum_integer(Direction::Retain);
+  const auto fade = magic_enum::enum_integer(Fade::Black);
+  const auto vehicle = magic_enum::enum_integer(VehicleType::Airship);
+  const auto boat = magic_enum::enum_integer(VehicleType::Boat);
+  const auto balloon = magic_enum::enum_integer(BalloonIcon::Heart);
+  translated(move, {1, exchange, 2}, {2, exchange, 1});
+  translated(move, {1, exchange, 2, nullptr}, {2, exchange, 1, nullptr});
+  translated(move, {1.0, exchange, 2.0, nullptr, facing, "extra"}, {2, exchange, 1, nullptr, facing, "extra"});
+  translated(move, {1, direct, 0, 1}, {2, direct, 10, 5});
+  translated(move, {1, direct, 0, nullptr}, {1, direct, 0, nullptr});
+  translated(move, {1, exchange, 2.5}, {1, exchange, 2.5});
+  translated(magic_enum::enum_integer(EventCode::Transfer_Player), {direct, 7.0, 0, 1, facing, fade}, {direct, 40, 10, 5, facing, fade});
+  translated(magic_enum::enum_integer(EventCode::Set_Vehicle_Location), {vehicle, direct, 9.0, 0, 4}, {vehicle, direct, 40, 2, 15});
+  translated(magic_enum::enum_integer(EventCode::Set_Vehicle_Location), {boat, direct, 7, 1.0, 2}, {boat, direct, 40, 11, 6});
+  translated(magic_enum::enum_integer(EventCode::Show_Animation), {1.0, 3, false}, {2, 3, false});
+  translated(magic_enum::enum_integer(EventCode::Show_Balloon_Icon), {1.0, balloon, false}, {2, balloon, false});
+}
+
 void destinations() {
   translated(201, {0, 7, 0, 1, 2, 0, "extra"}, {0, 40, 10, 5, 2, 0, "extra"});
   translated(201, {0, 9, 3, 0, 8, 1}, {0, 40, 5, 11, 8, 1});
@@ -415,7 +437,7 @@ void malformedAndOpaque() {
       command(9876, {1, 2, 7, 9}),
       command(201, {0, 7, 1, 2}),
       command(201, {0, 7, 1, nullptr, 2, 0}),
-      command(202, {0, 0, 7, 1.0, 2}),
+      command(magic_enum::enum_integer(EventCode::Set_Vehicle_Location), {magic_enum::enum_integer(VehicleType::Boat), magic_enum::enum_integer(TransferMode::Direct), 7, 1.5, 2}),
       command(203, {1, 9, 2, 0, 0}),
       command(203, {1, 0, 0, 0, nullptr}),
       command(205, {1, nullptr}),
@@ -452,6 +474,7 @@ void unresolvedLocations() {
 } // namespace
 
 int main() {
+  importedDestinations();
   destinations();
   variableDestinations();
   characters();

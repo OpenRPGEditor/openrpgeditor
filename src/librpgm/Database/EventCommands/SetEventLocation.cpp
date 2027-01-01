@@ -12,20 +12,37 @@
 #include <string>
 
 SetEventLocationCommand::SetEventLocationCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
-: IEventCommand(indent) {
+: IEventCommand(indent)
+, m_omitY(parameters.size() == 3)
+, m_nullY(parameters.size() > 3 && parameters.at(3).is_null())
+, m_omitDirection(parameters.size() < 5) {
   parameters.at(0).get_to(event);
   parameters.at(1).get_to(mode);
   parameters.at(2).get_to(x); // Stores event designation ID
-  parameters.at(3).get_to(y);
-  parameters.at(4).get_to(direction);
+  if (!m_omitY && !m_nullY) {
+    parameters.at(3).get_to(y);
+  }
+
+  if (!m_omitDirection) {
+    parameters.at(4).get_to(direction);
+  }
 }
 
 void SetEventLocationCommand::serializeParameters(nlohmann::ordered_json& out) const {
   out.push_back(event);
   out.push_back(mode);
   out.push_back(x); // Stores event designation ID
-  out.push_back(y);
-  out.push_back(direction);
+  const bool exchange = mode == TransferMode::Exchange_With_Another_Event;
+  const bool facing = !m_omitDirection || direction != Direction::Retain;
+  if (exchange && m_nullY) {
+    out.push_back(nullptr);
+  } else if (!exchange || !m_omitY || facing) {
+    out.push_back(y);
+  }
+
+  if (facing) {
+    out.push_back(direction);
+  }
 }
 
 std::string SetEventLocationCommand::stringRep(const Database& db, const bool colored) const {

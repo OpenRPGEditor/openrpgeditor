@@ -1,5 +1,6 @@
 #pragma once
 #include "Database/Globals.hpp"
+#include "Editor/Map/Commands/CharacterTargetsPriv.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
@@ -43,6 +44,18 @@ public:
   void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   void hidePopups();
 
+  void setMap(const MapState* map, const nlohmann::ordered_json& draft) {
+    m_characters.setMap(map, draft);
+  }
+
+  void setTroopMembers(std::vector<std::string> names) {
+    m_members = std::move(names);
+  }
+
+  [[nodiscard]] bool hasTargetSelector() const {
+    return m_target->isVisible();
+  }
+
   void openDataPicker(ObjectPicker& picker, bool grouped) const;
   void acceptData(int id);
 
@@ -53,6 +66,7 @@ public:
 private:
   void select(VariableControlOperand operand);
   void showCategory(GameDataType type);
+  void refreshTargets(int value);
   void refreshRecord();
   void refreshSources();
   [[nodiscard]] bool usesValue() const;
@@ -72,7 +86,10 @@ private:
   glacier::SpinBox *m_constant{}, *m_id{}, *m_minimum{}, *m_maximum{}, *m_data{}, *m_property{};
   glacier::PushButton* m_dataPicker{};
   glacier::PushButton* m_pick{};
-  glacier::ComboBox *m_category{}, *m_source{};
+  glacier::ComboBox *m_category{}, *m_target{}, *m_source{};
+  CharacterTargets m_characters;
+  std::vector<std::string> m_members;
+  std::vector<int> m_targets;
   std::vector<int> m_selectors;
   glacier::ScriptEditor* m_script{};
 };

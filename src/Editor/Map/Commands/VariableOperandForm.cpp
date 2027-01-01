@@ -4,6 +4,7 @@
 #include "Database/Globals.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/Commands/CommandReference.hpp"
+#include "Editor/Map/Commands/TroopMemberChoicesPriv.hpp"
 #include "Editor/Map/Commands/VariableOperandForm.ui.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
@@ -13,6 +14,7 @@
 #include "glacier/layout/VBoxLayout.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <magic_enum/magic_enum.hpp>
@@ -67,6 +69,7 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
   form.bind(m_minimum, "minimum");
   form.bind(m_maximum, "maximum");
   form.bind(m_category, "category");
+  form.bind(m_target, "dataTarget");
   form.bind(m_data, "dataId");
   form.bind(m_dataPicker, "dataIdPicker");
   form.bind(m_source, "dataSource");
@@ -144,6 +147,18 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
     changed.emit();
   });
 
+  m_target->currentIndexChanged.connect([this](int index) {
+    if (m_loading || index < 0) {
+      return;
+    }
+
+    const bool manual = std::cmp_equal(index, m_targets.size());
+    m_data->setVisible(manual);
+    if (!manual) {
+      m_data->setValue(m_targets.at(index));
+    }
+  });
+
   m_source->currentIndexChanged.connect([this](int index) {
     if (m_loading || index < 0) {
       return;
@@ -169,6 +184,7 @@ void VariableOperandForm::select(VariableControlOperand operand) {
   m_maximum->setEnabled(operand == VariableControlOperand::Random);
   m_source->setEnabled(operand == VariableControlOperand::Game_Data);
   m_category->setEnabled(operand == VariableControlOperand::Game_Data);
+  m_target->setEnabled(operand == VariableControlOperand::Game_Data);
   m_dataPicker->setEnabled(operand == VariableControlOperand::Game_Data);
   m_data->setEnabled(operand == VariableControlOperand::Game_Data);
   m_property->setEnabled(operand == VariableControlOperand::Game_Data);
@@ -190,11 +206,11 @@ void VariableOperandForm::showCategory(GameDataType type) {
 }
 
 bool VariableOperandForm::handlePopupEvent(const glacier::render::InputEvent& event) {
-  return m_category->handlePopupEvent(event) || m_source->handlePopupEvent(event);
+  return m_category->handlePopupEvent(event) || m_target->handlePopupEvent(event) || m_source->handlePopupEvent(event);
 }
 
 void VariableOperandForm::renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
-  for (auto* combo : {m_category, m_source}) {
+  for (auto* combo : {m_category, m_target, m_source}) {
     combo->pollPopupEvents();
     combo->renderPopup(renderer, theme);
   }
@@ -202,6 +218,7 @@ void VariableOperandForm::renderPopups(glacier::render::Renderer& renderer, cons
 
 void VariableOperandForm::hidePopups() {
   m_category->hidePopup();
+  m_target->hidePopup();
   m_source->hidePopup();
 }
 
@@ -223,6 +240,54 @@ void VariableOperandForm::acceptData(int id) {
   refreshRecord();
 }
 
+void VariableOperandForm::refreshTargets(int value) {
+  m_target->hidePopup();
+  m_targets.clear();
+  std::vector<std::string> labels;
+  const auto add = [&](int id, std::string label) {
+    m_targets.push_back(id);
+    labels.push_back(std::move(label));
+  };
+
+  switch (m_type) {
+  case GameDataType::Character: {
+    for (auto& [id, label] : m_characters.choices(true)) {
+      add(id, std::move(label));
+    }
+
+    break;
+  }
+  case GameDataType::Enemy: {
+    labels = troopMemberChoices(m_members);
+    for (std::size_t slot = 0; slot < labels.size(); ++slot) {
+      m_targets.push_back(static_cast<int>(slot));
+    }
+
+    break;
+  }
+  case GameDataType::Party: {
+    constexpr int suggestedMembers = 8;
+    for (int slot = 0; slot < suggestedMembers; ++slot) {
+      add(slot, glacier::trFormat("Member #{}", slot + 1));
+    }
+
+    break;
+  }
+  default:
+    m_target->setVisible(false);
+    return;
+  }
+
+  // Keep the original numeric editor for custom slots and absent map events.
+  labels.push_back(glacier::tr("By ID…"));
+  const auto selected = std::ranges::find(m_targets, value);
+  m_target->setToolTip(m_type == GameDataType::Party ? glacier::tr("Actor ID") : std::string{});
+  m_target->setVisible(true);
+  m_target->setItems(std::move(labels));
+  m_target->setCurrentIndex(static_cast<int>(selected - m_targets.begin()));
+  m_data->setVisible(selected == m_targets.end());
+}
+
 void VariableOperandForm::refreshRecord() {
   const auto kind = recordKind(m_type);
   const auto name = kind ? CommandReference::caption({.kind = *kind}, m_data->value()) : std::nullopt;
@@ -235,6 +300,7 @@ void VariableOperandForm::refreshRecord() {
 void VariableOperandForm::refreshSources() {
   m_source->hidePopup();
   refreshRecord();
+  refreshTargets(m_data->value());
   m_property->setVisible(false);
   const int selector = usesValue() ? m_data->value() : m_property->value();
   std::vector<std::string> names;

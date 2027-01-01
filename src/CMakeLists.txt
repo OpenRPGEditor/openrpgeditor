@@ -86,6 +86,7 @@ add_library(ore_project STATIC
     Editor/Scripting/Preview/ScriptPreviewDialog.cpp
     Editor/Map/Commands/EventCommandDialog.cpp
     Editor/Map/Commands/EventFieldController.cpp
+    Editor/Map/Commands/CharacterTargets.cpp
     Editor/Map/Commands/CommandReference.cpp
     Editor/Map/Commands/MessageInputForm.cpp
     Editor/Map/Commands/ConditionalForm.cpp

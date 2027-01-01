@@ -27,6 +27,7 @@
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Project/AudioCategory.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
+#include "Editor/Project/Project.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
 #include "Editor/Scripting/Preview/ScriptPreview.hpp"
@@ -44,6 +45,7 @@
 #include <optional>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include <algorithm>
@@ -613,6 +615,19 @@ EventCommandDialog::EventCommandDialog()
 
 bool EventCommandDialog::usesVariableNames(const EventFieldController::Field& field) const {
   return field.record == CommandReference::Kind::Variable && m_switchSource != nullptr && !m_switchSource->variableNames().empty();
+}
+
+void EventCommandDialog::setRouteContext(const MapState* map, const Json& event, const Json& page) {
+  m_route.setContext(map, event, page);
+  if (m_variables != nullptr) {
+    m_variables->setMap(map, event);
+  }
+}
+
+void EventCommandDialog::setTroopMembers(std::vector<std::string> names) {
+  if (m_variables != nullptr) {
+    m_variables->setTroopMembers(std::move(names));
+  }
 }
 
 void EventCommandDialog::updateSwitches() {
@@ -1899,6 +1914,10 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
   if (m_mode == Mode::Switches || m_mode == Mode::Variables) {
     if (m_mode == Mode::Variables) {
       width = glacier::util::max(width, 460.f);
+      if (m_variables->hasTargetSelector()) {
+        width = glacier::util::max(width, m_variables->sizeHint().width);
+      }
+
       m_variables->setFixedHeight(glacier::util::clamp(viewport.height - 2 * padding - TITLE_BAR_HEIGHT - footerHeight - 2 * control - 98, 285.f, 365.f));
     }
 

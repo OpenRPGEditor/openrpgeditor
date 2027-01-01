@@ -1,7 +1,11 @@
 #include "Editor/Database/TroopEditor.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
+#include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
+#include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "glacier/core/Keyboard.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -13,6 +17,7 @@
 #include <format>
 #include <fstream>
 #include <limits>
+#include <magic_enum/magic_enum.hpp>
 #include <source_location>
 #include <string_view>
 
@@ -425,6 +430,33 @@ int main() {
   require(host.editingEffects());
   host.open(12);
   require(!host.editingEffects() && !host.pages().isModified());
+
+  // Use unsaved data from both database tabs and select the second troop slot.
+  host.open(editor::categoryId(editor::DatabaseCategory::Enemy));
+  require(host.pages().set("/1/name", "Draft Bat"));
+  host.open(editor::categoryId(editor::DatabaseCategory::Troop));
+  const auto operand = Json::array({
+      1,
+      1,
+      magic_enum::enum_integer(VariableControlOperation::_set__del_Set),
+      magic_enum::enum_integer(VariableControlOperand::Game_Data),
+      magic_enum::enum_integer(GameDataType::Enemy),
+      1,
+      magic_enum::enum_integer(EnemyDataSource::HP),
+  });
+  require(host.pages().set("/1/pages/0/list/0", Json{{"code", magic_enum::enum_integer(EventCode::Control_Variables)}, {"indent", 0}, {"parameters", operand}}));
+  host.open(editor::categoryId(editor::DatabaseCategory::Troop));
+  list = dynamic_cast<glacier::TableView*>(host.findChild("pages/0/list"));
+  require(list != nullptr);
+  list->setFocused(true);
+  list->setSelectedRow(0);
+  host.handle({.type = KeyEnter}, {});
+  auto* dialog = host.commandEditor();
+  require(dialog != nullptr && dialog->isOpen());
+  const auto* member = dynamic_cast<glacier::ComboBox*>(dialog->findChild("dataTarget"));
+  require(member != nullptr && member->isVisible() && member->currentText() == "#2 Draft Bat");
+  dialog->reject();
+  require(host.pages().document().at(1).at("pages").front().at("list").front().at("parameters") == operand);
 
   const auto importedData = root / "imported" / "data";
   require(fs::create_directories(importedData, ec));

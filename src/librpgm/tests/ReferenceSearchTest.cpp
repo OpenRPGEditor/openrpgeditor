@@ -118,6 +118,43 @@ void eventEntries() {
   check(names.size() == 1 && names.at(1) == "Door", "Switch names come from the System list");
 }
 
+void reindexProperties() {
+  using Json = nlohmann::ordered_json;
+  using Index = ReferenceSearchData;
+  const auto database = std::make_shared<Database>("", "", "");
+  const auto data = std::make_shared<Index>();
+  data->owner = database;
+  const auto items = std::make_shared<Index::Records>();
+  const auto classes = std::make_shared<Index::Records>();
+  data->records.emplace(SpecialDataParent::Items, items);
+  data->records.emplace(SpecialDataParent::Classes, classes);
+  ReferenceSearch search(data);
+  const auto stamp = EditStamp::current();
+
+  const Json cure{{"code", magic_enum::enum_integer(EffectCode::Remove_State)}, {"dataId", 7}};
+  const Json resist{{"code", magic_enum::enum_integer(TraitCode::State_Resist)}, {"dataId", 7}};
+  const Json item{{"id", 73}, {"name", "Cure"}, {"effects", Json::array({nullptr, cure})}};
+  const int id = Index::recordId(SearchType::Items, item, 3);
+  Index::indexRecord(*items, SpecialDataParent::Items, id, item);
+  Index::indexRecord(*classes, SpecialDataParent::Classes, 5, Json{{"traits", Json::array({resist})}});
+  search.findAllReferences(7, SearchType::State);
+  const auto& hits = search.getEffects();
+  check(hits.size() == 1 && hits.front().getParentId() == 73 && hits.front().getDataId() == 1 && hits.front().property(7, SearchType::State), "Preserve imported ID and sparse effect position");
+  check(search.getTraits().size() == 1, "Index the original trait");
+
+  Index::indexRecord(*items, SpecialDataParent::Items, id, Json{{"effects", Json::array({cure, nullptr})}});
+  Index::indexRecord(*classes, SpecialDataParent::Classes, 5, Json{{"traits", Json::array({Json::object()})}});
+  search.findAllReferences(7, SearchType::State);
+  check(hits.size() == 1 && hits.front().getDataId() == 0, "A moved effect must not match its old slot");
+  check(search.getTraits().empty(), "Incomplete traits must not retain old references");
+
+  Index::indexRecord(*items, SpecialDataParent::Items, id, Json{{"effects", Json::array()}});
+  Index::indexRecord(*classes, SpecialDataParent::Classes, 5, nullptr);
+  search.findAllReferences(7, SearchType::State);
+  check(items->empty() && classes->empty() && hits.empty() && search.getTraits().empty(), "Drop empty and removed records from the reference index");
+  check(EditStamp::current() == stamp, "Reindexing properties leaves the project clean");
+}
+
 void recordEntries() {
   using Json = nlohmann::ordered_json;
   using rpgm::references::hasEntry;
@@ -808,6 +845,7 @@ void reopenProject() {
 int main() {
   eventEntries();
   recordEntries();
+  reindexProperties();
   reopenProject();
   commands();
   scriptReferences();

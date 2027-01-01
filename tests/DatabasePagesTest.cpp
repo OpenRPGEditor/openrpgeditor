@@ -16,8 +16,10 @@
 #include "Database/RecordNameChange.hpp"
 #include "Database/SearchResult.hpp"
 #include "Database/Serializable/FileQueue.hpp"
+#include "Database/Template.hpp"
 #include "Database/Templates.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
+#include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/ItemController.hpp"
 #include <array>
 #include <chrono>
@@ -358,6 +360,83 @@ bool checkSystemNames(const fs::path& root) {
   }
 
   return read(system) == Json::parse(R"({"switches":["reserved","door","light"],"variables":["","count"],"extra":1})", nullptr, false);
+}
+
+bool checkEventTemplates(const fs::path& root) {
+  using Pages = editor::DatabasePages;
+  using Type = Template::TemplateType;
+  const auto data = root / "data";
+  const auto path = data / editor::extensionFiles::TEMPLATES;
+  std::error_code error;
+  if (!fs::create_directories(data, error)) {
+    return false;
+  }
+
+  Pages pages;
+  pages.setDirectory(data);
+  if (pages.eventTemplates().watch.valid() || fs::exists(path, error) || !fs::create_directory(root / "oreconfig", error)) {
+    return false;
+  }
+
+  const Json page{{"list", Json::array()}, {"plugin", "page data"}};
+  const Json event{{"id", 7}, {"name", "Gate"}, {"pages", Json::array({page, page})}, {"extension", {{"key", 9}}}};
+  const Json command = Template(1, "Command", "", Type::Command, "[]", {});
+  Json middle = Template(17, "Gate", "Keep this", Type::Event, event.dump(), {42});
+  middle.emplace("plugin", true);
+  const Json last = Template(4, "Broken", "", Type::Event, "{", {});
+  const Json saved{{"templates", Json::array({command, middle, last})}};
+  std::ofstream(path) << saved;
+  if (!pages.select(Pages::CONSTANTS_CATEGORY) || !pages.set("/generateJS", true)) {
+    return false;
+  }
+
+  const auto file = pages.file();
+  const auto choices = pages.eventTemplates();
+  if (choices.names != Pages::Names{{2, "Gate"}, {3, "Broken"}} || pages.readEventTemplate(choices, 2) != event || !pages.readEventTemplate(choices, 3).is_null() ||
+      pages.saveEventTemplate(choices, 1, "Invalid", event) || pages.saveEventTemplate(choices, 2, "Incomplete", Json::object()) || !choices.watch.valid()) {
+    return false;
+  }
+
+  auto replacement = event;
+  replacement.at("name") = "Door";
+  if (!pages.saveEventTemplate(choices, 2, "Entrance", replacement) || choices.watch.valid() || pages.saveEventTemplate(choices, 2, "Stale", event) || pages.file() != file || !pages.canUndo() ||
+      !pages.undo() || pages.currentModified() || read(path) != saved) {
+    return false;
+  }
+
+  if (!pages.select(Pages::TEMPLATES_CATEGORY) || !pages.undo() || pages.document() != saved || !pages.undo(true)) {
+    return false;
+  }
+
+  middle.at("name") = "Entrance";
+  middle.at("commands") = replacement.dump();
+  const auto& rows = pages.document().at("templates");
+  if (rows != Json::array({command, middle, last}) || !pages.saveEventTemplate(pages.eventTemplates(), 0, "Extra", event) || rows.size() != 4 || rows.at(2) != last || rows.back().at("id") != 2) {
+    return false;
+  }
+
+  if (!pages.select(Pages::CONSTANTS_CATEGORY) || !pages.set("/generateJS", true)) {
+    return false;
+  }
+
+  const auto original = read(path);
+  std::ofstream(path) << "null";
+  if (pages.saveTemplates() || !read(path).is_null() || pages.readEventTemplate(pages.eventTemplates(), 4) != event) {
+    return false;
+  }
+
+  std::ofstream(path) << original;
+  if (!pages.saveTemplates() || pages.file() != file || !pages.currentModified() || fs::exists(file, error) || !pages.undo() || pages.isModified() || !pages.select(Pages::TEMPLATES_CATEGORY) ||
+      !pages.reload()) {
+    return false;
+  }
+
+  const auto reopened = pages.eventTemplates();
+  if (pages.readEventTemplate(reopened, 4) != event || pages.readEventTemplate(reopened, 2) != replacement || !fs::remove(root / "oreconfig", error)) {
+    return false;
+  }
+
+  return !pages.saveEventTemplate(reopened, 2, "Disabled", event) && !pages.isModified() && pages.readEventTemplate(reopened, 2).is_null();
 }
 
 bool checkExtensionReload(const fs::path& root) {
@@ -888,6 +967,10 @@ int main(int argc, char** argv) {
 
   if (!checkCommandNames(root / "command-names") || !checkSpecialNames(root / "special-names")) {
     return 215;
+  }
+
+  if (!checkEventTemplates(root / "event-templates")) {
+    return 220;
   }
 
   if (!checkStagedPages(records) || !checkExtensionReload(root / "reload") || !checkSystemNames(root / "names") || !checkLiveSystemNames(root / "live-names")) {

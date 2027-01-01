@@ -1,0 +1,53 @@
+#pragma once
+
+#include "Database/JsonInteger.hpp"
+#include "Database/Template.hpp"
+#include <algorithm>
+#include <cstddef>
+#include <limits>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace rpgm {
+class TemplateRecords {
+  using Json = nlohmann::ordered_json;
+  using Type = Template::TemplateType;
+
+public:
+  // Slots are one-based positions in the complete document, independent of imported IDs.
+  [[nodiscard]] static std::optional<std::string_view> eventName(const Json& records, int slot);
+  [[nodiscard]] static Json readEvent(const Json& records, int slot);
+  // Slot zero creates a record. Existing slots keep their metadata and extension fields.
+  [[nodiscard]] static Json eventRecord(const Json& records, int slot, std::string_view name, const Json& event);
+
+  [[nodiscard]] static Json create(const Json& records, std::string_view name, Type type = Type::Command, std::string_view commands = {}) {
+    if (!records.is_array() || std::cmp_greater_equal(records.size(), std::numeric_limits<int>::max())) {
+      return nullptr;
+    }
+
+    // Prefer the next one-based slot. Imported IDs can already occupy it.
+    std::vector<bool> used(records.size() + 1);
+    for (const auto& record : records) {
+      const auto field = record.find("id");
+      if (field != record.end() && fitsInt(*field)) {
+        const int id = field->get<int>();
+        if (id > 0 && std::cmp_less_equal(id, used.size())) {
+          used.at(static_cast<std::size_t>(id - 1)) = true;
+        }
+      }
+    }
+
+    int id = static_cast<int>(used.size());
+    if (used.back()) {
+      id = static_cast<int>(std::ranges::find(used, false) - used.begin()) + 1;
+    }
+
+    return Template(id, name, "", type, commands, {});
+  }
+};
+} // namespace rpgm

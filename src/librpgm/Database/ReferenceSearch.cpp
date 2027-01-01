@@ -2,6 +2,7 @@
 
 #include "Database/CommandPairs.hpp"
 #include "Database/CommandParser.hpp"
+#include "Database/CommandValidation.hpp"
 #include "Database/CommonEvent.hpp"
 #include "Database/Database.hpp"
 #include "Database/Event.hpp"
@@ -37,6 +38,8 @@
 #include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <memory>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <ranges>
 #include <set>
@@ -140,22 +143,13 @@ bool runsWithoutWaiting(const IEventCommand& row) {
   return effect != nullptr && !effect->waitForCompletion;
 }
 
-bool immediateEffect(const IEventCommand& row) {
-  switch (row.code()) {
-  case EventCode::Set_Movement_Route: {
-    const auto* command = dynamic_cast<const SetMovementRouteCommand*>(&row);
-    if (command == nullptr || command->route.wait() || command->route.list().empty()) {
-      return false;
-    }
+template <typename Effect>
+bool runsWithoutWaiting(const nlohmann::ordered_json& parameters) {
+  return !Effect(std::nullopt, parameters).waitForCompletion;
+}
 
-    return std::ranges::all_of(command->route.list(), [](const auto& step) {
-      return step && step->code() != EventCode::Script_del_Movement;
-    });
-  }
-  case EventCode::Movement_Route_Step: {
-    const auto* display = dynamic_cast<const MovementRouteStepCommand*>(&row);
-    return display != nullptr && display->step && display->step->code() != EventCode::Script_del_Movement;
-  }
+bool immediateEffect(EventCode code, const auto& row) {
+  switch (code) {
   case EventCode::Show_Animation:
     return runsWithoutWaiting<ShowAnimationCommand>(row);
   case EventCode::Show_Balloon_Icon:
@@ -174,6 +168,27 @@ bool immediateEffect(const IEventCommand& row) {
     return runsWithoutWaiting<SetWeatherEffectCommand>(row);
   default:
     return false;
+  }
+}
+
+bool preservesValue(const IEventCommand& row) {
+  switch (row.code()) {
+  case EventCode::Set_Movement_Route: {
+    const auto* command = dynamic_cast<const SetMovementRouteCommand*>(&row);
+    if (command == nullptr || command->route.wait() || command->route.list().empty()) {
+      return false;
+    }
+
+    return std::ranges::all_of(command->route.list(), [](const auto& step) {
+      return step && step->code() != EventCode::Script_del_Movement;
+    });
+  }
+  case EventCode::Movement_Route_Step: {
+    const auto* display = dynamic_cast<const MovementRouteStepCommand*>(&row);
+    return display != nullptr && display->step && display->step->code() != EventCode::Script_del_Movement;
+  }
+  default:
+    return preservesDestination(row.code()) || immediateEffect(row.code(), row);
   }
 }
 
@@ -358,7 +373,7 @@ std::unordered_set<int> destinationSteps(const CommandList& list, int mapId) {
       }
     }
 
-    if (preservesDestination(code) || immediateEffect(*row) || code == EventCode::End || code == EventCode::Else || code == EventCode::Event_Dummy || code == EventCode::Jump_To_Label) {
+    if (preservesValue(*row) || code == EventCode::End || code == EventCode::Else || code == EventCode::Event_Dummy || code == EventCode::Jump_To_Label) {
       return;
     }
 
@@ -458,7 +473,7 @@ void visitCommandRows(const auto& commands, const auto& visit) {
     visit(command, step, context);
     if (command->code() == EventCode::Control_Variables || command->code() == EventCode::Get_Location_Info) {
       context.writes.push_back(command.get());
-    } else if (!ReferenceSearch::isComment(command->code())) {
+    } else if (!preservesValue(*command)) {
       context.writes.clear();
     }
 
@@ -637,6 +652,28 @@ std::optional<int> ReferenceSearch::comparedConstant(const ConditionalBranchComm
 
 bool ReferenceSearch::isComment(EventCode code) {
   return code == EventCode::Comment || code == rpgm::CommandPairs::continuation(EventCode::Comment);
+}
+
+bool ReferenceSearch::preservesQuery(EventCode code, const nlohmann::ordered_json& parameters) {
+  if (!validCommandParameters(magic_enum::enum_integer(code), parameters)) {
+    return false;
+  }
+
+  // Inspect route steps in place. Building a second route would parse and
+  // allocate every step again while scanning a serialized page.
+  const auto scripted = [](const nlohmann::ordered_json& step) {
+    return step.at("code") == magic_enum::enum_integer(EventCode::Script_del_Movement);
+  };
+  if (code == EventCode::Set_Movement_Route) {
+    const auto& route = parameters.at(1);
+    return !route.value("wait", false) && std::ranges::none_of(route.at("list"), scripted);
+  }
+
+  if (code == EventCode::Movement_Route_Step) {
+    return !scripted(parameters.front());
+  }
+
+  return preservesDestination(code) || immediateEffect(code, parameters);
 }
 
 bool ReferenceSearch::preservesQuery(const IEventCommand& row, int variable) {

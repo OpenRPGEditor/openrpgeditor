@@ -6,6 +6,7 @@
 #include "Database/Globals.hpp"
 #include "Database/SearchResult.hpp"
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
 #include <utility>
@@ -62,6 +63,9 @@ public:
   [[nodiscard]] static bool matches(const SearchResult& result, const std::string& text, SearchType type);
 
   [[nodiscard]] static bool isComment(EventCode code);
+
+  // Serialized map pages and loaded commands must agree on interpreter waits.
+  [[nodiscard]] static bool preservesQuery(EventCode code, const nlohmann::ordered_json& parameters);
 
   [[nodiscard]] static bool preservesQuery(const IEventCommand& row, int variable);
 

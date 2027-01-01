@@ -103,7 +103,43 @@ void variableDestinations() {
     require(remap(value).empty() != warning && value == original);
   };
 
+  const auto step = command(magic_enum::enum_integer(EventCode::Move_Right), Json::array());
+  const auto stop = command(magic_enum::enum_integer(EventCode::Event_Dummy), Json::array());
+  const auto route = [&](const Json& action, const Json& wait) {
+    return command(magic_enum::enum_integer(EventCode::Set_Movement_Route), {-1, {{"list", Json::array({action, stop})}, {"wait", wait}}});
+  };
+  const auto display = command(magic_enum::enum_integer(EventCode::Movement_Route_Step), Json::array({step}));
+  const auto script = command(magic_enum::enum_integer(EventCode::Script_del_Movement), {"tick()"});
+  const auto checkEffect = [&](const Json& effect) {
+    auto rows = setup;
+    rows.push_back(route(step, false));
+    rows.push_back(display);
+    rows.push_back(command(magic_enum::enum_integer(EventCode::Control_Switches), {1, 3, 0}));
+    rows.push_back(effect);
+    rows.push_back(transfer);
+    auto page = event(rows);
+    require(remap(page).empty());
+    rows.back() = player(direct, 40, 5, 11);
+    require(page == event(rows));
+    rows.back() = transfer;
+    rows.at(rows.size() - 2).at("parameters").back() = true;
+    unchanged(rows, true);
+  };
+  checkEffect(command(magic_enum::enum_integer(EventCode::Show_Animation), {-1, 1, false}));
+  checkEffect(command(magic_enum::enum_integer(EventCode::Show_Balloon_Icon), {-1, 1, false}));
+  checkEffect(command(magic_enum::enum_integer(EventCode::Move_Picture), {1, nullptr, 0, 0, 16, 32, 100, 100, 255, 0, 60, false}));
+  checkEffect(command(magic_enum::enum_integer(EventCode::Tint_Picture), {1, {10, 20, 30, 40}, 60, false}));
+  checkEffect(command(magic_enum::enum_integer(EventCode::Tint_Screen), {{10, 20, 30, 40}, 60, false}));
+  checkEffect(command(magic_enum::enum_integer(EventCode::Flash_Screen), {{10, 20, 30, 40}, 60, false}));
+  checkEffect(command(magic_enum::enum_integer(EventCode::Shake_Screen), {2, 3, 60, false}));
+  checkEffect(command(magic_enum::enum_integer(EventCode::Set_Weather_Effect), {"rain", 2, 60, false}));
+
   for (const auto& barrier : {
+           route(step, true),
+           route(step, "false"),
+           command(magic_enum::enum_integer(EventCode::Movement_Route_Step), step),
+           route(script, false),
+           command(magic_enum::enum_integer(EventCode::Movement_Route_Step), Json::array({script})),
            command(magic_enum::enum_integer(EventCode::Wait), {1}),
            command(magic_enum::enum_integer(EventCode::Script), {"update()"}),
            command(magic_enum::enum_integer(EventCode::Control_Variables), {159, 159, set, variable, 99}),
@@ -231,6 +267,16 @@ void idComparisons() {
                            line,
                            command(magic_enum::enum_integer(EventCode::Conditional_Branch), {1, 6, 0, 1, 5}),
                        })));
+
+  const auto flash = command(magic_enum::enum_integer(EventCode::Flash_Screen), {{10, 20, 30, 40}, 60, false});
+  auto immediate = event(Json::array({location, flash, condition}));
+  require(remap(immediate).empty());
+  require(immediate.at("pages").at(0).at("list").back() == annotated.at("pages").at(0).at("list").back());
+  auto waiting = flash;
+  waiting.at("parameters").back() = true;
+  auto interrupted = event(Json::array({location, waiting, condition}));
+  require(!remap(interrupted).empty());
+  require(interrupted.at("pages").at(0).at("list").back() == condition);
 
   const auto write = [](int first, int last, VariableControlOperand operand) {
     return command(magic_enum::enum_integer(EventCode::Control_Variables), {

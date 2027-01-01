@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <nlohmann/json.hpp> // IWYU pragma: keep
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
@@ -36,6 +37,7 @@ public:
     int mapId{}, original{}, destination{};
   };
 
+  using Origins = std::map<int, std::shared_ptr<const MapSplitLinks>>;
   using Lookup = std::function<const Json*(int)>;
 
   enum class Error : std::uint8_t {
@@ -70,6 +72,7 @@ public:
 
   // Resolve maps lazily in placement order. The caller owns each returned
   // record and keeps it valid until composition finishes.
-  [[nodiscard]] static Result compose(const std::vector<MapPlacement>& placements, int destinationMapId, const Lookup& lookup, int eventLimit = 0, const MapRegions& definitions = {});
+  [[nodiscard]] static Result compose(const std::vector<MapPlacement>& placements, int destinationMapId, const Lookup& lookup, int eventLimit = 0, const MapRegions& definitions = {},
+                                      const Origins& origins = {});
 };
 } // namespace rpgm

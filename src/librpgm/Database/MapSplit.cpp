@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <iterator>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <set>
@@ -61,7 +62,7 @@ Json crop(const Json& source, const MapSplit::Rect& rect, int width, int height)
 } // namespace
 
 MapSplit::Error MapSplit::compose(const Json& source, int sourceId, const std::vector<Rect>& pieces, const std::vector<int>& ids, std::vector<Json>& maps, std::vector<MapEventLinks::Issue>& issues,
-                                  int eventLimit) {
+                                  int eventLimit, std::shared_ptr<const rpgm::MapSplitLinks>* origin) {
   if (sourceId <= 0 || !mapData::validMap(source) || pieces.size() < 2 || pieces.size() != ids.size()) {
     return Error::InvalidSource;
   }
@@ -136,6 +137,7 @@ MapSplit::Error MapSplit::compose(const Json& source, int sourceId, const std::v
     }
   }
 
+  auto split = origin != nullptr ? std::make_shared<MapSplitLinks>() : nullptr;
   std::vector<Json> outputs;
   std::vector<MapEventLinks::Issue> notices;
   for (std::size_t index = 0; index < pieces.size(); ++index) {
@@ -167,11 +169,15 @@ MapSplit::Error MapSplit::compose(const Json& source, int sourceId, const std::v
       event = events.at(id);
       event.at("x") = event.at("x").get<int>() - rect.x;
       event.at("y") = event.at("y").get<int>() - rect.y;
-      auto found = MapEventLinks::remap(event, sourceId, ids.at(index), links, locate);
+      auto found = MapEventLinks::remap(event, sourceId, ids.at(index), links, locate, nullptr, split.get(), nullptr);
       notices.insert(notices.end(), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
     }
 
     mapData::setEvents(output, std::move(slots));
+  }
+
+  if (origin != nullptr) {
+    *origin = std::move(split);
   }
 
   maps = std::move(outputs);

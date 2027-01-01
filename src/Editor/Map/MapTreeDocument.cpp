@@ -135,6 +135,7 @@ struct Snapshot {
   Json index;
   States states;
   std::map<int, Payload> edits;
+  std::map<int, std::shared_ptr<const rpgm::MapSplitLinks>> origins;
   int current{};
 };
 
@@ -568,6 +569,11 @@ const Json* MapTreeDocument::map(int id) {
   return &source->value();
 }
 
+std::shared_ptr<const rpgm::MapSplitLinks> MapTreeDocument::splitOrigin(int id) const {
+  const auto found = m->now.origins.find(id);
+  return found == m->now.origins.end() ? nullptr : found->second;
+}
+
 int MapTreeDocument::eventLimit() const {
   return m->ready() ? ObjectLimits(m->project->data).maximum("events", 0) : 0;
 }
@@ -747,6 +753,9 @@ int MapTreeDocument::insertMaps(int parentId, std::span<Insertion> items, bool s
     item.info.emplace("expanded", false);
     next.index.at(item.id) = std::move(item.info);
     next.edits[item.id] = std::make_shared<Json>(std::move(item.map));
+    if (item.origin) {
+      next.origins.emplace(item.id, std::move(item.origin));
+    }
   }
 
   if (parentId != 0) {
@@ -805,6 +814,7 @@ bool MapTreeDocument::erase(int id, MapState* replacement) {
   }
 
   next.edits.erase(id);
+  next.origins.erase(id);
   next.states.erase(id);
   MapState prepared;
   if (replacement != nullptr && !m->prepare(next, next.current, prepared)) {
@@ -853,6 +863,12 @@ bool MapTreeDocument::edit(int id, Json details, Json data) {
 
   if (*previous != data) {
     m->remember(id);
+    // Tile painting and property edits leave command addresses intact.
+    if (next.origins.contains(id) &&
+        (field(*previous, "events") != field(data, "events") || field(*previous, "width") != field(data, "width") || field(*previous, "height") != field(data, "height"))) {
+      next.origins.erase(id);
+    }
+
     next.edits[id] = std::make_shared<Json>(std::move(data));
   }
 
@@ -1032,10 +1048,12 @@ bool MapTreeDocument::reload(const MapState& canvas, MapState& replacement) {
   m->originals.erase(id);
   m->saved.erase(id);
   m->now.edits.erase(id);
+  m->now.origins.erase(id);
 
   for (auto* history : {&m->past, &m->future}) {
     for (auto& snapshot : *history) {
       snapshot.edits.erase(id);
+      snapshot.origins.erase(id);
     }
   }
 

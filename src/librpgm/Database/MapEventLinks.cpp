@@ -180,13 +180,39 @@ struct PageLinks {
   std::span<const Source> sources;
   const MapEventLinks::Locate* locate{};
   const MergeEventSlots* slots{};
+  MapSplitLinks* split{};
+  const MapEventLinks::Rejoin* rejoin{};
+  MapSplitLinks::Command position;
+  const Source* querySource{};
   bool custom{}, dynamic{}, unresolved{}, indirect{};
   std::optional<TransferVariables> transfers;
+
+  [[nodiscard]] const std::unordered_map<int, int>& eventIds() const {
+    return rejoin != nullptr ? rejoin->eventIds : local->eventIds;
+  }
+
+  [[nodiscard]] const Source* sibling(int mapId) const {
+    if (rejoin == nullptr) {
+      return nullptr;
+    }
+
+    const auto piece = rejoin->pieces.find(mapId);
+    if (piece == rejoin->pieces.end() || piece->second >= sources.size()) {
+      return nullptr;
+    }
+
+    return &sources.subspan(piece->second).front();
+  }
 
   bool shift(int& column, int& row, const Source& target) {
     if (locate != nullptr) {
       const auto tile = (*locate)(column, row);
       if (!tile || tile->mapId != destination) {
+        if (split != nullptr) {
+          // A gap has no owner. Never translate it as a local coordinate.
+          split->destinations.emplace(position, tile.value_or(MapEventLinks::Tile{.x = column, .y = row}));
+        }
+
         unresolved = true;
         return false;
       }
@@ -196,8 +222,26 @@ struct PageLinks {
       return true;
     }
 
-    const auto shiftedX = static_cast<std::int64_t>(column) + target.x;
-    const auto shiftedY = static_cast<std::int64_t>(row) + target.y;
+    const Source* owner = &target;
+    if (rejoin != nullptr && rejoin->origin != nullptr) {
+      const auto& destinations = rejoin->origin->destinations;
+      const auto found = destinations.find(position);
+      if (found != destinations.end()) {
+        const auto& tile = found->second;
+        owner = sibling(tile.mapId);
+        if (owner == nullptr) {
+          unresolved = true;
+          return false;
+        }
+
+        column = tile.x;
+        row = tile.y;
+      }
+    }
+
+    querySource = owner;
+    const auto shiftedX = static_cast<std::int64_t>(column) + owner->x;
+    const auto shiftedY = static_cast<std::int64_t>(row) + owner->y;
     if (column < 0 || row < 0 || !std::in_range<int>(shiftedX) || !std::in_range<int>(shiftedY)) {
       unresolved = true;
       return false;
@@ -248,7 +292,7 @@ struct PageLinks {
   }
 
   int characterTarget(int original, int mapped) {
-    if (original > 0 && !local->eventIds.contains(original)) {
+    if (original > 0 && !eventIds().contains(original)) {
       unresolved = true;
       return missingEventId(original);
     }
@@ -258,7 +302,7 @@ struct PageLinks {
 
   void character(IEventCommand& command, int& id, Json& slot) {
     const int original = id;
-    command.remapReferences(SearchType::Event, local->eventIds);
+    command.remapReferences(SearchType::Event, eventIds());
     slot = characterTarget(original, id);
   }
 
@@ -284,7 +328,7 @@ struct PageLinks {
     // swapped or consecutive IDs are each translated exactly once.
     const int target = command.event;
     const int other = command.x;
-    command.remapReferences(SearchType::Event, local->eventIds);
+    command.remapReferences(SearchType::Event, eventIds());
     params.at(0) = characterTarget(target, command.event);
     params.at(2) = command.mode == TransferMode::Exchange_With_Another_Event ? characterTarget(other, command.x) : command.x;
     params.at(3) = command.y;
@@ -455,8 +499,8 @@ struct PageLinks {
 
     // A moving character can cross source boundaries in the assembled map.
     // Only a literal tile identifies the source of the returned ID.
-    if (command.type == TileType::Event_ID || (command.type == TileType::Region_ID && !local->regionIds.empty())) {
-      const auto& ids = command.type == TileType::Event_ID ? local->eventIds : local->regionIds;
+    if (command.type == TileType::Event_ID || (command.type == TileType::Region_ID && !querySource->regionIds.empty())) {
+      const auto& ids = command.type == TileType::Event_ID ? eventIds() : querySource->regionIds;
       indirect |= command.source != LocationSource::Direct_designation || !compare(row, next, ids, command.type == TileType::Event_ID);
     }
   }
@@ -583,6 +627,11 @@ struct PageLinks {
 } // namespace
 
 std::vector<MapEventLinks::Issue> MapEventLinks::remap(Json& event, int sourceId, int destinationId, std::span<const Source> sources, const Locate& locate, const MergeEventSlots* slots) {
+  return remap(event, sourceId, destinationId, sources, locate, slots, nullptr, nullptr);
+}
+
+std::vector<MapEventLinks::Issue> MapEventLinks::remap(Json& event, int sourceId, int destinationId, std::span<const Source> sources, const Locate& locate, const MergeEventSlots* slots,
+                                                       MapSplitLinks* split, const Rejoin* rejoin) {
   std::vector<Issue> issues;
   const auto local = std::ranges::find(sources, sourceId, &Source::mapId);
   const auto pages = event.find("pages");
@@ -595,7 +644,7 @@ std::vector<MapEventLinks::Issue> MapEventLinks::remap(Json& event, int sourceId
 
   for (std::size_t pageIndex = 0; pageIndex < pages->size(); ++pageIndex) {
     auto& page = pages->at(pageIndex);
-    PageLinks links{.local = &*local, .destination = destinationId, .sources = sources, .locate = locate ? &locate : nullptr, .slots = slots};
+    PageLinks links{.local = &*local, .destination = destinationId, .sources = sources, .locate = locate ? &locate : nullptr, .slots = slots, .split = split, .rejoin = rejoin};
     Issue custom{.eventId = id, .page = pageIndex + 1, .reason = Reason::CustomCommand};
     Issue locations{.eventId = id, .page = pageIndex + 1, .reason = Reason::VariableLocation};
     Issue missing{.eventId = id, .page = pageIndex + 1, .reason = Reason::MissingTarget};
@@ -631,6 +680,8 @@ std::vector<MapEventLinks::Issue> MapEventLinks::remap(Json& event, int sourceId
       // exchange are missing. Count continuation rows and gaps as stored.
       const auto visit = [&](std::size_t index, Json* next) {
         auto& row = list->at(index);
+        links.position = {id, pageIndex, index};
+        links.querySource = links.local;
         links.remap(code(row), row, next);
         if (std::exchange(links.custom, false)) {
           custom.steps.push_back(index + 1);

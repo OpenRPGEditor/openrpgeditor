@@ -3,15 +3,16 @@
 #include "Database/MapSplit.hpp"
 #include "Editor/Map/MapEventWarningsPriv.hpp"
 #include "glacier/core/Translation.hpp"
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace editor {
 bool MapSplit::compose(const Json& source, int sourceId, const std::vector<Rect>& pieces, const std::vector<int>& ids, std::vector<Json>& maps, std::string& error, std::vector<std::string>& warnings,
-                       int eventLimit) {
+                       int eventLimit, std::shared_ptr<const rpgm::MapSplitLinks>* origin) {
   using Error = rpgm::MapSplit::Error;
   std::vector<rpgm::MapEventLinks::Issue> issues;
-  switch (rpgm::MapSplit::compose(source, sourceId, pieces, ids, maps, issues, eventLimit)) {
+  switch (rpgm::MapSplit::compose(source, sourceId, pieces, ids, maps, issues, eventLimit, origin)) {
   case Error::None:
     warnings.clear();
     appendMapEventWarnings(warnings, sourceId, issues);

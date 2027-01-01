@@ -80,7 +80,14 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<rpgm::Map
     return document.map(id);
   };
 
-  auto merge = rpgm::MapMerge::compose(placements, destinationMapId, lookup, document.eventLimit(), definitions);
+  rpgm::MapMerge::Origins origins;
+  for (const auto& placement : placements) {
+    if (auto origin = document.splitOrigin(placement.mapId)) {
+      origins.emplace(placement.mapId, std::move(origin));
+    }
+  }
+
+  auto merge = rpgm::MapMerge::compose(placements, destinationMapId, lookup, document.eventLimit(), definitions, origins);
   if (merge.error != rpgm::MapMerge::Error::None) {
     error = mergeError(merge);
     return false;

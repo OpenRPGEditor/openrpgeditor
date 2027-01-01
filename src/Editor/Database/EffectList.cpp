@@ -12,9 +12,12 @@
 #include "Editor/Database/EffectEntryControllerPriv.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <algorithm>
 #include <array>
@@ -326,6 +329,7 @@ struct EffectList::Impl {
   glacier::TableView* table{};
   glacier::TableView* types{};
   glacier::ComboBox* target{};
+  glacier::Slider* amountSlider{};
   glacier::TabWidget* categories{};
   std::map<std::string, std::vector<std::string>, std::less<>> choices;
   std::shared_ptr<EffectChoices> project;
@@ -358,9 +362,24 @@ struct EffectList::Impl {
     types = dynamic_cast<glacier::TableView*>(edit.widget("types"));
     categories = dynamic_cast<glacier::TabWidget*>(edit.widget("categories"));
     target = dynamic_cast<glacier::ComboBox*>(edit.widget("target"));
-    if (!table || !types || !categories || !target) {
+    auto* amountField = dynamic_cast<glacier::LineEdit*>(edit.widget("amount"));
+    amountSlider = dynamic_cast<glacier::Slider*>(edit.widget("amountSlider"));
+    if (table == nullptr || types == nullptr || categories == nullptr || target == nullptr || amountField == nullptr || amountSlider == nullptr) {
       return;
     }
+
+    amountSlider->setIntegralValues(true);
+    amountSlider->valueChanged.connect([this](float value) {
+      if (!updating) {
+        edit.setValue("amount", display(value));
+      }
+    });
+
+    amountField->textChanged.connect([this](std::string_view text) {
+      if (!updating && selected != nullptr && amountSlider->isVisible()) {
+        syncSlider(text);
+      }
+    });
 
     table->setHeaders({glacier::tr("Type"), glacier::tr("Content")});
     table->setDummyRow(glacier::TableView::DummyRowMode::DoubleClick, glacier::tr("Add…"));
@@ -690,9 +709,35 @@ struct EffectList::Impl {
     const auto label = type->unit == Unit::Percent ? glacier::tr("Rate (%)") : type->unit == Unit::Turns ? glacier::tr("Turns") : glacier::tr("Value");
     edit.setValue("amountLabel", glacier::trFormat("{}  ({} to {})", label, type->min, type->max));
     edit.setValue("fixedLabel", glacier::tr("Fixed amount"));
+    const bool slide = type->unit == Unit::Percent || (isTrait && type->unit == Unit::Points);
+    amountSlider->setVisible(slide);
+    updating = true;
+    if (slide) {
+      amountSlider->setRange(static_cast<float>(type->min), static_cast<float>(type->max));
+    }
+
     edit.setValue("amount", controller.amount());
+    updating = false;
+    if (slide) {
+      syncSlider(controller.amount());
+    }
+
     edit.setValue("fixed", controller.fixed());
     edit.setValue("error", "");
+  }
+
+  void syncSlider(std::string_view text) {
+    const auto value = effect::EntryController::parse(text);
+    if (!value) {
+      return;
+    }
+
+    // Only the thumb is constrained. Preserve fractional and imported text until the user moves it.
+    updating = true;
+    const double low = selected->min;
+    const double high = selected->max;
+    amountSlider->setValue(static_cast<float>(glacier::util::clamp(*value, low, high)));
+    updating = false;
   }
 
   void step(std::string_view key, int delta) {

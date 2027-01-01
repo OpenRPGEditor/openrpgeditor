@@ -54,6 +54,13 @@
                   "tabStop": true
                 },
                 {
+                  "type": "Slider",
+                  "id": "amountSlider",
+                  "stretch": 2,
+                  "step": 1,
+                  "tabStop": true
+                },
+                {
                   "type": "PushButton",
                   "id": "amountMore",
                   "text": "+",

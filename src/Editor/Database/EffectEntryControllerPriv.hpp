@@ -103,7 +103,6 @@ public:
     return Error::None;
   }
 
-private:
   [[nodiscard]] static std::optional<double> parse(std::string_view text) {
     if (text.empty()) {
       return std::nullopt;
@@ -119,6 +118,7 @@ private:
     return value;
   }
 
+private:
   std::optional<int> m_original;
   std::string m_amount;
   std::string m_fixed;

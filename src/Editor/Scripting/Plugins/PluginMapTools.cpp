@@ -126,12 +126,12 @@ public:
 
     m_stroke->originX = x;
     m_stroke->originY = y;
-    append(cells, m_stroke->paint);
+    appendEdit(cells, false);
   }
 
   void erase(const CScriptArray* cells) {
     if (active()) {
-      append(cells, m_stroke->erase);
+      appendEdit(cells, true);
     }
   }
 
@@ -173,6 +173,13 @@ private:
     return false;
   }
 
+  void appendEdit(const CScriptArray* cells, bool removing) const {
+    auto& output = removing ? m_stroke->erase : m_stroke->paint;
+    const auto start = output.size();
+    append(cells, output);
+    m_stroke->eraseOrder.insert(m_stroke->eraseOrder.end(), output.size() - start, removing);
+  }
+
   void append(const CScriptArray* cells, std::vector<Cell>& output) const {
     if (!cells) {
       return;
@@ -209,6 +216,7 @@ void PluginMapTools::Stroke::clearResults() {
   preview.clear();
   paint.clear();
   erase.clear();
+  eraseOrder.clear();
   previewX = previewY = originX = originY = 0;
   paintPreview = false;
 }

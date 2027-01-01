@@ -4,11 +4,14 @@
 #include "Database/Event.hpp"
 #include "Database/EventPage.hpp"
 #include "Database/JsonInteger.hpp"
+#include "Database/MapData.hpp"
 #include "Utils/SignalSlot.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <fstream>
+#include <limits>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
@@ -1079,38 +1082,31 @@ Event* Map::createNewEvent() {
 }
 
 Event* Map::createEventFromTemplate(const Event& ev) {
-  // Inserts new template
-  bool isNull{false};
-  if (ev.id() == m_events.size()) {
-    m_events.emplace_back(ev);
-  } else {
-    if (m_events.size() < ev.id()) {
-      while (m_events.size() <= ev.id()) {
-        m_events.emplace_back(std::nullopt);
-      }
-    }
-
-    if (m_events.at(ev.id()).has_value()) {
-      m_events.insert(m_events.begin() + ev.id(), ev);
-    } else {
-      isNull = true;
-      m_events.at(ev.id()) = ev;
-    }
+  const int slot = ev.id();
+  if (slot <= 0 || slot == std::numeric_limits<int>::max()) {
+    return nullptr;
   }
 
-  // Resort and rename
-  if (!isNull) {
-    for (int i = ev.id() + 1; i < m_events.size(); ++i) {
-      if (m_events.at(i).has_value()) {
-        m_events.at(i)->setId(i);
-        if (m_events.at(i)->name().contains("EV")) {
-          m_events.at(i)->setName(std::format("EV{:03} ", i));
-        }
-      }
+  MODIFIABLE_SET_OLD_VALUE(events);
+  const auto occupied = [](const std::optional<Event>& row) {
+    return row.has_value();
+  };
+
+  const auto reindex = [](std::optional<Event>& row, int id) {
+    if (rpgm::mapData::automaticEventName(row->name(), id - 1)) {
+      row->setName(std::format("EV{:03}", id));
     }
+
+    row->setId(id);
+  };
+
+  if (!rpgm::mapData::insertEvent(m_events, slot, std::optional<Event>(ev), occupied, reindex)) {
+    return nullptr;
   }
 
-  return &*m_events.at(ev.id());
+  setModified();
+  auto& inserted = m_events.at(slot);
+  return inserted ? &*inserted : nullptr;
 }
 
 void Map::deleteEvent(const int id) {

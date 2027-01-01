@@ -2,6 +2,7 @@
 
 #include "Database/MapData.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -100,6 +101,18 @@ public:
     }
 
     return true;
+  }
+
+  // Automatic assignment fills every slot below m_next. Only explicit
+  // reservations can occupy higher slots once all maps have been assigned.
+  [[nodiscard]] int missingTarget(int id) const {
+    if (id <= 0 || (id >= m_next && !m_reserved.contains(id))) {
+      return id;
+    }
+
+    const int last = static_cast<int>(m_next - 1);
+    const int highest = m_reserved.empty() ? last : std::max(last, *m_reserved.rbegin());
+    return highest < std::numeric_limits<int>::max() ? highest + 1 : id;
   }
 
 private:

@@ -1,6 +1,8 @@
 #include "Editor/Map/MapAssembly.hpp"
 #include "Database/MapData.hpp"
+#include "Database/MapEventLinks.hpp"
 #include "Database/MergeEventSlots.hpp"
+#include "Editor/Map/MapEventWarningsPriv.hpp"
 #include "Editor/Map/MapMergeBounds.hpp"
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/MapPlacement.hpp"
@@ -442,7 +444,8 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
       event = original;
       event.at("x") = original.at("x").get<int>() + source.x;
       event.at("y") = original.at("y").get<int>() + source.y;
-      remapEvent(event, {.mapId = source.mapId, .x = source.x, .y = source.y}, destinationMapId, transformed, notices);
+      const auto issues = rpgm::MapEventLinks::remap(event, source.mapId, destinationMapId, transformed, {}, &slots);
+      appendMapEventWarnings(notices, source.mapId, issues);
       event.at("id") = destination;
     }
   }

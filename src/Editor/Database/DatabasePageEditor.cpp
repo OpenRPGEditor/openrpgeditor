@@ -626,7 +626,7 @@ void DatabasePageEditor::undo(bool redo) {
   }
 
   if (restored.path.back() == "learnings" && m_classes != nullptr && m_panel == m_classes) {
-    m_classes->restoreLearning(restored.row);
+    (void)m_classes->selectLearning(restored.row, false);
   } else if (restored.path.back() == "actions" && m_recordsPanel != nullptr && m_panel == m_recordsPanel) {
     m_recordsPanel->restoreAction(restored.row);
   } else if (auto* list = activeEffects(); list != nullptr && (restored.path.back() == "effects" || restored.path.back() == "traits")) {
@@ -714,23 +714,24 @@ void DatabasePageEditor::refresh() {
   }
 }
 
-bool DatabasePageEditor::selectReference(int id, int entry, const SearchResult* battle) {
+bool DatabasePageEditor::selectReference(int id, int entry, const SearchResult* source) {
   if (!m_ready || !m_open || editingEffects()) {
     return false;
   }
 
-  if (battle != nullptr) {
+  const int skill = source != nullptr ? source->learningSkill() : 0;
+  if (source != nullptr && skill == 0) {
     if (m_pages.category() != categoryId(DatabaseCategory::Troop)) {
       return false;
     }
 
-    const auto record = m_pages.troopSlot(*battle);
+    const auto record = m_pages.troopSlot(*source);
     if (!record) {
       return false;
     }
 
     id = *record;
-  } else if (!m_pages.hasReference(m_pages.category(), id, entry)) {
+  } else if (!m_pages.hasReference(m_pages.category(), id, entry, skill)) {
     return false;
   }
 
@@ -742,14 +743,23 @@ bool DatabasePageEditor::selectReference(int id, int entry, const SearchResult* 
     return false;
   }
 
-  if (battle != nullptr || entry >= 0) {
+  if (source != nullptr || entry >= 0) {
     m_advanced->setChecked(false);
   }
 
   m_records->setSelectedRow(row);
   m_records->scrollToRow(row);
-  if (battle != nullptr) {
-    return m_troops != nullptr && m_panel == m_troops && m_troops->selectReference(*battle);
+  if (skill > 0) {
+    if (m_classes == nullptr || m_panel != m_classes) {
+      return false;
+    }
+
+    m_records->setFocused(false);
+    return m_classes->selectLearning(entry, true);
+  }
+
+  if (source != nullptr) {
+    return m_troops != nullptr && m_panel == m_troops && m_troops->selectReference(*source);
   }
 
   if (common) {

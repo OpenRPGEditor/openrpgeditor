@@ -43,5 +43,5 @@ inline constexpr std::array CATALOGUES{
 }
 
 // Validate a staged database row without projecting or copying its command list.
-[[nodiscard]] bool hasEntry(const nlohmann::ordered_json& rows, std::string_view file, int id, int entry);
+[[nodiscard]] bool hasEntry(const nlohmann::ordered_json& rows, std::string_view file, int id, int entry, int learningSkill = 0);
 } // namespace rpgm::references

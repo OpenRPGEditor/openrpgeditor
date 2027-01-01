@@ -31,6 +31,7 @@
 #include <limits>
 #include <SDL3/SDL_stdinc.h>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -410,7 +411,7 @@ void ReferenceSearchDialog::translate() {
   m_type->setItems(std::move(labels));
   m_type->setCurrentIndex(targetIndex(m_target));
   const int kind = m_kind->currentIndex();
-  m_kind->setItems({tr("All types"), tr("Event"), tr("Command"), tr("Common"), tr("Effect"), tr("Trait"), tr("Map"), tr("Troop")});
+  m_kind->setItems({tr("All types"), tr("Event"), tr("Command"), tr("Common"), tr("Effect"), tr("Trait"), tr("Map"), tr("Troop"), tr("Learning")});
   m_kind->setCurrentIndex(kind);
   m_kind->setToolTip(tr("Filter by reference type"));
   m_id->setToolTip(tr("Enter a numeric ID"));
@@ -762,6 +763,7 @@ bool ReferenceSearchDialog::finishSearch() {
   add(refs.getTroops(), Kind::Troop);
   add(refs.getEffects(), Kind::Effect);
   add(refs.getTraits(), Kind::Trait);
+  add(refs.getLearnings(), Kind::Learning);
   m_searched = true;
   updateScope();
   filter();
@@ -891,7 +893,11 @@ std::vector<std::string> ReferenceSearchDialog::describe(const SearchResult& res
 
   const auto description = std::visit(
       [](auto code) {
-        return DecodeEnumName(code);
+        if constexpr (std::is_same_v<decltype(code), ReferenceSearchData::Learning>) {
+          return trFormat("Learn at level {}", code.level);
+        } else {
+          return DecodeEnumName(code);
+        }
       },
       property->code);
   return {label, title, Database::nameAndId(property->name, result.getParentId()), {}, number(result.getDataId()), {}, description};

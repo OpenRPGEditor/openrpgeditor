@@ -15,7 +15,7 @@ struct ConditionalBranchCommand;
 /**
  * Finds where in the project something is used: a switch, variable, actor or other database entry by its ID, or text
  * such as a script or an audio file's name. It looks through loaded maps' events, their page conditions and commands,
- * troop members and battle pages, common events, and the effects and traits of database records.
+ * troop members and battle pages, common events, and effects, traits and skills learned by classes.
  */
 class ReferenceSearch {
 public:
@@ -52,6 +52,10 @@ public:
     return m_traits;
   }
 
+  [[nodiscard]] const std::vector<SearchResult>& getLearnings() const {
+    return m_learnings;
+  }
+
   // Recheck the original source row and query before navigating after an edit.
   [[nodiscard]] static bool matches(const SearchResult& result, int id, SearchType type);
   [[nodiscard]] static bool matches(const SearchResult& result, const std::string& text, SearchType type);
@@ -82,7 +86,7 @@ public:
   }
 
   [[nodiscard]] int totalSize() const {
-    return getCommonSize() + getListSize() + getEventSize() + static_cast<int>(m_maps.size() + m_troops.size() + m_effects.size() + m_traits.size());
+    return getCommonSize() + getListSize() + getEventSize() + static_cast<int>(m_maps.size() + m_troops.size() + m_effects.size() + m_traits.size() + m_learnings.size());
   }
 
   void clear() {
@@ -93,6 +97,7 @@ public:
     m_troops.clear();
     m_effects.clear();
     m_traits.clear();
+    m_learnings.clear();
   }
 
 private:
@@ -113,6 +118,9 @@ private:
   std::vector<SearchResult> m_troops;
   std::vector<SearchResult> m_effects;
   std::vector<SearchResult> m_traits;
+  std::vector<SearchResult> m_learnings;
+
+  void searchLearnings(int target, SearchType type);
 };
 
 #endif

@@ -1,4 +1,6 @@
 #include "Database/ReferenceSearch.hpp"
+#include "Database/Class.hpp"
+#include "Database/Classes.hpp"
 #include "Database/ColorFormatter.hpp"
 #include "Database/CommandParser.hpp"
 #include "Database/CommandRows.hpp"
@@ -48,6 +50,7 @@
 #include <print>
 #include <string>
 #include <unordered_map>
+#include <variant>
 
 namespace {
 int failures{};
@@ -152,7 +155,43 @@ void reindexProperties() {
   Index::indexRecord(*classes, SpecialDataParent::Classes, 5, nullptr);
   search.findAllReferences(7, SearchType::State);
   check(items->empty() && classes->empty() && hits.empty() && search.getTraits().empty(), "Drop empty and removed records from the reference index");
+
+  const Json skill{{"level", 12}, {"skillId", 7}};
+  const Json job{{"name", "Mage"}, {"learnings", Json::array({nullptr, skill, Json{{"skillId", 7.5}}, skill})}};
+  Index::indexRecord(*classes, SpecialDataParent::Classes, 5, job);
+  search.findAllReferences(7, SearchType::Skill);
+  const auto& learned = search.getLearnings();
+  check(search.totalSize() == 2 && learned.size() == 2 && learned.front().getDataId() == 1 && learned.back().getDataId() == 3, "Find both learned skills at their original slots");
+  const auto first = learned.front().forNavigation();
+  const auto field = first.property(7, SearchType::Skill);
+  const auto* row = field ? std::get_if<ReferenceSearchData::Learning>(&field->code) : nullptr;
+  check(row != nullptr && row->level == 12 && !first.property(7, SearchType::State), "Show the learning level without treating a skill as a state");
+  Index::indexRecord(*classes, SpecialDataParent::Classes, 5, Json::object());
+  check(!first.property(7, SearchType::Skill), "Drop a stale learning");
+  search.findAllReferences(7, SearchType::State);
+  check(learned.empty(), "Clear skill results when changing target types");
   check(EditStamp::current() == stamp, "Reindexing properties leaves the project clean");
+}
+
+void loadedLearnings() {
+  const auto database = std::make_shared<Database>("", "", "");
+  auto& job = database->classes.emplace().classes().emplace_back();
+  job.setId(5);
+  job.setName("Mage");
+  job.setValid(true);
+  Class::Learning skill;
+  skill.setLevel(12);
+  skill.setSkillId(7);
+  job.setLearnings({skill});
+  ReferenceSearch search;
+  search.findAllReferences(7, SearchType::Skill);
+  const auto& hits = search.getLearnings();
+  check(hits.size() == 1 && hits.front().getParentId() == 5 && ReferenceSearch::matches(hits.front(), 7, SearchType::Skill), "Find a skill in a loaded class");
+  skill.setSkillId(8);
+  job.setLearnings({skill});
+  check(hits.size() == 1 && !ReferenceSearch::matches(hits.front(), 7, SearchType::Skill), "Reject a replaced skill in the same slot");
+  search.findAllReferences("Mage", SearchType::EventName);
+  check(hits.empty(), "Clear class hits on text queries");
 }
 
 void recordEntries() {
@@ -846,6 +885,7 @@ int main() {
   eventEntries();
   recordEntries();
   reindexProperties();
+  loadedLearnings();
   reopenProject();
   commands();
   scriptReferences();

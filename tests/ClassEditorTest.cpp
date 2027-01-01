@@ -1,4 +1,5 @@
 #include "Editor/Database/ClassEditor.hpp"
+#include "Database/SearchResult.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
@@ -41,6 +42,7 @@ void require(bool passed, std::source_location line = std::source_location::curr
 void checkLearningHistory(const fs::path& data, Json records) {
   auto& list = records.at(1).at("learnings");
   list.push_back(Json{{"skillId", 2}, {"level", 10}, {"note", "later"}});
+  records.push_back(Json{{"id", 2}, {"name", "Knight"}, {"learnings", Json::array()}});
   std::ofstream(data / "Classes.json") << records;
   editor::DatabasePageEditor host;
   host.pages().setDirectory(data);
@@ -63,7 +65,18 @@ void checkLearningHistory(const fs::path& data, Json records) {
 
   auto* table = dynamic_cast<glacier::TableView*>(control("learnings"));
   require(table != nullptr && table->rowCount() == 2);
-  table->setSelectedRow(0);
+  auto* rows = dynamic_cast<glacier::TableView*>(host.findChild("records"));
+  require(rows != nullptr);
+  rows->setFocused(true);
+  const auto source = SearchResult::learning(1, 0, 1);
+  require(host.selectReference(1, 0, &source) && table->isFocused() && !rows->isFocused());
+  require(host.handle({.type = glacier::render::InputEventType::KeyDown}, {}));
+  require(host.selectedSlot() == 1 && table->selectedRow() == 1);
+  require(host.handle({.type = glacier::render::InputEventType::KeyUp}, {}));
+  require(host.selectedSlot() == 1 && table->selectedRow() == 0 && !host.pages().isModified());
+
+  const auto stale = SearchResult::learning(1, 0, 2);
+  require(!host.selectReference(1, 0, &stale));
 
   const auto click = [&](const char* id) {
     const auto* button = dynamic_cast<glacier::PushButton*>(control(id));

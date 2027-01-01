@@ -1,4 +1,5 @@
 #include "Database/SearchResult.hpp"
+#include "Database/ClassLearnings.hpp"
 #include "Database/CommandRows.hpp"
 #include "Database/CommonEvent.hpp"
 #include "Database/CommonEvents.hpp"
@@ -203,7 +204,7 @@ void ReferenceSearchData::indexCommon(CommonEvents& common, std::size_t slot, co
   }
 }
 
-bool rpgm::references::hasEntry(const nlohmann::ordered_json& rows, std::string_view file, int id, int entry) {
+bool rpgm::references::hasEntry(const nlohmann::ordered_json& rows, std::string_view file, int id, int entry, int learningSkill) {
   if (id <= 0 || !rows.is_array() || std::cmp_greater_equal(id, rows.size())) {
     return false;
   }
@@ -212,6 +213,11 @@ bool rpgm::references::hasEntry(const nlohmann::ordered_json& rows, std::string_
   const auto& row = rows.at(slot);
   if (catalogueId(row, slot) != id) {
     return false;
+  }
+
+  if (learningSkill > 0) {
+    const ClassLearnings skills(row);
+    return file == files::CLASSES && entry >= 0 && std::cmp_less(entry, skills.size()) && skills.at(static_cast<std::size_t>(entry)).skillId() == learningSkill;
   }
 
   std::string_view field;
@@ -300,7 +306,10 @@ void ReferenceSearchData::indexRecord(Records& records, SpecialDataParent parent
 
   const bool effects = catalogue->effects();
   const auto entries = row.find(catalogue->field());
-  if (entries == row.end() || !entries->is_array() || entries->empty()) {
+  const bool populated = entries != row.end() && entries->is_array() && !entries->empty();
+  const auto skills = row.find("learnings");
+  const bool learns = parent == SpecialDataParent::Classes && skills != row.end() && skills->is_array() && !skills->empty();
+  if (!populated && !learns) {
     records.erase(id);
     return;
   }
@@ -326,13 +335,28 @@ void ReferenceSearchData::indexRecord(Records& records, SpecialDataParent parent
     }
   };
 
-  if (effects) {
-    read(record.effects);
-  } else {
-    read(record.traits);
+  if (populated) {
+    if (effects) {
+      read(record.effects);
+    } else {
+      read(record.traits);
+    }
+  }
+
+  if (learns) {
+    record.learnings.reserve(skills->size());
+    for (const auto& skill : *skills) {
+      record.learnings.push_back({.skillId = rpgm::ClassLearnings::number(skill, "skillId"), .level = rpgm::ClassLearnings::number(skill, "level")});
+    }
   }
 
   records.insert_or_assign(id, std::move(record));
+}
+
+SearchResult SearchResult::learning(int classId, int slot, int skillId) {
+  SearchResult result(SpecialDataParent::Classes, classId, slot);
+  result.m_learningSkill = skillId;
+  return result;
 }
 
 SearchResult::SearchResult(int commonId, int step) {
@@ -546,6 +570,27 @@ std::optional<SearchResult::Property> SearchResult::property(int target, SearchT
     return {};
   }
 
+  const auto learningAt = [&](const std::string& name, const auto& entries) -> std::optional<Property> {
+    const auto slot = static_cast<std::size_t>(m_dataId);
+    if (type != SearchType::Skill || target != m_learningSkill || slot >= entries.size()) {
+      return {};
+    }
+
+    const auto& entry = entries.at(slot);
+    ReferenceSearchData::Learning skill;
+    if constexpr (requires { entry.skillId(); }) {
+      skill = {.skillId = entry.skillId(), .level = entry.level()};
+    } else {
+      skill = entry;
+    }
+
+    if (skill.skillId != target) {
+      return {};
+    }
+
+    return Property{.name = name, .code = skill};
+  };
+
   const auto read = [&](const std::string& name, auto& values) -> std::optional<Property> {
     const auto slot = static_cast<std::size_t>(m_dataId);
     if (slot >= values.size()) {
@@ -568,6 +613,10 @@ std::optional<SearchResult::Property> SearchResult::property(int target, SearchT
     }
 
     auto& record = records->at(m_parentId);
+    if (m_learningSkill > 0) {
+      return learningAt(record.name, record.learnings);
+    }
+
     return catalogue->effects() ? read(record.name, record.effects) : read(record.name, record.traits);
   }
 
@@ -577,6 +626,12 @@ std::optional<SearchResult::Property> SearchResult::property(int target, SearchT
     });
     if (found == rows.end()) {
       return {};
+    }
+
+    if constexpr (requires { found->learnings(); }) {
+      if (m_learningSkill > 0) {
+        return learningAt(found->name(), found->learnings());
+      }
     }
 
     if constexpr (requires { found->effects(); }) {

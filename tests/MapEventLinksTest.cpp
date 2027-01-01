@@ -68,6 +68,92 @@ void destinations() {
   translated(285, {1, 6, 1, 2, 1}, {1, 6, 1, 2, 1}, true);
 }
 
+void variableDestinations() {
+  const auto set = magic_enum::enum_integer(VariableControlOperation::_set__del_Set);
+  const auto constant = magic_enum::enum_integer(VariableControlOperand::Constant);
+  const auto variable = magic_enum::enum_integer(VariableControlOperand::Variable);
+  const auto direct = magic_enum::enum_integer(TransferMode::Direct);
+  const auto indirect = magic_enum::enum_integer(TransferMode::Variable_Designation);
+  const auto boat = magic_enum::enum_integer(VehicleType::Boat);
+  const auto write = [&](int first, int last, int value) {
+    return command(magic_enum::enum_integer(EventCode::Control_Variables), {first, last, set, constant, value});
+  };
+  const auto player = [&](int mode, int map, int column, int row) {
+    return command(magic_enum::enum_integer(EventCode::Transfer_Player), {mode, map, column, row, 2, 0, "extra"});
+  };
+  const auto vehicle = [&](int mode, int map, int column, int row) {
+    return command(magic_enum::enum_integer(EventCode::Set_Vehicle_Location), {boat, mode, map, column, row, "extra"});
+  };
+  const auto copy = command(magic_enum::enum_integer(EventCode::Control_Variables), {156, 158, set, variable, 156});
+  const auto setup = Json::array({write(156, 156, 9), copy, write(156, 156, 7), write(159, 159, 3), write(160, 160, 0)});
+  auto list = setup;
+  list.push_back(vehicle(indirect, 157, 159, 160));
+  list.push_back(player(indirect, 156, 159, 160));
+  auto input = event(list);
+  require(remap(input).empty());
+  auto expected = setup;
+  expected.push_back(vehicle(direct, 40, 5, 11));
+  expected.push_back(player(direct, 40, 13, 4));
+  require(input == event(expected));
+
+  const auto transfer = player(indirect, 157, 159, 160);
+  const auto unchanged = [&](const Json& rows, bool warning) {
+    const auto original = event(rows);
+    auto value = original;
+    require(remap(value).empty() != warning && value == original);
+  };
+
+  for (const auto& barrier : {
+           command(magic_enum::enum_integer(EventCode::Wait), {1}),
+           command(magic_enum::enum_integer(EventCode::Script), {"update()"}),
+           command(magic_enum::enum_integer(EventCode::Control_Variables), {159, 159, set, variable, 99}),
+           write(160, 159, 3),
+           command(std::numeric_limits<int>::max(), Json::array()),
+       }) {
+    auto blocked = setup;
+    blocked.push_back(barrier);
+    blocked.push_back(transfer);
+    unchanged(blocked, true);
+  }
+
+  auto conditional = setup;
+  conditional.push_back(command(magic_enum::enum_integer(EventCode::Conditional_Branch), {magic_enum::enum_integer(ConditionType::Switch), 4, 0}));
+  conditional.push_back(command(magic_enum::enum_integer(EventCode::Comment), {"True"}, 1));
+  conditional.push_back(command(magic_enum::enum_integer(EventCode::Else), Json::array()));
+  const auto alternate = conditional.size();
+  auto update = write(159, 159, 3);
+  update.at("indent") = 1;
+  conditional.push_back(update);
+  conditional.push_back(command(magic_enum::enum_integer(EventCode::End), Json::array()));
+  conditional.push_back(transfer);
+  auto shared = event(conditional);
+  require(remap(shared).empty());
+  require(shared.at("pages").at(0).at("list").back() == player(direct, 40, 5, 11));
+  conditional.at(alternate).at("parameters").at(4) = 4;
+  unchanged(conditional, true);
+
+  auto external = setup;
+  external.push_back(write(157, 157, 8));
+  external.push_back(transfer);
+  unchanged(external, false);
+
+  auto overflow = setup;
+  overflow.push_back(write(159, 159, std::numeric_limits<int>::max()));
+  overflow.push_back(transfer);
+  unchanged(overflow, true);
+
+  auto wide = Json::array({write(1, std::numeric_limits<int>::max(), 7), write(159, 160, 0), transfer});
+  auto bounded = event(wide);
+  require(remap(bounded).empty());
+  wide.back() = player(direct, 40, 10, 4);
+  require(bounded == event(wide));
+
+  list.push_back(transfer);
+  auto afterWait = event(list);
+  expected.push_back(transfer);
+  require(!remap(afterWait).empty() && afterWait == event(expected));
+}
+
 void characters() {
   translated(203, {1, 2, 2, 0, 0}, {2, 2, 1, 0, 0});
   translated(203, {3, 2, 5, 0, 0}, {5, 2, 6, 0, 0});
@@ -300,6 +386,7 @@ void unresolvedLocations() {
 
 int main() {
   destinations();
+  variableDestinations();
   characters();
   missingCharacters();
   idComparisons();

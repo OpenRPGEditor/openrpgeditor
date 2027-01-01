@@ -92,6 +92,12 @@ Json mapData(int id) {
   return map;
 }
 
+enum class Marker : std::uint8_t {
+  None,
+  MV,
+  MZ,
+};
+
 struct Fixture {
   render::Renderer& renderer;
   fs::path root;
@@ -106,7 +112,7 @@ struct Fixture {
   int replacements{};
   int failures{};
 
-  explicit Fixture(render::Renderer& renderer, bool withExchange = false, bool sameEncounters = false)
+  explicit Fixture(render::Renderer& renderer, bool withExchange = false, bool sameEncounters = false, Marker marker = Marker::None)
   : renderer(renderer) {
     std::error_code error;
     root = fs::temp_directory_path(error) / std::format("ore-map-workspace-{}", std::chrono::steady_clock::now().time_since_epoch().count());
@@ -140,7 +146,14 @@ struct Fixture {
     writeData(data / files::mapName(4), east);
     writeData(data / files::mapName(7), mapData(7));
     writeData(data / files::mapName(9), Json::object());
+    if (marker != Marker::None) {
+      const bool mz = marker == Marker::MZ;
+      require(rpgm::writeFileAtomic(root / (mz ? "Game.rmmzproject" : "Game.rpgproject"), mz ? "RPGMZ 1.0.0" : "RPGMV 1.6.2"));
+    }
+
     require(!project.open(root).hasErrors());
+    // Without a marker the tileSize field identifies this fixture as MZ.
+    require(project.isMZ() == (marker != Marker::MV));
     require(!canvas.load(project, project.maps.front()).hasErrors());
     browser.widget().setGeometry({.x = 0, .y = 0, .width = 360, .height = 530});
 
@@ -691,8 +704,8 @@ void reloadAndHistory(render::Renderer& renderer) {
   require(!workspace.isOpen() && tree.info(4) == nullptr && canvas.source == external && !workspace.save());
 }
 
-void mergeDefinitions(render::Renderer& renderer) {
-  Fixture fixture(renderer, false, true);
+void mergeDefinitions(render::Renderer& renderer, Marker marker) {
+  Fixture fixture(renderer, false, true, marker);
   auto& workspace = fixture.workspace;
   auto& canvas = fixture.canvas;
   require(canvas.regions.setName(1, "Reserved"));
@@ -725,10 +738,20 @@ void mergeDefinitions(render::Renderer& renderer) {
   const auto definitions = readData(fixture.regions / "Regions002.json").at("regions");
   require(definitions.at("2").at("name") == "River" && definitions.at("3").at("color") == 0x654321);
   require(readData(fixture.regions / "Regions004.json").at("regions").at("7").at("name") == "River");
+
+  editor::Project reopened;
+  require(!reopened.open(fixture.root).hasErrors());
+  require(reopened.version.has_value() == (marker != Marker::None) && reopened.isMZ() == fixture.project.isMZ());
+  editor::MapState merged;
+  const int index = reopened.indexOfMap(2);
+  require(index >= 0 && !merged.load(reopened, reopened.maps.at(index)).hasErrors());
+  require(!merged.isModified() && merged.regions.writable() && merged.updated() == saved);
+  require(merged.regions.name(7) == "Forest" && merged.regions.name(merged.document.cells().at(6)) == "River");
+  require(merged.regions.color(8) == 0x123456 && merged.regions.color(3) == 0x654321 && merged.regions.color(9) == 0xabcdef);
 }
 
-void splitChildren(render::Renderer& renderer) {
-  Fixture fixture(renderer);
+void splitChildren(render::Renderer& renderer, Marker marker) {
+  Fixture fixture(renderer, false, false, marker);
   auto& workspace = fixture.workspace;
   const auto& tree = fixture.tree;
   auto& canvas = fixture.canvas;
@@ -751,10 +774,65 @@ void splitChildren(render::Renderer& renderer) {
   require(workspace.select(2) && canvas.regions.name(7) == "Forest");
   require(workspace.save());
   require(readData(fixture.data / files::mapName(1)) == before);
+  editor::Project reopened;
+  require(!reopened.open(fixture.root).hasErrors());
+  require(reopened.version.has_value() == (marker != Marker::None) && reopened.isMZ() == fixture.project.isMZ());
+  editor::MapState child;
   for (const int id : {2, 3}) {
+    const int index = reopened.indexOfMap(id);
+    require(index >= 0 && !child.load(reopened, reopened.maps.at(index)).hasErrors());
+    require(child.entry.id == id && !child.isModified() && child.regions.writable() && child.regions.name(7) == "Forest");
     require(MapOperations::valid(readData(fixture.data / files::mapName(id))));
     require(readData(fixture.regions / std::format("Regions{:03}.json", id)).at("regions").at("7").at("name") == "Forest");
   }
+}
+
+void mergeReservedEvent(render::Renderer& renderer, Marker marker) {
+  Fixture fixture(renderer, true, false, marker);
+  auto& workspace = fixture.workspace;
+  const auto west = readData(fixture.data / files::mapName(1));
+  const auto east = readData(fixture.data / files::mapName(4));
+  require(workspace.merge(1));
+  fixture.press("add");
+  fixture.send({.type = TextInput, .text = "East"});
+  fixture.send({.type = KeyEnter});
+
+  constexpr int reserved = 42;
+  const auto point = glacier::util::rectCenter(fixture.control("slot")->geometry());
+  for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+    fixture.send({.type = type, .x = point.x, .y = point.y, .button = 1});
+  }
+
+  fixture.send({.type = KeySelectAll, .control = true});
+  fixture.send({.type = TextInput, .text = std::to_string(reserved)});
+  fixture.press("assign");
+  fixture.press("ok");
+  require(workspace.isOpen() && fixture.tree.info(2) == nullptr);
+  fixture.press("ok");
+  require(!workspace.isOpen() && fixture.canvas.entry.id == 2);
+  const auto preview = fixture.canvas.source;
+  require(workspace.undo() && fixture.tree.info(2) == nullptr);
+  require(workspace.redo() && fixture.canvas.source == preview);
+  require(workspace.save() && !workspace.isModified());
+
+  editor::Project reopened;
+  require(!reopened.open(fixture.root).hasErrors() && reopened.editMapId == 2);
+  require(reopened.documents != fixture.project.documents && reopened.isMZ() == fixture.project.isMZ());
+  editor::MapState merged;
+  const auto index = reopened.indexOfMap(2);
+  require(index >= 0 && !merged.load(reopened, reopened.maps.at(index)).hasErrors());
+  require(!merged.isModified() && merged.updated() == preview);
+  const auto& events = merged.source.at("events");
+  require(events.size() == reserved + 1 && events.at(1).at("id") == 1 && events.at(3).is_null());
+  const auto& gate = events.at(reserved);
+  require(gate.at("id") == reserved && gate.at("x") == 7 && gate.at("y") == 2);
+
+  // East's exchange referenced a missing event. West's gate now owns ID 1.
+  const auto& exchange = gate.at("pages").front().at("list").front().at("parameters");
+  require(exchange.at(0) == reserved && exchange.at(2) == reserved + 1);
+  const auto& transfer = events.at(1).at("pages").front().at("list").back();
+  require(transfer.at("parameters").at(1) == 2 && transfer.at("parameters").at(2) == 8 && transfer.at("plugin") == "retain");
+  require(readData(fixture.data / files::mapName(1)) == west && readData(fixture.data / files::mapName(4)) == east);
 }
 
 void mergeAndGenerate(render::Renderer& renderer) {
@@ -823,7 +901,10 @@ int main() {
   clipboardAndTree(renderer);
   shiftAndCreate(renderer);
   reloadAndHistory(renderer);
-  splitChildren(renderer);
   mergeAndGenerate(renderer);
-  mergeDefinitions(renderer);
+  for (const auto marker : {Marker::None, Marker::MV, Marker::MZ}) {
+    splitChildren(renderer, marker);
+    mergeDefinitions(renderer, marker);
+    mergeReservedEvent(renderer, marker);
+  }
 }

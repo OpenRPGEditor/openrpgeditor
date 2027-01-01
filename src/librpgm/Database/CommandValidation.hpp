@@ -37,6 +37,7 @@ namespace rpgm {
 
   enum class Field : std::uint8_t {
     Integer,
+    Whole,
     Boolean,
     String,
     Object,
@@ -57,6 +58,12 @@ namespace rpgm {
       switch (field) {
       case Integer:
         if (!fitsInt(value)) {
+          return false;
+        }
+
+        break;
+      case Whole:
+        if (!rpgm::wholeNumber(value)) {
           return false;
         }
 
@@ -209,51 +216,62 @@ namespace rpgm {
 
     return true;
   case EventCode::Conditional_Branch: {
-    if (!has({Integer})) {
+    if (!has({Whole})) {
       return false;
     }
 
-    switch (static_cast<ConditionType>(parameters[0].get<int>())) {
+    const auto type = magic_enum::enum_cast<ConditionType>(parameters.front().get<int>());
+    if (!type) {
+      return false;
+    }
+
+    switch (*type) {
     case ConditionType::Switch:
     case ConditionType::Timer:
     case ConditionType::Character:
     case ConditionType::Gold:
-      return has({Integer, Integer, Integer});
+      return has({Whole, Whole, Whole});
     case ConditionType::Variable:
-      return has({Integer, Integer, Integer, Integer, Integer});
+      return has({Whole, Whole, Whole, Whole, Whole});
     case ConditionType::Self_Switch:
-      return has({Integer, String, Integer});
-    case ConditionType::Actor:
-      if (!has({Integer, Integer, Integer})) {
+      return has({Whole, String, Whole});
+    case ConditionType::Actor: {
+      if (!has({Whole, Whole, Whole})) {
         return false;
       }
 
-      switch (static_cast<ActorConditionType>(parameters[2].get<int>())) {
+      const auto test = magic_enum::enum_cast<ActorConditionType>(parameters.at(2).get<int>());
+      if (!test) {
+        return false;
+      }
+
+      switch (*test) {
       case ActorConditionType::In_The_Party:
         return true;
       case ActorConditionType::Name:
-        return has({Integer, Integer, Integer, String});
+        return has({Whole, Whole, Whole, String});
       case ActorConditionType::Class:
       case ActorConditionType::Skill:
       case ActorConditionType::Weapon:
       case ActorConditionType::Armor:
       case ActorConditionType::State:
-        return has({Integer, Integer, Integer, Integer});
+        return has({Whole, Whole, Whole, Whole});
       default:
         return false;
       }
+    }
     case ConditionType::Enemy:
-      return has({Integer, Integer, Integer}) && (parameters.at(2) == magic_enum::enum_integer(EnemyConditionType::Appeared) ||
-                                                  (parameters.at(2) == magic_enum::enum_integer(EnemyConditionType::State) && has({Integer, Integer, Integer, Integer})));
+      return has({Whole, Whole, Whole}) && (parameters.at(2) == magic_enum::enum_integer(EnemyConditionType::Appeared) ||
+                                            (parameters.at(2) == magic_enum::enum_integer(EnemyConditionType::State) && has({Whole, Whole, Whole, Whole})));
     case ConditionType::Item:
     case ConditionType::Vehicle:
-      return has({Integer, Integer});
+      return has({Whole, Whole});
     case ConditionType::Weapon:
     case ConditionType::Armor:
-      return has({Integer, Integer, Boolean});
+      return has({Whole, Whole, Boolean});
     case ConditionType::Button:
     case ConditionType::Script:
-      return has({Integer, String});
+      return has({Whole, String});
     default:
       return false;
     }

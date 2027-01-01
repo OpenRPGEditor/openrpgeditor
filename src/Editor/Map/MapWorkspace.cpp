@@ -283,7 +283,7 @@ struct MapWorkspace::Impl {
     }
 
     rememberView();
-    if (!canvas.isModified()) {
+    if (!canvas.mapDataModified()) {
       return true;
     }
 
@@ -377,7 +377,7 @@ struct MapWorkspace::Impl {
       return false;
     }
 
-    if (forward && canvas.isModified() && canvas.updated() != canvas.source) {
+    if (forward && canvas.mapDataModified()) {
       return false;
     }
 
@@ -1205,7 +1205,7 @@ bool MapWorkspace::canUndo() const {
 }
 
 bool MapWorkspace::canRedo() const {
-  return !isOpen() && m_impl->bound() && !painting(m_impl->canvas) && (!strokeActive || !strokeActive()) && m_impl->tree.canRedo();
+  return !isOpen() && m_impl->bound() && !painting(m_impl->canvas) && (!strokeActive || !strokeActive()) && m_impl->tree.canRedo() && !m_impl->canvas.mapDataModified();
 }
 
 bool MapWorkspace::isModified() const {

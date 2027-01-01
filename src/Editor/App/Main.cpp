@@ -1629,7 +1629,7 @@ int main(int argc, char** argv) {
       return false;
     }
 
-    return forward ? mapWorkspace.canRedo() && !canvas.isModified() : mapWorkspace.canUndo();
+    return forward ? mapWorkspace.canRedo() : mapWorkspace.canUndo();
   };
 
   const auto restoreMapHistory = [&](bool forward) {

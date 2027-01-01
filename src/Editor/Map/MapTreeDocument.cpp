@@ -1080,6 +1080,10 @@ bool MapTreeDocument::capture(const MapState& canvas) {
     return m->fail(tr("The map is outside this project."));
   }
 
+  if (canvas.regions.isModified() && !canvas.mapDataModified()) {
+    return true;
+  }
+
   auto original = map(id);
   if (!original) {
     return false;
@@ -1281,7 +1285,7 @@ bool MapTreeDocument::save(MapState* canvas, const std::map<int, RegionDefinitio
     }
   }
 
-  if (canvas && m->member(canvas->entry.id) && canvas->isModified()) {
+  if (canvas != nullptr && m->member(canvas->entry.id) && canvas->mapDataModified()) {
     if (auto value = m->payload(canvas->entry.id)) {
       canvas->checkpoint(*value);
     } else {

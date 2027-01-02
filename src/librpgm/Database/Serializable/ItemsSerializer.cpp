@@ -1,11 +1,12 @@
 #include "Database/Serializable/ItemsSerializer.hpp"
+#include "Database/JsonFormat.hpp"
 
 void ItemsSerializer::serialize(std::ofstream& os) const {
   nlohmann::ordered_json data;
 
   if (m_data.items().empty()) {
     data.push_back(nullptr);
-    os << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+    os << data.dump(rpgm::jsonIndent(filepath()), ' ', false, nlohmann::ordered_json::error_handler_t::replace);
     return;
   }
 
@@ -17,7 +18,7 @@ void ItemsSerializer::serialize(std::ofstream& os) const {
     }
   }
 
-  os << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+  os << data.dump(rpgm::jsonIndent(filepath()), ' ', false, nlohmann::ordered_json::error_handler_t::replace);
 }
 
 void ItemsSerializer::deserialize(std::ifstream& is) {

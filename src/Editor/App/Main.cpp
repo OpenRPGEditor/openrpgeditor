@@ -830,6 +830,7 @@ int main(int argc, char** argv) {
     }
   }
 
+  editor::configureJsonFormat(uiSettings.settings());
   editor::initializeDeveloperMode(uiSettings.settings(), args.has("--developer-mode"), args.has("--allow-missing-engines"));
   bool allowMissing = editor::allowMissingEngines(uiSettings.settings(), args.has("--allow-missing-engines"));
   editor::Project project;
@@ -2868,6 +2869,8 @@ int main(int argc, char** argv) {
     // Present the populated workspace before starting the reference workers.
     progress.show(30, glacier::tr("Loading command references…"));
     project.database = rpgm::openDatabase(project.documents, project.projectFile, mzProject, &eventsIndex);
+    editor::configureJsonFormat(uiSettings.settings(), project.data.parent_path(), project.database ? project.database->config.serializeToJson() : glacier::Settings::Json{});
+
     if (project.database && project.database->plugins) {
       project.characterShift = editor::previewCharacterShift(*project.database->plugins, project.data.parent_path()).value_or(6);
       canvas.tiles.characterShift = project.characterShift;

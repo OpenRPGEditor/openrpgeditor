@@ -1,7 +1,9 @@
 #include "Database/ItemDocument.hpp"
+#include "Database/DatabaseDocuments.hpp"
 #include "Database/EditStamp.hpp"
 #include "Database/Globals.hpp"
 #include "Database/Item.hpp"
+#include "Database/JsonFormat.hpp"
 #include "Database/JsonInteger.hpp"
 #include "Database/JsonTransaction.hpp"
 
@@ -178,13 +180,13 @@ ItemDocument::Json ItemDocument::resize(int maximum, Json restored) {
   return Json::array();
 }
 
-ItemDocument::Input ItemDocument::snapshot() const {
+ItemDocument::Input ItemDocument::snapshot(const DatabaseDocuments::Path& file) const {
   if (!m_input) {
     return {};
   }
 
   const auto& source = m_input->source();
-  auto bytes = rows().dump(source.contains("\n    ") ? 4 : -1, ' ', false, Json::error_handler_t::ignore);
+  auto bytes = rows().dump(rpgm::jsonIndent(file), ' ', false, Json::error_handler_t::ignore);
   if (source.ends_with('\n')) {
     bytes += '\n';
   }

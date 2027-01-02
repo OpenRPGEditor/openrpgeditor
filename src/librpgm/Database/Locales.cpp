@@ -1,4 +1,5 @@
 #include "Database/Locales.hpp"
+#include "Database/JsonFormat.hpp"
 #include "Database/ProjectExtensions.hpp"
 #include "Utils/AtomicFile.hpp"
 
@@ -65,7 +66,7 @@ bool Locales::serialize(const std::filesystem::path& path) const {
     data[key] = text;
   }
 
-  return rpgm::writeFileAtomic(path, data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace));
+  return rpgm::writeFileAtomic(path, data.dump(rpgm::jsonIndent(path), ' ', false, nlohmann::ordered_json::error_handler_t::replace));
 }
 
 void Locales::saveCurrentLocale() {

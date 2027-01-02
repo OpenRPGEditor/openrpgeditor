@@ -1,10 +1,15 @@
 #include "Editor/App/ProjectWorkspace.hpp"
 #include "Database/ISettingsManager.hpp"
+#include "Database/JsonFormat.hpp"
+#include "Editor/App/StartupProject.hpp"
 #include "glacier/core/Settings.hpp"
 
 #include <chrono>
-#include <cstdio>
+#include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <print>
+#include <string>
 
 namespace {
 namespace fs = std::filesystem;
@@ -26,12 +31,10 @@ Json read(const fs::path& path) {
 } // namespace
 
 #define CHECK(test)                                                                                                                                                                                    \
-  do {                                                                                                                                                                                                 \
-    if (!(test)) {                                                                                                                                                                                     \
-      std::fprintf(stderr, "ProjectWorkspaceTest:%d: %s\n", __LINE__, #test);                                                                                                                          \
-      return 1;                                                                                                                                                                                        \
-    }                                                                                                                                                                                                  \
-  } while (false)
+  if (const bool passed = static_cast<bool>(test); !passed) {                                                                                                                                          \
+    std::println("ProjectWorkspaceTest:{}: {}", __LINE__, #test);                                                                                                                                      \
+    return 1;                                                                                                                                                                                          \
+  }
 
 int main() {
   glacier::Settings zoom;
@@ -62,6 +65,54 @@ int main() {
   Fixture cleanup{base};
   const auto first = base / "first", second = base / "second", stock = base / "stock";
   CHECK(fs::create_directories(first / "oreconfig", ec) && fs::create_directories(second / "oreconfig", ec) && fs::create_directory(stock, ec));
+  const auto file = first / "data/Map001.json";
+  const auto other = second / "data/Map001.json";
+  const Json row{{"name", " A  B "}};
+  const auto encode = [&](const fs::path& path) {
+    return row.dump(rpgm::jsonIndent(path));
+  };
+
+  CHECK(encode(file) == "{\n    \"name\": \" A  B \"\n}");
+  global.setValue("jsonFormat/indent", 2);
+  global.setValue("jsonFormat/minify", true);
+  const Json readable{{"jsonFormat", {{"minify", false}}}};
+  editor::configureJsonFormat(global, first, readable);
+  CHECK(encode(file) == row.dump(2) && encode(other) == row.dump());
+  CHECK(encode(first / "oreconfig/Regions001.json") == row.dump(2));
+  CHECK(encode(first / "../second/package.json") == row.dump());
+  CHECK(encode(base / "first-other/data/Items.json") == row.dump());
+  global.setValue("jsonFormat/minify", false);
+  const Json wide{{"jsonFormat", {{"indent", 6}}}};
+  editor::configureJsonFormat(global, second, wide);
+  CHECK(encode(file) == row.dump(2) && encode(other) == row.dump(6));
+
+  const auto key = "projectJsonFormat/" + editor::startup::projectKey(stock);
+  global.setValue(key + "/indent", 3);
+  editor::configureJsonFormat(global, stock);
+  CHECK(encode(stock / "package.json") == row.dump(3));
+  global.setValue(key + "/minify", true);
+  editor::configureJsonFormat(global, stock);
+  CHECK(encode(stock / "package.json") == row.dump());
+  CHECK(encode(file) == row.dump(2) && !fs::exists(stock / "oreconfig"));
+  global.remove(key + "/minify");
+  editor::configureJsonFormat(global, stock);
+  CHECK(encode(stock / "package.json") == row.dump(3));
+
+  const Json invalid{{"jsonFormat", {{"indent", -3}, {"minify", "yes"}}}};
+  editor::configureJsonFormat(global, first, invalid);
+  CHECK(encode(file) == row.dump(2));
+
+  rpgm::SettingsFile output;
+  const auto config = first / "oreconfig/test.json";
+  Json original;
+  CHECK(output.read(config, original) && output.write(config, row));
+  CHECK(read(config) == row);
+  std::ifstream stream(config);
+  const std::string bytes{std::istreambuf_iterator<char>(stream), {}};
+  CHECK(bytes == row.dump(2) + "\n");
+  rpgm::setJsonFormatHook({});
+  CHECK(encode(file) == row.dump(4));
+
   global.setValue("vsync", "1");
   state.setValue("vsync", "0");
   state.setValue("zoomStep", "15");

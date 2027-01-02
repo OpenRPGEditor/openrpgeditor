@@ -1,6 +1,7 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DocumentSource.hpp"
 #include "Database/Globals.hpp"
+#include "Database/JsonFormat.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/MapEventTemplate.hpp"
 #include "Database/MergeEventSlots.hpp"
@@ -112,7 +113,7 @@ glacier::DiagnosticBag MapState::save() {
       return diagnostics;
     }
 
-    auto bytes = next.dump(-1, ' ', false, Json::error_handler_t::replace);
+    auto bytes = next.dump(rpgm::jsonIndent(path), ' ', false, Json::error_handler_t::replace);
     rpgm::AtomicFile output(path);
     if (Json::parse(bytes, nullptr, false) != next || !output.stageChecked(bytes, input->source())) {
       diagnostics.error("Cannot write {}", path.string());

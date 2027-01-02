@@ -1,4 +1,5 @@
 #include "Database/Templates.hpp"
+#include "Database/JsonFormat.hpp"
 
 #include "Database/CommandPreset.hpp"
 #include "Database/IModifiable.hpp"
@@ -55,7 +56,7 @@ Templates Templates::load(const std::filesystem::path& path) {
 
 bool Templates::serialize(const std::filesystem::path& path) {
   const nlohmann::ordered_json data = *this;
-  if (!rpgm::writeFileAtomic(path, data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace))) {
+  if (!rpgm::writeFileAtomic(path, data.dump(rpgm::jsonIndent(path), ' ', false, nlohmann::ordered_json::error_handler_t::replace))) {
     return false;
   }
 

@@ -6,6 +6,7 @@
 #include "Database/DatabaseRecord.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Database/GameConstants.hpp"
+#include "Database/JsonFormat.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/LcfMapping.hpp"
 #include "Database/ProjectExtensions.hpp"
@@ -1285,7 +1286,7 @@ bool DatabasePages::stagePages(rpgm::DatabaseSave& batch, SaveScope scope) {
 
     std::error_code error;
     fs::create_directories(path.parent_path(), error);
-    auto bytes = page.value().dump(2, ' ', false, Json::error_handler_t::replace);
+    auto bytes = page.value().dump(rpgm::jsonIndent(path), ' ', false, Json::error_handler_t::replace);
     auto data = Json::parse(bytes, nullptr, false);
     if (error || data != page.value()) {
       return m->fail(trFormat("Cannot prepare {}. Check for external changes or write errors.", path.filename().string()));

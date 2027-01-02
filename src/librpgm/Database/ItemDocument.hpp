@@ -29,7 +29,7 @@ public:
   [[nodiscard]] Json update(int slot, const std::string& key, Json value);
   void exchange(int slot, Json& row);
   [[nodiscard]] Json resize(int maximum, Json restored);
-  [[nodiscard]] Input snapshot() const;
+  [[nodiscard]] Input snapshot(const DatabaseDocuments::Path& file = {}) const;
   void accept(Input input);
   void checkpoint();
   void discard();

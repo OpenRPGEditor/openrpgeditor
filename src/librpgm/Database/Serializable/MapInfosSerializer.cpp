@@ -1,4 +1,5 @@
 #include "Database/Serializable/MapInfosSerializer.hpp"
+#include "Database/JsonFormat.hpp"
 #include "Database/Serializable/MapSerializer.hpp"
 
 void MapInfosSerializer::serialize(std::ofstream& outFile) const {
@@ -13,7 +14,7 @@ void MapInfosSerializer::serialize(std::ofstream& outFile) const {
     data.push_back(mapInfo);
   }
 
-  outFile << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+  outFile << data.dump(rpgm::jsonIndent(filepath()), ' ', false, nlohmann::ordered_json::error_handler_t::replace);
 }
 
 void MapInfosSerializer::deserialize(std::ifstream& inFile) {

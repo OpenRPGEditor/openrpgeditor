@@ -1,4 +1,5 @@
 #include "Editor/Map/RegionDefinitions.hpp"
+#include "Database/JsonFormat.hpp"
 
 #include "glacier/core/Translation.hpp"
 #include <charconv>
@@ -224,7 +225,7 @@ std::unique_ptr<RegionDefinitions::Pending> RegionDefinitions::stage(const fs::p
   }
 
   auto pending = std::make_unique<Pending>(file);
-  pending->bytes = data.dump(2, ' ', false, Json::error_handler_t::replace) + "\n";
+  pending->bytes = data.dump(rpgm::jsonIndent(file), ' ', false, Json::error_handler_t::replace) + "\n";
   if (Json::parse(pending->bytes, nullptr, false) != data || !unchanged() || !pending->output.stage(pending->bytes) || !unchanged()) {
     return {};
   }

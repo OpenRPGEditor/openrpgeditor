@@ -1,10 +1,11 @@
 #include "Database/Serializable/StatesSerializer.hpp"
+#include "Database/JsonFormat.hpp"
 
 void StatesSerializer::serialize(std::ofstream& os) const {
   nlohmann::ordered_json data;
   if (m_data.states().empty()) {
     data.push_back(nullptr);
-    os << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+    os << data.dump(rpgm::jsonIndent(filepath()), ' ', false, nlohmann::ordered_json::error_handler_t::replace);
     return;
   }
 
@@ -16,7 +17,7 @@ void StatesSerializer::serialize(std::ofstream& os) const {
     }
   }
 
-  os << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+  os << data.dump(rpgm::jsonIndent(filepath()), ' ', false, nlohmann::ordered_json::error_handler_t::replace);
 }
 
 void StatesSerializer::deserialize(std::ifstream& is) {

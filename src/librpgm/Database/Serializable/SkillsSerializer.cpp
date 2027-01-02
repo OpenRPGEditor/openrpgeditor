@@ -1,4 +1,5 @@
 #include "Database/Serializable/SkillsSerializer.hpp"
+#include "Database/JsonFormat.hpp"
 
 #include <iostream>
 
@@ -6,7 +7,7 @@ void SkillsSerializer::serialize(std::ofstream& os) const {
   nlohmann::ordered_json data;
   if (m_data.skills().empty()) {
     data.push_back(nullptr);
-    os << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+    os << data.dump(rpgm::jsonIndent(filepath()), ' ', false, nlohmann::ordered_json::error_handler_t::replace);
     return;
   }
 
@@ -18,7 +19,7 @@ void SkillsSerializer::serialize(std::ofstream& os) const {
     }
   }
 
-  os << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+  os << data.dump(rpgm::jsonIndent(filepath()), ' ', false, nlohmann::ordered_json::error_handler_t::replace);
 }
 
 void SkillsSerializer::deserialize(std::ifstream& is) {

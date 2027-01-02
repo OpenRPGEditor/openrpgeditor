@@ -3,6 +3,7 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Database/DocumentSource.hpp"
+#include "Database/JsonFormat.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/RecordNameChange.hpp"
 #include "Database/TilesetDocument.hpp"
@@ -123,7 +124,7 @@ bool TilesetController::stage(rpgm::DatabaseSave& batch, std::string& error) {
 
   auto data = m_draft->input->value();
   document().overlay(data);
-  auto bytes = data.dump(-1, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+  auto bytes = data.dump(rpgm::jsonIndent(file()), ' ', false, nlohmann::ordered_json::error_handler_t::replace);
   if (nlohmann::ordered_json::parse(bytes, nullptr, false) != data) {
     error = glacier::tr("Could not write Tilesets.json.");
     return false;

@@ -1,4 +1,5 @@
 #include "Database/Doc.hpp"
+#include "Database/JsonFormat.hpp"
 #include "Database/ProjectExtensions.hpp"
 #include "Utils/AtomicFile.hpp"
 #include <filesystem>
@@ -107,5 +108,5 @@ bool Doc::serialize(const std::string_view path) {
   }
 
   const nlohmann::ordered_json data = *this;
-  return rpgm::writeFileAtomic(std::filesystem::path(path), data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace));
+  return rpgm::writeFileAtomic(std::filesystem::path(path), data.dump(rpgm::jsonIndent(path), ' ', false, nlohmann::ordered_json::error_handler_t::replace));
 }

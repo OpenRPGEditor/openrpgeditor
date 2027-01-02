@@ -1,4 +1,5 @@
 #include "Database/ISettingsManager.hpp"
+#include "Database/JsonFormat.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/ProjectExtensions.hpp"
 #include "Utils/AtomicFile.hpp"
@@ -91,7 +92,7 @@ bool rpgm::SettingsFile::write(const fs::path& file, const SettingsJson& setting
     return true;
   }
 
-  auto bytes = settings.dump(4, ' ', false, SettingsJson::error_handler_t::replace) + "\n";
+  auto bytes = settings.dump(rpgm::jsonIndent(file), ' ', false, SettingsJson::error_handler_t::replace) + "\n";
   rpgm::AtomicFile output(file);
   if (SettingsJson::parse(bytes, nullptr, false) != settings || !output.stage(bytes)) {
     return false;

@@ -1,4 +1,5 @@
 #include "Database/GameConstants.hpp"
+#include "Database/JsonFormat.hpp"
 
 #include "Database/Database.hpp"
 #include "Database/Globals.hpp"
@@ -59,7 +60,7 @@ GameConstants GameConstants::load(const std::filesystem::path& path) {
 
 bool GameConstants::serialize(const std::filesystem::path& path) {
   const nlohmann::ordered_json data = *this;
-  return rpgm::writeFileAtomic(path, data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace));
+  return rpgm::writeFileAtomic(path, data.dump(rpgm::jsonIndent(path), ' ', false, nlohmann::ordered_json::error_handler_t::replace));
 }
 
 void GameConstants::requestMaps() {

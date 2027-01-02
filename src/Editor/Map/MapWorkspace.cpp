@@ -298,8 +298,8 @@ struct MapWorkspace::Impl {
 
     // Further strokes are relative to this staged revision. The tree remains
     // dirty until the corresponding checked write succeeds.
-    if (const auto* staged = tree.map(canvas.entry.id); staged != nullptr && *staged != canvas.source) {
-      canvas.checkpoint(*staged);
+    if (auto staged = tree.mapSnapshot(canvas.entry.id); staged != nullptr && *staged != canvas.source()) {
+      canvas.checkpointSnapshot(std::move(staged));
     }
 
     return true;
@@ -397,7 +397,7 @@ struct MapWorkspace::Impl {
     }
 
     cutId = 0;
-    if (canvas.entry.id == next.entry.id && canvas.source == next.source) {
+    if (canvas.entry.id == next.entry.id && canvas.source() == next.source()) {
       sync(false, true);
     } else {
       replace(std::move(next));
@@ -449,7 +449,7 @@ struct MapWorkspace::Impl {
       return false;
     }
 
-    if (tree.insert(target, std::move(info), next.source, next.entry.id) == 0) {
+    if (tree.insert(target, std::move(info), next.source(), next.entry.id) == 0) {
       return fail(tree.error());
     }
 

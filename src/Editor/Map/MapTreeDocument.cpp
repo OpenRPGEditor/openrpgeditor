@@ -240,17 +240,17 @@ struct MapTreeDocument::Impl {
     return ready() && existsAt(now.index, id);
   }
 
-  [[nodiscard]] const Json* payload(int id) const {
+  [[nodiscard]] Payload payload(int id) const {
     return payload(now, id);
   }
 
-  [[nodiscard]] const Json* payload(const Snapshot& snapshot, int id) const {
+  [[nodiscard]] Payload payload(const Snapshot& snapshot, int id) const {
     if (const auto edit = snapshot.edits.find(id); edit != snapshot.edits.end()) {
-      return edit->second.get();
+      return edit->second;
     }
 
     if (auto it = originals.find(id); it != originals.end() && it->second) {
-      return &it->second->value();
+      return MapState::snapshot(it->second);
     }
 
     return nullptr;
@@ -378,19 +378,18 @@ struct MapTreeDocument::Impl {
       return fail(tr("The requested map is unavailable."));
     }
 
-    const auto* data = payload(snapshot, id);
-    Input source;
+    auto data = payload(snapshot, id);
     if (data == nullptr) {
-      source = documents->open(path(id));
+      const auto source = documents->open(path(id));
       if (!source || !validMap(source->value())) {
         return fail(trFormat("Cannot read map {}.", id));
       }
 
-      data = &source->value();
+      data = MapState::snapshot(source);
     }
 
     MapState next;
-    const auto result = next.load(*project, entry(snapshot.index.at(id)), false, data);
+    const auto result = next.loadSnapshot(*project, entry(snapshot.index.at(id)), std::move(data));
     if (result.hasErrors()) {
       return fail(std::string(result.lastError()));
     }
@@ -553,6 +552,10 @@ const Json* MapTreeDocument::info(int id) const {
 }
 
 const Json* MapTreeDocument::map(int id) {
+  return mapSnapshot(id).get();
+}
+
+std::shared_ptr<const Json> MapTreeDocument::mapSnapshot(int id) {
   if (!info(id)) {
     return nullptr;
   }
@@ -567,7 +570,7 @@ const Json* MapTreeDocument::map(int id) {
     return nullptr;
   }
 
-  return &source->value();
+  return MapState::snapshot(source);
 }
 
 std::shared_ptr<const rpgm::MapSplitLinks> MapTreeDocument::splitOrigin(int id) const {
@@ -1044,7 +1047,7 @@ bool MapTreeDocument::reload(const MapState& canvas, MapState& replacement) {
   }
 
   MapState next;
-  const auto result = next.load(*m->project, m->project->maps.at(position), false, &input->value());
+  const auto result = next.loadSnapshot(*m->project, m->project->maps.at(position), MapState::snapshot(input));
   if (result.hasErrors()) {
     return m->fail(std::string(result.lastError()));
   }
@@ -1100,10 +1103,10 @@ bool MapTreeDocument::capture(const MapState& canvas) {
 
   // Properties can change while painting. Only carry them forward if both
   // editors agree on the canvas extent, event objects and tile grid.
-  if (*original != canvas.source) {
+  if (*original != canvas.source()) {
     for (auto key : {"width", "height", "data", "events"}) {
       const auto& current = field(*original, key);
-      if (current != field(canvas.source, key) && current != field(next, key)) {
+      if (current != field(canvas.source(), key) && current != field(next, key)) {
         return m->fail(tr("Reload the current map before saving."));
       }
     }
@@ -1291,7 +1294,7 @@ bool MapTreeDocument::save(MapState* canvas, const std::map<int, RegionDefinitio
 
   if (canvas != nullptr && m->member(canvas->entry.id) && canvas->mapDataModified()) {
     if (auto value = m->payload(canvas->entry.id)) {
-      canvas->checkpoint(*value);
+      canvas->checkpointSnapshot(std::move(value));
     } else {
       canvas->checkpoint(canvas->updated());
     }

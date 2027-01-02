@@ -340,7 +340,7 @@ void importEvents(render::Renderer& renderer) {
   require(!workspace.replaceEvents(1, stale, after));
   require(!workspace.isModified() && !workspace.canUndo() && canvas.updatedEvents() == before);
   require(workspace.replaceEvents(1, before, after) && canvas.updatedEvents() == after && canvas.eventRow(2) >= 0);
-  require(workspace.canUndo() && canvas.source.at("plugin") == original.at("plugin") && canvas.source.at("data") == original.at("data"));
+  require(workspace.canUndo() && canvas.source().at("plugin") == original.at("plugin") && canvas.source().at("data") == original.at("data"));
   require(!workspace.replaceEvents(1, before, after) && readData(file) == original);
   require(workspace.undo() && canvas.updatedEvents() == before && canvas.eventRow(2) < 0);
   require(workspace.redo() && canvas.updatedEvents() == after && readData(file) == original);
@@ -428,7 +428,7 @@ void playerMarker(render::Renderer& renderer) {
   require(canvas.updated() == changed && canvas.regions.name(7) == "Water" && canvas.layers.at(1).canUndo());
   require(canvas.undoEvent() == 1 && canvas.eventAt(1, 2) == 0);
   canvas.layers.at(1).undo();
-  require(canvas.updated() == canvas.source && canvas.regions.canUndo());
+  require(canvas.updated() == canvas.source() && canvas.regions.canUndo());
   project.documents = std::make_shared<rpgm::DatabaseDocuments>(fixture.data);
   require(!refresh(1, 2, 3) && canvas.eventRow(1) == 0);
 }
@@ -652,7 +652,7 @@ void searchMaps(render::Renderer& renderer) {
   press("nextMap");
   require(fixture.canvas.entry.id == 1);
   press("nextMap");
-  require(fixture.canvas.entry.id == 4 && fixture.canvas.source == mapData(4));
+  require(fixture.canvas.entry.id == 4 && fixture.canvas.source() == mapData(4));
   press("clearSearch");
   require(search->isFocused() && search->text().empty() && browser.tree().rowCount() == 5);
   require(fixture.canvas.entry.id == 4 && !fixture.workspace.canUndo());
@@ -684,7 +684,7 @@ void clipboardAndTree(render::Renderer& renderer) {
   require(!workspace.request(Action::Paste, 4) && tree.info(2) == nullptr && !tree.canUndo() && canvas.entry.id == 1);
   require(workspace.request(Action::Copy, 1) && workspace.request(Action::Paste, 4));
   require(canvas.entry.id == 2 && canvas.entry.parentId == 4 && canvas.regions.name(7) == "Forest");
-  const auto& commands = canvas.source.at("events").at(1).at("pages").at(0).at("list");
+  const auto& commands = canvas.source().at("events").at(1).at("pages").at(0).at("list");
   require(commands.at(0).at("parameters").at(1) == 2 && commands.at(0).at("plugin") == "retain" && commands.at(1).at("parameters").at(1) == 4);
   require(workspace.undo() && tree.info(2) == nullptr && canvas.entry.id == 1 && workspace.canRedo());
   require(workspace.redo() && canvas.entry.id == 2 && canvas.regions.name(7) == "Forest");
@@ -727,7 +727,7 @@ void shiftAndCreate(render::Renderer& renderer) {
 
   enterOffsets();
   fixture.press("cancel");
-  require(!workspace.isOpen() && !workspace.isModified() && !workspace.canUndo() && canvas.source == mapData(1));
+  require(!workspace.isOpen() && !workspace.isModified() && !workspace.canUndo() && canvas.source() == mapData(1));
 
   for (const bool keyboard : {false, true}) {
     enterOffsets();
@@ -739,20 +739,20 @@ void shiftAndCreate(render::Renderer& renderer) {
     }
 
     require(!workspace.isOpen() && workspace.canUndo());
-    const auto& tiles = canvas.source.at("data");
-    const auto& gate = canvas.source.at("events").at(1);
+    const auto& tiles = canvas.source().at("data");
+    const auto& gate = canvas.source().at("events").at(1);
     require(tiles.at(16) == 1 && tiles.at(136) == 0x10003 && tiles.at(166) == 7);
     require(gate.at("x") == 5 && gate.at("y") == 4);
-    require(workspace.undo() && !workspace.isModified() && canvas.source == mapData(1));
+    require(workspace.undo() && !workspace.isModified() && canvas.source() == mapData(1));
   }
 
   require(workspace.request(Action::Shift, 1));
   fixture.send({.type = KeyUp});
   fixture.send({.type = KeyEnter});
-  require(!workspace.isOpen() && workspace.canUndo() && canvas.source.at("data").at(1) == 1);
-  require(canvas.source.at("data").at(121) == 0x10003 && canvas.source.at("events").at(1).at("x") == 2);
-  require(workspace.undo() && !workspace.isModified() && canvas.source == mapData(1));
-  require(workspace.redo() && canvas.source.at("events").at(1).at("x") == 2);
+  require(!workspace.isOpen() && workspace.canUndo() && canvas.source().at("data").at(1) == 1);
+  require(canvas.source().at("data").at(121) == 0x10003 && canvas.source().at("events").at(1).at("x") == 2);
+  require(workspace.undo() && !workspace.isModified() && canvas.source() == mapData(1));
+  require(workspace.redo() && canvas.source().at("events").at(1).at("x") == 2);
   require(workspace.request(Action::New, 1));
   fixture.press("ok");
   require(!workspace.isOpen() && canvas.entry.id == 2 && canvas.entry.parentId == 1 && canvas.document.width == 17);
@@ -786,7 +786,7 @@ void shiftAndCreate(render::Renderer& renderer) {
   require(dialog != nullptr);
   dialog->open(fixture.root);
   fixture.send({.type = KeyEnter});
-  require(!workspace.isOpen() && canvas.entry.id == 3 && canvas.entry.name == "Garden" && canvas.source == sample);
+  require(!workspace.isOpen() && canvas.entry.id == 3 && canvas.entry.name == "Garden" && canvas.source() == sample);
 }
 
 void reloadAndHistory(render::Renderer& renderer) {
@@ -811,7 +811,7 @@ void reloadAndHistory(render::Renderer& renderer) {
   writeData(fixture.data / files::mapName(4), external);
   require(workspace.reload());
   fixture.send({.type = KeyEnter});
-  require(canvas.source == external && canvas.regions.name(7).empty() && !tree.mapModified(4));
+  require(canvas.source() == external && canvas.regions.name(7).empty() && !tree.mapModified(4));
   require(tree.mapModified(1) && workspace.isModified());
   require(workspace.save() && readData(fixture.data / files::mapName(1)).at("data").at(0) == 27);
   require(readData(fixture.data / files::mapName(4)) == external);
@@ -821,11 +821,11 @@ void reloadAndHistory(render::Renderer& renderer) {
   require(workspace.request(Action::Delete, 4));
   fixture.send({.type = KeyEnter});
   require(!workspace.error().empty() && canvas.entry.id == 4 && tree.info(4) != nullptr && tree.info(4)->at("parentId") == 9);
-  require(workspace.undo() && canvas.entry.parentId == 0 && canvas.source == external);
+  require(workspace.undo() && canvas.entry.parentId == 0 && canvas.source() == external);
   require(workspace.request(Action::Shift, 4));
   fixture.project.documents = std::make_shared<rpgm::DatabaseDocuments>(fixture.data);
   fixture.send({.type = KeyEnter});
-  require(!workspace.isOpen() && tree.info(4) == nullptr && canvas.source == external && !workspace.save());
+  require(!workspace.isOpen() && tree.info(4) == nullptr && canvas.source() == external && !workspace.save());
 }
 
 void mergeDefinitions(render::Renderer& renderer, Marker marker) {
@@ -879,7 +879,7 @@ void splitChildren(render::Renderer& renderer, Marker marker) {
   auto& workspace = fixture.workspace;
   const auto& tree = fixture.tree;
   auto& canvas = fixture.canvas;
-  const auto before = canvas.source;
+  const auto before = canvas.source();
   require(canvas.regions.setName(7, "Forest"));
   require(workspace.request(Action::Split, 1));
   fixture.press("cancel");
@@ -890,7 +890,7 @@ void splitChildren(render::Renderer& renderer, Marker marker) {
     fixture.press("ok");
   }
 
-  require(!workspace.isOpen() && fixture.failures == 0 && canvas.entry.id == 1 && canvas.source == before);
+  require(!workspace.isOpen() && fixture.failures == 0 && canvas.entry.id == 1 && canvas.source() == before);
   require(tree.info(2) != nullptr && tree.info(3) != nullptr && tree.info(2)->at("parentId") == 1 && tree.info(3)->at("parentId") == 1);
   require(tree.info(2)->at("name") != tree.info(3)->at("name"));
   require(workspace.undo() && tree.info(2) == nullptr && tree.info(3) == nullptr);
@@ -934,9 +934,9 @@ void mergeReservedEvent(render::Renderer& renderer, Marker marker) {
   require(workspace.isOpen() && fixture.tree.info(2) == nullptr);
   fixture.press("ok");
   require(!workspace.isOpen() && fixture.canvas.entry.id == 2);
-  const auto preview = fixture.canvas.source;
+  const auto preview = fixture.canvas.source();
   require(workspace.undo() && fixture.tree.info(2) == nullptr);
-  require(workspace.redo() && fixture.canvas.source == preview);
+  require(workspace.redo() && fixture.canvas.source() == preview);
   require(workspace.save() && !workspace.isModified());
 
   editor::Project reopened;
@@ -946,7 +946,7 @@ void mergeReservedEvent(render::Renderer& renderer, Marker marker) {
   const auto index = reopened.indexOfMap(2);
   require(index >= 0 && !merged.load(reopened, reopened.maps.at(index)).hasErrors());
   require(!merged.isModified() && merged.updated() == preview);
-  const auto& events = merged.source.at("events");
+  const auto& events = merged.source().at("events");
   require(events.size() == reserved + 1 && events.at(1).at("id") == 1 && events.at(3).is_null());
   const auto& gate = events.at(reserved);
   require(gate.at("id") == reserved && gate.at("x") == 7 && gate.at("y") == 2);
@@ -977,10 +977,10 @@ void mergeAndGenerate(render::Renderer& renderer) {
   require(!workspace.isOpen() && canvas.entry.id == 2 && canvas.document.width == 12);
   const int east = canvas.document.cells().at(6);
   require(east > 0 && east != 7 && canvas.regions.name(7) == "Forest" && canvas.regions.name(east) == "River");
-  const auto& commands = canvas.source.at("events").at(1).at("pages").at(0).at("list");
+  const auto& commands = canvas.source().at("events").at(1).at("pages").at(0).at("list");
   require(commands.at(0).at("parameters").at(1) == 2 && commands.at(1).at("parameters").at(1) == 2 && commands.at(1).at("parameters").at(2) == 8);
   require(workspace.undo() && canvas.entry.id == 1 && workspace.redo() && canvas.regions.name(east) == "River");
-  const auto before = canvas.source;
+  const auto before = canvas.source();
   fixture.browser.canGenerateDungeon = [] {
     return false;
   };
@@ -997,9 +997,9 @@ void mergeAndGenerate(render::Renderer& renderer) {
   canvas.tiles.images.at(4) = image(8 * 16, 16 * 16);
   require(workspace.request(Action::Dungeon, 2));
   fixture.send({.type = KeyEnter});
-  require(!workspace.isOpen() && workspace.error().empty() && canvas.source.at("data") != before.at("data"));
-  require(canvas.source.at("events") == before.at("events") && canvas.regions.name(east) == "River");
-  require(workspace.undo() && canvas.source == before && canvas.regions.name(east) == "River");
+  require(!workspace.isOpen() && workspace.error().empty() && canvas.source().at("data") != before.at("data"));
+  require(canvas.source().at("events") == before.at("events") && canvas.regions.name(east) == "River");
+  require(workspace.undo() && canvas.source() == before && canvas.regions.name(east) == "River");
   require(workspace.save());
   const auto saved = readData(fixture.data / files::mapName(2));
   const auto& events = saved.at("events");

@@ -522,7 +522,7 @@ protected:
     const float tile = tileWidth();
     const glacier::Rect map{origin.x, origin.y, w * tile, h * tile};
     editor::paintCheckerboard(renderer, editor::MapGrid::checkerBounds(map, tile, renderer.pixelSize()), view, tile);
-    parallax.paint(renderer, source, path, map, view, zoom(), !prisonMode, static_cast<std::uint64_t>(clock.frame()));
+    parallax.paint(renderer, source(), path, map, view, zoom(), !prisonMode, static_cast<std::uint64_t>(clock.frame()));
     const int firstX = int((view.x - map.x) / tile);
     const int firstY = int((view.y - map.y) / tile);
     const int lastX = glacier::util::min(w, int(std::ceil((view.right() - map.x) / tile)));

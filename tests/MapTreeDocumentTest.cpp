@@ -362,9 +362,9 @@ void reloadEdits() {
   require(!tree.reload(canvas, canvas) && tree.map(1)->at("data").at(0) == 41);
   edited.at("data").at(0) = 57;
   std::ofstream(fixture.file) << edited;
-  require(tree.reload(canvas, canvas) && canvas.source == edited && !tree.mapModified(1));
-  require(tree.undo(&canvas) && canvas.source == edited && !tree.mapModified(1));
-  require(tree.redo(&canvas) && canvas.source == edited && !tree.mapModified(1));
+  require(tree.reload(canvas, canvas) && canvas.source() == edited && !tree.mapModified(1));
+  require(tree.undo(&canvas) && canvas.source() == edited && !tree.mapModified(1));
+  require(tree.redo(&canvas) && canvas.source() == edited && !tree.mapModified(1));
 }
 
 void parkedRegions() {
@@ -524,7 +524,7 @@ void overlapping() {
   map["note"] = "Updated";
   require(tree.edit(1, {{"name", "Village"}}, map));
   require(tree.capture(canvas) && tree.capture(canvas) && tree.save(&canvas));
-  require(canvas.entry.name == "Village" && canvas.source["note"] == "Updated" && canvas.source["data"][33] == 47 && !canvas.isModified());
+  require(canvas.entry.name == "Village" && canvas.source().at("note") == "Updated" && canvas.source().at("data").at(33) == 47 && !canvas.isModified());
   canvas.document.begin(3, editor::MapDocument::Tool::Pencil, 88);
   canvas.document.commit();
   map = *tree.map(1);

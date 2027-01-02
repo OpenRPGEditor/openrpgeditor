@@ -252,9 +252,24 @@ struct MapState {
   RegionDefinitions regions;
   MapTiles tiles;
   fs::path path;
-  Json source;
+  using Snapshot = std::shared_ptr<const Json>;
+
+  [[nodiscard]] const Json& source() const {
+    static const Json empty;
+    return m_source ? *m_source : empty;
+  }
+
+  [[nodiscard]] const Snapshot& snapshot() const {
+    return m_source;
+  }
+
+  [[nodiscard]] static Snapshot snapshot(const rpgm::DatabaseDocuments::Input& input) {
+    return input ? Snapshot(input, &input->value()) : nullptr;
+  }
 
 private:
+  Snapshot m_source;
+
   [[nodiscard]] fs::path projectRoot() const {
     return path.parent_path().parent_path();
   }
@@ -275,9 +290,8 @@ private:
     std::vector<EventEdit> related;
   };
 
-  Json m_events = Json::array();
+  std::optional<Json> m_events;
   std::optional<EventPreviewPages> m_gamePages;
-  bool m_eventsModified{};
 
   // Event coordinates can be edited directly. Compare against the last
   // checkpoint without walking the JSON records on each frame.
@@ -342,13 +356,14 @@ public:
     }
 
     if (next || m_gamePages) {
+      const auto& records = eventRecords();
       for (std::size_t row = 0; row < actors.size(); ++row) {
         const int id = actors.at(row).id;
-        if (id <= 0 || static_cast<std::size_t>(id) >= m_events.size()) {
+        if (id <= 0 || static_cast<std::size_t>(id) >= records.size()) {
           continue;
         }
 
-        const auto& event = m_events.at(static_cast<std::size_t>(id));
+        const auto& event = records.at(static_cast<std::size_t>(id));
         const int before = m_gamePages ? m_gamePages->page(id) : 0;
         const int after = next ? next->select(id, event) : 0;
 
@@ -380,6 +395,7 @@ public:
     }
 
     auto& pages = *m_gamePages;
+    const auto& records = eventRecords();
     if (!pages.setValue(kind, id, value)) {
       return false;
     }
@@ -387,11 +403,11 @@ public:
     bool changed = false;
     for (std::size_t row = 0; row < actors.size(); ++row) {
       const int eventId = actors.at(row).id;
-      if (eventId <= 0 || static_cast<std::size_t>(eventId) >= m_events.size()) {
+      if (eventId <= 0 || static_cast<std::size_t>(eventId) >= records.size()) {
         continue;
       }
 
-      const auto& event = m_events.at(static_cast<std::size_t>(eventId));
+      const auto& event = records.at(static_cast<std::size_t>(eventId));
       const int before = pages.page(eventId);
       const int after = pages.select(eventId, event);
       if (before == after) {
@@ -608,6 +624,10 @@ public:
   }
 
   glacier::DiagnosticBag load(const Project& project, const MapEntry& map, bool reload = false, const Json* prepared = nullptr) {
+    return loadSnapshot(project, map, prepared != nullptr ? std::make_shared<const Json>(*prepared) : nullptr, reload);
+  }
+
+  glacier::DiagnosticBag loadSnapshot(const Project& project, const MapEntry& map, Snapshot prepared, bool reload = false) {
     glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
     regions = RegionDefinitions{};
     entry = map;
@@ -620,25 +640,26 @@ public:
 
     rpgm::DatabaseDocuments::Input input;
     if (prepared) {
-      source = *prepared;
+      m_source = std::move(prepared);
     } else {
       input = reload ? rpgm::DatabaseDocuments::read(path) : documents->open(path);
-      source = input ? input->value() : Json{};
+      m_source = snapshot(input);
     }
 
-    const auto tileset = source.find("tilesetId");
-    if (tileset == source.end() || !tileset->is_number_integer() || !rpgm::mapData::events(source).is_array()) {
+    const auto& original = source();
+    const auto tileset = original.find("tilesetId");
+    if (tileset == original.end() || !tileset->is_number_integer() || !rpgm::mapData::events(original).is_array()) {
       diagnostics.error("Invalid map file {}", path.string());
       return diagnostics;
     }
 
     MapDocument::Layer cells;
-    const auto tiles = source.find("data");
-    if (tiles != source.end() && tiles->is_array() && tiles->size() <= static_cast<std::size_t>(rpgm::mapData::MAX_CELLS) * TileHelper::gkMaxLayers) {
+    const auto tiles = original.find("data");
+    if (tiles != original.end() && tiles->is_array() && tiles->size() <= static_cast<std::size_t>(rpgm::mapData::MAX_CELLS) * TileHelper::gkMaxLayers) {
       cells.reserve(tiles->size());
     }
 
-    const auto error = rpgm::mapData::readPlanes(source, [&cells](int value) {
+    const auto error = rpgm::mapData::readPlanes(original, [&cells](int value) {
       cells.push_back(static_cast<std::uint16_t>(value));
     });
 
@@ -657,8 +678,8 @@ public:
       break;
     }
 
-    const int columns = source.at("width").get<int>();
-    const int rows = source.at("height").get<int>();
+    const int columns = original.at("width").get<int>();
+    const int rows = original.at("height").get<int>();
     const auto stride = static_cast<std::ptrdiff_t>(columns) * rows;
     for (int layer = 0; layer < ::TilePainter::skRegionLayer; ++layer) {
       const auto begin = cells.begin() + layer * stride;
@@ -673,13 +694,12 @@ public:
     m_previews.clear();
     m_eventUndo.clear();
     m_eventRedo.clear();
-    m_events = rpgm::mapData::events(source);
-    m_eventsModified = false;
+    m_events.reset();
     if (m_gamePages) {
       m_gamePages.emplace(documents.get());
     }
 
-    const auto& events = m_events;
+    const auto& events = eventRecords();
     refreshPlayer(project);
 
     for (size_t i = 1; i < events.size(); ++i) {
@@ -796,13 +816,12 @@ private:
     m_eventRedo.clear();
   }
 
-  void applyEventSlot(const EventEdit& change, bool reverse) {
+  void applyEventSlot(Json::array_t& slots, const EventEdit& change, bool reverse) {
     const auto& next = reverse ? change.before : change.after;
     const int id = change.id;
     auto it = std::ranges::lower_bound(actors, id, {}, &rpgm::EventState::id);
     const int row = int(it - actors.begin());
     const bool exists = it != actors.end() && it->id == id;
-    auto& slots = m_events.get_ref<Json::array_t&>();
     const auto index = static_cast<std::size_t>(id);
     if (index >= slots.size()) {
       slots.resize(index + 1);
@@ -827,12 +846,14 @@ private:
   }
 
   void applyEvent(const EventChange& change, bool reverse) {
-    applyEventSlot(change, reverse);
+    const auto& original = rpgm::mapData::events(source());
+    auto& records = m_events ? *m_events : m_events.emplace(original);
+    auto& slots = records.get_ref<Json::array_t&>();
+    applyEventSlot(slots, change, reverse);
     for (const auto& edit : change.related) {
-      applyEventSlot(edit, reverse);
+      applyEventSlot(slots, edit, reverse);
     }
 
-    auto& slots = m_events.get_ref<Json::array_t&>();
     if (change.insertedSize != 0) {
       slots.resize(reverse ? change.previousSize : change.insertedSize);
     } else if (reverse && change.before.is_null()) {
@@ -841,7 +862,10 @@ private:
       }
     }
 
-    m_eventsModified = m_events != rpgm::mapData::events(source);
+    if (records == original) {
+      m_events.reset();
+    }
+
     resetMotion();
   }
 
@@ -862,8 +886,9 @@ public:
   }
 
   int nextEventId() const {
+    const auto& records = eventRecords();
     int id = 1;
-    while (size_t(id) < m_events.size() && !m_events[id].is_null()) {
+    while (std::cmp_less(id, records.size()) && !records.at(id).is_null()) {
       ++id;
     }
 
@@ -871,11 +896,11 @@ public:
   }
 
   [[nodiscard]] const Json& eventRecords() const {
-    return m_events;
+    return m_events ? *m_events : rpgm::mapData::events(source());
   }
 
   const Json& eventData(int id) const {
-    return m_events.at(id);
+    return eventRecords().at(id);
   }
 
   std::string eventName(const rpgm::EventState& actor) const {
@@ -918,7 +943,7 @@ public:
     }
 
     if (m_previews.empty()) {
-      m_committedEventCount = m_events.size();
+      m_committedEventCount = eventRecords().size();
     }
 
     auto [preview, inserted] = m_previews.try_emplace(id);
@@ -1003,7 +1028,7 @@ public:
   }
 
   [[nodiscard]] bool mapDataModified() const {
-    return m_eventsModified || document.isModified() || std::ranges::any_of(layers, &MapDocument::isModified) || positionsModified();
+    return m_events.has_value() || document.isModified() || std::ranges::any_of(layers, &MapDocument::isModified) || positionsModified();
   }
 
   [[nodiscard]] bool isModified() const {
@@ -1011,7 +1036,7 @@ public:
   }
 
   [[nodiscard]] Json updatedEvents() const {
-    auto result = m_events;
+    auto result = eventRecords();
     for (const auto& actor : actors) {
       if (actor.id == 0) {
         continue;
@@ -1026,8 +1051,8 @@ public:
   }
 
   [[nodiscard]] Json updated() const {
-    auto result = source;
-    if (source.contains("events") || !m_events.empty()) {
+    auto result = source();
+    if ((m_events || positionsModified()) && (result.contains("events") || !eventRecords().empty())) {
       rpgm::mapData::setEvents(result, updatedEvents());
     }
 
@@ -1046,9 +1071,12 @@ public:
   }
 
   void checkpoint(Json next) {
-    m_events = rpgm::mapData::events(next);
-    source = std::move(next);
-    m_eventsModified = false;
+    checkpointSnapshot(std::make_shared<const Json>(std::move(next)));
+  }
+
+  void checkpointSnapshot(Snapshot next) {
+    m_source = std::move(next);
+    m_events.reset();
     checkpointPositions();
     document.checkpoint();
     for (auto& layer : layers) {

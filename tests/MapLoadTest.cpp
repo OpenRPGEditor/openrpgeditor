@@ -25,6 +25,7 @@ bool importedMap() {
 
   const editor::MapEntry entry{.id = 1, .name = "Imported"};
   editor::MapState canvas;
+  project.tileSize = canvas.tiles.tileSize;
   Json map = {{"width", 270}, {"height", 110}, {"tilesetId", 1}, {"data", std::vector<int>(270UZ * 110 * 6)}, {"custom", 42}};
   const auto accepted = [&] {
     return !canvas.load(project, entry, false, &map).hasErrors();
@@ -90,9 +91,10 @@ int main(int argc, char* const* argv) {
       std::cout << "ok";
     }
 
-    const bool valid = selected && editor::MapOperations::valid(canvas.source);
+    const bool valid = selected && editor::MapOperations::valid(canvas.source());
     std::cout << " operations=" << (valid ? "ok" : "failed");
-    if (valid && !status.hasErrors() && canvas.entry.id == map.id && canvas.source == initial.source && canvas.updated() == canvas.source && !canvas.isModified()) {
+    if (valid && !status.hasErrors() && canvas.entry.id == map.id && &canvas.source() == &initial.source() && &canvas.eventRecords() == &initial.eventRecords() &&
+        canvas.updated() == canvas.source() && !canvas.isModified()) {
       ++loaded;
       std::cout << " unchanged";
     }

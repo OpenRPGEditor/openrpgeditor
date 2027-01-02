@@ -125,7 +125,7 @@ struct Payload {
   std::shared_ptr<const Json> events;
   ReferenceSearchData::MapLinks links;
 
-  static Payload from(const Json& source, const Input& owner = {}) {
+  static Payload from(const Json& source, const std::shared_ptr<const void>& owner = {}) {
     const auto& events = rpgm::mapData::events(source);
     if (!events.is_array()) {
       return {};
@@ -216,15 +216,15 @@ struct ReferenceSearchSource::State {
     if (id == current) {
       const auto& canvas = source.m_canvas;
       if (!canvas.isModified()) {
-        return Payload::from(canvas.source);
+        return Payload::from(canvas.source(), canvas.snapshot());
       }
 
       // Keep unsaved event positions without serializing all six tile layers.
       return Payload{
-          .width = dimension(canvas.source, "width"),
-          .height = dimension(canvas.source, "height"),
+          .width = dimension(canvas.source(), "width"),
+          .height = dimension(canvas.source(), "height"),
           .events = std::make_shared<const Json>(canvas.updatedEvents()),
-          .links = ReferenceSearchData::MapLinks::read(canvas.source),
+          .links = ReferenceSearchData::MapLinks::read(canvas.source()),
       };
     }
 

@@ -3,6 +3,7 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/EditStamp.hpp"
+#include "Database/Enums.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/ControlSwitches.hpp"
@@ -667,7 +668,7 @@ int main() {
     const auto originalCommon = project.documents->find(commonPath);
     CHECK(originalCommon);
     edits.emplace(std::string(rpgm::files::COMMON_EVENTS), Json(originalCommon->value()));
-    const auto set = magic_enum::enum_integer(VariableControlOperation::_set__del_Set);
+    const auto set = magic_enum::enum_integer(VariableControlOperation::Set);
     const auto constant = magic_enum::enum_integer(VariableControlOperand::Constant);
     const auto variable = magic_enum::enum_integer(VariableControlOperand::Variable);
     const auto mode = magic_enum::enum_integer(TransferMode::Variable_Designation);

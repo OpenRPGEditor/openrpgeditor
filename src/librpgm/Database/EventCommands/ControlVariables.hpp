@@ -1,5 +1,6 @@
 #pragma once
 #include "Database/Database.hpp"
+#include "Database/Enums.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include <format>
 
@@ -24,7 +25,7 @@ struct ControlVariables : IEventCommand {
 
   int start{1};
   int end{1};
-  VariableControlOperation operation = VariableControlOperation::_set__del_Set;
+  VariableControlOperation operation = VariableControlOperation::Set;
   VariableControlOperand operand = VariableControlOperand::Constant;
   int constant{0};
   int variable{0};

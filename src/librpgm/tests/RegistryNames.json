@@ -1,0 +1,8 @@
+{
+  "EnumEntry": [
+    {"name": "First", "value": 0}
+  ],
+  "EnumRegistry": [
+    {"name": "Last", "value": 7}
+  ]
+}

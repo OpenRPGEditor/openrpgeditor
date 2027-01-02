@@ -1,6 +1,8 @@
 #pragma once
+#include "Database/Enums.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/TileFlags.hpp"
+#include "Utils/EnumRegistry.hpp"
 #include "Utils/Log.hpp"
 #include "Utils/Translation.hpp"
 
@@ -10,7 +12,8 @@
 
 #include <magic_enum/magic_enum.hpp>
 
-/* DO NOT MODIFY ENUM NAMES
+/* For new enums, use Database/Enums.json and the rpgm_generate_enums target.
+ * The encodings below apply to remaining handwritten enum names.
  * They may not seem like they make sense,
  * but they have a purpose.
  * magic_enum is used to get the value of the enum's name
@@ -260,11 +263,6 @@ enum class DamageType {
   trENUM("MP Drain", MP_Drain),
 };
 
-enum class TimerComparisonType {
-  trENUM("≥", trENUM("Greater than or Equal to", _gteq__del_Greater_than_or_Equal_to)) = 0,
-  trENUM("≤", trENUM("Less than or Equal to", _lteq__del_Less_than_or_Equal_to)) = 1,
-};
-
 enum class ConditionType {
   trENUM("Switch", Switch),
   trENUM("Variable", Variable),
@@ -312,33 +310,9 @@ enum class SubjectComparisonSource {
   trENUM("Actor", Actor),
 };
 
-enum class VariableComparisonType {
-  trENUM("=", trENUM("Equal To", _set__del_Equal_To)) = 0,
-  trENUM("≥", trENUM("Greater than or Equal to", _gteq__del_Greater_than_or_Equal_to)) = 1,
-  trENUM("≤", trENUM("Less than or Equal to", _lteq__del_Less_than_or_Equal_to)) = 2,
-  trENUM(">", trENUM("Greater than", _gt__del_Greater_than)) = 3,
-  trENUM("<", trENUM("Less than", _lt__del_Less_than)) = 4,
-  trENUM("!=", trENUM("Not Equal to", _not__set__del_Not_Equal_to)) = 5,
-};
-
-enum class GoldComparisonType {
-  trENUM("≥", trENUM("Greater than or Equal to", _gteq__del_Greater_than_or_Equal_to)) = 0,
-  trENUM("≤", trENUM("Less than or Equal to", _lteq__del_Less_than_or_Equal_to)) = 1,
-  trENUM("<", trENUM("Less than", _lt__del_Less_than)) = 2,
-};
-
 enum class ValueControl {
   trENUM("ON", ON),
   trENUM("OFF", OFF),
-};
-
-enum class VariableControlOperation {
-  trENUM("=", trENUM("Set", _set__del_Set)),
-  trENUM("+=", trENUM("Add", _pl__del_Add)),
-  trENUM("-=", trENUM("Sub", _da__del_Sub)),
-  trENUM("*=", trENUM("Mul", _mul__del_Mul)),
-  trENUM("/=", trENUM("Div", _div__del_Div)),
-  trENUM("%=", trENUM("Mod", _mod__del_Mod)),
 };
 
 enum class VariableControlOperand {
@@ -425,21 +399,11 @@ enum class SpecialEffectSource {
   trENUM("Escape", Escape),
 };
 
-enum class PartyMemberOperation {
-  trENUM("+", trENUM("Add", _plu__del_Add)),
-  trENUM("-", trENUM("Remove", _daa__del_Remove)),
-};
-
 enum class ColorTone {
   trENUM("Red", Red),
   trENUM("Green", Green),
   trENUM("Blue", Blue),
   trENUM("Gray", Gray),
-};
-
-enum class SkillOperation {
-  trENUM("+", trENUM("Learn", _plu__del_Learn)),
-  trENUM("-", trENUM("Forget", _daa__del_Forget)),
 };
 
 enum class AccessMode {
@@ -499,11 +463,6 @@ template <>
 struct magic_enum::customize::enum_range<EventCode> {
   static constexpr int min = 0;
   static constexpr int max = 657;
-};
-
-enum class QuantityChangeOp {
-  trENUM("+", trENUM("Increase", _plu__del_Increase)),
-  trENUM("-", trENUM("Decrease", _daa__del_Decrease)),
 };
 
 enum class QuantityChangeSource {
@@ -791,6 +750,10 @@ std::string DecodeEnumName(std::string_view str);
 
 template <typename E>
 static inline std::string DecodeEnumName(E e) {
+  if (const auto* entry = rpgm::EnumRegistry::instance().find(e)) {
+    return entry->label();
+  }
+
   return DecodeEnumName(magic_enum::enum_name(e));
 }
 
@@ -801,6 +764,10 @@ std::string EnumIdentifier(std::string_view str);
 template <typename E>
   requires std::is_enum_v<E>
 std::string EnumIdentifier(E e) {
+  if (const auto* entry = rpgm::EnumRegistry::instance().find(e)) {
+    return entry->identifier;
+  }
+
   return EnumIdentifier(magic_enum::enum_name(e));
 }
 
@@ -808,6 +775,10 @@ std::string UndectorateEnumName(std::string_view str);
 
 template <typename E>
 static inline std::string UndectorateEnumName(E e) {
+  if (const auto* entry = rpgm::EnumRegistry::instance().find(e)) {
+    return entry->description();
+  }
+
   return UndectorateEnumName(magic_enum::enum_name(e));
 }
 

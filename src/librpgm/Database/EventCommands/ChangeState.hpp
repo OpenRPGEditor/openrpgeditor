@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/Enums.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include <format>
 
@@ -20,7 +21,7 @@ struct ChangeStateCommand final : IEventCommand {
 
   ActorComparisonSource comparison = ActorComparisonSource::Fixed;
   int value{1};
-  PartyMemberOperation stateOp = PartyMemberOperation::_plu__del_Add;
+  PartyMemberOperation stateOp = PartyMemberOperation::Add;
   int state{1};
 
   void visitReferences(CommandReference& ref) override {

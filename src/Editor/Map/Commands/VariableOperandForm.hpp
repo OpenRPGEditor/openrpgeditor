@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/Enums.hpp"
 #include "Database/Globals.hpp"
 #include "Editor/Map/Commands/CharacterTargetsPriv.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
@@ -80,8 +81,8 @@ private:
   GameDataType m_type{GameDataType::Item};
   bool m_ready{}, m_loading{}, m_mz{};
   VariableControlOperand m_operand{VariableControlOperand::Constant};
-  VariableControlOperation m_operation{VariableControlOperation::_set__del_Set};
-  std::array<glacier::RadioButton*, magic_enum::enum_integer(VariableControlOperation::_mod__del_Mod) + 1> m_operations{};
+  VariableControlOperation m_operation{VariableControlOperation::Set};
+  std::array<glacier::RadioButton*, magic_enum::enum_integer(VariableControlOperation::Mod) + 1> m_operations{};
   std::array<glacier::RadioButton*, magic_enum::enum_integer(VariableControlOperand::Script) + 1> m_sources{};
   glacier::SpinBox *m_constant{}, *m_id{}, *m_minimum{}, *m_maximum{}, *m_data{}, *m_property{};
   glacier::PushButton* m_dataPicker{};

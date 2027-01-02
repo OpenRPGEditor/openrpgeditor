@@ -1,4 +1,5 @@
 #include "Editor/Database/TroopEditor.hpp"
+#include "Database/Enums.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
@@ -438,7 +439,7 @@ int main() {
   const auto operand = Json::array({
       1,
       1,
-      magic_enum::enum_integer(VariableControlOperation::_set__del_Set),
+      magic_enum::enum_integer(VariableControlOperation::Set),
       magic_enum::enum_integer(VariableControlOperand::Game_Data),
       magic_enum::enum_integer(GameDataType::Enemy),
       1,

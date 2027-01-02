@@ -1,4 +1,5 @@
 #include "Database/MapSplit.hpp"
+#include "Database/Enums.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
 #include "Database/MapEventLinks.hpp"
@@ -121,7 +122,7 @@ int main() {
   reject(right, {11});
   reject({.x = 3, .width = std::numeric_limits<int>::max(), .height = 2}, {11, 12});
 
-  const auto set = magic_enum::enum_integer(VariableControlOperation::_set__del_Set);
+  const auto set = magic_enum::enum_integer(VariableControlOperation::Set);
   const auto constant = magic_enum::enum_integer(VariableControlOperand::Constant);
   const auto direct = magic_enum::enum_integer(TransferMode::Direct);
   const auto variable = magic_enum::enum_integer(TransferMode::Variable_Designation);

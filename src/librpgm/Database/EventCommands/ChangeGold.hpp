@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/Enums.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 
 struct ChangeGoldCommand final : IEventCommand {
@@ -17,7 +18,7 @@ struct ChangeGoldCommand final : IEventCommand {
     return std::make_shared<ChangeGoldCommand>(*this);
   }
 
-  QuantityChangeOp operation = QuantityChangeOp::_plu__del_Increase;
+  QuantityChangeOp operation = QuantityChangeOp::Increase;
   QuantityChangeSource operandSource = QuantityChangeSource::Constant;
   int operand = 1;
 

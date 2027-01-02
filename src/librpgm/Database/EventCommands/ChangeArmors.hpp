@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/Enums.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 
 struct ChangeArmorsCommand final : IEventCommand {
@@ -19,7 +20,7 @@ struct ChangeArmorsCommand final : IEventCommand {
 
   int item{1};
 
-  QuantityChangeOp operation = QuantityChangeOp::_plu__del_Increase;
+  QuantityChangeOp operation = QuantityChangeOp::Increase;
   QuantityChangeSource operandSource = QuantityChangeSource::Constant;
   int operand{1};
   bool includeEquipment{false};

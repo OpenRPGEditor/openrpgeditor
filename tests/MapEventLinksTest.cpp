@@ -1,4 +1,5 @@
 #include "Database/EditStamp.hpp"
+#include "Database/Enums.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
 #include "Editor/Map/MapAssembly.hpp"
@@ -96,7 +97,7 @@ void destinations() {
 }
 
 void variableDestinations() {
-  const auto set = magic_enum::enum_integer(VariableControlOperation::_set__del_Set);
+  const auto set = magic_enum::enum_integer(VariableControlOperation::Set);
   const auto constant = magic_enum::enum_integer(VariableControlOperand::Constant);
   const auto variable = magic_enum::enum_integer(VariableControlOperand::Variable);
   const auto direct = magic_enum::enum_integer(TransferMode::Direct);
@@ -324,7 +325,7 @@ void idComparisons() {
     return command(magic_enum::enum_integer(EventCode::Control_Variables), {
                                                                                first,
                                                                                last,
-                                                                               magic_enum::enum_integer(VariableControlOperation::_set__del_Set),
+                                                                               magic_enum::enum_integer(VariableControlOperation::Set),
                                                                                magic_enum::enum_integer(operand),
                                                                                operand == VariableControlOperand::Script ? Json("tick()") : Json(0),
                                                                            });
@@ -342,7 +343,7 @@ void idComparisons() {
   }
 
   const auto copy = [](int source, int target) {
-    const auto operation = magic_enum::enum_integer(VariableControlOperation::_set__del_Set);
+    const auto operation = magic_enum::enum_integer(VariableControlOperation::Set);
     const auto operand = magic_enum::enum_integer(VariableControlOperand::Variable);
     return command(magic_enum::enum_integer(EventCode::Control_Variables), {target, target, operation, operand, source});
   };

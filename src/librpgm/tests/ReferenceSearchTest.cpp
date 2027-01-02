@@ -9,6 +9,7 @@
 #include "Database/Database.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/EditStamp.hpp"
+#include "Database/Enums.hpp"
 #include "Database/Event.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/BattleProcessing.hpp"
@@ -571,7 +572,7 @@ void variableDestinations(ReferenceSearch& refs, Event& event) {
   refs.searchAllListsByTarget(509, SearchType::Map);
   check(refs.getListSize() == 1 && refs.getCommands().front().getCommand() == vehicle, "Resolve a vehicle destination from its map variable");
 
-  const auto set = magic_enum::enum_integer(VariableControlOperation::_set__del_Set);
+  const auto set = magic_enum::enum_integer(VariableControlOperation::Set);
   const auto constant = magic_enum::enum_integer(VariableControlOperand::Constant);
   const auto code = magic_enum::enum_integer(EventCode::Control_Variables);
   TrackedVector<std::shared_ptr<IEventCommand>> parsed;
@@ -630,7 +631,7 @@ void variableDestinations(ReferenceSearch& refs, Event& event) {
 
   refs.searchAllListsByTarget(508, SearchType::Map);
   check(refs.getListSize() == 0, "Later writes to the source do not change an earlier copy");
-  range->operation = VariableControlOperation::_pl__del_Add;
+  range->operation = VariableControlOperation::Add;
   refs.searchAllListsByTarget(509, SearchType::Map);
   check(refs.getListSize() == 0, "Arithmetic using a known map ID is not a copy");
 
@@ -938,7 +939,7 @@ void comparisons(ReferenceSearch& refs, Event& event, CommonEvent& common) {
   const auto adjust = std::make_shared<ControlVariables>(*reset);
   adjust->start = 5;
   adjust->end = 5;
-  adjust->operation = VariableControlOperation::_pl__del_Add;
+  adjust->operation = VariableControlOperation::Add;
   adjust->constant = 1;
   const auto copied = std::make_shared<ConditionalBranchCommand>(*equal);
   copied->variable.id = copy->end;
@@ -953,9 +954,9 @@ void comparisons(ReferenceSearch& refs, Event& event, CommonEvent& common) {
   if (!refs.getCommands().empty()) {
     const auto& hit = refs.getCommands().front();
     check(ReferenceSearch::matches(hit, 7, SearchType::Event), "Revalidate the copied event ID");
-    copy->operation = VariableControlOperation::_pl__del_Add;
+    copy->operation = VariableControlOperation::Add;
     check(!ReferenceSearch::matches(hit, 7, SearchType::Event), "Arithmetic is not an ID copy");
-    copy->operation = VariableControlOperation::_set__del_Set;
+    copy->operation = VariableControlOperation::Set;
   }
 
   for (const int changed : {reset->start, adjust->start}) {
@@ -976,7 +977,7 @@ void comparisons(ReferenceSearch& refs, Event& event, CommonEvent& common) {
   refs.searchAllListsByTarget(7, SearchType::Map);
   check(refs.getListSize() == 0, "Do not infer a map from a variable range");
   map->end = 4;
-  map->operation = VariableControlOperation::_pl__del_Add;
+  map->operation = VariableControlOperation::Add;
   refs.searchAllListsByTarget(7, SearchType::Map);
   check(refs.getListSize() == 0, "Arithmetic does not assign a map ID");
 }

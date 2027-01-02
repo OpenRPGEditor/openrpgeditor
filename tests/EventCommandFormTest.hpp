@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Database/CommandSequence.hpp"
+#include "Database/Enums.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/ChangeGold.hpp"
 #include "Database/EventCommands/ForceAction.hpp"
@@ -412,8 +413,8 @@ inline bool checkParallaxLoops(editor::EventCommandDialog& form, glacier::Rect v
 
 inline bool checkLevelMessage(editor::EventCommandDialog& form, glacier::Rect viewport, EventCode code) {
   using Json = nlohmann::ordered_json;
-  constexpr auto decrease = magic_enum::enum_integer(QuantityChangeOp::_daa__del_Decrease);
-  constexpr auto increase = magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase);
+  constexpr auto decrease = magic_enum::enum_integer(QuantityChangeOp::Decrease);
+  constexpr auto increase = magic_enum::enum_integer(QuantityChangeOp::Increase);
   constexpr auto actor = magic_enum::enum_integer(ActorComparisonSource::Fixed);
   constexpr auto constant = magic_enum::enum_integer(QuantityChangeSource::Constant);
   const Json original{{"code", magic_enum::enum_integer(code)}, {"parameters", {actor, 1, decrease, constant, 9, true}}};
@@ -490,8 +491,8 @@ inline bool testEventCommandForm() {
     return false;
   }
 
-  const int increase = magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase);
-  const int decrease = magic_enum::enum_integer(QuantityChangeOp::_daa__del_Decrease);
+  const int increase = magic_enum::enum_integer(QuantityChangeOp::Increase);
+  const int decrease = magic_enum::enum_integer(QuantityChangeOp::Decrease);
   auto* operation = dynamic_cast<glacier::ComboBox*>(form.findChild("field2"));
   if (operation == nullptr || knockout->isEnabled()) {
     return false;
@@ -1096,7 +1097,7 @@ inline bool testEventCommandForm() {
   for (const bool mz : {true, false}) {
     form.setMZ(mz);
     const auto code = magic_enum::enum_integer(EventCode::Control_Variables);
-    const auto operation = magic_enum::enum_integer(VariableControlOperation::_set__del_Set);
+    const auto operation = magic_enum::enum_integer(VariableControlOperation::Set);
     const auto operand = magic_enum::enum_integer(VariableControlOperand::Game_Data);
     const auto openData = [&](GameDataType type, int id, int selector) {
       const auto args = Json::array({1, 1, operation, operand, magic_enum::enum_integer(type), id, selector, "extra"});

@@ -3,6 +3,7 @@
 #include "Database/Actors.hpp"
 #include "Database/CommandValidation.hpp"
 #include "Database/Database.hpp"
+#include "Database/Enums.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/BattleProcessing.hpp"
 #include "Database/EventCommands/ChangeActorImage.hpp"
@@ -50,7 +51,7 @@ constexpr Item enumOption(auto value, const char* label) {
 }
 
 const Options ON_OFF{enumOption(ValueControl::ON, trNoop("ON")), enumOption(ValueControl::OFF, trNoop("OFF"))};
-const Options CHANGE{enumOption(QuantityChangeOp::_plu__del_Increase, trNoop("Increase")), enumOption(QuantityChangeOp::_daa__del_Decrease, trNoop("Decrease"))};
+const Options CHANGE{enumOption(QuantityChangeOp::Increase, trNoop("Increase")), enumOption(QuantityChangeOp::Decrease, trNoop("Decrease"))};
 const Options SOURCE{enumOption(QuantityChangeSource::Constant, trNoop("Constant")), enumOption(QuantityChangeSource::Variable, trNoop("Variable"))};
 const Options DIRECTIONS{
     enumOption(Direction::Retain, trNoop("Retain")), enumOption(Direction::Down, trNoop("Down")), enumOption(Direction::Left, trNoop("Left")),
@@ -597,7 +598,7 @@ void EventFieldController::rebuild() {
     break;
   case EventCode::Change_Party_Member:
     record(0, trNoop("Actor ID"), Kind::Actor);
-    select(1, trNoop("Operation"), {enumOption(PartyMemberOperation::_plu__del_Add, trNoop("Add")), enumOption(PartyMemberOperation::_daa__del_Remove, trNoop("Remove"))});
+    select(1, trNoop("Operation"), {enumOption(PartyMemberOperation::Add, trNoop("Add")), enumOption(PartyMemberOperation::Remove, trNoop("Remove"))});
     field(2, trNoop("Initialize"));
     break;
   case EventCode::Change_Save_Access:
@@ -859,9 +860,9 @@ void EventFieldController::rebuild() {
 
     if (m_code == EventCode::Change_State || m_code == EventCode::Change_Skill) {
       if (m_code == EventCode::Change_Skill) {
-        select(2, trNoop("Operation"), {enumOption(SkillOperation::_plu__del_Learn, trNoop("Learn")), enumOption(SkillOperation::_daa__del_Forget, trNoop("Forget"))});
+        select(2, trNoop("Operation"), {enumOption(SkillOperation::Learn, trNoop("Learn")), enumOption(SkillOperation::Forget, trNoop("Forget"))});
       } else {
-        select(2, trNoop("Operation"), {enumOption(PartyMemberOperation::_plu__del_Add, trNoop("Add")), enumOption(PartyMemberOperation::_daa__del_Remove, trNoop("Remove"))});
+        select(2, trNoop("Operation"), {enumOption(PartyMemberOperation::Add, trNoop("Add")), enumOption(PartyMemberOperation::Remove, trNoop("Remove"))});
       }
       record(3, m_code == EventCode::Change_State ? trNoop("State ID") : trNoop("Skill ID"), m_code == EventCode::Change_State ? Kind::State : Kind::Skill);
     } else if (m_code == EventCode::Change_Parameter) {
@@ -939,7 +940,7 @@ void EventFieldController::rebuild() {
     }
 
     if (m_code == EventCode::Change_Enemy_State) {
-      select(1, trNoop("Operation"), {enumOption(PartyMemberOperation::_plu__del_Add, trNoop("Add")), enumOption(PartyMemberOperation::_daa__del_Remove, trNoop("Remove"))});
+      select(1, trNoop("Operation"), {enumOption(PartyMemberOperation::Add, trNoop("Add")), enumOption(PartyMemberOperation::Remove, trNoop("Remove"))});
       record(2, trNoop("State ID"), Kind::State);
     }
 
@@ -1033,20 +1034,19 @@ void EventFieldController::rebuild() {
             is(2, VariableComparisonSource::Variable) ? ObjectLimits::UNLIMITED : 99999999);
       select(4, trNoop("Comparison"),
              {
-                 enumOption(VariableComparisonType::_set__del_Equal_To, "="),
-                 enumOption(VariableComparisonType::_gteq__del_Greater_than_or_Equal_to, "≥"),
-                 enumOption(VariableComparisonType::_lteq__del_Less_than_or_Equal_to, "≤"),
-                 enumOption(VariableComparisonType::_gt__del_Greater_than, ">"),
-                 enumOption(VariableComparisonType::_lt__del_Less_than, "<"),
-                 enumOption(VariableComparisonType::_not__set__del_Not_Equal_to, "≠"),
+                 enumOption(VariableComparisonType::EqualTo, "="),
+                 enumOption(VariableComparisonType::GreaterThanOrEqualTo, "≥"),
+                 enumOption(VariableComparisonType::LessThanOrEqualTo, "≤"),
+                 enumOption(VariableComparisonType::GreaterThan, ">"),
+                 enumOption(VariableComparisonType::LessThan, "<"),
+                 enumOption(VariableComparisonType::NotEqualTo, "≠"),
              });
     } else if (type == ConditionType::Self_Switch) {
       field(1, trNoop("Self switch (A–D)"));
       select(2, trNoop("State"), ON_OFF);
     } else if (type == ConditionType::Timer) {
       field(1, trNoop("Seconds"), 0, 5999);
-      select(2, trNoop("Comparison"),
-             {enumOption(TimerComparisonType::_gteq__del_Greater_than_or_Equal_to, trNoop("At least")), enumOption(TimerComparisonType::_lteq__del_Less_than_or_Equal_to, trNoop("At most"))});
+      select(2, trNoop("Comparison"), {enumOption(TimerComparisonType::GreaterThanOrEqualTo, trNoop("At least")), enumOption(TimerComparisonType::LessThanOrEqualTo, trNoop("At most"))});
     } else if (type == ConditionType::Actor || type == ConditionType::Enemy) {
       if (type == ConditionType::Actor) {
         reference(1, trNoop("Actor ID"));
@@ -1077,9 +1077,9 @@ void EventFieldController::rebuild() {
       field(1, trNoop("Gold"), 0, 99999999);
       select(2, trNoop("Comparison"),
              {
-                 enumOption(GoldComparisonType::_gteq__del_Greater_than_or_Equal_to, trNoop("At least")),
-                 enumOption(GoldComparisonType::_lteq__del_Less_than_or_Equal_to, trNoop("At most")),
-                 enumOption(GoldComparisonType::_lt__del_Less_than, trNoop("Less than")),
+                 enumOption(GoldComparisonType::GreaterThanOrEqualTo, trNoop("At least")),
+                 enumOption(GoldComparisonType::LessThanOrEqualTo, trNoop("At most")),
+                 enumOption(GoldComparisonType::LessThan, trNoop("Less than")),
              });
     } else {
       reference(1, conditions.at(magic_enum::enum_integer(type)).second.c_str(), type == ConditionType::Item || type == ConditionType::Weapon || type == ConditionType::Armor ? 1 : 0);
@@ -1107,12 +1107,12 @@ void EventFieldController::rebuild() {
     reference(1, trNoop("Last variable"));
     select(2, trNoop("Operation"),
            {
-               enumOption(VariableControlOperation::_set__del_Set, trNoop("Set")),
-               enumOption(VariableControlOperation::_pl__del_Add, trNoop("Add")),
-               enumOption(VariableControlOperation::_da__del_Sub, trNoop("Subtract")),
-               enumOption(VariableControlOperation::_mul__del_Mul, trNoop("Multiply")),
-               enumOption(VariableControlOperation::_div__del_Div, trNoop("Divide")),
-               enumOption(VariableControlOperation::_mod__del_Mod, trNoop("Modulo")),
+               enumOption(VariableControlOperation::Set, trNoop("Set")),
+               enumOption(VariableControlOperation::Add, trNoop("Add")),
+               enumOption(VariableControlOperation::Sub, trNoop("Subtract")),
+               enumOption(VariableControlOperation::Mul, trNoop("Multiply")),
+               enumOption(VariableControlOperation::Div, trNoop("Divide")),
+               enumOption(VariableControlOperation::Mod, trNoop("Modulo")),
            });
     if (is(3, VariableControlOperand::Constant) || is(3, VariableControlOperand::Variable)) {
       select(3, trNoop("Operand"), {enumOption(VariableControlOperand::Constant, trNoop("Constant")), enumOption(VariableControlOperand::Variable, trNoop("Variable"))}, 1);
@@ -1243,16 +1243,16 @@ bool EventFieldController::fieldEnabled(const Field& field) const {
     constexpr size_t operation = 2;
     constexpr size_t showLevelUp = 5;
     if (field.index == showLevelUp) {
-      return args.size() > operation && args.at(operation) == magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase);
+      return args.size() > operation && args.at(operation) == magic_enum::enum_integer(QuantityChangeOp::Increase);
     }
   }
 
   if (m_code == EventCode::Change_HP && field.index == 5) {
-    return args.at(2) == magic_enum::enum_integer(QuantityChangeOp::_daa__del_Decrease);
+    return args.at(2) == magic_enum::enum_integer(QuantityChangeOp::Decrease);
   }
 
   if (m_code == EventCode::Change_Enemy_HP && field.index == 4) {
-    return args.at(1) == magic_enum::enum_integer(QuantityChangeOp::_daa__del_Decrease);
+    return args.at(1) == magic_enum::enum_integer(QuantityChangeOp::Decrease);
   }
 
   return true;

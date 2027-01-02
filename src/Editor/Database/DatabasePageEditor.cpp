@@ -758,12 +758,14 @@ bool DatabasePageEditor::selectReference(int id, int entry, const SearchResult* 
     return m_classes->selectLearning(entry, true);
   }
 
-  if (source != nullptr) {
-    return m_troops != nullptr && m_panel == m_troops && m_troops->selectReference(*source);
-  }
+  if (source != nullptr || common) {
+    const bool selected = source != nullptr ? m_troops != nullptr && m_panel == m_troops && m_troops->selectReference(*source)
+                                            : entry < 0 || (m_recordsPanel != nullptr && m_panel == m_recordsPanel && m_recordsPanel->selectStep(entry));
+    if (selected && (source != nullptr || entry >= 0)) {
+      m_records->setFocused(false);
+    }
 
-  if (common) {
-    return entry < 0 || (m_recordsPanel != nullptr && m_panel == m_recordsPanel && m_recordsPanel->selectStep(entry));
+    return selected;
   }
 
   auto* effects = activeEffects();
@@ -891,7 +893,8 @@ void DatabasePageEditor::editCommand(std::string path, int row, bool insert) {
     }
   });
 
-  m_command->open(transaction->command(), transaction->hasElse(), transaction->dialogue());
+  const auto* list = activeCommands();
+  m_command->open(transaction->command(), transaction->hasElse(), transaction->dialogue(), list != nullptr && !insert ? list->movementStep(row) : -1);
 }
 
 void DatabasePageEditor::setStartMaps(StartMaps maps) {

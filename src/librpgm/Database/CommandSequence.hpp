@@ -25,6 +25,8 @@ public:
 
   [[nodiscard]] Range block(int row) const;
 
+  [[nodiscard]] int movementStep(int row) const;
+
   [[nodiscard]] bool generated(int row) const;
 
   [[nodiscard]] bool insertionPoint(int row) const;

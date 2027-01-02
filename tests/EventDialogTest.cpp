@@ -481,6 +481,54 @@ bool checkRouteActions(const editor::MapState& map, glacier::render::Renderer& r
     }
   }
 
+  for (const bool child : {false, true}) {
+    auto event = editor::defaultEvent(1, 2, 3);
+    auto& page = event.at("pages").front();
+    auto movement = page.at("moveRoute");
+    auto& moves = movement.at("list");
+    const Json right{{"code", magic_enum::enum_integer(EventCode::Move_Right)}};
+
+    moves.insert(moves.begin(), right);
+    moves.insert(moves.begin(), right);
+    const auto display = magic_enum::enum_integer(EventCode::Movement_Route_Step);
+    auto& list = page.at("list");
+    list = Json::array({
+        Json{{"code", magic_enum::enum_integer(EventCode::Set_Movement_Route)}, {"indent", 0}, {"parameters", {0, movement}}},
+        Json{{"code", display}, {"indent", 0}, {"parameters", {right, "first"}}},
+        Json{{"code", display}, {"indent", 0}, {"parameters", {right, "second"}}},
+        list.back(),
+    });
+
+    editor::EventDialog dialog;
+    dialog.setRouteMap(&map);
+    dialog.open(event, 20, 20);
+    auto* edit = dynamic_cast<glacier::PushButton*>(dialog.findChild("cmdEdit"));
+    if (!dialog.selectReference(0, child ? 2 : 0) || edit == nullptr || !edit->isEnabled()) {
+      return false;
+    }
+
+    edit->click();
+    renderer.beginFrame(theme);
+    renderer.pushClipRect(area);
+    dialog.render(renderer, theme);
+    renderer.popClipRect();
+    renderer.endFrame(false);
+
+    dialog.handle({.type = KeyDelete}, area);
+    dialog.handle({.type = MouseDown, .x = confirm.x, .y = confirm.y, .button = 1}, area);
+    dialog.handle({.type = MouseUp, .x = confirm.x, .y = confirm.y, .button = 1}, area);
+    const auto result = dialog.event();
+    const auto& saved = result.at("pages").front().at("list");
+    if (saved.size() != 3 || saved.front().at("parameters").at(1).at("list").front() != right || saved.at(1) != list.at(child ? 1 : 2)) {
+      return false;
+    }
+
+    dialog.handle({.type = KeyUndo}, area);
+    if (dialog.event() != event) {
+      return false;
+    }
+  }
+
   route.open({{"list", Json::array({{{"code", 44}, {"parameters", Json::array({{{"name", "Bell"}, {"volume", 90}, {"pitch", 100}, {"pan", 0}}})}}})}});
   const auto audio = route.route();
   if (!click("chooseAudio")) {

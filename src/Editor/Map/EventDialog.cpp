@@ -698,7 +698,7 @@ void EventDialog::commandAction(CommandAction action) {
     });
 
     m_commandDialog.setRouteContext(m_routeMap, m_draft, *page);
-    m_commandDialog.open(target->command, target->hasElse, std::move(target->dialogue));
+    m_commandDialog.open(target->command, target->hasElse, std::move(target->dialogue), target->inserting() ? -1 : m_commandController.movementStep(row));
     return;
   }
 

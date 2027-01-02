@@ -80,7 +80,7 @@ public:
     return m_window;
   }
 
-  void open(const nlohmann::ordered_json& command, bool hasElse = false, std::string dialogue = {});
+  void open(const nlohmann::ordered_json& command, bool hasElse = false, std::string dialogue = {}, int movementStep = -1);
 
   [[nodiscard]] bool isMessage() const {
     return m_draft.type() == EventCode::Show_Text && m_mode == Mode::Message;

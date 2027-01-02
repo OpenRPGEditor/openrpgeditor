@@ -37,6 +37,7 @@ public:
     return m_controller.draft.record();
   }
 
+  void selectStep(int row, bool extend = false);
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
@@ -73,7 +74,6 @@ private:
   void updateCharacter();
   nlohmann::ordered_json characterImage() const;
   void move(int offset);
-  void selectStep(int row, bool extend);
   void insertSteps(const nlohmann::ordered_json& steps, int before = -1);
   void insertCommand(int code, int before, const std::vector<int>& path);
 

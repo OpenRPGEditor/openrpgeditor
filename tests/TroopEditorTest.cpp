@@ -2,25 +2,35 @@
 #include "Database/Enums.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
+#include "Database/SearchResult.hpp"
 #include "Editor/Database/DatabaseCategory.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "glacier/core/Keyboard.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/render/RenderTypes.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <source_location>
 #include <string_view>
+#include <system_error>
+#include <utility>
 
 namespace {
 namespace fs = std::filesystem;
@@ -32,6 +42,72 @@ void require(bool passed, std::source_location line = std::source_location::curr
     std::exit(EXIT_FAILURE);
   }
 }
+
+void checkRouteReferences(const fs::path& data, glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  using enum glacier::render::InputEventType;
+  using magic_enum::enum_integer;
+  const Json right{{"code", enum_integer(EventCode::Move_Right)}};
+  const Json down{{"code", enum_integer(EventCode::Move_Down)}};
+  const Json stop{{"code", enum_integer(EventCode::Event_Dummy)}, {"parameters", Json::array()}};
+  const Json route{{"list", Json::array({right, down, stop})}, {"repeat", false}, {"skippable", false}, {"wait", false}};
+  const auto command = [](EventCode type, Json args) {
+    return Json{{"code", magic_enum::enum_integer(type)}, {"indent", 0}, {"parameters", std::move(args)}};
+  };
+
+  const auto list = Json::array({
+      command(EventCode::Set_Movement_Route, {0, route}),
+      command(EventCode::Movement_Route_Step, {right, "first"}),
+      command(EventCode::Movement_Route_Step, {down, "second"}),
+      command(EventCode::Event_Dummy, Json::array()),
+  });
+  const Json common{{"id", 1}, {"name", "Movement"}, {"trigger", enum_integer(CommonEventTriggerType::Autorun)}, {"switchId", 1}, {"list", list}};
+  const Json page{{"span", 1}, {"conditions", Json::object()}, {"list", list}};
+  const Json member{{"enemyId", 1}, {"x", 320}, {"y", 240}, {"hidden", false}};
+  const Json troop{{"id", 1}, {"name", "Movement"}, {"members", Json::array({member})}, {"pages", Json::array({page, page})}};
+  std::error_code error;
+  require(fs::create_directories(data, error));
+  std::ofstream(data / "Troops.json") << Json::array({nullptr, troop});
+  std::ofstream(data / "CommonEvents.json") << Json::array({nullptr, common});
+
+  editor::MoveRouteDialog reference;
+  reference.open(route, 0);
+  renderer.beginFrame(theme);
+  reference.render(renderer, theme);
+  renderer.endFrame(false);
+  const auto* ok = dynamic_cast<glacier::PushButton*>(reference.findChild("ok"));
+  require(ok != nullptr);
+  const auto confirm = glacier::util::rectCenter(ok->geometry());
+  reference.reject();
+
+  for (const bool battle : {false, true}) {
+    editor::DatabasePageEditor host;
+    host.pages().setDirectory(data);
+    host.setGeometry({.width = 960, .height = 665});
+    host.open(editor::categoryId(battle ? editor::DatabaseCategory::Troop : editor::DatabaseCategory::CommonEvent));
+    auto* records = dynamic_cast<glacier::TableView*>(host.findChild("records"));
+    require(records != nullptr);
+    records->setFocused(true);
+    const auto source = SearchResult::troopPage(1, 1, {}, 2);
+    require(host.selectReference(1, 2, battle ? &source : nullptr));
+    const auto* table = dynamic_cast<glacier::TableView*>(host.findChild(battle ? "pages/0/list" : "list"));
+    require(table != nullptr && table->isFocused() && !records->isFocused() && table->selectedRow() == 0 && table->isRowSelected(2));
+    require(host.handle({.type = KeyEnter}, {}) && host.commandEditor() != nullptr && host.commandEditor()->isOpen());
+    renderer.beginFrame(theme);
+    host.renderOverlay(renderer, theme);
+    renderer.endFrame(false);
+    require(host.handleEffects(renderer, {.type = KeyDelete}, {}));
+    for (const auto type : {MouseDown, MouseUp}) {
+      require(host.handleEffects(renderer, {.type = type, .x = confirm.x, .y = confirm.y, .button = 1}, confirm));
+    }
+
+    const auto& record = host.pages().document().at(1);
+    const auto& saved = (battle ? record.at("pages").back() : record).at("list");
+    require(saved.size() == 3 && saved.front().at("parameters").at(1).at("list") == Json::array({right, stop}) && saved.at(1) == list.at(1));
+    require(!battle || record.at("pages").front() == page);
+    host.undo(false);
+    require(host.pages().document().at(1) == (battle ? troop : common) && !host.pages().isModified());
+  }
+}
 } // namespace
 
 int main() {
@@ -40,6 +116,8 @@ int main() {
   const auto root = fs::temp_directory_path(ec) / std::format("ore-troops-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   require(!ec && fs::create_directories(root / "data", ec));
   const auto data = root / "data";
+  glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null, .initialWidth = 710, .initialHeight = 625});
+  checkRouteReferences(root / "routes", renderer, glacier::Theme::glacier());
   std::ofstream(data / "Enemies.json") << R"([null,{"id":1,"name":"Bat"},null,null,{"id":4,"name":"Ogre"}])";
   std::ofstream(data / "System.json") << R"({"switches":["","Light","Torch"]})";
   std::ofstream(data / "Actors.json") << R"([null,null,null,{"id":3,"name":"Harold"}])";

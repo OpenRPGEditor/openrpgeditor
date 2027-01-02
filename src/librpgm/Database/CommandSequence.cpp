@@ -8,6 +8,7 @@
 #include "Database/EventCommands/ScrollingText.hpp"
 #include "Database/EventCommands/ShowText.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <limits>
 #include <magic_enum/magic_enum.hpp>
@@ -16,8 +17,30 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace rpgm {
+
+int CommandSequence::movementStep(int row) const {
+  if (code(row) != magic_enum::enum_integer(EventCode::Movement_Route_Step)) {
+    return -1;
+  }
+
+  const auto group = block(row);
+  if (group.first < 0) {
+    return -1;
+  }
+
+  const auto* steps = continuations::payload(m_list.at(group.first));
+  std::vector<int> records;
+  std::vector<int> blanks;
+  if (steps == nullptr || !continuations::collectRouteRows(m_list, group.first, group.last, *steps, records, blanks)) {
+    return -1;
+  }
+
+  const auto found = std::ranges::lower_bound(records, row);
+  return found != records.end() && *found == row ? static_cast<int>(found - records.begin()) : -1;
+}
 
 CommandSequence::Range CommandSequence::block(int row) const {
   const int level = indent(row);

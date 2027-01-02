@@ -406,10 +406,10 @@ bool floodQueries() {
   map.setTileAt(FLOOR + 47, 1, 0, 0);
   map.setTileAt(FLOOR, 1, 1, 0);
   map.setTileAt(7, 1, 1, 3);
-  map.setTileAt(8, 0, 0, TilePainter::SHADOW_LAYER);
-  map.setTileAt(4, 0, 0, TilePainter::REGION_LAYER);
-  map.setTileAt(4, 0, 1, TilePainter::REGION_LAYER);
-  map.setTileAt(4, 2, 1, TilePainter::REGION_LAYER);
+  map.setTileAt(8, 0, 0, TilePainter::skShadowLayer);
+  map.setTileAt(4, 0, 0, TilePainter::skRegionLayer);
+  map.setTileAt(4, 0, 1, TilePainter::skRegionLayer);
+  map.setTileAt(4, 2, 1, TilePainter::skRegionLayer);
   const TilePainter::Grid grid{
       .width = map.width(),
       .height = map.height(),
@@ -423,7 +423,7 @@ bool floodQueries() {
   const Cells regions{{.x = 0, .y = 0}, {.x = 0, .y = 1}};
   const Cells ground{{.x = 0, .y = 0}, {.x = 1, .y = 0}, {.x = 1, .y = 1}};
   return TilePainter::floodCells(map, 1, 0, false) == automatic && TilePainter::floodCells(map, 0, 1, true) == regions && grid.floodCells(1, 1, 0) == ground &&
-         grid.floodCells(0, 0, TilePainter::SHADOW_LAYER).empty() && grid.floodCells(0, 0, -1).empty() && grid.floodCells(INT_MAX, 0).empty();
+         grid.floodCells(0, 0, TilePainter::skShadowLayer).empty() && grid.floodCells(0, 0, -1).empty() && grid.floodCells(INT_MAX, 0).empty();
 }
 
 bool invalidGrid() {

@@ -5,7 +5,7 @@
 #include "Database/MapPlacement.hpp"
 #include "Database/MapTransform.hpp"
 #include "Database/MergeEventSlots.hpp"
-#include "Database/TilePainter.hpp"
+#include "Database/TileHelper.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -25,7 +25,6 @@ using Json = MapMerge::Json;
 using Source = MapEventLinks::Source;
 using RegionReason = MapMerge::RegionReason;
 constexpr int MAX_REGION = 255;
-constexpr int LAYERS = TilePainter::REGION_LAYER + 1;
 
 struct Encounter {
   const Json* original{};
@@ -254,14 +253,14 @@ Json mergeEncounters(std::vector<Input>& inputs, std::vector<Source>& sources, b
 void copyTiles(const Input& input, const Source& source, Json::array_t& output, int width, int height) {
   const auto& data = input.map->at("data").get_ref<const Json::array_t&>();
 
-  for (std::ptrdiff_t layer = 0; layer < LAYERS; ++layer) {
+  for (std::ptrdiff_t layer = 0; layer < TileHelper::gkMaxLayers; ++layer) {
     for (int row = 0; row < input.height; ++row) {
       const auto inputOffset = ((layer * input.height) + row) * input.width;
       const auto outputOffset = (((layer * height) + source.y + row) * width) + source.x;
       const auto start = output.begin() + outputOffset;
       const auto end = std::copy_n(data.begin() + inputOffset, input.width, start);
 
-      if (layer == TilePainter::REGION_LAYER && !source.regionIds.empty()) {
+      if (layer == TileHelper::gkRegionLayer && !source.regionIds.empty()) {
         for (auto cell = start; cell != end; ++cell) {
           const auto replacement = source.regionIds.find(cell->get<int>());
           if (replacement != source.regionIds.end()) {
@@ -352,7 +351,7 @@ MapMerge::Result MapMerge::compose(const std::vector<MapPlacement>& placements, 
 
     const auto& data = map->at("data").get_ref<const Json::array_t&>();
 
-    const std::ptrdiff_t regionOffset = static_cast<std::ptrdiff_t>(TilePainter::REGION_LAYER) * input.width * input.height;
+    const std::ptrdiff_t regionOffset = static_cast<std::ptrdiff_t>(TileHelper::gkRegionLayer) * input.width * input.height;
     for (auto it = data.begin() + regionOffset; it != data.end(); ++it) {
       input.painted.insert(it->get<int>());
     }
@@ -436,7 +435,7 @@ MapMerge::Result MapMerge::compose(const std::vector<MapPlacement>& placements, 
     next.emplace("encounterList", std::move(rules));
   }
 
-  Json::array_t tiles(static_cast<std::size_t>(width) * height * LAYERS, 0);
+  Json::array_t tiles(static_cast<std::size_t>(width) * height * TileHelper::gkMaxLayers, 0);
   Json::array_t events(static_cast<std::size_t>(highest) + 1);
 
   for (std::size_t index = 0; index < inputs.size(); ++index) {

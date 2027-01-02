@@ -370,8 +370,8 @@ int pluginWrites() {
   // replaced by a document of the same size and contents.
   for (const bool region : {false, true}) {
     auto& active = region ? regions : map.layers.front();
-    for (int plane = 0; plane <= ::TilePainter::REGION_LAYER; ++plane) {
-      auto& replaced = plane == ::TilePainter::REGION_LAYER ? regions : map.layers.at(plane);
+    for (int plane = 0; plane <= ::TilePainter::skRegionLayer; ++plane) {
+      auto& replaced = plane == ::TilePainter::skRegionLayer ? regions : map.layers.at(plane);
       brush.handle({.type = MouseDown, .button = 1}, 0, active, -1, region);
       replaced.reset(replaced.width, replaced.height, replaced.cells());
       brush.handle({.type = MouseUp, .button = 1}, 0, active, -1, region);
@@ -781,7 +781,7 @@ int pluginShadow() {
   brush.handle({.type = MouseDown, .button = 1}, 3, wall.layers.front(), A3, false);
   brush.handle({.type = MouseUp, .button = 1}, 3, wall.layers.front(), A3, false);
   // The wall casts 0101. Explicit top-right and bottom-left edits yield 0011.
-  constexpr auto shadow = ::TilePainter::SHADOW_LAYER;
+  constexpr auto shadow = ::TilePainter::skShadowLayer;
   if (wall.cell(4).at(shadow) != 0xa003 || !wall.painter.undo() || wall.cell(4).at(shadow) != 0xa00a || !wall.painter.redo() || wall.cell(4).at(shadow) != 0xa003) {
     return 185;
   }
@@ -882,8 +882,8 @@ int pluginOrder() {
   brush.bindPainter(painter);
   for (const bool region : {false, true}) {
     auto& active = region ? regions : map.layers.front();
-    for (int plane = 0; plane <= ::TilePainter::REGION_LAYER; ++plane) {
-      auto& replaced = plane == ::TilePainter::REGION_LAYER ? regions : map.layers.at(plane);
+    for (int plane = 0; plane <= ::TilePainter::skRegionLayer; ++plane) {
+      auto& replaced = plane == ::TilePainter::skRegionLayer ? regions : map.layers.at(plane);
       brush.handle({.type = MouseDown, .button = 1}, 0, active, 95, region);
       replaced.reset(replaced.width, replaced.height, replaced.cells());
       if (brush.drawing()) {
@@ -1290,7 +1290,7 @@ int groundShadows() {
     for (int row = 0; row < 5; ++row) {
       for (int column = 0; column < 5; ++column) {
         const bool painted = row >= 1 && row <= last && column >= 1 && column <= last;
-        if (grass.cell((row * 5) + column).at(::TilePainter::SHADOW_LAYER) != (painted ? 0x4000 : 0x4005)) {
+        if (grass.cell((row * 5) + column).at(::TilePainter::skShadowLayer) != (painted ? 0x4000 : 0x4005)) {
           return 18;
         }
       }

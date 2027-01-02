@@ -17,7 +17,6 @@ constexpr unsigned LOOK_RIGHT = 0x40U | 0x02U | 0x04U;
 constexpr unsigned LOOK_DOWN = 0x80U | 0x04U | 0x08U;
 constexpr unsigned WALL_LEFT = 0x10U;
 constexpr unsigned WALL_RIGHT = 0x40U;
-constexpr int SHADOW_LAYER = 4;
 
 bool castsShadow(const AutotileUpdater::Read& read, int tileX, int tileY) {
   return tileX > 0 && tileY > 0 && TileHelper::isShadowingTile(read(tileX - 1, tileY, 0)) && TileHelper::isShadowingTile(read(tileX - 1, tileY - 1, 0));
@@ -85,13 +84,13 @@ void AutotileUpdater::updateInRect(int left, int top, int rectWidth, int rectHei
 }
 
 void AutotileUpdater::updateAll() {
-  for (int layer = 0; layer < SHADOW_LAYER; ++layer) {
+  for (int layer = 0; layer < TileHelper::gkShadowLayer; ++layer) {
     updateInRect(0, 0, width(), height(), layer);
   }
 }
 
 void AutotileUpdater::updateInRect(int left, int top, int rectWidth, int rectHeight, int layer, const Read& before) {
-  if (!m_read || !m_write || rectWidth <= 0 || rectHeight <= 0 || layer < 0 || layer >= SHADOW_LAYER) {
+  if (!m_read || !m_write || rectWidth <= 0 || rectHeight <= 0 || layer < 0 || layer >= TileHelper::gkShadowLayer) {
     return;
   }
 
@@ -123,7 +122,7 @@ void AutotileUpdater::updateInRect(int left, int top, int rectWidth, int rectHei
 }
 
 void AutotileUpdater::updateAround(int tileX, int tileY, int layer, const Read& before) {
-  if (!m_read || !m_write || layer < 0 || layer >= SHADOW_LAYER || !isValid(tileX, tileY)) {
+  if (!m_read || !m_write || layer < 0 || layer >= TileHelper::gkShadowLayer || !isValid(tileX, tileY)) {
     return;
   }
 
@@ -151,7 +150,7 @@ void AutotileUpdater::update(int tileX, int tileY, int layer, unsigned flags) {
 
 void AutotileUpdater::updateTile(int tileX, int tileY, int layer, unsigned flags, bool refreshShadow) {
   flags &= ALL;
-  if (flags == 0 || !m_read || !m_write || layer < 0 || layer >= SHADOW_LAYER || !isValid(tileX, tileY)) {
+  if (flags == 0 || !m_read || !m_write || layer < 0 || layer >= TileHelper::gkShadowLayer || !isValid(tileX, tileY)) {
     return;
   }
 
@@ -181,10 +180,10 @@ void AutotileUpdater::updateShadow(int tileX, int tileY) {
 
   const bool shaded = TileHelper::isGroundTile(m_read(tileX, tileY, 0)) && castsShadow(m_read, tileX, tileY);
   // Only the four low bits describe shadow quarters. MZ can store other data here.
-  const int previous = m_read(tileX, tileY, SHADOW_LAYER);
+  const int previous = m_read(tileX, tileY, TileHelper::gkShadowLayer);
   const int next = static_cast<int>((static_cast<unsigned>(previous) & ~0x0fU) | (shaded ? 5U : 0U));
   if (next != previous) {
-    m_write(tileX, tileY, SHADOW_LAYER, next);
+    m_write(tileX, tileY, TileHelper::gkShadowLayer, next);
   }
 }
 

@@ -8,6 +8,7 @@
 #include "Database/MapData.hpp"
 #include "Database/MapPlanes.hpp"
 #include "Database/ProjectFiles.hpp"
+#include "Database/TileHelper.hpp"
 #include "Editor/Logging/Log.hpp"
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventGraphic.hpp"
@@ -538,7 +539,7 @@ public:
     }
   }
 
-  std::array<MapDocument, ::TilePainter::REGION_LAYER> layers;
+  std::array<MapDocument, ::TilePainter::skRegionLayer> layers;
   MapEntry entry;
   std::string tileset;
   bool worldTileset{};
@@ -633,7 +634,7 @@ public:
 
     MapDocument::Layer cells;
     const auto tiles = source.find("data");
-    if (tiles != source.end() && tiles->is_array() && tiles->size() <= static_cast<std::size_t>(rpgm::mapData::MAX_CELLS) * (::TilePainter::REGION_LAYER + 1)) {
+    if (tiles != source.end() && tiles->is_array() && tiles->size() <= static_cast<std::size_t>(rpgm::mapData::MAX_CELLS) * TileHelper::gkMaxLayers) {
       cells.reserve(tiles->size());
     }
 
@@ -659,12 +660,12 @@ public:
     const int columns = source.at("width").get<int>();
     const int rows = source.at("height").get<int>();
     const auto stride = static_cast<std::ptrdiff_t>(columns) * rows;
-    for (int layer = 0; layer < ::TilePainter::REGION_LAYER; ++layer) {
+    for (int layer = 0; layer < ::TilePainter::skRegionLayer; ++layer) {
       const auto begin = cells.begin() + layer * stride;
       layers.at(layer).reset(columns, rows, MapDocument::Layer(begin, begin + stride));
     }
 
-    document.reset(columns, rows, MapDocument::Layer(cells.begin() + ::TilePainter::REGION_LAYER * stride, cells.end()));
+    document.reset(columns, rows, MapDocument::Layer(cells.begin() + ::TilePainter::skRegionLayer * stride, cells.end()));
     actors.clear();
     graphics.clear();
     routes.clear();
@@ -1036,7 +1037,7 @@ public:
       planes.at(index) = {.width = layer.width, .height = layer.height, .cells = layer.cells()};
     }
 
-    planes.at(::TilePainter::REGION_LAYER) = {.width = document.width, .height = document.height, .cells = document.cells()};
+    planes.at(::TilePainter::skRegionLayer) = {.width = document.width, .height = document.height, .cells = document.cells()};
     if (!rpgm::mapData::writePlanes(result, planes)) {
       return nullptr;
     }

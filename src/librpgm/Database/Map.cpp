@@ -1,5 +1,6 @@
 
 #include "Database/Map.hpp"
+#include "Database/TileHelper.hpp"
 
 #include "Database/Event.hpp"
 #include "Database/EventPage.hpp"
@@ -611,10 +612,9 @@ void Map::setData(const std::vector<std::optional<int>>& value) {
 }
 
 namespace {
-constexpr int MAP_PLANES = 6;
 
 std::optional<std::size_t> tileIndex(const Map& map, int tileX, int tileY, int layer) {
-  if (tileX < 0 || tileX >= map.width() || tileY < 0 || tileY >= map.height() || layer < 0 || layer >= MAP_PLANES) {
+  if (tileX < 0 || tileX >= map.width() || tileY < 0 || tileY >= map.height() || layer < 0 || layer >= TileHelper::gkMaxLayers) {
     return std::nullopt;
   }
 
@@ -929,17 +929,17 @@ rpgmutils::signal<void(Map*, const std::vector<std::optional<Event>>&)>& Map::ev
 }
 
 void Map::resize(const int newWidth, const int newHeight) {
-  constexpr std::size_t planes = MAP_PLANES;
-  if (newWidth < 0 || newHeight < 0 || (newWidth == m_width && newHeight == m_height) || (newHeight > 0 && static_cast<std::size_t>(newWidth) > m_data.max_size() / planes / newHeight)) {
+  if (newWidth < 0 || newHeight < 0 || (newWidth == m_width && newHeight == m_height) ||
+      (newHeight > 0 && static_cast<std::size_t>(newWidth) > m_data.max_size() / TileHelper::gkMaxLayers / newHeight)) {
     return;
   }
 
-  std::vector<std::optional<int>> resized(planes * newWidth * newHeight, 0);
+  std::vector<std::optional<int>> resized(static_cast<std::size_t>(newWidth) * newHeight * TileHelper::gkMaxLayers, 0);
   // A partially loaded plane can end in the middle of a row. Keep any
   // existing cells (including nulls) and leave the missing part at zero.
   if (!m_data.empty() && newWidth > 0) {
     const auto columns = static_cast<std::size_t>(std::min(m_width, newWidth));
-    for (int layer = 0; layer < MAP_PLANES; ++layer) {
+    for (int layer = 0; layer < TileHelper::gkMaxLayers; ++layer) {
       for (int tileY = 0; tileY < std::min(m_height, newHeight); ++tileY) {
         const auto source = tileIndex(*this, 0, tileY, layer);
         if (!source) {

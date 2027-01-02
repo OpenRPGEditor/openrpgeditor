@@ -8,7 +8,7 @@
 #include "Database/MapData.hpp"
 #include "Database/MapEventLinks.hpp"
 #include "Database/MapTransform.hpp"
-#include "Database/TilePainter.hpp"
+#include "Database/TileHelper.hpp"
 
 #include <algorithm>
 #include <array>
@@ -31,7 +31,6 @@
 namespace rpgm {
 namespace {
 using Json = MapSplit::Json;
-constexpr int LAYERS = TilePainter::REGION_LAYER + 1;
 // Splitting can multiply large plugin settings and empty event slots by
 // the number of pieces. Budget these separately from the actual tile data.
 constexpr std::size_t MAX_DUPLICATED_BYTES = std::size_t{64} * 1024 * 1024;
@@ -62,8 +61,8 @@ std::size_t storage(const Json& value) {
 Json crop(const Json& source, const MapSplit::Rect& rect, int width, int height) {
   const auto& data = source.at("data").get_ref<const Json::array_t&>();
   Json::array_t tiles;
-  tiles.reserve(static_cast<std::size_t>(rect.width) * rect.height * LAYERS);
-  for (int layer = 0; layer < LAYERS; ++layer) {
+  tiles.reserve(static_cast<std::size_t>(rect.width) * rect.height * TileHelper::gkMaxLayers);
+  for (int layer = 0; layer < TileHelper::gkMaxLayers; ++layer) {
     for (int row = rect.y; row < rect.y + rect.height; ++row) {
       const auto start = data.begin() + (((static_cast<std::ptrdiff_t>(layer) * height) + row) * width) + rect.x;
       tiles.insert(tiles.end(), start, start + rect.width);

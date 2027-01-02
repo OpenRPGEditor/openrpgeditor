@@ -433,7 +433,7 @@ public:
 
     const int quarterX = inside ? int(2 * (e.x - bounds.x) / tile) : -1;
     const int quarterY = inside ? int(2 * (e.y - bounds.y) / tile) : -1;
-    const bool region = layerIndex == ::TilePainter::REGION_LAYER;
+    const bool region = layerIndex == ::TilePainter::skRegionLayer;
 
     if (!painting.shadowPen && pluginBrush.handle(e, index, region ? document : layers.front(), brush, region, quarterX, quarterY)) {
       return;
@@ -1609,7 +1609,7 @@ int main(int argc, char** argv) {
   });
 
   const auto regionLayer = [&] {
-    return canvas.layerIndex == ::TilePainter::REGION_LAYER ? &canvas.document : nullptr;
+    return canvas.layerIndex == ::TilePainter::skRegionLayer ? &canvas.document : nullptr;
   };
 
   const auto localHistory = [&](bool forward) -> editor::MapPaintInput::HistoryAction {
@@ -3273,7 +3273,7 @@ int main(int argc, char** argv) {
     }
 
     if ((e.type == InputEventType::KeyCharacter || e.type == InputEventType::KeyInput) && project.extensionsEnabled && !canvas.events && canvas.prisonMode &&
-        canvas.layerIndex == ::TilePainter::REGION_LAYER && (targets(mapDock) || targets(mapPanel)) && !databaseActive && !mapBrowser.focused() && !mapBrowser.menuOpen() && !canvas.zoomBlocked() &&
+        canvas.layerIndex == ::TilePainter::skRegionLayer && (targets(mapDock) || targets(mapPanel)) && !databaseActive && !mapBrowser.focused() && !mapBrowser.menuOpen() && !canvas.zoomBlocked() &&
         regionTools.handleShortcut(e)) {
       return;
     }

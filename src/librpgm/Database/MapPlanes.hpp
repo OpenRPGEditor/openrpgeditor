@@ -2,7 +2,7 @@
 
 #include "Database/JsonInteger.hpp"
 #include "Database/MapData.hpp"
-#include "Database/TilePainter.hpp"
+#include "Database/TileHelper.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -34,7 +34,7 @@ enum class PlaneError : std::uint8_t {
   }
 
   const auto stride = static_cast<std::size_t>(width->get<int>()) * height->get<int>();
-  if (data->size() != stride * (TilePainter::REGION_LAYER + 1)) {
+  if (data->size() != stride * TileHelper::gkMaxLayers) {
     return PlaneError::Dimensions;
   }
 
@@ -47,7 +47,7 @@ enum class PlaneError : std::uint8_t {
 
     // MZ preserves flags in the upper bits of signed shadow values.
     const int value = cell.get<int>();
-    const bool shadow = index >= TilePainter::SHADOW_LAYER * stride && index < TilePainter::REGION_LAYER * stride;
+    const bool shadow = index >= TileHelper::gkShadowLayer * stride && index < TileHelper::gkRegionLayer * stride;
     if (!shadow && !std::in_range<std::uint16_t>(value)) {
       return PlaneError::Cell;
     }
@@ -68,7 +68,7 @@ struct PlaneView {
   std::span<const std::uint16_t> cells;
 };
 
-using PlaneViews = std::array<PlaneView, TilePainter::REGION_LAYER + 1>;
+using PlaneViews = std::array<PlaneView, TileHelper::gkMaxLayers>;
 
 [[nodiscard]] inline bool writePlanes(Json& map, const PlaneViews& planes) {
   if (!validPlanes(map)) {
@@ -94,7 +94,7 @@ using PlaneViews = std::array<PlaneView, TilePainter::REGION_LAYER + 1>;
         continue;
       }
 
-      if (layer == TilePainter::SHADOW_LAYER) {
+      if (layer == TileHelper::gkShadowLayer) {
         constexpr auto mask = static_cast<std::uint32_t>(std::numeric_limits<std::uint16_t>::max());
         const auto flags = static_cast<std::uint32_t>(original) & ~mask;
         cell = static_cast<std::int32_t>(flags | value);

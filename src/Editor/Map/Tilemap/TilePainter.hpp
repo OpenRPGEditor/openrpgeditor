@@ -54,7 +54,7 @@ public:
   bool beginShadow(int quarterX, int quarterY, bool erase = false);
   bool dragShadow(int quarterX, int quarterY);
 
-  using TileStack = std::array<int, ::TilePainter::SHADOW_LAYER>;
+  using TileStack = std::array<int, ::TilePainter::skShadowLayer>;
 
   // A script reads raw brush placements before the stroke joins neighboring autotiles.
   void previewBrush(TileStack& tiles, int tile) const;

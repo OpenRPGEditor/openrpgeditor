@@ -465,7 +465,7 @@ void writeMapPlanes() {
 
   planes.back().cells = values;
   auto& data = map.at("data");
-  const auto shadow = TilePainter::SHADOW_LAYER * count;
+  const auto shadow = TilePainter::skShadowLayer * count;
   data.at(shadow) = std::numeric_limits<std::int32_t>::min();
   data.at(shadow + 1) = 0x10003;
   require(rpgm::mapData::writePlanes(map, planes));

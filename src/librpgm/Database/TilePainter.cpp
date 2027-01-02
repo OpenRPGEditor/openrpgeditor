@@ -34,7 +34,7 @@ void TilePainter::write(int tileX, int tileY, int layer, int tileId) {
   }
 
   // An ordinary tile can replace an autotile, exposing its neighbors.
-  if (layer < SHADOW_LAYER && (TileHelper::isAutoTile(previous) || TileHelper::isAutoTile(tileId))) {
+  if (layer < skShadowLayer && (TileHelper::isAutoTile(previous) || TileHelper::isAutoTile(tileId))) {
     m_autotiles.updateAround(tileX, tileY, layer);
   }
 }
@@ -56,16 +56,16 @@ void TilePainter::draw(const int x, const int y, const Stamp& stamp) {
 }
 
 void TilePainter::erase(int tileX, int tileY) {
-  for (int layer = 0; layer < SHADOW_LAYER; ++layer) {
+  for (int layer = 0; layer < skShadowLayer; ++layer) {
     write(tileX, tileY, layer, 0);
   }
 
-  const auto bits = static_cast<unsigned>(m_map.tileAt(tileX, tileY, SHADOW_LAYER));
-  write(tileX, tileY, SHADOW_LAYER, static_cast<int>(bits & ~0x0fU));
+  const auto bits = static_cast<unsigned>(m_map.tileAt(tileX, tileY, skShadowLayer));
+  write(tileX, tileY, skShadowLayer, static_cast<int>(bits & ~0x0fU));
 }
 
 void TilePainter::drawRegion(const int x, const int y, const int region) {
-  write(x, y, REGION_LAYER, region);
+  write(x, y, skRegionLayer, region);
 }
 
 void TilePainter::fill(const std::vector<Cell>& cells, const Stamp& stamp, const int originX, const int originY) {
@@ -118,7 +118,7 @@ int tileOf(const int quarter) {
 } // namespace
 
 int TilePainter::Grid::tileAt(int tileX, int tileY, int layer) const {
-  if (!read || tileX < 0 || tileY < 0 || tileX >= width || tileY >= height || layer < 0 || layer > REGION_LAYER) {
+  if (!read || tileX < 0 || tileY < 0 || tileX >= width || tileY >= height || layer < 0 || layer > skRegionLayer) {
     return 0;
   }
 
@@ -126,7 +126,7 @@ int TilePainter::Grid::tileAt(int tileX, int tileY, int layer) const {
 }
 
 bool TilePainter::Grid::hasShadow(int quarterX, int quarterY) const {
-  const auto bits = static_cast<unsigned>(tileAt(tileOf(quarterX), tileOf(quarterY), SHADOW_LAYER));
+  const auto bits = static_cast<unsigned>(tileAt(tileOf(quarterX), tileOf(quarterY), skShadowLayer));
   return (bits & shadowBit(quarterX, quarterY)) != 0;
 }
 
@@ -137,7 +137,7 @@ bool TilePainter::hasShadow(const int quarterX, const int quarterY) const {
     return false;
   }
 
-  return (static_cast<unsigned>(m_map.tileAt(x, y, SHADOW_LAYER)) & shadowBit(quarterX, quarterY)) != 0;
+  return (static_cast<unsigned>(m_map.tileAt(x, y, skShadowLayer)) & shadowBit(quarterX, quarterY)) != 0;
 }
 
 void TilePainter::setShadow(const int quarterX, const int quarterY, const bool shadow) {
@@ -147,10 +147,10 @@ void TilePainter::setShadow(const int quarterX, const int quarterY, const bool s
     return;
   }
 
-  const auto bits = static_cast<unsigned>(m_map.tileAt(x, y, SHADOW_LAYER));
+  const auto bits = static_cast<unsigned>(m_map.tileAt(x, y, skShadowLayer));
   const unsigned value = shadow ? bits | shadowBit(quarterX, quarterY) : bits & ~shadowBit(quarterX, quarterY);
   if (value != bits) {
-    write(x, y, SHADOW_LAYER, static_cast<int>(value));
+    write(x, y, skShadowLayer, static_cast<int>(value));
   }
 }
 
@@ -227,7 +227,7 @@ std::vector<TilePainter::Cell> TilePainter::floodCells(const Map& map, const int
             return map.tileAt(column, row, layer);
           },
   };
-  return grid.floodCells(tileX, tileY, regions ? std::optional{REGION_LAYER} : std::nullopt);
+  return grid.floodCells(tileX, tileY, regions ? std::optional{skRegionLayer} : std::nullopt);
 }
 
 namespace {
@@ -390,7 +390,7 @@ bool TilePainter::floodRegion(std::vector<std::uint16_t>& regions, int width, in
 }
 
 std::vector<TilePainter::Cell> TilePainter::Grid::floodCells(int tileX, int tileY, std::optional<int> plane) const {
-  if (!read || tileX < 0 || tileY < 0 || tileX >= width || tileY >= height || (plane && (*plane < 0 || *plane > REGION_LAYER || *plane == SHADOW_LAYER))) {
+  if (!read || tileX < 0 || tileY < 0 || tileX >= width || tileY >= height || (plane && (*plane < 0 || *plane > skRegionLayer || *plane == skShadowLayer))) {
     return {};
   }
 
@@ -400,13 +400,13 @@ std::vector<TilePainter::Cell> TilePainter::Grid::floodCells(int tileX, int tile
   }
 
   const int start = plane.value_or(0);
-  const int end = plane ? start + 1 : SHADOW_LAYER;
-  std::array<int, REGION_LAYER + 1> seed{};
+  const int end = plane ? start + 1 : skShadowLayer;
+  std::array<int, TileHelper::gkMaxLayers> seed{};
   for (int layer = start; layer < end; ++layer) {
     seed.at(layer) = read(tileX, tileY, layer);
   }
 
-  if (plane && (*plane == REGION_LAYER || !TileHelper::isAutoTile(seed.at(start)))) {
+  if (plane && (*plane == skRegionLayer || !TileHelper::isAutoTile(seed.at(start)))) {
     const int target = seed.at(start);
     return connectedCells(width, height, tileX, tileY, [&](int column, int row) {
       return read(column, row, start) == target;

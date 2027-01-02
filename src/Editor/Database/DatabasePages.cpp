@@ -30,6 +30,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -125,15 +126,14 @@ struct Document {
   Schema schema;
   fs::path file;
   rpgm::DatabaseGeneration generation;
-  Json data;
-  std::optional<std::string> bytes;
+  rpgm::DatabaseDocuments::Input input;
+  std::optional<Json> draft;
   std::deque<Change> past;
   std::deque<Change> future;
-  // A common event database can contain millions of values. A field edit
-  // keeps only its record for comparison and the replaced field for undo.
-  std::map<size_t, Json> originals;
-  std::optional<Json> baseline;
-  std::optional<size_t> originalSize;
+  // Compare only edited rows in large catalogues. The transaction owns their originals.
+  std::set<size_t> changedRows;
+  bool wholePage{};
+  bool liveAddress{};
   std::map<rpgm::FieldPath, std::weak_ptr<bool>> watches;
 
   void syncName(const Json& row, std::size_t slot) const {
@@ -191,8 +191,46 @@ struct Document {
     });
   }
 
+  [[nodiscard]] const Json& value() const {
+    return draft ? *draft : input->value();
+  }
+
+  // Live bindings retain the root address through edits, undo and save.
+  const Json& pin() {
+    liveAddress = true;
+    return writable();
+  }
+
+  Json& writable() {
+    if (!draft) {
+      draft.emplace(input->value());
+    }
+
+    return *draft;
+  }
+
   [[nodiscard]] bool modified() const {
-    return baseline.has_value() || originalSize.has_value() || !originals.empty();
+    return wholePage || !changedRows.empty() || value().size() != input->value().size();
+  }
+
+  void compareRow(size_t slot) {
+    const auto& saved = input->value();
+    if (slot < saved.size() && (slot >= value().size() || value().at(slot) != saved.at(slot))) {
+      changedRows.insert(slot);
+    } else {
+      changedRows.erase(slot);
+    }
+  }
+
+  void releaseCleanDraft() {
+    const auto& saved = input->value();
+    if (wholePage ? value() == saved : changedRows.empty() && value().size() == saved.size()) {
+      if (!liveAddress) {
+        draft.reset();
+      }
+
+      wholePage = false;
+    }
   }
 
   void remember(Change change) {
@@ -205,32 +243,17 @@ struct Document {
     future.clear();
   }
 
-  void checkpoint() {
-    baseline.reset();
-    originalSize.reset();
-    originals.clear();
-  }
-
-  // A later edit remains undoable relative to what actually reached disk.
-  void accept(const rpgm::JsonTransaction& snapshot) {
-    bytes = snapshot.source();
-    checkpoint();
-    if (data != snapshot.value()) {
-      baseline = snapshot.value();
-    }
-  }
-
-  void restoreRows(Json& rows) {
-    if (originalSize) {
-      rows.get_ref<Json::array_t&>().resize(*originalSize);
-      originalSize.reset();
+  // Edits made while the transaction was pending remain relative to what reached disk.
+  void accept(rpgm::DatabaseDocuments::Input snapshot) {
+    wholePage = value() != snapshot->value();
+    if (wholePage) {
+      writable();
+    } else if (!liveAddress) {
+      draft.reset();
     }
 
-    for (auto& [index, record] : originals) {
-      rows.at(index) = std::move(record);
-    }
-
-    originals.clear();
+    input = std::move(snapshot);
+    changedRows.clear();
   }
 
   void restoreNames() const {
@@ -238,32 +261,33 @@ struct Document {
       return;
     }
 
-    if (baseline) {
-      syncNames(*baseline, data.size());
+    const auto& saved = input->value();
+    if (wholePage) {
+      syncNames(saved, value().size());
       return;
     }
 
     const rpgm::RecordNameBatch batch;
-    if (originalSize && *originalSize < data.size()) {
-      for (auto slot = *originalSize; slot < data.size(); ++slot) {
-        rpgm::syncRecordName(file, slot, std::nullopt);
-      }
+    for (auto slot = saved.size(); slot < value().size(); ++slot) {
+      rpgm::syncRecordName(file, slot, std::nullopt);
     }
 
-    for (const auto& [slot, row] : originals) {
-      syncName(row, slot);
+    for (const auto slot : changedRows) {
+      syncName(saved.at(slot), slot);
     }
   }
 
   void discard() {
     restoreNames();
     invalidate();
-    if (baseline) {
-      data = std::move(*baseline);
+    if (liveAddress) {
+      writable() = input->value();
+    } else {
+      draft.reset();
     }
 
-    restoreRows(data);
-    checkpoint();
+    wholePage = false;
+    changedRows.clear();
     past.clear();
     future.clear();
   }
@@ -272,19 +296,15 @@ struct Document {
   // slots, leaving the existing (potentially large) event lists in place.
   void exchangeSize(Change& change) {
     invalidate();
+    auto& data = writable();
     auto& rows = data.get_ref<Json::array_t&>();
     const auto previous = rows.size();
     const auto size = change.targetSize.value_or(previous);
     change.targetSize = previous;
-    const auto saved = originalSize.value_or(previous);
     auto& tail = change.value.get_ref<Json::array_t&>();
     if (size < previous) {
       tail.reserve(previous - size);
       for (auto index = size; index < previous; ++index) {
-        if (!baseline && index < saved) {
-          originals.try_emplace(index, rows.at(index));
-        }
-
         tail.push_back(std::move(rows.at(index)));
       }
 
@@ -292,11 +312,6 @@ struct Document {
     } else {
       rows.reserve(size);
       for (auto& item : tail) {
-        const auto original = originals.find(rows.size());
-        if (original != originals.end() && item == original->second) {
-          originals.erase(original);
-        }
-
         rows.push_back(std::move(item));
       }
 
@@ -304,15 +319,13 @@ struct Document {
     }
 
     syncNames(data, previous, previous);
-    if (baseline) {
-      if (data == *baseline) {
-        baseline.reset();
+    if (!wholePage) {
+      for (auto slot = std::min(size, previous); slot < std::max(size, previous); ++slot) {
+        compareRow(slot);
       }
-    } else if (size == saved) {
-      originalSize.reset();
-    } else {
-      originalSize = saved;
     }
+
+    releaseCleanDraft();
   }
 
   bool exchange(Change& change, bool& changed) {
@@ -322,6 +335,21 @@ struct Document {
       return true;
     }
 
+    if (!draft) {
+      const auto* field = rpgm::databaseField(value(), change.path);
+      if (field != nullptr && *field == change.value) {
+        changed = false;
+        return true;
+      }
+    }
+
+    const bool accepted = apply(change, changed);
+    releaseCleanDraft();
+    return accepted;
+  }
+
+  bool apply(Change& change, bool& changed) {
+    auto& data = writable();
     auto* target = &data;
     size_t slot = 0;
     for (std::size_t depth = 0; depth < change.path.size(); ++depth) {
@@ -373,15 +401,6 @@ struct Document {
     }
 
     const bool record = schema == Schema::Records && !change.path.empty();
-    if (record && !baseline) {
-      if (slot < originalSize.value_or(data.size())) {
-        originals.try_emplace(slot, data.at(slot));
-      }
-    } else if (!baseline) {
-      baseline = data;
-      restoreRows(*baseline);
-    }
-
     target->swap(change.value);
     const bool accepted = record ? rpgm::validRecord(data.at(slot), slot) : valid(data, schema);
     if (!accepted) {
@@ -398,12 +417,11 @@ struct Document {
       syncNames(data, change.value.size());
     }
 
-    if (baseline) {
-      if (data == *baseline) {
-        baseline.reset();
-      }
-    } else if (const auto original = originals.find(slot); original != originals.end() && data.at(slot) == original->second) {
-      originals.erase(original);
+    if (accepted && record && !wholePage) {
+      compareRow(slot);
+    } else if (accepted) {
+      changedRows.clear();
+      wholePage = true;
     }
 
     return accepted;
@@ -521,8 +539,7 @@ struct DatabasePages::State {
       const auto cached = cache != nullptr && !reload ? cache->find(path) : nullptr;
       const auto input = cached ? cached : rpgm::DatabaseDocuments::read(path);
       if (input) {
-        next.bytes = input->source();
-        next.data = input->value();
+        next.input = input;
       } else {
         std::error_code error;
         const auto type = fs::symlink_status(path, error).type();
@@ -534,10 +551,10 @@ struct DatabasePages::State {
           return fail(trFormat("Missing {}.", path.filename().string()));
         }
 
-        next.data = emptyPage(schema);
+        next.input = std::make_shared<const rpgm::JsonTransaction>(emptyPage(schema), std::string{});
       }
 
-      if (!valid(next.data, schema)) {
+      if (!valid(next.value(), schema)) {
         return fail(trFormat("Invalid data in {}.", path.filename().string()));
       }
 
@@ -549,6 +566,10 @@ struct DatabasePages::State {
         }
       }
 
+      if (schema == Schema::Locale || schema == Schema::Templates || schema == Schema::Mappings || schema == Schema::Constants) {
+        next.pin();
+      }
+
       // Leave pending edits valid when reading or validating a replacement fails.
       const auto previous = documents.find(path);
       if (previous != documents.end()) {
@@ -556,7 +577,7 @@ struct DatabasePages::State {
       }
 
       if (reload) {
-        next.syncNames(next.data, previous == documents.end() ? 0 : previous->second->data.size());
+        next.syncNames(next.value(), previous == documents.end() ? 0 : previous->second->value().size());
       }
 
       documents.insert_or_assign(path, std::make_shared<Document>(std::move(next)));
@@ -604,7 +625,7 @@ std::optional<int> DatabasePages::troopSlot(const SearchResult& result) {
     return std::nullopt;
   }
 
-  return result.troopSlot(m->documents.at(path)->data);
+  return result.troopSlot(m->documents.at(path)->value());
 }
 
 bool DatabasePages::hasReference(int category, int id, int entry, int learningSkill) {
@@ -618,7 +639,7 @@ bool DatabasePages::hasReference(int category, int id, int entry, int learningSk
   }
 
   const auto path = rpgm::files::dataFile(m->directory, file);
-  return m->prepare(path, Schema::Records, false) && rpgm::references::hasEntry(m->documents.at(path)->data, file, id, entry, learningSkill);
+  return m->prepare(path, Schema::Records, false) && rpgm::references::hasEntry(m->documents.at(path)->value(), file, id, entry, learningSkill);
 }
 
 bool DatabasePages::select(int category) {
@@ -709,7 +730,7 @@ const DatabasePages::Json* DatabasePages::lcfMappings() {
 
 const DatabasePages::Json* DatabasePages::commonEvents() {
   return m->preserveSelection([&] {
-    return select(COMMON_EVENTS_CATEGORY) ? &document() : nullptr;
+    return select(COMMON_EVENTS_CATEGORY) ? &m->current->pin() : nullptr;
   });
 }
 
@@ -824,7 +845,7 @@ const fs::path& DatabasePages::file() const {
 
 const Json& DatabasePages::document() const {
   static const Json empty;
-  return m->current ? m->current->data : empty;
+  return m->current != nullptr ? m->current->value() : empty;
 }
 
 const std::string& DatabasePages::error() const {
@@ -835,7 +856,7 @@ DatabasePages::RecordWatch DatabasePages::watchRecord(std::string_view pointer) 
   auto* const page = m->current;
   constexpr std::string_view prefix = "/templates/";
   if (page != nullptr && page->schema == Schema::Templates && pointer.starts_with(prefix)) {
-    const auto& items = page->data.at("templates");
+    const auto& items = page->value().at("templates");
     const auto index = rpgm::fieldIndex(pointer.substr(prefix.size()), items.size());
     return index && items.at(*index).is_object() ? watchPath({"templates", std::to_string(*index)}) : RecordWatch{};
   }
@@ -844,8 +865,8 @@ DatabasePages::RecordWatch DatabasePages::watchRecord(std::string_view pointer) 
     return {};
   }
 
-  const auto slot = rpgm::fieldIndex(pointer.substr(1), page->data.size());
-  if (!slot || *slot == 0 || !page->data.at(*slot).is_object()) {
+  const auto slot = rpgm::fieldIndex(pointer.substr(1), page->value().size());
+  if (!slot || *slot == 0 || !page->value().at(*slot).is_object()) {
     return {};
   }
 
@@ -1025,7 +1046,7 @@ bool DatabasePages::undo(bool redo, RestoredRow* restored) {
 
 const DatabasePages::Json* DatabasePages::modifiedDocument(std::string_view file) const {
   const auto it = m->documents.find(m->directory / file);
-  return it != m->documents.end() && it->second->modified() ? &it->second->data : nullptr;
+  return it != m->documents.end() && it->second->modified() ? &it->second->value() : nullptr;
 }
 
 bool DatabasePages::currentModified() const {
@@ -1044,7 +1065,7 @@ bool DatabasePages::readNames(bool variables, Names& labels) {
     return false;
   }
 
-  return rpgm::readSystemNames(m->documents.at(path)->data, variables ? "variables" : "switches", labels);
+  return rpgm::readSystemNames(m->documents.at(path)->value(), variables ? "variables" : "switches", labels);
 }
 
 bool DatabasePages::setNames(bool variables, const Names& before, const Names& after) {
@@ -1059,7 +1080,7 @@ bool DatabasePages::setNames(bool variables, const Names& before, const Names& a
     return m->fail(tr("This exceeds the project’s object limit."));
   }
 
-  auto updated = rpgm::replaceSystemNames(found->second->data, key, before, after);
+  auto updated = rpgm::replaceSystemNames(found->second->value(), key, before, after);
   return updated && m->edit(found->second.get(), variables ? "/variables" : "/switches", std::move(*updated));
 }
 
@@ -1079,7 +1100,7 @@ void DatabasePages::discard() {
 const DatabasePages::Json* DatabasePages::editedCatalogue(std::string_view kind) const {
   if (kind == "elements" && !m->directory.empty()) {
     const auto system = m->documents.find(rpgm::files::dataFile(m->directory, rpgm::files::SYSTEM));
-    return system == m->documents.end() ? nullptr : &system->second->data;
+    return system == m->documents.end() ? nullptr : &system->second->value();
   }
 
   const auto group = std::ranges::find(constants::GROUPS, kind, &constants::Group::key);
@@ -1088,7 +1109,7 @@ const DatabasePages::Json* DatabasePages::editedCatalogue(std::string_view kind)
   }
 
   const auto entry = m->documents.find(rpgm::files::dataFile(m->directory, group->file));
-  return entry == m->documents.end() ? nullptr : &entry->second->data;
+  return entry == m->documents.end() ? nullptr : &entry->second->value();
 }
 
 std::map<int, std::string> DatabasePages::constantNames(std::string_view key) const {
@@ -1115,7 +1136,7 @@ std::map<int, std::string> DatabasePages::constantNames(std::string_view key) co
     return names;
   }
 
-  const auto& value = input ? input->value() : doc->second->data;
+  const auto& value = input ? input->value() : doc->second->value();
   if (key == "variables" || key == "switches") {
     if (!value.contains(key) || !value[key].is_array()) {
       return names;
@@ -1141,11 +1162,11 @@ bool DatabasePages::stageConstants(rpgm::DatabaseSave& batch) {
 
   m->error.clear();
   const auto doc = m->documents.find(rpgm::files::dataFile(m->directory, extensionFiles::CONSTANTS));
-  if (doc == m->documents.end() || !::GameConstants::validExports(doc->second->data)) {
+  if (doc == m->documents.end() || !::GameConstants::validExports(doc->second->value())) {
     return m->fail(tr("Check for duplicate IDs, duplicate aliases or invalid constants."));
   }
 
-  const auto& data = doc->second->data;
+  const auto& data = doc->second->value();
   const auto path = m->directory.parent_path() / "js" / extensionFiles::SCRIPT;
   if (!m->safeDirectory(path)) {
     return m->fail(tr("Invalid directory for Constants.js."));
@@ -1253,20 +1274,20 @@ bool DatabasePages::stagePages(rpgm::DatabaseSave& batch, SaveScope scope) {
     }
 
     if (page.schema == Schema::Constants) {
-      if (!::GameConstants::validExports(page.data)) {
+      if (!::GameConstants::validExports(page.value())) {
         return m->fail(tr("Check for duplicate IDs, duplicate aliases or invalid constants."));
       }
 
-      if (page.data.value("generateJS", false) && !stageConstants(batch)) {
+      if (page.value().value("generateJS", false) && !stageConstants(batch)) {
         return false;
       }
     }
 
     std::error_code error;
     fs::create_directories(path.parent_path(), error);
-    auto bytes = page.data.dump(2, ' ', false, Json::error_handler_t::replace);
+    auto bytes = page.value().dump(2, ' ', false, Json::error_handler_t::replace);
     auto data = Json::parse(bytes, nullptr, false);
-    if (error || data != page.data) {
+    if (error || data != page.value()) {
       return m->fail(trFormat("Cannot prepare {}. Check for external changes or write errors.", path.filename().string()));
     }
 
@@ -1278,11 +1299,16 @@ bool DatabasePages::stagePages(rpgm::DatabaseSave& batch, SaveScope scope) {
       }
 
       if (const auto current = pending.lock()) {
-        current->accept(*saved);
+        current->accept(saved);
       }
     };
 
-    if (!batch.stage(path, page.bytes, saved->source(), accept)) {
+    std::optional<std::string> original;
+    if (!page.input->source().empty()) {
+      original = page.input->source();
+    }
+
+    if (!batch.stage(path, std::move(original), saved->source(), accept)) {
       return m->fail(trFormat("Cannot prepare {}. Check for external changes or write errors.", path.filename().string()));
     }
   }

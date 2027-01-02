@@ -238,6 +238,21 @@ std::string title(Kind kind) {
 
 } // namespace
 
+std::optional<CommandReference::Kind> CommandReference::gameDataKind(GameDataType type) {
+  switch (type) {
+  case GameDataType::Item:
+    return CommandReference::Kind::Item;
+  case GameDataType::Weapon:
+    return CommandReference::Kind::Weapon;
+  case GameDataType::Armor:
+    return CommandReference::Kind::Armor;
+  case GameDataType::Actor:
+    return CommandReference::Kind::Actor;
+  default:
+    return std::nullopt;
+  }
+}
+
 std::optional<std::string> CommandReference::controlCaption(const EventPageExtras* page, int id, bool variable) {
   if (page != nullptr) {
     return page->controlLabel(id, variable);

@@ -1,16 +1,17 @@
+#pragma once
+
 #include "Database/Actor.hpp"
 #include "Database/Actors.hpp"
-#include "Database/Enums.hpp"
-#include "Database/System.hpp"
-#include "Database/Vehicle.hpp"
-#include "Editor/Map/Commands/EventFieldController.hpp"
-#pragma once
 #include "Database/Database.hpp"
+#include "Database/Enums.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/ChangeEquipment.hpp"
 #include "Database/Globals.hpp"
 #include "Database/PictureEasing.hpp"
+#include "Database/System.hpp"
+#include "Database/Vehicle.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/Project.hpp"
@@ -22,12 +23,64 @@
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/ListWidget.hpp"
 #include "glacier/widgets/views/TableView.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <format>
 #include <initializer_list>
 #include <magic_enum/magic_enum.hpp>
+#include <optional>
 #include <string>
 #include <vector>
+
+inline bool testCommandFieldRecords(bool mz) {
+  using Json = nlohmann::ordered_json;
+  using Kind = editor::CommandReference::Kind;
+  const auto check = [mz](EventCode code, const Json& args, size_t index, std::optional<Kind> expected) {
+    Json row{{"code", magic_enum::enum_integer(code)}, {"parameters", args}};
+    editor::EventFieldController controller(row);
+    controller.load(magic_enum::enum_integer(code), mz);
+    const auto& fields = controller.fields();
+    const auto field = std::ranges::find(fields, index, &editor::EventFieldController::Field::index);
+    if (field == fields.end() || field->record != expected || row.at("parameters") != args) {
+      return false;
+    }
+
+    if (expected) {
+      controller.setNumber(*field, 7);
+      auto edited = args;
+      edited.at(index) = 7;
+      return row.at("parameters") == edited;
+    }
+
+    return true;
+  };
+
+  const auto gameData = [&](GameDataType type, std::optional<Kind> kind) {
+    return check(
+        EventCode::Control_Variables,
+        Json::array({1, 1, magic_enum::enum_integer(VariableControlOperation::Set), magic_enum::enum_integer(VariableControlOperand::Game_Data), magic_enum::enum_integer(type), 1, 0, "extra"}), 5,
+        kind);
+  };
+
+  if (!gameData(GameDataType::Item, Kind::Item) || !gameData(GameDataType::Weapon, Kind::Weapon) || !gameData(GameDataType::Armor, Kind::Armor) || !gameData(GameDataType::Actor, Kind::Actor) ||
+      !gameData(GameDataType::Party, std::nullopt) || !gameData(GameDataType::Enemy, std::nullopt)) {
+    return false;
+  }
+
+  const auto actor = [&](ActorConditionType test, Kind kind) {
+    return check(EventCode::Conditional_Branch, Json::array({magic_enum::enum_integer(ConditionType::Actor), 1, magic_enum::enum_integer(test), 2, "extra"}), 3, kind);
+  };
+
+  const auto owned = [&](ConditionType type, Kind kind) {
+    return check(EventCode::Conditional_Branch, Json::array({magic_enum::enum_integer(type), 1, true, "extra"}), 1, kind);
+  };
+
+  return actor(ActorConditionType::Class, Kind::Class) && actor(ActorConditionType::Skill, Kind::Skill) && actor(ActorConditionType::State, Kind::State) &&
+         actor(ActorConditionType::Weapon, Kind::Weapon) && actor(ActorConditionType::Armor, Kind::Armor) && owned(ConditionType::Item, Kind::Item) && owned(ConditionType::Weapon, Kind::Weapon) &&
+         owned(ConditionType::Armor, Kind::Armor) &&
+         check(EventCode::Conditional_Branch, Json::array({magic_enum::enum_integer(ConditionType::Enemy), 0, magic_enum::enum_integer(EnemyConditionType::State), 2}), 3, Kind::State) &&
+         check(EventCode::Conditional_Branch, Json::array({magic_enum::enum_integer(ConditionType::Actor), 1, magic_enum::enum_integer(ActorConditionType::Name), "Harold"}), 3, std::nullopt);
+}
 
 inline bool testCommandReferences() {
   using Json = nlohmann::ordered_json;
@@ -100,6 +153,10 @@ inline bool testCommandReferences() {
   };
 
   for (const bool mz : {true, false}) {
+    if (!testCommandFieldRecords(mz)) {
+      return false;
+    }
+
     form.setMZ(mz);
     for (const auto type : {GameDataType::Item, GameDataType::Weapon, GameDataType::Armor, GameDataType::Actor}) {
       const int property = type == GameDataType::Actor ? magic_enum::enum_integer(ActorDataSource::Max_HP) : 99;

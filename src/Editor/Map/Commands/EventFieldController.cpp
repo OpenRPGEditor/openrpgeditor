@@ -1069,8 +1069,26 @@ void EventFieldController::rebuild() {
         select(2, trNoop("Test"), {enumOption(EnemyConditionType::Appeared, trNoop("Appeared")), enumOption(EnemyConditionType::State, trNoop("State"))});
       }
 
-      if (type == ConditionType::Actor ? !is(2, ActorConditionType::In_The_Party) : !is(2, EnemyConditionType::Appeared)) {
-        reference(3, type == ConditionType::Actor && is(2, ActorConditionType::Name) ? trNoop("Name") : trNoop("Condition ID"));
+      if (type == ConditionType::Enemy) {
+        if (is(2, EnemyConditionType::State)) {
+          record(3, trNoop("State"), Kind::State);
+        } else if (!is(2, EnemyConditionType::Appeared)) {
+          reference(3, trNoop("Condition ID"));
+        }
+      } else if (is(2, ActorConditionType::Name)) {
+        field(3, trNoop("Name"));
+      } else if (is(2, ActorConditionType::Class)) {
+        record(3, trNoop("Class"), Kind::Class);
+      } else if (is(2, ActorConditionType::Skill)) {
+        record(3, trNoop("Skill"), Kind::Skill);
+      } else if (is(2, ActorConditionType::Weapon)) {
+        record(3, trNoop("Weapon"), Kind::Weapon);
+      } else if (is(2, ActorConditionType::Armor)) {
+        record(3, trNoop("Armor"), Kind::Armor);
+      } else if (is(2, ActorConditionType::State)) {
+        record(3, trNoop("State"), Kind::State);
+      } else if (!is(2, ActorConditionType::In_The_Party)) {
+        reference(3, trNoop("Condition ID"));
       }
     } else if (type == ConditionType::Vehicle) {
       select(1, trNoop("Vehicle"), {enumOption(VehicleType::Boat, trNoop("Boat")), enumOption(VehicleType::Ship, trNoop("Ship")), enumOption(VehicleType::Airship, trNoop("Airship"))});
@@ -1086,7 +1104,17 @@ void EventFieldController::rebuild() {
                  enumOption(GoldComparisonType::LessThan, trNoop("Less than")),
              });
     } else {
-      reference(1, conditions.at(magic_enum::enum_integer(type)).second.c_str(), type == ConditionType::Item || type == ConditionType::Weapon || type == ConditionType::Armor ? 1 : 0);
+      const auto* label = conditions.at(magic_enum::enum_integer(type)).second.c_str();
+      if (type == ConditionType::Item) {
+        record(1, label, Kind::Item);
+      } else if (type == ConditionType::Weapon) {
+        record(1, label, Kind::Weapon);
+      } else if (type == ConditionType::Armor) {
+        record(1, label, Kind::Armor);
+      } else {
+        reference(1, label, 0);
+      }
+
       if (type == ConditionType::Weapon || type == ConditionType::Armor) {
         field(2, trNoop("Include equipment"));
       }
@@ -1126,7 +1154,13 @@ void EventFieldController::rebuild() {
       field(4, trNoop("Minimum"), -99999999, 99999999);
       field(5, trNoop("Maximum"), -99999999, 99999999);
     } else if (is(3, VariableControlOperand::Game_Data)) {
-      reference(5, trNoop("Data ID"), 0);
+      const auto type = args.size() > 4 && rpgm::wholeNumber(args.at(4)) ? magic_enum::enum_cast<GameDataType>(args.at(4).get<int>()) : std::nullopt;
+      if (const auto kind = type.and_then(CommandReference::gameDataKind)) {
+        record(5, trNoop("Data ID"), *kind);
+      } else {
+        reference(5, trNoop("Data ID"), 0);
+      }
+
       field(6, trNoop("Property"));
     } else if (is(3, VariableControlOperand::Variable)) {
       record(4, trNoop("Variable ID"), Kind::Variable);

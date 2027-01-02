@@ -4,6 +4,8 @@
 #include <optional>
 #include <string>
 
+enum class GameDataType;
+
 namespace editor {
 class FormBindings;
 class EventPageExtras;
@@ -39,6 +41,7 @@ public:
     int slot{};
   };
 
+  [[nodiscard]] static std::optional<Kind> gameDataKind(GameDataType type);
   [[nodiscard]] static std::optional<std::string> controlCaption(const EventPageExtras* page, int id, bool variable);
   static void openControl(ObjectPicker& picker, EventPageExtras* page, int id, bool variable);
 

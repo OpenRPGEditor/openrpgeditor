@@ -25,23 +25,6 @@
 
 namespace editor {
 
-namespace {
-std::optional<CommandReference::Kind> recordKind(GameDataType type) {
-  switch (type) {
-  case GameDataType::Item:
-    return CommandReference::Kind::Item;
-  case GameDataType::Weapon:
-    return CommandReference::Kind::Weapon;
-  case GameDataType::Armor:
-    return CommandReference::Kind::Armor;
-  case GameDataType::Actor:
-    return CommandReference::Kind::Actor;
-  default:
-    return std::nullopt;
-  }
-}
-} // namespace
-
 VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
 : glacier::Widget(parent) {
   auto* layout = setLayout<glacier::VBoxLayout>();
@@ -227,13 +210,13 @@ bool VariableOperandForm::usesValue() const {
 }
 
 void VariableOperandForm::openDataPicker(ObjectPicker& picker, bool grouped) const {
-  if (const auto kind = recordKind(m_type)) {
+  if (const auto kind = CommandReference::gameDataKind(m_type)) {
     CommandReference::open(picker, {.kind = *kind}, m_data->value(), grouped);
   }
 }
 
 void VariableOperandForm::acceptData(int id) {
-  if (const auto kind = recordKind(m_type); kind && CommandReference::contains({.kind = *kind}, id)) {
+  if (const auto kind = CommandReference::gameDataKind(m_type); kind && CommandReference::contains({.kind = *kind}, id)) {
     m_data->setValue(id);
   }
 
@@ -289,7 +272,7 @@ void VariableOperandForm::refreshTargets(int value) {
 }
 
 void VariableOperandForm::refreshRecord() {
-  const auto kind = recordKind(m_type);
+  const auto kind = CommandReference::gameDataKind(m_type);
   const auto name = kind ? CommandReference::caption({.kind = *kind}, m_data->value()) : std::nullopt;
   m_dataPicker->setVisible(name.has_value());
   m_dataPicker->setText(name.value_or(std::string{}));

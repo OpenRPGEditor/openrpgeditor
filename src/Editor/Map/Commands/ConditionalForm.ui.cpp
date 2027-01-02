@@ -12,6 +12,8 @@ const ::glacier::LayoutDefinition CONDITIONAL_FORM{
     auto& node1 = root.children.at(0);
     node1.type = "TabWidget";
     node1.id = "branchTabs";
+    node1.properties = R"({"pages":{"page0":"Data","page1":"Actor","page2":"Entity","page3":"Misc"},"scrollButtons":false})";
+    node1.translatable = true;
     node1.height = 32.0F;
     auto& node2 = root.children.at(1);
     node2.id = "page0";

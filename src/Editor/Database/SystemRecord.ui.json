@@ -5,6 +5,13 @@
     {
       "type": "TabWidget",
       "id": "sections",
+      "translatable": true,
+      "properties": {
+        "pages": {
+          "general": "System",
+          "settings": "Commands and Settings"
+        }
+      },
       "height": 33
     },
     {

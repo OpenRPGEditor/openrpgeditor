@@ -120,9 +120,6 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
   }
 
   form.bind(m_tabs, "branchTabs");
-  for (size_t i = 0; i < m_pages.size(); ++i) {
-    form.bind(m_pages.at(i), std::format("page{}", i));
-  }
 
   for (size_t i = 0; i < m_types.size(); ++i) {
     form.bind(m_types.at(i), std::format("condition{}", i));
@@ -182,15 +179,6 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
   m_loading = true;
 
   m_script->setSizePolicy(glacier::SizePolicy::ignored());
-  for (auto* page : m_pages) {
-    m_tabs->addTab("");
-  }
-
-  m_tabs->setScrollButtonsVisible(false);
-  m_tabs->currentChanged.connect([this](int page) {
-    showPage(page);
-  });
-
   m_choices = {m_characterChoice, m_enemy, m_switch, m_self, m_comparison, m_letter, m_timer, m_direction, m_vehicle, m_goldComparison, m_key, m_keyState};
   translate();
   for (size_t i = 0; i < m_types.size(); ++i) {
@@ -292,10 +280,6 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
 void ConditionalForm::translate() {
   const bool loading = m_loading;
   m_loading = true;
-  m_tabs->setTabText(magic_enum::enum_integer(Page::Data), glacier::tr("Data"));
-  m_tabs->setTabText(magic_enum::enum_integer(Page::Actor), glacier::tr("Actor"));
-  m_tabs->setTabText(magic_enum::enum_integer(Page::Entity), glacier::tr("Entity"));
-  m_tabs->setTabText(magic_enum::enum_integer(Page::Misc), glacier::tr("Misc"));
   auto set = [](glacier::ComboBox* choice, std::vector<std::string> items) {
     int index = choice->currentIndex();
     choice->setItems(std::move(items));
@@ -386,16 +370,9 @@ bool ConditionalForm::load(const Json& args, EventPageExtras* source, bool mz) {
   m_vehicle->setCurrentIndex(parameter(ConditionType::Vehicle, 1));
   const int page = magic_enum::enum_integer(PAGES.at(static_cast<std::size_t>(m_type)));
   m_tabs->setCurrentIndex(page);
-  showPage(page);
   update();
   m_loading = false;
   return true;
-}
-
-void ConditionalForm::showPage(int page) {
-  for (size_t i = 0; i < m_pages.size(); ++i) {
-    m_pages.at(i)->setVisible(std::cmp_equal(i, page));
-  }
 }
 
 void ConditionalForm::updateEnemy(bool hide) {

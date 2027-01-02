@@ -5,6 +5,16 @@
     {
       "type": "TabWidget",
       "id": "branchTabs",
+      "translatable": true,
+      "properties": {
+        "pages": {
+          "page0": "Data",
+          "page1": "Actor",
+          "page2": "Entity",
+          "page3": "Misc"
+        },
+        "scrollButtons": false
+      },
       "height": 32
     },
     {

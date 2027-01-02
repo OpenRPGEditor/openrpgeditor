@@ -12,6 +12,8 @@ const ::glacier::LayoutDefinition TERMS_RECORD{
     auto& node1 = root.children.at(0);
     node1.type = "TabWidget";
     node1.id = "sections";
+    node1.properties = R"({"pages":{"basic":"Basic Statuses","params":"Parameters","commands":"Commands","messages":"Messages"}})";
+    node1.translatable = true;
     node1.height = 33.0F;
     auto& node2 = root.children.at(1);
     node2.id = "basic";

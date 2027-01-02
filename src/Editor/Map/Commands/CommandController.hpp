@@ -127,13 +127,23 @@ public:
     m_document.refreshEventName(id);
   }
 
+  struct Selection {
+    int focus{-1};
+    int anchor{-1};
+    EventCommandEditor::Range range;
+    std::set<int> folded;
+    std::set<int> reversed;
+  };
+
+  void saveSelection(Selection& selection) const;
   void bind(CommandView& view, Json& list, int selected = 0);
+  void bind(CommandView& view, Json& list, const Selection& selection);
   void update(CommandView& view, Json& list, Result result, bool replacing = false);
   void toggle(CommandView& view, Json& list, int visual);
   void reveal(CommandView& view, Json& list, int row);
 
   [[nodiscard]] int movementStep(int owner) const {
-    return owner == m_focus ? m_movementStep : -1;
+    return owner == m_owner ? m_movementStep : -1;
   }
 
   [[nodiscard]] int sourceRow(int visual) const {
@@ -141,7 +151,7 @@ public:
   }
 
   [[nodiscard]] EventCommandEditor::Range range(const EventCommandEditor& model, int row, bool removing = false) const {
-    if (row != m_focus) {
+    if (row != m_owner) {
       return model.block(row);
     }
 
@@ -241,10 +251,16 @@ private:
   std::set<int> m_folded;
 
   void highlight(CommandView& view, int visualRow, EventCommandEditor::Range range) {
-    m_focus = m_visible.at(view.ownerRow(visualRow));
     m_movementStep = -1;
-    m_range = range;
+    // History follows the clicked line. Editing and clipboard operations target its group.
+    m_focus = sourceRow(visualRow);
+    m_owner = m_visible.at(view.ownerRow(visualRow));
     view.selectGroup(visualRow);
+    highlightRange(view, range);
+  }
+
+  void highlightRange(CommandView& view, EventCommandEditor::Range range) {
+    m_range = range;
     const auto first = std::ranges::lower_bound(m_visible, range.first);
     const auto end = std::ranges::upper_bound(m_visible, range.last);
     if (first < end) {
@@ -257,6 +273,7 @@ private:
   std::set<int> m_reversed;
   int m_anchor = -1;
   int m_focus = -1;
+  int m_owner = -1;
   int m_movementStep = -1;
   EventCommandEditor::Range m_range;
 };

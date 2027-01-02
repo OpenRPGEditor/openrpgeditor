@@ -17,7 +17,24 @@
 #include <vector>
 
 namespace editor {
+void CommandController::saveSelection(Selection& selection) const {
+  selection.focus = m_focus;
+  selection.anchor = m_anchor;
+  selection.range = m_range;
+  if (selection.folded != m_folded) {
+    selection.folded = m_folded;
+  }
+
+  if (selection.reversed != m_reversed) {
+    selection.reversed = m_reversed;
+  }
+}
+
 void CommandController::bind(CommandView& view, Json& list, int selected) {
+  bind(view, list, Selection{.focus = selected});
+}
+
+void CommandController::bind(CommandView& view, Json& list, const Selection& selection) {
   m_viewDestroyed = view.destroyed.connectScoped([this](glacier::Object*) {
     m_document.onLineChanged({});
     m_viewDestroyed.disconnect();
@@ -30,10 +47,16 @@ void CommandController::bind(CommandView& view, Json& list, int selected) {
     }
   });
 
-  m_folded.clear();
-  m_reversed.clear();
+  m_folded = selection.folded;
+  m_reversed = selection.reversed;
   m_document.load(list);
-  display(view, list, selected);
+  display(view, list, selection.focus);
+
+  // The saved range uses source rows. Folded commands can occupy several of them.
+  if (selection.anchor >= 0 && selection.focus >= 0 && m_focus == selection.focus) {
+    m_anchor = selection.anchor;
+    highlightRange(view, selection.range);
+  }
 }
 
 void CommandController::remapFolds(Result result, int delta, bool replacing) {
@@ -109,6 +132,8 @@ void CommandController::reveal(CommandView& view, Json& list, int row) {
 void CommandController::display(CommandView& view, Json& list, int selected) {
   m_anchor = -1;
   m_focus = -1;
+  m_owner = -1;
+  m_movementStep = -1;
   m_range = {};
   m_visible.clear();
   view.reset();

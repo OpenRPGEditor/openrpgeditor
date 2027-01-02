@@ -908,6 +908,31 @@ int main() {
       continue;
     }
 
+    const Json header{{"code", magic_enum::enum_integer(pair.parent)}, {"indent", 0}, {"parameters", Json::array()}};
+    const Json child{{"code", magic_enum::enum_integer(pair.child)}, {"indent", nullptr}, {"parameters", Json::array()}, {"slot", "original"}};
+    const auto group = Json::array({header, child});
+    for (const int depth : {0, 1}) {
+      auto destination = Json::array({{{"code", magic_enum::enum_integer(EventCode::Wait)}, {"indent", depth}, {"parameters", {5}}}});
+      rpgm::CommandSequence editor(destination);
+      auto expected = group;
+      if (depth != 0) {
+        for (auto& row : expected) {
+          row.at("indent") = depth;
+        }
+      }
+
+      if (editor.insert(0, group) != 0 || editor.copy(0) != expected) {
+        return EXIT_FAILURE;
+      }
+
+      auto malformed = group;
+      malformed.back().at("indent") = "bad";
+      const auto before = destination;
+      if (editor.insert(0, malformed) >= 0 || destination != before) {
+        return EXIT_FAILURE;
+      }
+    }
+
     const auto children = [&](const Json& list) {
       auto rows = Json::array();
       for (const auto& row : list) {

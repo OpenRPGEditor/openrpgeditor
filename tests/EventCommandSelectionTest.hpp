@@ -55,6 +55,16 @@ inline bool testCommandSelection(editor::EventDialog& dialog, editor::CommandVie
     return false;
   }
 
+  dialog.handle({.type = KeyDelete}, viewport);
+  if (table.rowCount() != 7 || dialog.event() == before) {
+    return false;
+  }
+
+  dialog.handle({.type = KeyUndo}, viewport);
+  if (!selected(0, 3) || dialog.event() != before) {
+    return false;
+  }
+
   click(3, true, false, true);
   if (!selected(3, 6)) {
     return false;

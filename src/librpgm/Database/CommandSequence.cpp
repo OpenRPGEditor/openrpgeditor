@@ -868,14 +868,32 @@ bool CommandSequence::reindent(Json& rows, int target) const {
     return false;
   }
 
+  // A direct text append can start with a continuation. Array inserts
+  // separately require a complete first block.
+  int head = CommandRows::parentCode(CommandRows::codeOf(rows.front()));
+  int level = base;
   for (auto& row : rows) {
-    const int level = CommandRows::levelOf(row);
-    if (CommandRows::codeOf(row) < 0 || level < base || level - base > std::numeric_limits<int>::max() - depth) {
+    const int type = CommandRows::codeOf(row);
+    const int owner = CommandRows::parentCode(type);
+    const bool attached = owner >= 0;
+    if (attached && owner != head) {
       return false;
     }
 
-    if (level != level - base + depth || !row.contains("indent")) {
-      row["indent"] = level - base + depth;
+    if (!attached) {
+      head = type;
+      level = CommandRows::levelOf(row);
+    } else if (CommandRows::levelOf(row) < 0 && !row.at("indent").is_null()) {
+      return false;
+    }
+
+    if (type < 0 || level < base || level - base > std::numeric_limits<int>::max() - depth) {
+      return false;
+    }
+
+    // A same-depth transfer keeps the imported representation intact.
+    if (base != depth || (!attached && !row.contains("indent"))) {
+      row.update({{"indent", level - base + depth}});
     }
   }
 

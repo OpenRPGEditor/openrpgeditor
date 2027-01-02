@@ -89,10 +89,10 @@ private:
   glacier::PushButton* m_insertKeys{};
   std::unique_ptr<EventLocaleDialog> m_locale;
 
-  void syncTabs(int current);
+  void syncTabs(int current, const CommandController::Selection& selection = {});
   void closePage(int index);
   void movePage(int from, int to);
-  void showPage();
+  void showPage(const CommandController::Selection& selection = {});
   enum class PageAction {
     Add,
     Cut,
@@ -123,6 +123,7 @@ private:
   struct Revision {
     nlohmann::ordered_json event;
     int page;
+    CommandController::Selection commands;
   };
 
   void record();

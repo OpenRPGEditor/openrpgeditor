@@ -14,7 +14,7 @@ struct Group {
   const char* fallback;
 };
 
-inline constexpr std::array GROUPS{
+inline constexpr std::array gkGroups{
     Group{.key = "variables", .title = trNoop("Variables"), .file = rpgm::files::SYSTEM, .prefix = "VAR_", .singular = "Variable", .fallback = "VARIABLE"},
     Group{.key = "switches", .title = trNoop("Switches"), .file = rpgm::files::SYSTEM, .prefix = "SW_", .singular = "Switch", .fallback = "SWITCH"},
     Group{.key = "actors", .title = trNoop("Actors"), .file = rpgm::files::ACTORS, .prefix = "ACT_", .singular = "Actor", .fallback = "ACTOR"},
@@ -31,4 +31,14 @@ inline constexpr std::array GROUPS{
     Group{.key = "commonEvents", .title = trNoop("Common Events"), .file = rpgm::files::COMMON_EVENTS, .prefix = "CMN_", .singular = "Common Event", .fallback = "COMMON_EVENT"},
     Group{.key = "maps", .title = trNoop("Maps"), .file = rpgm::files::MAP_INFOS, .prefix = "MAP_", .singular = "Map", .fallback = "MAP"},
 };
+
+[[nodiscard]] constexpr const Group* findGroup(std::string_view key) {
+  for (const auto& group : gkGroups) {
+    if (key == group.key) {
+      return &group;
+    }
+  }
+
+  return nullptr;
+}
 } // namespace editor::constants

@@ -255,16 +255,16 @@ void exercise() {
 
   // Use the same ID in every section to catch edits routed to a stale group.
   Json exports = pages.document();
-  for (const auto& group : editor::constants::GROUPS) {
+  for (const auto& group : editor::constants::gkGroups) {
     exports.update(Json{{group.key, Json::array({Json::array({1, group.fallback})})}});
   }
 
   require(pages.set("", exports));
   editor.refresh();
-  require(tabs->count() == std::ssize(editor::constants::GROUPS));
+  require(tabs->count() == std::ssize(editor::constants::gkGroups));
   for (int index = 0; index < tabs->count(); ++index) {
     selectSection(index);
-    const auto& group = editor::constants::GROUPS.at(static_cast<std::size_t>(index));
+    const auto& group = editor::constants::gkGroups.at(static_cast<std::size_t>(index));
     require(table->rowCount() == 1 && alias->text() == group.fallback);
     click(alias->geometry());
     require(editor.handle({.type = KeySelectAll, .control = true}, area));
@@ -281,7 +281,7 @@ void exercise() {
   const auto generated = read(js);
   for (int index = tabs->count() - 1; index >= 0; --index) {
     selectSection(index);
-    const auto& group = editor::constants::GROUPS.at(static_cast<std::size_t>(index));
+    const auto& group = editor::constants::gkGroups.at(static_cast<std::size_t>(index));
     const auto name = std::format("{}_EDIT", group.fallback);
     require(alias->text() == name && generated.contains(std::format("const {}{} = 1;", group.prefix, name)));
     press("remove");

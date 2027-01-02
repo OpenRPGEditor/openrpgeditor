@@ -42,7 +42,7 @@ struct GameConstants::Impl {
   glacier::ScopedConnection translation;
 
   [[nodiscard]] const constants::Group& group() const {
-    return constants::GROUPS.at(static_cast<std::size_t>(tabs->currentIndex()));
+    return constants::gkGroups.at(static_cast<std::size_t>(tabs->currentIndex()));
   }
 
   void status(std::string text) const {
@@ -69,7 +69,7 @@ struct GameConstants::Impl {
     bindings.bind(apply, "apply");
     bindings.bind(remove, "remove");
     bindings.bind(add, "add");
-    if (!bindings.valid() || !std::cmp_equal(tabs->count(), constants::GROUPS.size())) {
+    if (!bindings.valid() || !std::cmp_equal(tabs->count(), constants::gkGroups.size())) {
       tabs = nullptr;
       table = nullptr;
       return;

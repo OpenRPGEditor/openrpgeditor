@@ -912,7 +912,7 @@ add_executable(rpgm_round_trip_test "${PROJECT_SOURCE_DIR}/src/librpgm/tests/Com
 target_link_libraries(rpgm_round_trip_test PRIVATE RPGM::Model)
 add_test(NAME rpgm_round_trip COMMAND rpgm_round_trip_test)
 
-add_executable(ore_reference_search_test "${CMAKE_CURRENT_LIST_DIR}/../src/librpgm/tests/ReferenceSearchTest.cpp")
+add_executable(ore_reference_search_test "${PROJECT_SOURCE_DIR}/src/librpgm/tests/ReferenceSearchTest.cpp")
 target_link_libraries(ore_reference_search_test PRIVATE RPGM::Model)
 add_test(NAME reference_search COMMAND ore_reference_search_test)
 
@@ -920,7 +920,7 @@ add_executable(rpgm_movement_route_test "${PROJECT_SOURCE_DIR}/src/librpgm/tests
 target_link_libraries(rpgm_movement_route_test PRIVATE RPGM::Model)
 add_test(NAME movement_route_insert COMMAND rpgm_movement_route_test)
 
-add_executable(ore_autotile_update_test "${CMAKE_CURRENT_LIST_DIR}/../src/librpgm/tests/AutotileUpdateTest.cpp")
+add_executable(ore_autotile_update_test "${PROJECT_SOURCE_DIR}/src/librpgm/tests/AutotileUpdateTest.cpp")
 target_link_libraries(ore_autotile_update_test PRIVATE RPGM::Model)
 add_test(NAME autotile_update COMMAND ore_autotile_update_test)
 

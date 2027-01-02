@@ -1,4 +1,5 @@
 #include "Database/Docs.hpp"
+#include "Database/JsonFormat.hpp"
 
 #include "Database/IModifiable.hpp"
 #include "Database/ProjectExtensions.hpp"
@@ -42,7 +43,7 @@ bool Docs::serialize(const std::filesystem::path& path) {
     return false;
   }
 
-  if (!rpgm::writeFileAtomic(path, data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace))) {
+  if (!rpgm::writeFileAtomic(path, data.dump(rpgm::jsonIndent(path), ' ', false, nlohmann::ordered_json::error_handler_t::replace))) {
     return false;
   }
 

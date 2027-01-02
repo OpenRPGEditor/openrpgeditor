@@ -41,16 +41,20 @@ inline std::filesystem::path lastProject(const glacier::Settings& settings) {
 
 // Store a per-project exception outside a stock game. Settings paths use
 // slashes as separators, so encode the canonical folder as one key.
-inline std::string extensionOptOutKey(const std::filesystem::path& root) {
+inline std::string projectKey(const std::filesystem::path& root) {
   std::error_code error;
   const auto resolved = std::filesystem::canonical(root, error);
   const auto bytes = (error ? root.lexically_normal() : resolved).generic_u8string();
-  std::string key = "projectExtensionOptOut/path-";
+  std::string key = "path-";
   for (const auto byte : bytes) {
     key += std::format("{:02x}", static_cast<unsigned char>(byte));
   }
 
   return key;
+}
+
+inline std::string extensionOptOutKey(const std::filesystem::path& root) {
+  return "projectExtensionOptOut/" + projectKey(root);
 }
 
 inline bool autoEnableExtensions(const glacier::Settings& settings, const std::filesystem::path& root) {

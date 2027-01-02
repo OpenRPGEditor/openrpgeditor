@@ -2,6 +2,8 @@
 #include "Database/Database.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DocumentSource.hpp"
+#include "Database/JsonFormat.hpp"
+#include "Database/JsonTransaction.hpp"
 #include "Database/MapData.hpp"
 #include "Database/MapInfos.hpp"
 #include "Database/MapSplit.hpp"
@@ -1153,7 +1155,7 @@ bool MapTreeDocument::save(MapState* canvas, const std::map<int, RegionDefinitio
     : id(id)
     , path(std::move(file))
     , source(std::move(source))
-    , next(std::make_shared<rpgm::JsonTransaction>(value, value.dump(-1, ' ', false, Json::error_handler_t::replace)))
+    , next(std::make_shared<rpgm::JsonTransaction>(value, value.dump(rpgm::jsonIndent(path), ' ', false, Json::error_handler_t::replace)))
     , output(path) {}
   };
 

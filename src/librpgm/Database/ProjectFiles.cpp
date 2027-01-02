@@ -1,5 +1,6 @@
 #include "Database/ProjectFiles.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/JsonFormat.hpp"
 #include "Utils/AtomicFile.hpp"
 
 #include "Database/Audio.hpp"
@@ -90,7 +91,7 @@ bool editJson(const std::filesystem::path& path, const Apply& apply) {
     return true;
   }
 
-  const auto bytes = edited.dump(4, ' ', false, Json::error_handler_t::replace);
+  const auto bytes = edited.dump(rpgm::jsonIndent(path), ' ', false, Json::error_handler_t::replace);
   rpgm::AtomicFile output(path);
   return Json::parse(bytes, nullptr, false) == edited && output.stageChecked(bytes, input->source()) && output.commit();
 }
@@ -393,7 +394,7 @@ struct TemplateFiles {
 bool writeBlank(const fs::path& root, const NewProject& project) {
   const auto data = root / "data";
   const auto write = [&](const fs::path& name, const Json& value) {
-    const auto bytes = value.dump(-1, ' ', false, Json::error_handler_t::replace);
+    const auto bytes = value.dump(rpgm::jsonIndent(data / name), ' ', false, Json::error_handler_t::replace);
     return Json::parse(bytes, nullptr, false) == value && rpgm::writeFileAtomic(data / name, bytes, rpgm::AtomicFile::Mode::Create);
   };
 

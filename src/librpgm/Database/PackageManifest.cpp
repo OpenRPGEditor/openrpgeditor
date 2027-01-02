@@ -1,4 +1,5 @@
 #include "Database/PackageManifest.hpp"
+#include "Database/JsonFormat.hpp"
 #include "Utils/AtomicFile.hpp"
 
 #include "Database/ProjectFiles.hpp"
@@ -199,7 +200,7 @@ bool PackageManifest::save(const Json& candidate) {
     return false;
   }
 
-  auto bytes = candidate.dump(4, ' ', false, Json::error_handler_t::replace) + '\n';
+  auto bytes = candidate.dump(rpgm::jsonIndent(m_path), ' ', false, Json::error_handler_t::replace) + '\n';
   if (Json::parse(bytes, nullptr, false) != candidate) {
     m_error = "The package contains data that cannot be stored as JSON.";
     return false;

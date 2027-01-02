@@ -279,7 +279,7 @@ public:
       return true;
     }
 
-    const auto saved = m_document->snapshot();
+    const auto saved = m_document->snapshot(m_file);
     if (!saved) {
       error = glacier::tr("Could not write Items.json.");
       return false;

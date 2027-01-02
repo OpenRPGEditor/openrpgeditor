@@ -1,11 +1,12 @@
 #include "Database/Serializable/CommonEventsSerializer.hpp"
+#include "Database/JsonFormat.hpp"
 
 void CommonEventsSerializer::serialize(std::ofstream& os) const {
   nlohmann::ordered_json data;
 
   if (m_data.events().empty()) {
     data.push_back(nullptr);
-    os << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+    os << data.dump(rpgm::jsonIndent(filepath()), ' ', false, nlohmann::ordered_json::error_handler_t::replace);
     return;
   }
 
@@ -13,7 +14,7 @@ void CommonEventsSerializer::serialize(std::ofstream& os) const {
     data.push_back(event);
   }
 
-  os << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+  os << data.dump(rpgm::jsonIndent(filepath()), ' ', false, nlohmann::ordered_json::error_handler_t::replace);
 }
 
 void CommonEventsSerializer::deserialize(std::ifstream& is) {

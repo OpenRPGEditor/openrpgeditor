@@ -1,4 +1,5 @@
 #include "Editor/Project/FilenameCheck.hpp"
+#include "Database/JsonFormat.hpp"
 
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
@@ -321,9 +322,9 @@ void scanFile(const Documents& documents, std::string_view name, bool mz, bool s
   });
 }
 
-Documents::Input stageDocument(rpgm::AtomicFile& output, const Documents::Input& input, Json data) {
+Documents::Input stageDocument(const std::filesystem::path& file, rpgm::AtomicFile& output, const Documents::Input& input, Json data) {
   const auto& original = input->source();
-  auto bytes = data.dump(original.contains("\n    ") ? 4 : -1, ' ', false, Json::error_handler_t::replace);
+  auto bytes = data.dump(rpgm::jsonIndent(file), ' ', false, Json::error_handler_t::replace);
   if (Json::parse(bytes, nullptr, false) != data || !output.stageChecked(bytes, original)) {
     return {};
   }
@@ -381,7 +382,7 @@ struct FilenameCheck::Impl {
     }
 
     rpgm::AtomicFile output(file);
-    const auto updated = stageDocument(output, input, std::move(data));
+    const auto updated = stageDocument(file, output, input, std::move(data));
     if (!updated || !FilenameNormalizer::renameCase(root, issue.current, issue.suggested)) {
       return false;
     }
@@ -662,7 +663,7 @@ bool FilenameCheck::applyReferences(std::size_t row, std::string_view replacemen
 
   const auto file = root / expected;
   rpgm::AtomicFile output(file);
-  const auto updated = stageDocument(output, finding.input, std::move(data));
+  const auto updated = stageDocument(file, output, finding.input, std::move(data));
   if (!updated || !output.commit()) {
     m_state->status = trNoop("Cannot save this reference. Check for external changes or write errors.");
     return false;

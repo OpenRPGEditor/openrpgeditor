@@ -1,11 +1,15 @@
 #include "Editor/App/ProjectWorkspace.hpp"
 #include "Database/ISettingsManager.hpp"
+#include "Database/JsonFormat.hpp"
 #include "Database/ProjectExtensions.hpp"
+#include "Editor/App/StartupProject.hpp"
 #include "Editor/Map/MapZoom.hpp"
+#include "glacier/core/Settings.hpp"
 #include "glacier/util/Math.hpp"
 #include <array>
 #include <charconv>
 #include <cstddef>
+#include <filesystem>
 #include <optional>
 #include <string_view>
 #include <system_error>
@@ -15,6 +19,21 @@ namespace editor {
 namespace {
 using Json = glacier::Settings::Json;
 using Settings = glacier::Settings;
+
+rpgm::JsonFormat readFormat(const Json& source, rpgm::JsonFormat format = {}) {
+  constexpr int maxIndent = 8;
+  const auto indent = source.find("indent");
+  if (indent != source.end() && indent->is_number_integer() && *indent > 0 && *indent <= maxIndent) {
+    format.indent = indent->get<int>();
+  }
+
+  const auto minify = source.find("minify");
+  if (minify != source.end() && minify->is_boolean()) {
+    format.minify = minify->get<bool>();
+  }
+
+  return format;
+}
 
 Json workspaceKeys(const Json& source) {
   auto result = Json::object();
@@ -51,6 +70,34 @@ bool readLocal(const TransientSettingsManager& store, Json& data) {
   return true;
 }
 } // namespace
+
+void configureJsonFormat(const Settings& global, const std::filesystem::path& root, const Json& project) {
+  const auto& settings = global.getJson();
+  const auto entry = settings.find("jsonFormat");
+  const auto defaults = entry == settings.end() ? rpgm::JsonFormat{} : readFormat(*entry);
+  auto format = defaults;
+  if (!root.empty()) {
+    if (const auto shared = project.find("jsonFormat"); shared != project.end()) {
+      format = readFormat(*shared, defaults);
+    }
+
+    if (const auto projects = settings.find("projectJsonFormat"); projects != settings.end()) {
+      const auto local = projects->find(startup::projectKey(root));
+      if (local != projects->end()) {
+        format = readFormat(*local, format);
+      }
+    }
+  }
+
+  rpgm::setJsonFormatHook([defaults, format, directory = root.lexically_normal()](const std::filesystem::path& file) {
+    if (directory.empty() || file.empty()) {
+      return defaults;
+    }
+
+    const auto relative = file.lexically_normal().lexically_relative(directory);
+    return relative.empty() || *relative.begin() == ".." ? defaults : format;
+  });
+}
 
 Settings loadWorkspace(const std::filesystem::path& root, const Settings& global) {
   Settings result;

@@ -1,6 +1,7 @@
 #include "Database/ActorDocument.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseSave.hpp"
+#include "Database/JsonFormat.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/RecordNameChange.hpp"
 #include <algorithm>
@@ -541,7 +542,7 @@ bool ActorDocument::stage(rpgm::DatabaseSave& batch) {
   auto data = Json::array();
   overlay(data);
 
-  auto bytes = data.dump(-1, ' ', false, Json::error_handler_t::replace);
+  auto bytes = data.dump(rpgm::jsonIndent(m_file), ' ', false, Json::error_handler_t::replace);
   if (Json::parse(bytes, nullptr, false) != data) {
     m_error = "Actor text contains invalid data.";
     return false;

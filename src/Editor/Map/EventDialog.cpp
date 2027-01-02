@@ -539,7 +539,7 @@ Json* EventDialog::currentPage() {
   return pageController().page(m_tabs->currentIndex());
 }
 
-void EventDialog::syncTabs(int current) {
+void EventDialog::syncTabs(int current, const CommandController::Selection& selection) {
   m_loading = true;
   const auto pages = pageController();
   const int count = pages.count();
@@ -560,10 +560,10 @@ void EventDialog::syncTabs(int current) {
     m_tabs->setCurrentIndex(current);
   }
 
-  showPage();
+  showPage(selection);
 }
 
-void EventDialog::showPage() {
+void EventDialog::showPage(const CommandController::Selection& selection) {
   m_loading = true;
   const auto pages = pageController();
   auto* page = currentPage();
@@ -597,7 +597,7 @@ void EventDialog::showPage() {
   }
 
   Json empty = Json::array();
-  m_commandController.bind(*m_commands, page != nullptr && page->contains("list") ? page->at("list") : empty);
+  m_commandController.bind(*m_commands, page != nullptr && page->contains("list") ? page->at("list") : empty, selection);
   m_loading = false;
 }
 
@@ -687,6 +687,7 @@ void EventDialog::commandAction(CommandAction action) {
       return;
     }
 
+    record();
     // A reference jump or page replacement must never redirect a pending edit.
     m_commandDialog.setCommitHandler([this, row, index = m_tabs->currentIndex(), revision = m_revision, insert = target->inserting()](const Json& command, rpgm::CommandSequence::Edit edit) {
       if (index != m_tabs->currentIndex() || revision != m_revision) {
@@ -890,19 +891,23 @@ void EventDialog::movePage(int from, int to) {
 void EventDialog::record() {
   const int page = m_tabs->currentIndex();
   if (!m_history.empty()) {
-    if (m_history[m_revision].event == m_draft) {
-      m_history[m_revision].page = page;
+    auto& current = m_history.at(m_revision);
+    if (current.event == m_draft) {
+      current.page = page;
+      m_commandController.saveSelection(current.commands);
       return;
     }
 
     m_history.resize(m_revision + 1);
   }
 
-  if (m_history.size() == 128) {
+  constexpr std::size_t historyLimit = 128;
+  if (m_history.size() == historyLimit) {
     m_history.pop_front();
   }
 
-  m_history.push_back({m_draft, page});
+  m_history.push_back({.event = m_draft, .page = page});
+  m_commandController.saveSelection(m_history.back().commands);
   m_revision = m_history.size() - 1;
 }
 
@@ -912,7 +917,7 @@ void EventDialog::restore(bool redo) {
   }
 
   m_revision = redo ? m_revision + 1 : m_revision - 1;
-  const auto& revision = m_history[m_revision];
+  const auto& revision = m_history.at(m_revision);
   auto* focused = glacier::FocusChain(*m_form).current();
   m_pendingPopup = nullptr;
   m_form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
@@ -923,7 +928,7 @@ void EventDialog::restore(bool redo) {
     m_form->setValue(id, text(m_draft, id));
   }
 
-  syncTabs(revision.page);
+  syncTabs(revision.page, revision.commands);
   if (focused && std::ranges::contains(glacier::FocusChain(*m_form).tabStops(), focused)) {
     focused->setFocused(true);
   }

@@ -507,25 +507,27 @@ bool checkRouteActions(const editor::MapState& map, glacier::render::Renderer& r
       return false;
     }
 
-    edit->click();
-    renderer.beginFrame(theme);
-    renderer.pushClipRect(area);
-    dialog.render(renderer, theme);
-    renderer.popClipRect();
-    renderer.endFrame(false);
+    for (int attempt = 0; attempt < 2; ++attempt) {
+      edit->click();
+      renderer.beginFrame(theme);
+      renderer.pushClipRect(area);
+      dialog.render(renderer, theme);
+      renderer.popClipRect();
+      renderer.endFrame(false);
 
-    dialog.handle({.type = KeyDelete}, area);
-    dialog.handle({.type = MouseDown, .x = confirm.x, .y = confirm.y, .button = 1}, area);
-    dialog.handle({.type = MouseUp, .x = confirm.x, .y = confirm.y, .button = 1}, area);
-    const auto result = dialog.event();
-    const auto& saved = result.at("pages").front().at("list");
-    if (saved.size() != 3 || saved.front().at("parameters").at(1).at("list").front() != right || saved.at(1) != list.at(child ? 1 : 2)) {
-      return false;
-    }
+      dialog.handle({.type = KeyDelete}, area);
+      dialog.handle({.type = MouseDown, .x = confirm.x, .y = confirm.y, .button = 1}, area);
+      dialog.handle({.type = MouseUp, .x = confirm.x, .y = confirm.y, .button = 1}, area);
+      const auto result = dialog.event();
+      const auto& saved = result.at("pages").front().at("list");
+      if (saved.size() != 3 || saved.front().at("parameters").at(1).at("list").front() != right || saved.at(1) != list.at(child ? 1 : 2)) {
+        return false;
+      }
 
-    dialog.handle({.type = KeyUndo}, area);
-    if (dialog.event() != event) {
-      return false;
+      dialog.handle({.type = KeyUndo}, area);
+      if (dialog.event() != event) {
+        return false;
+      }
     }
   }
 
@@ -2041,6 +2043,38 @@ bool checkPageActions(glacier::render::Renderer& renderer, const glacier::Theme&
     return true;
   };
 
+  auto imported = waits;
+  auto& source = imported.at("pages").front().at("list");
+  const Json header{{"code", magic_enum::enum_integer(EventCode::Show_Text)}, {"indent", 0}, {"parameters", {"", 0, 0, 2}}};
+  const Json line{{"code", magic_enum::enum_integer(EventCode::Next_Text)}, {"indent", nullptr}, {"parameters", {"Door"}}, {"marker", true}};
+  source.insert(source.begin() + 1, {header, line});
+  auto moved = imported;
+  auto& target = moved.at("pages").front().at("list");
+  std::rotate(target.begin(), target.begin() + 1, target.begin() + 3);
+  dialog.open(imported, 20, 20);
+  draw();
+  if (!dialog.selectReference(0, 2) || !command("cmdUp") || dialog.event() != moved) {
+    return false;
+  }
+
+  send(KeyUndo);
+  const auto* commandsView = dynamic_cast<const editor::CommandView*>(dialog.findChild("commands"));
+  if (dialog.event() != imported || commandsView == nullptr || commandsView->selectedRow() != 1 || !commandsView->isRowSelected(2) || commandsView->isRowSelected(0)) {
+    return false;
+  }
+
+  if (!command("cmdCopy") || glacier::ClipboardManager::instance().getJson({"application/rpgmv-EventCommand"}) != Json::array({header, line})) {
+    return false;
+  }
+
+  send(KeyRedo);
+  draw();
+  if (dialog.event() != moved || commandsView->selectedRow() != 0 || !commandsView->isRowSelected(1) || !command("cmdDown") || dialog.event() != imported) {
+    return false;
+  }
+
+  dialog.open(waits, 20, 20);
+  draw();
   for (const auto* id : {"cmdInsert", "cmdEdit"}) {
     if (!dialog.selectReference(0, 0) || !command(id) || dialog.selectReference(1, 0)) {
       return false;

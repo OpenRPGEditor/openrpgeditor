@@ -27,7 +27,26 @@
         { "type": "LineEdit", "id": "encoding", "placeholder": "Automatic", "translatable": true, "width": 162 }
       ]
     },
-    { "type": "TabWidget", "id": "tabs", "height": 34 },
+    {
+      "type": "TabWidget",
+      "id": "tabs",
+      "height": 34,
+      "translatable": true,
+      "properties": {
+        "tabs": {
+          "maps": "Maps",
+          "common": "Common Events"
+        },
+        "visibleOn": {
+          "eventPanel": [
+            "maps"
+          ],
+          "modes": [
+            "maps"
+          ]
+        }
+      }
+    },
     {
       "type": "HBox",
       "padding": 0,

@@ -3,7 +3,25 @@
   "padding": 0,
   "spacing": 8,
   "children": [
-    { "type": "TabWidget", "id": "tabs", "height": 34 },
+    {
+      "type": "TabWidget",
+      "id": "tabs",
+      "translatable": true,
+      "properties": {
+        "pages": {
+          "overview": "Overview",
+          "filenames": "Filenames",
+          "extensions": "Extensions"
+        },
+        "visibleOn": {
+          "previous": ["filenames"],
+          "next": ["filenames"],
+          "rescan": ["overview", "filenames"],
+          "scanPlugins": ["extensions"]
+        }
+      },
+      "height": 34
+    },
     {
       "type": "VBox",
       "id": "overview",

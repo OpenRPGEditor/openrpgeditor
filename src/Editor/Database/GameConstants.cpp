@@ -69,17 +69,12 @@ struct GameConstants::Impl {
     bindings.bind(apply, "apply");
     bindings.bind(remove, "remove");
     bindings.bind(add, "add");
-    if (!bindings.valid()) {
+    if (!bindings.valid() || !std::cmp_equal(tabs->count(), constants::GROUPS.size())) {
       tabs = nullptr;
       table = nullptr;
       return;
     }
 
-    for (const auto& item : constants::GROUPS) {
-      tabs->addTab(glacier::tr(item.title));
-    }
-
-    tabs->setScrollButtonsVisible(true);
     tabs->currentChanged.connect([this](int) {
       refresh();
     });
@@ -186,10 +181,6 @@ struct GameConstants::Impl {
   void refresh() {
     if (tabs == nullptr || !controller.active()) {
       return;
-    }
-
-    for (std::size_t index = 0; index < constants::GROUPS.size(); ++index) {
-      tabs->setTabText(static_cast<int>(index), glacier::tr(constants::GROUPS.at(index).title));
     }
 
     controller.load(group());

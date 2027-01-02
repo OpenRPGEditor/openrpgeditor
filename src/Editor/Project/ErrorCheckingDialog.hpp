@@ -10,7 +10,6 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
-#include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
@@ -38,7 +37,6 @@ public:
 
 private:
   bool setup();
-  void showPage(int index);
   void refresh();
   void selectIssue();
   void refreshCandidates();
@@ -51,7 +49,6 @@ private:
   ErrorCheckingController m_controller;
   glacier::JsonLayout* m_form{};
   glacier::TabWidget* m_tabs{};
-  glacier::Widget *m_overview{}, *m_filenames{}, *m_extensions{};
   glacier::TableView *m_issues{}, *m_candidates{};
   glacier::Label *m_total{}, *m_editable{}, *m_manual{}, *m_detail{}, *m_status{};
   glacier::LineEdit* m_replacement{};

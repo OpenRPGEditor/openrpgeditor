@@ -13,12 +13,13 @@
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
-#include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
 #include <cstddef>
+#include <magic_enum/magic_enum.hpp>
 #include <string>
+#include <utility>
 
 namespace editor {
 class PreviewStatePanel final : public glacier::Widget {
@@ -69,17 +70,6 @@ public:
     const glacier::Vec2 point{.x = event.x, .y = event.y};
     const bool click = event.type == Input::MouseDown && event.button == 1;
 
-    if (click && m_tabs->geometry().contains(point)) {
-      glacier::FocusChain(*this).handleEvent(event);
-      return m_tabs->handleEvent(event);
-    }
-
-    const bool trackTabs = event.type == Input::MouseLeave || event.type == Input::FocusLost || event.type == Input::MouseMove || event.type == Input::MouseWheel;
-
-    if (trackTabs && m_tabs->handleEvent(event)) {
-      return true;
-    }
-
     if (m_value->isFocused() && event.type == Input::KeyEnter) {
       commit();
       return true;
@@ -106,10 +96,7 @@ public:
 private:
   void bindControls() {
     m_tabs = m_form.get<glacier::TabWidget>("categories");
-    m_tabs->addTab(glacier::tr("Switches"));
-    m_tabs->addTab(glacier::tr("Variables"));
     m_filter = m_form.get<glacier::LineEdit>("filter");
-    m_filter->setPlaceholderText(glacier::tr("Filter by ID or name"));
     m_tree = m_form.get<glacier::TreeView>("entries");
     m_tree->setHeaders({glacier::tr("ID"), glacier::tr("Name"), glacier::tr("Value")});
     m_tree->setFirstColumnWidth(86);
@@ -120,7 +107,7 @@ private:
   }
 
   [[nodiscard]] bool switches() const {
-    return m_tabs->currentIndex() == 0;
+    return std::cmp_equal(m_tabs->currentIndex(), magic_enum::enum_integer(Kind::Switch));
   }
 
   [[nodiscard]] Kind kind() const {
@@ -133,7 +120,6 @@ private:
 
   void select() {
     const auto id = selectedId();
-    m_value->setVisible(!switches());
     m_value->setEnabled(id != 0);
     m_apply->setText(switches() ? glacier::tr("Toggle switch") : glacier::tr("Set variable"));
     m_value->setText(id != 0 && !switches() ? std::to_string(m_controller.entry(id).value) : std::string{});

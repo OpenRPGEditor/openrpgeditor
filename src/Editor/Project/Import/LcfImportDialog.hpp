@@ -74,11 +74,9 @@ private:
   glacier::LineEdit* m_encoding{};
   glacier::TabWidget* m_tabs{};
   glacier::TableView* m_sources{};
-  glacier::Widget* m_eventPanel{};
   glacier::TableView* m_events{};
   glacier::SpinBox* m_page{};
   glacier::TableView* m_commands{};
-  glacier::Widget* m_modes{};
   glacier::RadioButton* m_all{};
   glacier::RadioButton* m_event{};
   glacier::RadioButton* m_append{};

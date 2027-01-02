@@ -326,13 +326,11 @@ EventCommandDialog::EventCommandDialog()
       return;
     }
 
-    const auto& args = std::as_const(m_draft).parameters();
-    if (m_draft.type() == EventCode::Change_Battle_Back) {
-      m_images.openPair("battlebacks1", "battlebacks2", args.at(0).get<std::string>(), args.at(1).get<std::string>());
-    } else if (m_draft.type() == EventCode::Change_Parallax) {
-      m_images.open("parallaxes", args.at(0).get<std::string>());
-    } else if (m_draft.type() == EventCode::Show_Picture) {
-      m_images.open("pictures", args.at(1).get<std::string>());
+    const int row = m_table->selectedRow();
+    if (row >= 0 && m_controller.hasImage(row)) {
+      m_controller.openImage(row, m_images);
+    } else {
+      m_controller.openCommandImage(m_images);
     }
   });
 
@@ -360,12 +358,7 @@ EventCommandDialog::EventCommandDialog()
       return;
     }
 
-    auto& args = m_draft.parameters();
-    args.at(m_draft.type() == EventCode::Show_Picture ? 1 : 0) = m_images.selectedImage();
-    if (m_draft.type() == EventCode::Change_Battle_Back) {
-      args.at(1) = m_images.selectedImage2();
-    }
-
+    m_controller.acceptImage(m_images);
     populate();
   });
 
@@ -723,6 +716,11 @@ bool EventCommandDialog::addFieldRow() {
   m_fieldRows->layout()->addWidget(row.form);
   const auto i = m_rows.size();
   row.record->clicked.connect([this, i] {
+    if (m_direct && m_controller.hasImage(i)) {
+      m_controller.openImage(i, m_images);
+      return;
+    }
+
     if (!m_direct || i >= m_controller.fields().size() || m_rows.at(i).active != m_rows.at(i).record) {
       return;
     }
@@ -759,7 +757,7 @@ bool EventCommandDialog::addFieldRow() {
       m_rows.at(i).slider->setValue(static_cast<float>(value));
     }
 
-    m_controller.parameter(m_controller.fields().at(i)) = value;
+    m_controller.setNumber(m_controller.fields().at(i), value);
     updateFields();
     validateFields();
     validate();
@@ -908,8 +906,15 @@ void EventCommandDialog::useForm(bool enabled) {
     row.label->setEnabled(editable);
     row.label->setBuddy(row.active);
     row.active->setObjectName("field" + std::to_string(i));
+    const bool image = m_controller.hasImage(i);
+    if (image) {
+      row.record->setText(glacier::tr("Choose Image"));
+      row.record->setObjectName("image" + std::to_string(i));
+      row.record->setEnabled(editable);
+    }
+
     for (auto* widget : row.controls()) {
-      widget->setVisible(widget == row.active);
+      widget->setVisible(widget == row.active || (image && widget == row.record));
       widget->setFocused(widget == row.active && editable && focused && static_cast<int>(i) == m_table->selectedRow());
     }
   }
@@ -1217,7 +1222,8 @@ void EventCommandDialog::choose(int code) {
     return;
   }
 
-  if (!m_draft.picking() && !m_draft.hasDraft(code)) {
+  const bool fresh = !m_draft.hasDraft(code);
+  if (!m_draft.picking() && fresh) {
     if (isMessage() && code == magic_enum::enum_integer(EventCode::Show_Scrolling_Text)) {
       m_scrollText->setText(std::string(dialogue()));
     } else if (isScrolling() && code == magic_enum::enum_integer(EventCode::Show_Text)) {
@@ -1230,6 +1236,10 @@ void EventCommandDialog::choose(int code) {
   useForm(false);
   if (!m_draft.select(code, m_mz)) {
     return;
+  }
+
+  if (fresh && (m_draft.type() == EventCode::Change_Actor_Images || m_draft.type() == EventCode::Change_Vehicle_Image)) {
+    EventFieldController::useTargetImages(m_draft.type(), m_draft.parameters());
   }
 
   if (rpgm::EventCommandDraft::immediate(code)) {
@@ -1338,9 +1348,7 @@ void EventCommandDialog::populate() {
     m_table->addRow({"", ""});
   }
 
-  m_chooseImage->setVisible(args.is_array() && ((m_draft.type() == EventCode::Change_Battle_Back && args.size() >= 2 && args.at(0).is_string() && args.at(1).is_string()) ||
-                                                (m_draft.type() == EventCode::Change_Parallax && !args.empty() && args.at(0).is_string()) ||
-                                                (m_draft.type() == EventCode::Show_Picture && args.size() >= 2 && args.at(1).is_string())));
+  m_chooseImage->setVisible(m_controller.hasCommandImage());
   const bool message = m_mode == Mode::Message;
   m_scrollGroup->setVisible(isScrolling());
   m_speedGroup->setVisible(isScrolling());
@@ -1879,7 +1887,8 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
       formHeight += line + gap;
     }
 
-    if (m_chooseAudio->isVisible() || m_chooseImage->isVisible()) {
+    const bool imageCommand = m_draft.type() == EventCode::Change_Actor_Images || m_draft.type() == EventCode::Change_Vehicle_Image;
+    if (m_chooseAudio->isVisible() || (!imageCommand && m_chooseImage->isVisible())) {
       formHeight += control + gap;
     }
 
@@ -1894,6 +1903,14 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
     }
 
     useForm(direct && formHeight <= viewport.height);
+    if (imageCommand) {
+      const int row = m_table->selectedRow();
+      const bool choose = !m_direct && row >= 0 && m_controller.hasImage(row);
+      m_heading->setVisible(choose);
+      m_heading->setText(glacier::tr("Image"));
+      m_chooseImage->setVisible(choose);
+    }
+
     if (m_direct) {
       for (size_t i = 0; i < m_controller.fields().size(); ++i) {
         auto& row = m_rows[i];
@@ -1902,8 +1919,13 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
 
         } else {
           measure(row.label);
+          row.record->setMaximumSize(row.form->maximumSize());
           if (row.slider->isVisible()) {
             width = glacier::util::max(width, labelWidth + row.slider->sizeHint().width + row.spin->sizeHint().width + (2 * gap));
+          } else if (row.active == row.text && row.record->isVisible()) {
+            const auto button = row.record->sizeHint();
+            row.record->setMaximumSize({.width = button.width, .height = row.form->maximumSize().height});
+            width = glacier::util::max(width, labelWidth + (2 * (button.width + gap)));
           } else if (row.active == row.record) {
             width = glacier::util::max(width, labelWidth + row.record->sizeHint().width + gap);
           } else if (row.active == row.combo) {

@@ -14,6 +14,8 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/views/ListWidget.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <cstddef>
 #include <format>
 #include <initializer_list>
@@ -562,6 +564,123 @@ inline bool testCommandReferences() {
 
     command(EventCode::Common_Event, {1, "extension"});
     if (!selectNext("field0", "Common") || form.command().at("parameters") != Json{7, "extension"}) {
+      return false;
+    }
+
+    form.setTroopMembers({"Bat", "Ogre"});
+    const auto checkMember = [&](EventCode code, Json args, bool entireTroop) {
+      command(code, args);
+      auto* target = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
+      if (target == nullptr || target->currentText() != "#2 Ogre") {
+        return false;
+      }
+
+      target->setCurrentIndex(0);
+      args.front() = entireTroop ? -1 : 0;
+      return target->currentText() == (entireTroop ? "Entire Troop" : "#1 Bat") && form.command().at("parameters") == args;
+    };
+
+    {
+      if (!checkMember(EventCode::Change_Enemy_HP, {1, 0, 0, 20, false, "extension"}, true) || !checkMember(EventCode::Change_Enemy_MP, {1, 0, 0, 20, "extension"}, true) ||
+          !checkMember(EventCode::Change_Enemy_TP, {1, 0, 0, 20, "extension"}, true) || !checkMember(EventCode::Change_Enemy_State, {1, 0, 1, "extension"}, true) ||
+          !checkMember(EventCode::Enemy_Recover_All, {1, "extension"}, true) || !checkMember(EventCode::Enemy_Appear, {1, "extension"}, false) ||
+          !checkMember(EventCode::Enemy_Transform, {1, 1, "extension"}, false) || !checkMember(EventCode::Show_Battle_Animation, {1, 1, false, "extension"}, false)) {
+        return false;
+      }
+
+      command(EventCode::Enemy_Recover_All, {1000000, "extension"});
+      auto* orphan = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
+      if (orphan == nullptr || orphan->currentText() != "#1000001" || orphan->items().size() != 10) {
+        return false;
+      }
+
+      orphan->setCurrentIndex(1);
+      if (form.command().at("parameters") != Json{0, "extension"}) {
+        return false;
+      }
+
+      command(EventCode::Show_Battle_Animation, {-1, 1, false, "extension"});
+      const auto* target = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
+      if (target == nullptr || target->currentText() != "Entire Troop" || form.command().at("parameters") != Json{-1, 1, false, "extension"}) {
+        return false;
+      }
+
+      command(EventCode::Show_Battle_Animation, {1, 1, true, "extension"});
+      target = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
+      auto* all = dynamic_cast<glacier::CheckBox*>(form.findChild("field2"));
+      if (target == nullptr || all == nullptr || target->isEnabled() || !target->currentText().empty()) {
+        return false;
+      }
+
+      all->setChecked(false);
+      if (!target->isEnabled() || target->currentText() != "#2 Ogre" || form.command().at("parameters") != Json{1, 1, false, "extension"}) {
+        return false;
+      }
+
+      extras.setHideDisabledValues(false);
+      command(EventCode::Show_Battle_Animation, {1, 1, true, "extension"});
+      if (target->isEnabled() || target->currentText() != "#2 Ogre") {
+        return false;
+      }
+
+      extras.setHideDisabledValues(true);
+      const auto enemy = magic_enum::enum_integer(SubjectComparisonSource::Enemy);
+      const auto actorId = magic_enum::enum_integer(SubjectComparisonSource::Actor);
+      command(EventCode::Force_Action, {enemy, 1, 1, -1, "extension"});
+      auto* subject = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
+      auto* member = dynamic_cast<glacier::ComboBox*>(form.findChild("field1"));
+      if (subject == nullptr || member == nullptr || member->currentText() != "#2 Ogre") {
+        return false;
+      }
+
+      member->setCurrentIndex(0);
+      subject->setCurrentIndex(actorId);
+      subject->setCurrentIndex(enemy);
+      if (member->currentText() != "#1 Bat" || form.command().at("parameters") != Json{enemy, 0, 1, -1, "extension"}) {
+        return false;
+      }
+    }
+
+    command(EventCode::Change_Enemy_HP, {1, 0, 0, 20, false, "extension"});
+    constexpr glacier::Rect compact{.width = 440, .height = 245};
+    form.layout(compact);
+    auto* fields = dynamic_cast<glacier::TableView*>(form.findChild("fields"));
+    if (fields == nullptr || !fields->isVisible()) {
+      return false;
+    }
+
+    fields->setSelectedRow(0);
+    const auto* choices = dynamic_cast<glacier::ListWidget*>(form.findChild("options"));
+    if (choices == nullptr || !choices->isVisible() || choices->currentText() != "#2 Ogre" || fields->cellText(0, 1) != "#2 Ogre") {
+      return false;
+    }
+
+    form.layout(compact);
+    auto point = glacier::util::rectCenter(choices->geometry());
+    point.y = choices->geometry().y + (choices->rowHeight() * 0.5F);
+    form.handle({.type = MouseMove, .x = point.x, .y = point.y}, compact);
+    form.handle({.type = MouseWheel, .y = 1}, compact);
+    for (const auto type : {MouseDown, MouseUp}) {
+      form.handle({.type = type, .x = point.x, .y = point.y, .button = 1}, compact);
+    }
+
+    if (form.command().at("parameters") != Json{-1, 0, 0, 20, false, "extension"} || fields->cellText(0, 1) != "Entire Troop") {
+      return false;
+    }
+
+    std::vector<std::string> formation(9);
+    formation.back() = "Dragon";
+    form.setTroopMembers(formation);
+    command(EventCode::Enemy_Appear, {8});
+    const auto* ninth = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
+    if (ninth == nullptr || ninth->currentText() != "#9 Dragon" || form.command().at("parameters") != Json{8}) {
+      return false;
+    }
+
+    form.setTroopMembers({});
+    command(EventCode::Enemy_Appear, {8});
+    const auto* numeric = dynamic_cast<glacier::SpinBox*>(form.findChild("field0"));
+    if (numeric == nullptr || numeric->value() != 8) {
       return false;
     }
 

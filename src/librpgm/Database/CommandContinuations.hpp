@@ -4,6 +4,7 @@
 #include "Database/EventCode.hpp"
 #include <algorithm>
 #include <magic_enum/magic_enum.hpp>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <utility>
@@ -160,20 +161,102 @@ inline void updatePlugin(Json& rows, const Json& list, int first, int last) {
   rows = std::move(result);
 }
 
+// Some imports repeat a full set of display rows after the actual steps.
+// Never trim an incomplete copy or an extra row carrying plugin data.
+inline bool repeatedRoute(const Json& steps, const Json& list, int first, int last) {
+  if (steps.empty() || !steps.back().contains("code") || steps.back().at("code") != magic_enum::enum_integer(EventCode::Event_Dummy)) {
+    return false;
+  }
+
+  const auto count = steps.size() - 1;
+  const auto children = static_cast<std::size_t>(last - first);
+  if (count == 0 || children <= count || children % count != 0) {
+    return false;
+  }
+
+  for (std::size_t offset = 0; offset < children; ++offset) {
+    const auto& row = list.at(first + 1 + offset);
+    const auto* args = parameters(row);
+    if (args == nullptr || args->empty() || args->front() != steps.at(offset % count)) {
+      return false;
+    }
+
+    if (offset >= count && (args->size() != 1 || row.size() != (row.contains("indent") ? 3U : 2U))) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+// Editing one step can make it identical to a neighbour. Keep the existing
+// display row and its plugin operands when the route has not been reordered.
+inline bool editRouteStep(Json& list, int first, int last, const Json& before, const Json& after) {
+  if (before.size() != after.size() || before.empty() || before.back() != after.back() || !before.back().contains("code") ||
+      before.back().at("code") != magic_enum::enum_integer(EventCode::Event_Dummy)) {
+    return false;
+  }
+
+  std::size_t step = 0;
+  Json* operand = nullptr;
+  const Json* replacement = nullptr;
+  for (int row = first + 1; row <= last; ++row) {
+    auto& record = list.at(row);
+    const auto* args = parameters(record);
+    if (args == nullptr) {
+      return false;
+    }
+
+    if (args->empty()) {
+      continue;
+    }
+
+    if (step >= before.size() - 1 || args->front() != before.at(step)) {
+      return false;
+    }
+
+    if (before.at(step) != after.at(step)) {
+      if (operand != nullptr) {
+        return false;
+      }
+
+      operand = &record.at("parameters").front();
+      replacement = &after.at(step);
+    }
+
+    ++step;
+  }
+
+  if (step != before.size() - 1 || operand == nullptr) {
+    return false;
+  }
+
+  *operand = *replacement;
+  return true;
+}
+
 inline void updateRoute(Json& rows, const Json& list, int first, int last) {
-  // Carry extension data with steps when reordering. Match edits in their
-  // original slot only after unchanged steps have claimed their records.
+  // Claim identical steps in source order before matching edits to their old slots.
+  std::map<Json, std::vector<int>> positions;
+  for (int row = last; row > first; --row) {
+    const auto* args = parameters(list.at(row));
+    if (args != nullptr && !args->empty()) {
+      positions.try_emplace(args->front()).first->second.push_back(row);
+    }
+  }
+
   std::vector<bool> used(last - first);
   std::vector<int> source(rows.size(), -1);
-  for (size_t i = 1; i < rows.size(); ++i) {
-    for (int j = first + 1; j <= last; ++j) {
-      const auto* args = parameters(list[j]);
-      if (!used[j - first - 1] && args && !args->empty() && args->front() == rows[i]["parameters"][0]) {
-        used[j - first - 1] = true;
-        source[i] = j;
-        break;
-      }
+  for (std::size_t index = 1; index < rows.size(); ++index) {
+    const auto match = positions.find(rows.at(index).at("parameters").front());
+    if (match == positions.end() || match->second.empty()) {
+      continue;
     }
+
+    const int row = match->second.back();
+    match->second.pop_back();
+    used.at(row - first - 1) = true;
+    source.at(index) = row;
   }
 
   for (size_t i = 1; i < rows.size(); ++i) {
@@ -236,7 +319,17 @@ inline int replace(Json& list, int first, int last, int row, const Json& command
   const bool plugin = head.at("code") == magic_enum::enum_integer(EventCode::Plugin_Command_del_MZ);
   const bool sameCommand = !plugin || (before != nullptr && head.at("parameters").at(0) == edited.at("parameters").at(0) && head.at("parameters").at(1) == edited.at("parameters").at(1));
   if (sameCommand && before != nullptr && *before == *after) {
+    if (!plugin && edited.at("parameters") != head.at("parameters") && repeatedRoute(*before, list, first, last)) {
+      const auto tail = list.begin() + first + static_cast<Json::difference_type>(before->size());
+      list.erase(tail, list.begin() + last + 1);
+    }
+
     list[first] = std::move(edited);
+    return first;
+  }
+
+  if (!plugin && before != nullptr && editRouteStep(list, first, last, *before, *after)) {
+    list.at(first) = std::move(edited);
     return first;
   }
 

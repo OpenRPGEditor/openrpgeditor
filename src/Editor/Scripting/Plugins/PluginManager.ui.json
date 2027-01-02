@@ -66,7 +66,20 @@
                 ]}
               ]
             },
-            { "type": "TabWidget", "id": "sections", "height": 32 },
+            {
+              "type": "TabWidget",
+              "id": "sections",
+              "height": 32,
+              "translatable": true,
+              "properties": {
+                "tabs": {
+                  "status": "Status",
+                  "dependencies": "Dependencies",
+                  "files": "Files",
+                  "log": "Log"
+                }
+              }
+            },
             { "type": "TableView", "id": "details", "stretch": 1 }
           ]
         }

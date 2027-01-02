@@ -17,9 +17,11 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <magic_enum/magic_enum.hpp>
 #include <map>
 #include <nlohmann/json_fwd.hpp>
 #include <ranges>
@@ -32,6 +34,13 @@
 
 namespace editor {
 namespace {
+enum class DetailTab : std::int8_t {
+  Status,
+  Dependencies,
+  Files,
+  Log,
+};
+
 namespace fs = std::filesystem;
 using Json = nlohmann::ordered_json;
 constexpr std::array KEYS{"name", "author", "email", "license", "version"};
@@ -112,7 +121,7 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
     form.bind(fields.at(index), KEYS.at(index));
   }
 
-  if (!form.valid()) {
+  if (!form.valid() || !std::cmp_equal(m_tabs->count(), magic_enum::enum_count<DetailTab>())) {
     return;
   }
 
@@ -143,10 +152,6 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
       updateRow();
     }
   });
-
-  for (int i = 0; i < 4; ++i) {
-    m_tabs->addTab("");
-  }
 
   m_tabs->currentChanged.connect([this](int) {
     details();
@@ -201,10 +206,6 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
 void PluginManager::translate() {
   m_shaders->setToolTip(glacier::tr("Allow this installed plugin to run GLSL effects on its own images. Enable only for plugins you trust."));
   m_list->setHeaders({glacier::tr("Name"), glacier::tr("Version"), glacier::tr("Status")});
-  m_tabs->setTabText(0, glacier::tr("Status"));
-  m_tabs->setTabText(1, glacier::tr("Dependencies"));
-  m_tabs->setTabText(2, glacier::tr("Files"));
-  m_tabs->setTabText(3, glacier::tr("Log"));
   details();
 }
 
@@ -556,7 +557,7 @@ void PluginManager::details() {
     m_details->addRow({std::move(key), std::move(text)});
   };
   switch (m_tabs->currentIndex()) {
-  case 0:
+  case magic_enum::enum_integer(DetailTab::Status):
     m_details->setHeaders({glacier::tr("Property"), glacier::tr("Value")});
     add(glacier::tr("Status"), glacier::tr(toString(item->resolution.status)));
     if (!item->resolution.detail.empty()) {
@@ -573,7 +574,7 @@ void PluginManager::details() {
     add(glacier::tr("Modified"), info.lastModified);
     add(glacier::tr("Main script"), info.mainScript + ".as");
     break;
-  case 1: {
+  case magic_enum::enum_integer(DetailTab::Dependencies): {
     m_details->setHeaders({glacier::tr("Dependency"), glacier::tr("Wants"), glacier::tr("Installed"), glacier::tr("Linked")});
     auto dependencies = info.dependencies;
     if (info.type == PluginInfo::Type::Plugin && std::ranges::none_of(dependencies, [](const auto& d) {
@@ -607,7 +608,7 @@ void PluginManager::details() {
     break;
   }
 
-  case 2: {
+  case magic_enum::enum_integer(DetailTab::Files): {
     m_details->setHeaders({glacier::tr("Files")});
     m_details->setFirstColumnWidth(m_details->geometry().width);
     if (item->builtin) {
@@ -636,7 +637,7 @@ void PluginManager::details() {
     break;
   }
 
-  case 3:
+  case magic_enum::enum_integer(DetailTab::Log):
     m_details->setHeaders({glacier::tr("Log")});
     m_details->setFirstColumnWidth(m_details->geometry().width);
     if (!item->resolution.detail.empty()) {
@@ -682,7 +683,7 @@ void PluginManager::load() {
     m_list->setCellText(int(i), 2, glacier::tr(toString(m_entries[i].resolution.status)));
   }
 
-  m_tabs->setCurrentIndex(3);
+  m_tabs->setCurrentIndex(magic_enum::enum_integer(DetailTab::Log));
   details();
   message(item->messages.back());
 }

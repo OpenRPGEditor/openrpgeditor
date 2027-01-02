@@ -35,7 +35,28 @@
     {
       "type": "TabWidget",
       "height": 34,
-      "id": "sections"
+      "id": "sections",
+      "translatable": true,
+      "properties": {
+        "tabs": {
+          "variables": "Variables",
+          "switches": "Switches",
+          "actors": "Actors",
+          "classes": "Classes",
+          "skills": "Skills",
+          "items": "Items",
+          "weapons": "Weapons",
+          "armors": "Armors",
+          "enemies": "Enemies",
+          "troops": "Troops",
+          "states": "States",
+          "animations": "Animations",
+          "tilesets": "Tilesets",
+          "commonEvents": "Common Events",
+          "maps": "Maps"
+        },
+        "scrollButtons": true
+      }
     },
     {
       "type": "Label",

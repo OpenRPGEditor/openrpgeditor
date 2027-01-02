@@ -15,6 +15,8 @@
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <cstddef>
+#include <cstdint>
+#include <magic_enum/magic_enum.hpp>
 #include <string>
 #include <utility>
 
@@ -22,6 +24,14 @@ namespace editor {
 namespace render = glacier::render;
 using glacier::tr;
 using glacier::trFormat;
+
+namespace {
+enum class CheckPage : std::int8_t {
+  Overview,
+  Filenames,
+  Extensions,
+};
+} // namespace
 
 ErrorCheckingDialog::ErrorCheckingDialog()
 : Dialog(tr("Error Checking"))
@@ -31,14 +41,8 @@ ErrorCheckingDialog::ErrorCheckingDialog()
     return;
   }
 
-  m_tabs->addTab(tr("Overview"));
-  m_tabs->addTab(tr("Filenames"));
-  m_tabs->addTab(tr("Extensions"));
-  m_tabs->currentChanged.connect([this](int index) {
-    showPage(index);
-  });
   m_review->clicked.connect([this] {
-    m_tabs->setCurrentIndex(1);
+    m_tabs->setCurrentIndex(magic_enum::enum_integer(CheckPage::Filenames));
   });
   m_candidates->setColumnsResizable(true);
   m_candidates->rowSelected.connect([this](int) {
@@ -82,9 +86,7 @@ ErrorCheckingDialog::ErrorCheckingDialog()
   });
   m_translation = glacier::translations().changed.connectScoped([this] {
     setTitle(tr("Error Checking"));
-    m_tabs->setTabText(0, tr("Overview"));
-    m_tabs->setTabText(1, tr("Filenames"));
-    m_tabs->setTabText(2, tr("Extensions"));
+
     if (isOpen()) {
       rememberSelection();
       refresh();
@@ -100,9 +102,6 @@ bool ErrorCheckingDialog::setup() {
   }
 
   form.bind(m_tabs, "tabs");
-  form.bind(m_overview, "overview");
-  form.bind(m_filenames, "filenames");
-  form.bind(m_extensions, "extensions");
   form.bind(m_candidates, "candidates");
   form.bind(m_scanPlugins, "scanPlugins");
   form.bind(m_toggle, "toggleRegistration");
@@ -119,7 +118,7 @@ bool ErrorCheckingDialog::setup() {
   form.bind(m_previous, "previous");
   form.bind(m_next, "next");
   form.bind(m_close, "close");
-  return form.valid();
+  return form.valid() && std::cmp_equal(m_tabs->count(), magic_enum::enum_count<CheckPage>());
 }
 
 bool ErrorCheckingDialog::open() {
@@ -129,11 +128,10 @@ bool ErrorCheckingDialog::open() {
 
   m_form->handleEvent({.type = render::InputEventType::FocusLost});
   m_controller.reset();
-  m_tabs->setCurrentIndex(0);
+  m_tabs->setCurrentIndex(magic_enum::enum_integer(CheckPage::Overview));
   m_issues->setSelectedRow(-1);
   m_candidates->setSelectedRow(-1);
   setOpen(true);
-  showPage(0);
   refresh();
   return true;
 }
@@ -142,18 +140,6 @@ void ErrorCheckingDialog::poll() {
   if (m_check.update() && isOpen() && m_ready) {
     refresh();
   }
-}
-
-void ErrorCheckingDialog::showPage(int index) {
-  const bool filenames = index == 1;
-  const bool extensions = index == 2;
-  m_overview->setVisible(index == 0);
-  m_extensions->setVisible(extensions);
-  m_scanPlugins->setVisible(extensions);
-  m_rescan->setVisible(!extensions);
-  m_filenames->setVisible(filenames);
-  m_previous->setVisible(filenames);
-  m_next->setVisible(filenames);
 }
 
 void ErrorCheckingDialog::refresh() {
@@ -305,8 +291,8 @@ void ErrorCheckingDialog::handle([[maybe_unused]] render::Renderer& renderer, co
   }
 
   const int page = m_tabs->currentIndex();
-  auto* table = page == 1 ? m_issues : m_candidates;
-  if (page != 0 && table->isEnabled()) {
+  auto* table = page == magic_enum::enum_integer(CheckPage::Filenames) ? m_issues : m_candidates;
+  if (page != magic_enum::enum_integer(CheckPage::Overview) && table->isEnabled()) {
     if (table->handleScrollBarEvent(event)) {
       return;
     }
@@ -327,7 +313,7 @@ void ErrorCheckingDialog::handle([[maybe_unused]] render::Renderer& renderer, co
       return;
     }
 
-    if (page == 1 && event.type == KeyEnter && m_replacement->isFocused()) {
+    if (page == magic_enum::enum_integer(CheckPage::Filenames) && event.type == KeyEnter && m_replacement->isFocused()) {
       apply();
       return;
     }

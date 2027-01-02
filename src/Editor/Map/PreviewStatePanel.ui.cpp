@@ -4,33 +4,38 @@
 
 namespace glacier::generated {
 const ::glacier::LayoutDefinition PREVIEW_STATE_PANEL{
-  .root = [] {
-    ::glacier::LayoutNode root{};
-    root.type = "VBox";
-    root.spacing = 5.0F;
-    root.padding = 0.0F;
-    root.children.resize(5);
-    auto& node1 = root.children.at(0);
-    node1.type = "TabWidget";
-    node1.id = "categories";
-    node1.height = 32.0F;
-    auto& node2 = root.children.at(1);
-    node2.type = "LineEdit";
-    node2.id = "filter";
-    auto& node3 = root.children.at(2);
-    node3.type = "TreeView";
-    node3.id = "entries";
-    node3.tabStop = true;
-    node3.stretch = 1;
-    auto& node4 = root.children.at(3);
-    node4.type = "LineEdit";
-    node4.id = "variable";
-    auto& node5 = root.children.at(4);
-    node5.type = "PushButton";
-    node5.id = "apply";
-    node5.text = "Toggle switch";
-    node5.translatable = true;
-    return root;
-  }(),
+    .root =
+        [] {
+          ::glacier::LayoutNode root{};
+          root.type = "VBox";
+          root.spacing = 5.0F;
+          root.padding = 0.0F;
+          root.children.resize(5);
+          auto& node1 = root.children.at(0);
+          node1.type = "TabWidget";
+          node1.id = "categories";
+          node1.properties = R"({"tabs":{"switch":"Switches","variable":"Variables"},"visibleOn":{"variable":["variable"]}})";
+          node1.translatable = true;
+          node1.height = 32.0F;
+          auto& node2 = root.children.at(1);
+          node2.type = "LineEdit";
+          node2.id = "filter";
+          node2.translatable = true;
+          node2.placeholder = "Filter by ID or name";
+          auto& node3 = root.children.at(2);
+          node3.type = "TreeView";
+          node3.id = "entries";
+          node3.tabStop = true;
+          node3.stretch = 1;
+          auto& node4 = root.children.at(3);
+          node4.type = "LineEdit";
+          node4.id = "variable";
+          auto& node5 = root.children.at(4);
+          node5.type = "PushButton";
+          node5.id = "apply";
+          node5.text = "Toggle switch";
+          node5.translatable = true;
+          return root;
+        }(),
 };
 } // namespace glacier::generated

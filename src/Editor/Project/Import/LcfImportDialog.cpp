@@ -18,7 +18,9 @@
 #include "glacier/widgets/dialogs/Dialog.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <format>
+#include <magic_enum/magic_enum.hpp>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -26,6 +28,11 @@
 
 namespace editor {
 namespace {
+enum class ImportTab : std::int8_t {
+  Maps,
+  CommonEvents,
+};
+
 namespace render = glacier::render;
 namespace util = glacier::util;
 using glacier::Dialog;
@@ -72,11 +79,9 @@ LcfImportDialog::LcfImportDialog()
   fields.bind(m_encoding, "encoding");
   fields.bind(m_tabs, "tabs");
   fields.bind(m_sources, "sources");
-  fields.bind(m_eventPanel, "eventPanel");
   fields.bind(m_events, "events");
   fields.bind(m_page, "sourcePage");
   fields.bind(m_commands, "commands");
-  fields.bind(m_modes, "modes");
   fields.bind(m_all, "all");
   fields.bind(m_event, "event");
   fields.bind(m_append, "page");
@@ -89,7 +94,7 @@ LcfImportDialog::LcfImportDialog()
   fields.bind(m_footer, "footer");
   fields.bind(m_buttons.front(), "review");
   fields.bind(m_buttons.at(1), "cancel");
-  m_ready = fields.valid();
+  m_ready = fields.valid() && std::cmp_equal(m_tabs->count(), magic_enum::enum_count<ImportTab>());
   if (!m_ready) {
     return;
   }
@@ -102,8 +107,6 @@ LcfImportDialog::LcfImportDialog()
   });
 
   m_status->setReadOnly(true);
-  m_tabs->addTab(tr("Maps"));
-  m_tabs->addTab(tr("Common Events"));
   m_maker2003->setChecked(true);
   m_event->setChecked(true);
   m_browse->clicked.connect([this] {
@@ -179,9 +182,7 @@ bool LcfImportDialog::open(Destination destination) {
   m_form->handleEvent({.type = render::InputEventType::FocusLost});
   m_syncing = true;
   m_event->setChecked(true);
-  m_tabs->setTabText(0, tr("Maps"));
-  m_tabs->setTabText(1, tr("Common Events"));
-  m_tabs->setCurrentIndex(0);
+  m_tabs->setCurrentIndex(magic_enum::enum_integer(ImportTab::Maps));
   m_events->setHeaders({tr("Event")});
   m_commands->setHeaders({tr("Code"), tr("Commands")});
   m_syncing = false;
@@ -191,7 +192,7 @@ bool LcfImportDialog::open(Destination destination) {
 }
 
 bool LcfImportDialog::common() const {
-  return m_tabs->currentIndex() == 1;
+  return m_tabs->currentIndex() == magic_enum::enum_integer(ImportTab::CommonEvents);
 }
 
 bool LcfImportDialog::showTargets() const {
@@ -224,7 +225,7 @@ void LcfImportDialog::load() {
 
   m_syncing = true;
   m_tabs->setEnabled(true);
-  m_tabs->setCurrentIndex(m_source.maps().empty() ? 1 : 0);
+  m_tabs->setCurrentIndex(magic_enum::enum_integer(m_source.maps().empty() ? ImportTab::CommonEvents : ImportTab::Maps));
   m_syncing = false;
   showSources();
 }
@@ -235,8 +236,6 @@ void LcfImportDialog::showSources() {
   }
 
   m_syncing = true;
-  m_eventPanel->setVisible(!common());
-  m_modes->setVisible(!common());
   m_sources->setHeaders({common() ? tr("Common Event") : tr("Map")});
   m_sources->clearRows();
   m_sourceIds.clear();
@@ -536,7 +535,7 @@ void LcfImportDialog::handle(render::Renderer& renderer, const render::InputEven
 
   if (event.type == KeyTab && event.control && m_tabs->isEnabled()) {
     m_form->handleEvent({.type = FocusLost});
-    m_tabs->setCurrentIndex(common() ? 0 : 1);
+    m_tabs->setCurrentIndex(magic_enum::enum_integer(common() ? ImportTab::Maps : ImportTab::CommonEvents));
     m_tabs->setFocused(true);
     layout(viewport);
     return;

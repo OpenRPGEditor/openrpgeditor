@@ -21,7 +21,6 @@ namespace {
 using Mode = TilePainter::Mode;
 using Tool = MapDocument::Tool;
 using glacier::tr;
-constexpr int SHADOW = ::TilePainter::SHADOW_LAYER;
 constexpr std::size_t MAX_HISTORY_CELLS = 1U << 20U;
 constexpr std::size_t MAX_GESTURES = 128;
 constexpr unsigned VISITED = 0x10;
@@ -140,7 +139,7 @@ int TilePainter::sample(int index) {
   cancel();
   m_sample.fill(0);
   if (m_mode == Mode::Automatic) {
-    for (int layerIndex = 0; layerIndex < SHADOW; ++layerIndex) {
+    for (int layerIndex = 0; layerIndex < ::TilePainter::skShadowLayer; ++layerIndex) {
       m_sample.at(layerIndex) = m_layers.get().at(layerIndex).cells().at(index);
     }
 
@@ -385,7 +384,7 @@ void TilePainter::placeBrush(int tile, bool erase, bool sampled, const auto& rea
   if (erase) {
     // Peel just the highest occupied plane. A pointer crossing its own
     // stroke must not accidentally erase the tile underneath.
-    for (int layerIndex = SHADOW - 1; layerIndex >= 0; --layerIndex) {
+    for (int layerIndex = ::TilePainter::skShadowLayer - 1; layerIndex >= 0; --layerIndex) {
       if (read(layerIndex) != 0) {
         set(layerIndex, 0);
         break;
@@ -397,7 +396,7 @@ void TilePainter::placeBrush(int tile, bool erase, bool sampled, const auto& rea
 
   if (sampled) {
     if (m_sampleMode == Mode::Automatic) {
-      for (int layerIndex = 0; layerIndex < SHADOW; ++layerIndex) {
+      for (int layerIndex = 0; layerIndex < ::TilePainter::skShadowLayer; ++layerIndex) {
         set(layerIndex, m_sample.at(layerIndex));
       }
     } else {
@@ -450,7 +449,7 @@ void TilePainter::reshape() {
         return m_layers.get().at(layerIndex).cells().at((tileY * m_width) + tileX);
       },
       [&](int tileX, int tileY, int layerIndex, int tile) {
-        if (layerIndex != SHADOW || castShadow) {
+        if (layerIndex != ::TilePainter::skShadowLayer || castShadow) {
           write(layerIndex, (tileY * m_width) + tileX, tile);
         }
       });
@@ -467,7 +466,7 @@ void TilePainter::reshape() {
   // without enclosing holes in fills and sparse plugin stamps.
   for (const int index : m_updates) {
     const int tileY = index / m_width;
-    for (int layerIndex = 0; layerIndex < SHADOW; ++layerIndex) {
+    for (int layerIndex = 0; layerIndex < ::TilePainter::skShadowLayer; ++layerIndex) {
       const unsigned mask = 1U << static_cast<unsigned>(layerIndex);
       if ((m_marks.at(index) & mask) == 0) {
         continue;
@@ -571,8 +570,8 @@ void TilePainter::line(int last) {
     if (m_shadow) {
       const int index = ((tileY / 2) * m_width) + (tileX / 2);
       const unsigned bit = 1U << static_cast<unsigned>((2 * (tileY % 2)) + (tileX % 2));
-      const unsigned old = m_layers.get().at(SHADOW).cells().at(index);
-      write(SHADOW, index, static_cast<int>(erase ? old & ~bit : old | bit));
+      const unsigned old = m_layers.get().at(::TilePainter::skShadowLayer).cells().at(index);
+      write(::TilePainter::skShadowLayer, index, static_cast<int>(erase ? old & ~bit : old | bit));
     } else {
       const int index = (tileY * m_width) + tileX;
       if ((m_marks.at(index) & VISITED) != 0) {
@@ -736,7 +735,7 @@ bool TilePainter::applyWrites(const std::vector<Write>& writes, const MapDocumen
       continue;
     }
 
-    if (layer && *layer >= 0 && *layer < SHADOW && validTile(value)) {
+    if (layer && *layer >= 0 && *layer < ::TilePainter::skShadowLayer && validTile(value)) {
       paint(index, value, false, layer);
     } else if (!layer && (validTile(value) || std::cmp_equal(value, ERASE))) {
       paint(index, value, std::cmp_equal(value, ERASE));
@@ -747,13 +746,13 @@ bool TilePainter::applyWrites(const std::vector<Write>& writes, const MapDocumen
   // Cast wall shadows first. An explicit quarter wins without disturbing the
   // generated shadow on other quarters or the map's upper flag bits.
   for (const auto& edit : writes) {
-    if (edit.layer != SHADOW || edit.index < 0 || edit.index >= m_count || !std::in_range<std::uint16_t>(edit.value)) {
+    if (edit.layer != ::TilePainter::skShadowLayer || edit.index < 0 || edit.index >= m_count || !std::in_range<std::uint16_t>(edit.value)) {
       continue;
     }
 
-    const auto bits = static_cast<unsigned>(m_layers.get().at(SHADOW).cells().at(edit.index));
+    const auto bits = static_cast<unsigned>(m_layers.get().at(::TilePainter::skShadowLayer).cells().at(edit.index));
     const auto mask = edit.shadowMask;
-    write(SHADOW, edit.index, static_cast<int>((bits & ~mask) | (static_cast<unsigned>(edit.value) & mask)));
+    write(::TilePainter::skShadowLayer, edit.index, static_cast<int>((bits & ~mask) | (static_cast<unsigned>(edit.value) & mask)));
   }
 
   publish();

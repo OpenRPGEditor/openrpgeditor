@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Database/AutotileUpdater.hpp"
+#include "Database/TileHelper.hpp"
 
 #include <array>
 #include <cstdint>
@@ -19,9 +20,9 @@ class Map;
 class TilePainter {
 public:
   // The layer of the shadows walls cast, each tile's value has one bit per quarter of it
-  static constexpr int SHADOW_LAYER = 4;
+  static constexpr int skShadowLayer = TileHelper::gkShadowLayer;
   // The region layer
-  static constexpr int REGION_LAYER = 5;
+  static constexpr int skRegionLayer = TileHelper::gkRegionLayer;
 
   struct Cell {
     int x{0};

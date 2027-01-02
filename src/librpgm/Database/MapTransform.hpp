@@ -5,7 +5,7 @@
 #include "Database/MapEvents.hpp"
 #include "Database/MapPlanes.hpp"
 #include "Database/MapProperties.hpp"
-#include "Database/TilePainter.hpp"
+#include "Database/TileHelper.hpp"
 #include <cstddef>
 #include <nlohmann/json.hpp>
 
@@ -25,7 +25,7 @@ namespace rpgm::mapData {
     return nullptr;
   }
 
-  return Json::array_t(static_cast<std::size_t>(width) * height * (TilePainter::REGION_LAYER + 1), 0);
+  return Json::array_t(static_cast<std::size_t>(width) * height * TileHelper::gkMaxLayers, 0);
 }
 
 namespace detail {
@@ -48,7 +48,7 @@ namespace detail {
   result.at("width") = width;
   result.at("height") = height;
   auto& destination = result.at("data").get_ref<Json::array_t&>();
-  for (int layer = 0; layer <= TilePainter::REGION_LAYER; ++layer) {
+  for (int layer = 0; layer < TileHelper::gkMaxLayers; ++layer) {
     for (int tileY = 0; tileY < oldHeight && tileY < height; ++tileY) {
       const int row = ((layer * height) + ((tileY + dy) % height)) * width;
       const int oldRow = ((layer * oldHeight) + tileY) * oldWidth;

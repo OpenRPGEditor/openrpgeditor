@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Database/TileHelper.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/core/Translation.hpp"
@@ -30,13 +31,13 @@ public:
   std::function<void(const MapDocument::Stroke&, const std::string&, bool)> applyTiles;
 
   // Bound documents and painter belong to the canvas and must outlive the brush.
-  void bindMap(const std::array<MapDocument, ::TilePainter::REGION_LAYER>& layers, const MapDocument& regions) {
+  void bindMap(const std::array<MapDocument, ::TilePainter::skRegionLayer>& layers, const MapDocument& regions) {
     cancel();
     for (std::size_t plane = 0; plane < layers.size(); ++plane) {
       m_documents.at(plane) = &layers.at(plane);
     }
 
-    m_documents.at(::TilePainter::REGION_LAYER) = &regions;
+    m_documents.at(::TilePainter::skRegionLayer) = &regions;
     m_stroke.readTile = [this](int column, int row, int layer) {
       const auto& document = *m_documents.at(layer);
       if (column >= document.width || row >= document.height) {
@@ -48,7 +49,7 @@ public:
       }
 
       const int index = (row * document.width) + column;
-      if (layer < ::TilePainter::SHADOW_LAYER && m_previewBrush) {
+      if (layer < ::TilePainter::skShadowLayer && m_previewBrush) {
         if (const auto edit = m_pending.find(index); edit != m_pending.end()) {
           return previewStack(index, edit->second).at(layer);
         }
@@ -91,7 +92,7 @@ public:
       }
 
       collectBrush();
-      if (layer == ::TilePainter::REGION_LAYER) {
+      if (layer == ::TilePainter::skRegionLayer) {
         m_regions[index] = value;
         return true;
       }
@@ -100,11 +101,11 @@ public:
         return false;
       }
 
-      if (layer < ::TilePainter::SHADOW_LAYER && !flushCell(index)) {
+      if (layer < ::TilePainter::skShadowLayer && !flushCell(index)) {
         return false;
       }
 
-      if (layer < ::TilePainter::SHADOW_LAYER && (!m_stroke.tileLayer || layer == m_stroke.tileLayer)) {
+      if (layer < ::TilePainter::skShadowLayer && (!m_stroke.tileLayer || layer == m_stroke.tileLayer)) {
         if (const auto mark = m_flushed.find(index); mark != m_flushed.end() && (m_stroke.tileLayer || stagedTile(index, layer) == mark->second)) {
           mark->second = value;
         }
@@ -345,7 +346,7 @@ private:
   }
 
   [[nodiscard]] int stagedTile(int index, int layer) const {
-    const auto& pending = layer == ::TilePainter::REGION_LAYER ? m_regions : m_planes.at(layer);
+    const auto& pending = layer == ::TilePainter::skRegionLayer ? m_regions : m_planes.at(layer);
     if (const auto entry = pending.find(index); entry != pending.end()) {
       return entry->second;
     }
@@ -356,7 +357,7 @@ private:
 
   [[nodiscard]] TilePainter::TileStack previewStack(int index, int tile) const {
     TilePainter::TileStack tiles{};
-    for (int layer = 0; layer < ::TilePainter::SHADOW_LAYER; ++layer) {
+    for (int layer = 0; layer < ::TilePainter::skShadowLayer; ++layer) {
       tiles.at(layer) = stagedTile(index, layer);
     }
 
@@ -379,7 +380,7 @@ private:
     const auto tile = pending->second;
     m_writes.push_back({.index = index, .layer = {}, .value = tile});
     const auto tiles = previewStack(index, tile);
-    for (int layer = 0; layer < ::TilePainter::SHADOW_LAYER; ++layer) {
+    for (int layer = 0; layer < ::TilePainter::skShadowLayer; ++layer) {
       if (tiles.at(layer) != stagedTile(index, layer)) {
         m_planes.at(layer)[index] = tiles.at(layer);
       }
@@ -419,8 +420,8 @@ private:
     }
   }
 
-  std::array<const MapDocument*, ::TilePainter::REGION_LAYER + 1> m_documents{};
-  std::array<std::uint64_t, ::TilePainter::REGION_LAYER + 1> m_revisions{};
+  std::array<const MapDocument*, TileHelper::gkMaxLayers> m_documents{};
+  std::array<std::uint64_t, TileHelper::gkMaxLayers> m_revisions{};
   const MapDocument* m_target{};
   std::uint64_t m_layerRevision{};
   const TilePainter* m_painter{};
@@ -439,7 +440,7 @@ private:
   std::function<void(TilePainter::TileStack&, int)> m_previewBrush;
   std::function<void(const std::string&)> m_applyWrites;
   std::vector<TilePainter::Write> m_writes;
-  std::array<MapDocument::Stroke, ::TilePainter::REGION_LAYER> m_planes;
+  std::array<MapDocument::Stroke, ::TilePainter::skRegionLayer> m_planes;
   MapDocument::Stroke m_regions;
   MapDocument::Stroke m_pending;
   MapDocument::Stroke m_flushed;

@@ -79,7 +79,7 @@ public:
   }
 
   void drawTile(int tileX, int tileY, int layer, int tile) {
-    if (layer < 0 || layer >= TilePainter::SHADOW_LAYER || tile < 0 || tile >= TileHelper::TILE_ID_MAX) {
+    if (layer < 0 || layer >= TilePainter::skShadowLayer || tile < 0 || tile >= TileHelper::TILE_ID_MAX) {
       asGetActiveContext()->Abort();
       return;
     }
@@ -94,9 +94,9 @@ public:
 
     const int column = quarterX / 2;
     const int row = quarterY / 2;
-    const auto bits = static_cast<unsigned>(tileAt(column, row, TilePainter::SHADOW_LAYER));
+    const auto bits = static_cast<unsigned>(tileAt(column, row, TilePainter::skShadowLayer));
     const unsigned mask = TilePainter::shadowBit(quarterX, quarterY);
-    write(column, row, TilePainter::SHADOW_LAYER, static_cast<int>(shadow ? bits | mask : bits & ~mask), mask);
+    write(column, row, TilePainter::skShadowLayer, static_cast<int>(shadow ? bits | mask : bits & ~mask), mask);
   }
 
   void setRegion(int tileX, int tileY, int region) {
@@ -105,7 +105,7 @@ public:
       return;
     }
 
-    write(tileX, tileY, TilePainter::REGION_LAYER, region);
+    write(tileX, tileY, TilePainter::skRegionLayer, region);
   }
 
   [[nodiscard]] CScriptArray* flood(int tileX, int tileY) const {
@@ -118,7 +118,7 @@ public:
       return scriptCells({});
     }
 
-    const auto plane = m_stroke->regionMode ? std::optional{TilePainter::REGION_LAYER} : m_stroke->tileLayer;
+    const auto plane = m_stroke->regionMode ? std::optional{TilePainter::skRegionLayer} : m_stroke->tileLayer;
     return scriptCells(map.floodCells(tileX, tileY, plane));
   }
 

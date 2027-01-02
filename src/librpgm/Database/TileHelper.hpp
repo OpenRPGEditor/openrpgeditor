@@ -1,6 +1,11 @@
 #pragma once
 
 namespace TileHelper {
+// MV and MZ store four tile layers followed by shadow bits and region IDs.
+inline constexpr int gkShadowLayer = 4;
+inline constexpr int gkRegionLayer = gkShadowLayer + 1;
+inline constexpr int gkMaxLayers = gkRegionLayer + 1;
+
 constexpr int TILE_ID_B = 0;
 constexpr int TILE_ID_C = 256;
 constexpr int TILE_ID_D = 512;

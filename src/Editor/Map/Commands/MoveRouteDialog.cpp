@@ -660,7 +660,7 @@ void MoveRouteDialog::selectStep(int row, bool extend) {
 }
 
 void MoveRouteDialog::record() {
-  m_controller.record({.row = m_commands->currentRow(), .anchor = m_anchor});
+  m_controller.record({.row = m_commands->currentRow(), .anchor = m_anchor, .start = m_preview->startOverride()});
   m_undo->setEnabled(m_controller.canUndo());
   m_redo->setEnabled(m_controller.canRedo());
 }
@@ -678,6 +678,7 @@ void MoveRouteDialog::restore(bool redo) {
     previewTarget();
   }
 
+  m_preview->setStartOverride(selection->start);
   m_loading = true;
   for (std::size_t index = 0; index < m_flags.size(); ++index) {
     m_flags.at(index)->setChecked(m_controller.draft.option(index));

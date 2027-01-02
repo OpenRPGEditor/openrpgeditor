@@ -23,7 +23,7 @@ void MoveRouteController::record(Selection selection) {
   if (!m_history.empty()) {
     auto& current = m_history.at(m_current);
     // Cursor movement and idle frames share the current snapshot.
-    if (current.target == target && (m_recorded == draft.revision() || current.route == draft.record())) {
+    if (current.target == target && current.selection.start == selection.start && (m_recorded == draft.revision() || current.route == draft.record())) {
       m_recorded = draft.revision();
       current.selection = selection;
       return;
@@ -35,6 +35,7 @@ void MoveRouteController::record(Selection selection) {
     }
   }
 
+  // A preview start participates in undo but is never saved in the route.
   const bool modified = target != m_initialTarget.value_or(0) || draft.record() != m_original;
   m_history.push_back({.route = draft.record(), .selection = selection, .target = target, .modified = modified});
   m_current = m_history.size() - 1;

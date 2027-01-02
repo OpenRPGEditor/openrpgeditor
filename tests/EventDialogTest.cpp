@@ -373,6 +373,42 @@ bool checkRouteActions(const editor::MapState& map, glacier::render::Renderer& r
 
   route.open({{"list", Json::array({{{"code", 2}, {"parameters", Json::array()}}})}}, 0);
   const auto original = route.route();
+  if (compact && !click("toggleRoutePreview")) {
+    return false;
+  }
+
+  draw();
+  const auto* canvas = dynamic_cast<const editor::MovementRoutePreview*>(route.findChild("routePreview"));
+  if (canvas == nullptr || !canvas->isVisible() || !click("setRouteStart")) {
+    return false;
+  }
+
+  const auto origin = canvas->centerTile();
+  auto point = glacier::util::rectCenter(canvas->geometry());
+  point.x += 48;
+  point.y += 4.5F;
+  route.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, area);
+  route.handle({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}, area);
+  draw();
+  const auto placed = canvas->centerTile();
+  if (placed == origin || !click("undo") || canvas->centerTile() != origin || !click("redo") || canvas->centerTile() != placed) {
+    return false;
+  }
+
+  if (!click("resetRoute") || canvas->centerTile() != origin) {
+    return false;
+  }
+
+  route.handle({.type = KeyUndo}, area);
+  if (canvas->centerTile() != placed) {
+    return false;
+  }
+
+  route.handle({.type = KeyRedo}, area);
+  if (canvas->centerTile() != origin || route.route() != original || (compact && !click("toggleRoutePreview"))) {
+    return false;
+  }
+
   if (!click("insertStep") || route.route().at("list").size() != 3 || route.route().at("list").at(0).at("code") != 1) {
     return false;
   }

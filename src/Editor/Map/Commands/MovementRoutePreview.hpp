@@ -25,6 +25,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 
 namespace editor {
 class MovementRoutePreview final : public glacier::Widget {
@@ -142,6 +143,21 @@ public:
 
   [[nodiscard]] Rect visibleArea() const {
     return m_scroll.view();
+  }
+
+  [[nodiscard]] std::optional<Point> startOverride() const {
+    return m_origin;
+  }
+
+  void setStartOverride(std::optional<Point> start) {
+    if (m_origin == start && !m_setting) {
+      return;
+    }
+
+    m_origin = start;
+    m_setting = false;
+    m_pan = {};
+    rebuild();
   }
 
   [[nodiscard]] Vec centerTile() const {
@@ -724,10 +740,7 @@ private:
 
     m_unreachable = false;
     if (m_setting) {
-      m_origin = point;
-      m_setting = false;
-      m_pan = {};
-      rebuild();
+      setStartOverride(point);
       return;
     }
 

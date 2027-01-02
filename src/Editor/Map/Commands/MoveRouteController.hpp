@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Database/MovementDraft.hpp"
+#include "Editor/Map/Commands/RoutePointPriv.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -16,6 +17,7 @@ public:
   struct Selection {
     int row{};
     int anchor{};
+    std::optional<RoutePoint> start;
   };
 
   [[nodiscard]] bool open(const Json& route, std::optional<int> target);

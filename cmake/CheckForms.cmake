@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 include("${CMAKE_CURRENT_LIST_DIR}/FormSymbol.cmake")
-set(editor "${CMAKE_CURRENT_LIST_DIR}/../src/Editor")
+cmake_path(GET CMAKE_CURRENT_LIST_DIR PARENT_PATH root)
+set(editor "${root}/src/Editor")
 file(GLOB_RECURSE layouts "${editor}/*.ui.json")
 file(GLOB_RECURSE generated "${editor}/*.ui.hpp" "${editor}/*.ui.cpp")
 file(MAKE_DIRECTORY "${OUTPUT}")

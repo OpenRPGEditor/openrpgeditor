@@ -1465,7 +1465,8 @@ inline bool testEventCommandForm() {
       }
     }
 
-    for (const auto& parameters : {Json{"none", 0, 0, false}, Json{"rain", 6, 0, true}, Json{"storm", 9, 60, true, "extension"}, Json{"snow", 2, 60, false}}) {
+    for (const auto& parameters :
+         {Json{"none", 0, 0, false}, Json{"rain", 6, 0, true}, Json{"storm", 9, 60, true, "extension"}, Json{"snow", 2, 60, false}, Json{"AshFall", 4, 60, true, "extension"}}) {
       if (!checkCommit(EventCode::Set_Weather_Effect, parameters)) {
         return false;
       }

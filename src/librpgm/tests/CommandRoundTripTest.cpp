@@ -85,6 +85,34 @@ bool checkInventoryEdit() {
   return saved == record();
 }
 
+bool checkImportedWeather() {
+  using Json = nlohmann::ordered_json;
+  constexpr auto code = magic_enum::enum_integer(EventCode::Set_Weather_Effect);
+  for (const auto* name : {"AshFall", "Rain"}) {
+    Json input = Json::array({{{"code", code}, {"indent", 0}, {"parameters", {name, 4, 60, true, "extra"}}}});
+    TrackedVector<std::shared_ptr<IEventCommand>> commands;
+    CommandRows::parseList(input, commands);
+    if (commands.size() != 1) {
+      return false;
+    }
+
+    const auto weather = std::dynamic_pointer_cast<SetWeatherEffectCommand>(commands.front());
+    if (!weather || weather->customName != name) {
+      return false;
+    }
+
+    weather->power = 7;
+    input.front().at("parameters").at(1) = weather->power;
+    auto saved = Json::array();
+    CommandParser::serialize(saved, commands);
+    if (saved != input) {
+      return false;
+    }
+  }
+
+  return !validCommandParameters(code, {"", 4, 60, true}) && !validCommandParameters(code, {1, 4, 60, true});
+}
+
 bool checkVariableOperands() {
   using Json = nlohmann::ordered_json;
   const auto parameters = [](const ControlVariables& command) {
@@ -478,6 +506,11 @@ bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, Event
 } // namespace
 
 int main() {
+  if (!checkImportedWeather()) {
+    std::println(stderr, "Imported weather changed during a power edit");
+    return EXIT_FAILURE;
+  }
+
   if (!checkInventoryEdit<ChangeGoldCommand>() || !checkInventoryEdit<ChangeItemsCommand>() || !checkInventoryEdit<ChangeWeaponsCommand>() || !checkInventoryEdit<ChangeArmorsCommand>()) {
     std::println(stderr, "Inventory edit changed plugin operands");
     return EXIT_FAILURE;

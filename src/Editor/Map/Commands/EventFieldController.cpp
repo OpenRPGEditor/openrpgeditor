@@ -748,10 +748,11 @@ void EventFieldController::rebuild() {
     }
 
     break;
-  case EventCode::Set_Weather_Effect:
-    if (validCommandParameters(magic_enum::enum_integer(m_code), args)) {
-      const SetWeatherEffectCommand weather(std::nullopt, args);
-      m_weatherType = magic_enum::enum_integer(weather.effect);
+  case EventCode::Set_Weather_Effect: {
+    const bool valid = validCommandParameters(magic_enum::enum_integer(m_code), args);
+    const auto stock = valid ? SetWeatherEffectCommand::stockEffect(args.at(0).get_ref<const std::string&>()) : std::nullopt;
+    if (stock) {
+      m_weatherType = magic_enum::enum_integer(*stock);
       select(0, trNoop("Weather"),
              {
                  enumOption(WeatherEffect::None, trNoop("None")),
@@ -760,7 +761,8 @@ void EventFieldController::rebuild() {
                  enumOption(WeatherEffect::Snow, trNoop("Snow")),
              });
     } else {
-      // Keep an unrecognized imported value visible for correction.
+      // Preserve an imported plugin name while editing the other operands.
+      m_weatherType = valid ? args.at(0) : Json{};
       field(0, trNoop("Weather"));
     }
 
@@ -768,6 +770,7 @@ void EventFieldController::rebuild() {
     field(2, trNoop("Frames"), 0, 999);
     field(3, trNoop("Wait for completion"));
     break;
+  }
   case EventCode::Play_Movie:
     field(0, trNoop("Movie name"));
     break;
@@ -1362,8 +1365,11 @@ std::string EventFieldController::error() const {
     }
   }
 
-  if (m_code == EventCode::Set_Weather_Effect && args.at(0) != "none" && args.at(0) != "rain" && args.at(0) != "storm" && args.at(0) != "snow") {
-    return trNoop("Choose none, rain, storm or snow.");
+  if (m_code == EventCode::Set_Weather_Effect) {
+    const auto& name = args.at(0);
+    if (!name.is_string() || (name != m_weatherType && !SetWeatherEffectCommand::stockEffect(name.get_ref<const std::string&>()))) {
+      return trNoop("Choose none, rain, storm or snow.");
+    }
   }
 
   if (m_code == EventCode::Plugin_Command_del_MZ &&

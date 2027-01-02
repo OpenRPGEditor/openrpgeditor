@@ -341,7 +341,7 @@ namespace rpgm {
   case EventCode::Move_Picture:
     return has({Integer, Unused, Integer, Integer, Integer, Integer, Integer, Integer, Integer, Integer, Integer, Boolean});
   case EventCode::Set_Weather_Effect:
-    return has({String, Integer, Integer, Boolean}) && (parameters[0] == "none" || parameters[0] == "rain" || parameters[0] == "storm" || parameters[0] == "snow");
+    return has({String, Integer, Integer, Boolean}) && !parameters.at(0).get_ref<const std::string&>().empty();
   case EventCode::Change_Battle_Back:
     return has({String, String});
   case EventCode::Change_Parallax:

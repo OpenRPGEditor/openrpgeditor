@@ -1,7 +1,12 @@
 #include "Editor/Map/Commands/EventFieldController.hpp"
+#include "Database/Actor.hpp"
+#include "Database/Actors.hpp"
 #include "Database/CommandValidation.hpp"
+#include "Database/Database.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/BattleProcessing.hpp"
+#include "Database/EventCommands/ChangeActorImage.hpp"
+#include "Database/EventCommands/ChangeVehicleImage.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/ForceAction.hpp"
 #include "Database/EventCommands/SetWeatherEffect.hpp"
@@ -9,15 +14,19 @@
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
 #include "Database/PictureEasing.hpp"
+#include "Database/System.hpp"
+#include "Database/Vehicle.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Map/Commands/CharacterTargetsPriv.hpp"
 #include "Editor/Map/Commands/CommandReference.hpp"
 #include "Editor/Map/Commands/TroopMemberChoicesPriv.hpp"
+#include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json_fwd.hpp>
@@ -48,13 +57,180 @@ const Options DIRECTIONS{
     enumOption(Direction::Right, trNoop("Right")),   enumOption(Direction::Up, trNoop("Up")),
 };
 
+enum class ImageOperand : std::uint8_t {
+  Target,
+  CharacterSheet,
+  CharacterIndex,
+  FaceSheet,
+  FaceIndex,
+  BattlerImage,
+};
+
+constexpr size_t imageIndex(ImageOperand field) {
+  return magic_enum::enum_integer(field);
+}
+
+const Vehicle* vehicleFor(const System& system, VehicleType type) {
+  switch (type) {
+  case VehicleType::Boat:
+    return &system.boat();
+  case VehicleType::Ship:
+    return &system.ship();
+  case VehicleType::Airship:
+    return &system.airship();
+  }
+
+  return nullptr;
+}
 } // namespace
+
+void EventFieldController::useTargetImages(EventCode code, Json& args) {
+  if ((code != EventCode::Change_Actor_Images && code != EventCode::Change_Vehicle_Image) || !validCommandParameters(magic_enum::enum_integer(code), args)) {
+    return;
+  }
+
+  const auto* db = Database::instance();
+  if (db == nullptr) {
+    return;
+  }
+
+  Json images = Json::array();
+  if (code == EventCode::Change_Actor_Images) {
+    ChangeActorImageCommand command(std::nullopt, args);
+    const auto* actor = db->actors ? db->actors->actor(command.actor) : nullptr;
+    if (actor == nullptr) {
+      return;
+    }
+
+    command.charPicture = actor->characterName();
+    command.charIndex = actor->characterIndex();
+    command.facePicture = actor->faceName();
+    command.faceIndex = actor->faceIndex();
+    command.battlerPicture = actor->battlerName();
+    command.serializeParameters(images);
+  } else {
+    ChangeVehicleImageCommand command(std::nullopt, args);
+    const auto* vehicle = db->system ? vehicleFor(*db->system, command.vehicle) : nullptr;
+    if (vehicle == nullptr) {
+      return;
+    }
+
+    command.picture = vehicle->characterName();
+    command.pictureIndex = vehicle->characterIndex();
+    command.serializeParameters(images);
+  }
+
+  // Replace only engine image operands. Preserve the target and any plugin tail.
+  for (size_t index = imageIndex(ImageOperand::CharacterSheet); index < images.size(); ++index) {
+    args.at(index) = std::move(images.at(index));
+  }
+}
+
+void EventFieldController::setNumber(const Field& field, int number) {
+  auto& value = parameter(field);
+  if (value == number) {
+    return;
+  }
+
+  value = number;
+  if (field.index == imageIndex(ImageOperand::Target)) {
+    useTargetImages(m_code, m_command.get().at("parameters"));
+  }
+}
+
+bool EventFieldController::hasCommandImage() const {
+  const auto args = m_command.get().find("parameters");
+  if (args == m_command.get().end() || !args->is_array()) {
+    return false;
+  }
+
+  switch (m_code) {
+  case EventCode::Change_Battle_Back:
+    return args->size() >= 2 && args->at(0).is_string() && args->at(1).is_string();
+  case EventCode::Change_Parallax:
+    return !args->empty() && args->at(0).is_string();
+  case EventCode::Show_Picture:
+    return args->size() >= 2 && args->at(1).is_string();
+  default:
+    return false;
+  }
+}
+
+bool EventFieldController::hasImage(size_t row) const {
+  if (row >= m_fields.size()) {
+    return false;
+  }
+
+  const auto index = m_fields.at(row).index;
+  const bool actor = m_code == EventCode::Change_Actor_Images &&
+                     (index == imageIndex(ImageOperand::CharacterSheet) || index == imageIndex(ImageOperand::FaceSheet) || index == imageIndex(ImageOperand::BattlerImage));
+  const bool vehicle = m_code == EventCode::Change_Vehicle_Image && index == imageIndex(ImageOperand::CharacterSheet);
+  return (actor || vehicle) && validCommandParameters(magic_enum::enum_integer(m_code), m_command.get().at("parameters"));
+}
+
+void EventFieldController::openCommandImage(ImagePicker& picker) {
+  if (!hasCommandImage()) {
+    return;
+  }
+
+  const auto& args = m_command.get().at("parameters");
+  m_image = m_code == EventCode::Show_Picture ? 1 : 0;
+  const auto& name = args.at(*m_image).get_ref<const std::string&>();
+  if (m_code == EventCode::Change_Battle_Back) {
+    picker.openPair("battlebacks1", "battlebacks2", name, args.at(1).get_ref<const std::string&>());
+  } else {
+    picker.open(m_code == EventCode::Show_Picture ? "pictures" : "parallaxes", name);
+  }
+}
+
+void EventFieldController::openImage(size_t row, ImagePicker& picker) {
+  if (!hasImage(row)) {
+    return;
+  }
+
+  const auto& args = m_command.get().at("parameters");
+  const auto index = m_fields.at(row).index;
+  const auto& name = args.at(index).get_ref<const std::string&>();
+  m_image = index;
+  if (index == imageIndex(ImageOperand::CharacterSheet)) {
+    picker.openCharacter({{"characterName", name}, {"characterIndex", args.at(imageIndex(ImageOperand::CharacterIndex))}});
+  } else if (index == imageIndex(ImageOperand::FaceSheet)) {
+    picker.openFace(name, args.at(imageIndex(ImageOperand::FaceIndex)).get<int>());
+  } else {
+    picker.open("sv_actors", name);
+  }
+}
+
+void EventFieldController::acceptImage(const ImagePicker& picker) {
+  if (!m_image) {
+    return;
+  }
+
+  auto& args = m_command.get().at("parameters");
+  const auto index = *m_image;
+  m_image.reset();
+  args.at(index) = picker.selectedImage();
+  if (m_code == EventCode::Change_Battle_Back) {
+    args.at(1) = picker.selectedImage2();
+  }
+
+  if (m_code != EventCode::Change_Actor_Images && m_code != EventCode::Change_Vehicle_Image) {
+    return;
+  }
+
+  if (index == imageIndex(ImageOperand::CharacterSheet)) {
+    args.at(imageIndex(ImageOperand::CharacterIndex)) = picker.image().value("characterIndex", 0);
+  } else if (index == imageIndex(ImageOperand::FaceSheet)) {
+    args.at(imageIndex(ImageOperand::FaceIndex)) = picker.faceIndex();
+  }
+}
 
 void EventFieldController::setTroopMembers(const std::vector<std::string>& names) {
   m_members = names.empty() ? std::vector<std::string>{} : troopMemberChoices(names);
 }
 
 void EventFieldController::reset() {
+  m_image.reset();
   m_targetIndex = 0;
   m_locations.clear();
   m_conditions.clear();
@@ -239,7 +415,7 @@ void EventFieldController::select(size_t row, size_t option) {
     }
   }
 
-  value = next;
+  setNumber(field, next);
   const bool actor = m_code == EventCode::Conditional_Branch && args.at(0) == magic_enum::enum_integer(ConditionType::Actor);
   if (m_code == EventCode::Conditional_Branch && field.index == 2 &&
       ((actor && next != magic_enum::enum_integer(ActorConditionType::In_The_Party)) ||
@@ -730,17 +906,18 @@ void EventFieldController::rebuild() {
     field(2, trNoop("Keep level"));
     break;
   case EventCode::Change_Actor_Images:
-    record(0, trNoop("Actor ID"), Kind::Actor);
-    field(1, trNoop("Character sheet"));
-    field(2, trNoop("Character index"), 0, 7);
-    field(3, trNoop("Face sheet"));
-    field(4, trNoop("Face index"), 0, 7);
-    field(5, trNoop("Battler image"));
+    record(imageIndex(ImageOperand::Target), trNoop("Actor ID"), Kind::Actor);
+    field(imageIndex(ImageOperand::CharacterSheet), trNoop("Character sheet"));
+    field(imageIndex(ImageOperand::CharacterIndex), trNoop("Character index"), 0, 7);
+    field(imageIndex(ImageOperand::FaceSheet), trNoop("Face sheet"));
+    field(imageIndex(ImageOperand::FaceIndex), trNoop("Face index"), 0, 7);
+    field(imageIndex(ImageOperand::BattlerImage), trNoop("Battler image"));
     break;
   case EventCode::Change_Vehicle_Image:
-    select(0, trNoop("Vehicle"), {enumOption(VehicleType::Boat, trNoop("Boat")), enumOption(VehicleType::Ship, trNoop("Ship")), enumOption(VehicleType::Airship, trNoop("Airship"))});
-    field(1, trNoop("Character sheet"));
-    field(2, trNoop("Character index"), 0, 7);
+    select(imageIndex(ImageOperand::Target), trNoop("Vehicle"),
+           {enumOption(VehicleType::Boat, trNoop("Boat")), enumOption(VehicleType::Ship, trNoop("Ship")), enumOption(VehicleType::Airship, trNoop("Airship"))});
+    field(imageIndex(ImageOperand::CharacterSheet), trNoop("Character sheet"));
+    field(imageIndex(ImageOperand::CharacterIndex), trNoop("Character index"), 0, 7);
     break;
   case EventCode::Change_Enemy_HP:
   case EventCode::Change_Enemy_MP:
@@ -1129,9 +1306,7 @@ bool EventFieldController::edit(size_t row, std::string_view text) {
       return false;
     }
 
-    if (value != number) {
-      value = number;
-    }
+    setNumber(field, number);
   }
 
   return true;

@@ -1,3 +1,8 @@
+#include "Database/Actor.hpp"
+#include "Database/Actors.hpp"
+#include "Database/System.hpp"
+#include "Database/Vehicle.hpp"
+#include "Editor/Map/Commands/EventFieldController.hpp"
 #pragma once
 #include "Database/Database.hpp"
 #include "Database/EventCode.hpp"
@@ -417,8 +422,93 @@ inline bool testCommandReferences() {
   project.weapons->weapon(1)->setWtypeId(1);
   project.weapons->weapon(7)->setWtypeId(2);
 
+  auto* replacement = project.actors->actor(7);
+  if (replacement == nullptr) {
+    return false;
+  }
+
+  replacement->setCharacterName("Hero");
+  replacement->setCharacterIndex(6);
+  replacement->setFaceName("Faces");
+  replacement->setFaceIndex(4);
+  replacement->setBattlerName("Knight");
+  project.system->ship().setCharacterName("Transport");
+  project.system->ship().setCharacterIndex(5);
+
+  const auto pickImage = [&](std::string_view id, bool cancel) {
+    form.layout(viewport);
+    const auto* picker = button(id);
+    if (picker == nullptr || !picker->isVisible() || !picker->isEnabled()) {
+      return false;
+    }
+
+    const auto point = glacier::util::rectCenter(picker->geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      form.handle({.type = type, .x = point.x, .y = point.y, .button = 1}, viewport);
+    }
+
+    form.handle({.type = KeyHome}, viewport);
+    form.handle({.type = cancel ? KeyEscape : KeyEnter}, viewport);
+    return form.isOpen();
+  };
+
   for (const bool mz : {false, true}) {
     form.setMZ(mz);
+    Json defaults = {7, "", 0, "", 0, ""};
+    editor::EventFieldController::useTargetImages(EventCode::Change_Actor_Images, defaults);
+    if (defaults != Json{7, "Hero", 6, "Faces", 4, "Knight"}) {
+      return false;
+    }
+
+    const Json customImages = {1, "Custom", 1, "Portrait", 3, "Soldier", "extra"};
+    command(EventCode::Change_Actor_Images, customImages);
+    constexpr glacier::Rect imageViewport{.width = 440, .height = 245};
+    form.layout(imageViewport);
+    auto* imageFields = dynamic_cast<glacier::TableView*>(form.findChild("fields"));
+    if (imageFields == nullptr || !imageFields->isVisible()) {
+      return false;
+    }
+
+    imageFields->setSelectedRow(3);
+    form.layout(imageViewport);
+    const auto* compactPicker = button("chooseImage");
+    if (compactPicker == nullptr || !compactPicker->isVisible()) {
+      return false;
+    }
+
+    const auto compactPoint = glacier::util::rectCenter(compactPicker->geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      form.handle({.type = type, .x = compactPoint.x, .y = compactPoint.y, .button = 1}, imageViewport);
+    }
+
+    form.handle({.type = KeyEscape}, imageViewport);
+    if (!form.isOpen() || form.command().at("parameters") != customImages) {
+      return false;
+    }
+
+    if (!pickImage("image3", true) || form.command().at("parameters") != customImages || !selectNext("field0", "Actor") ||
+        form.command().at("parameters") != Json{7, "Hero", 6, "Faces", 4, "Knight", "extra"}) {
+      return false;
+    }
+
+    if (!pickImage("image3", false) || form.command().at("parameters") != Json{7, "Hero", 6, "", 0, "Knight", "extra"} || !pickImage("image5", false) ||
+        form.command().at("parameters") != Json{7, "Hero", 6, "", 0, "", "extra"} || !pickImage("image1", false) || form.command().at("parameters") != Json{7, "", 0, "", 0, "", "extra"}) {
+      return false;
+    }
+
+    constexpr int boat = magic_enum::enum_integer(VehicleType::Boat);
+    constexpr int ship = magic_enum::enum_integer(VehicleType::Ship);
+    command(EventCode::Change_Vehicle_Image, {boat, "Custom", 2, "extra"});
+    auto* vehicle = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
+    if (vehicle == nullptr || form.command().at("parameters") != Json{boat, "Custom", 2, "extra"}) {
+      return false;
+    }
+
+    vehicle->setCurrentIndex(ship);
+    if (form.command().at("parameters") != Json{ship, "Transport", 5, "extra"} || !pickImage("image1", false) || form.command().at("parameters") != Json{ship, "", 0, "extra"}) {
+      return false;
+    }
+
     const auto pickVariables = [&](EventCode code, Json args, std::initializer_list<std::size_t> indices) {
       command(code, args);
       for (const auto index : indices) {

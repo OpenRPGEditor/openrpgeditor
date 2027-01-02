@@ -18,6 +18,8 @@
 #include <vector>
 
 namespace editor {
+class ImagePicker;
+
 class EventFieldController final {
   using Json = nlohmann::ordered_json;
 
@@ -47,6 +49,13 @@ public:
   }
 
   void setTroopMembers(const std::vector<std::string>& names);
+  static void useTargetImages(EventCode code, Json& args);
+  void setNumber(const Field& field, int number);
+  [[nodiscard]] bool hasCommandImage() const;
+  [[nodiscard]] bool hasImage(size_t row) const;
+  void openCommandImage(ImagePicker& picker);
+  void openImage(size_t row, ImagePicker& picker);
+  void acceptImage(const ImagePicker& picker);
   void reset();
   void load(int code, bool mz = false);
   void select(size_t row, size_t option);
@@ -71,6 +80,7 @@ private:
   bool m_mz{};
   CharacterTargets m_characters;
   std::vector<std::string> m_members;
+  std::optional<size_t> m_image;
   Json m_targetMode;
   Json m_weatherType;
   int m_targetIndex{};

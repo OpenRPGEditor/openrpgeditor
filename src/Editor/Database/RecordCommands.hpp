@@ -53,6 +53,10 @@ public:
     m_commandController.bind(m_commands, m_snapshot);
   }
 
+  [[nodiscard]] int movementStep(int row) const {
+    return m_commandController.movementStep(row);
+  }
+
   [[nodiscard]] bool selectStep(int step) {
     const auto& list = listValue();
     if (step < 0 || !list.is_array() || std::cmp_greater_equal(step, list.size())) {
@@ -60,6 +64,7 @@ public:
     }
 
     m_commandController.reveal(m_commands, m_snapshot, step);
+    focusCommands();
     return true;
   }
 
@@ -91,9 +96,7 @@ public:
       }
 
       if (!keyboard) {
-        for (auto* widget : glacier::FocusChain(*m_form.layout).tabStops()) {
-          widget->setFocused(widget == &m_commands);
-        }
+        focusCommands();
       }
 
       const EventCommandEditor model(m_snapshot);
@@ -152,6 +155,12 @@ public:
   }
 
 private:
+  void focusCommands() {
+    for (auto* widget : glacier::FocusChain(*m_form.layout).tabStops()) {
+      widget->setFocused(widget == &m_commands);
+    }
+  }
+
   Selection& m_selected;
   Form& m_form;
   glacier::Signal<std::string, int, bool>& m_requested;

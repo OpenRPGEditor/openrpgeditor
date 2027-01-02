@@ -132,6 +132,10 @@ public:
   void toggle(CommandView& view, Json& list, int visual);
   void reveal(CommandView& view, Json& list, int row);
 
+  [[nodiscard]] int movementStep(int owner) const {
+    return owner == m_focus ? m_movementStep : -1;
+  }
+
   [[nodiscard]] int sourceRow(int visual) const {
     return visual >= 0 && std::cmp_less(visual, m_visible.size()) ? m_visible.at(visual) : -1;
   }
@@ -222,6 +226,9 @@ public:
     }
 
     highlight(view, visualRow, range);
+    if (visualRow != view.ownerRow(visualRow)) {
+      m_movementStep = model.movementStep(sourceRow(visualRow));
+    }
   }
 
 private:
@@ -235,6 +242,7 @@ private:
 
   void highlight(CommandView& view, int visualRow, EventCommandEditor::Range range) {
     m_focus = m_visible.at(view.ownerRow(visualRow));
+    m_movementStep = -1;
     m_range = range;
     view.selectGroup(visualRow);
     const auto first = std::ranges::lower_bound(m_visible, range.first);
@@ -249,6 +257,7 @@ private:
   std::set<int> m_reversed;
   int m_anchor = -1;
   int m_focus = -1;
+  int m_movementStep = -1;
   EventCommandEditor::Range m_range;
 };
 } // namespace editor

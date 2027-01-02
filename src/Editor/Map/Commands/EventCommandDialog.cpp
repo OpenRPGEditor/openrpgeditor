@@ -1160,7 +1160,7 @@ void EventCommandDialog::choosePluginCommand() {
   }
 }
 
-void EventCommandDialog::open(const Json& command, bool hasElse, std::string dialogue) {
+void EventCommandDialog::open(const Json& command, bool hasElse, std::string dialogue, int movementStep) {
   m_windowImage = {};
   m_windowSheet = {};
   if (!m_ready) {
@@ -1215,6 +1215,9 @@ void EventCommandDialog::open(const Json& command, bool hasElse, std::string dia
   }
 
   populate();
+  if (m_route.isOpen() && movementStep >= 0) {
+    m_route.selectStep(movementStep);
+  }
 }
 
 void EventCommandDialog::choose(int code) {

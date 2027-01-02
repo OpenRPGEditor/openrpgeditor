@@ -347,6 +347,17 @@ bool checkRouteStepIdentity() {
     expected.front() = route(20);
     expected.at(blank ? 2 : 1).at("parameters").front() = wait(20);
     EventCommandEditor editor(list);
+    const int first = blank ? 2 : 1;
+    if (editor.movementStep(0) != -1 || editor.movementStep(first) != 0 || editor.movementStep(first + 1) != 1 || (blank && editor.movementStep(1) != -1)) {
+      return false;
+    }
+
+    list.at(first).at("parameters").front() = wait(30);
+    if (editor.movementStep(first + 1) != -1) {
+      return false;
+    }
+
+    list = original;
     if (editor.replace(1, route(20)) != 0 || list != expected || editor.replace(0, route(10)) != 0 || list != original) {
       return false;
     }

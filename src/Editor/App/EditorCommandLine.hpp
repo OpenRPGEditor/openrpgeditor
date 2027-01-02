@@ -26,6 +26,8 @@ struct EditorCommandLine {
 
   EditorCommandLine() {
     args.add({"--snapshot", "Save one frame as PPM and exit", "FILE"});
+    args.add({.name = "--export-web", .description = glacier::tr("Export a browser game into a new directory"), .parameter = "DIR", .group = "run"});
+    args.add({.name = "--web-entry", .description = glacier::tr("Replace js/main.js in the web export only"), .parameter = "FILE"});
     args.add({.name = "--width", .description = glacier::tr("Initial editor window width"), .parameter = "PX"});
     args.add({.name = "--height", .description = glacier::tr("Initial editor window height"), .parameter = "PX"});
     args.add({.name = "--zoom", .description = glacier::tr("Set the starting map zoom in 25% steps (25 to 400)"), .parameter = "PERCENT"});
@@ -125,6 +127,14 @@ struct EditorCommandLine {
 
     if (args.has("--animation-frame") && !animation) {
       return fail("--animation-frame requires --animation");
+    }
+
+    if (args.has("--web-entry") && !args.has("--export-web")) {
+      return fail(glacier::tr("--web-entry requires --export-web"));
+    }
+
+    if (args.has("--export-web") && (args.positional().empty() || args.has("--snapshot"))) {
+      return fail(glacier::tr("Provide a project for --export-web and run --snapshot separately"));
     }
 
     if (args.positional().empty() && (args.has("--profile") || args.has("--smoke") || animation)) {

@@ -809,19 +809,23 @@ bool checkCommandNames(const fs::path& root) {
       return (database.*catalogue.name)(2);
     };
 
+    const auto file = data / catalogue.file;
+    const auto shared = [&] {
+      return &pages.document() == &database.documents->value(file);
+    };
+
     const auto stamp = EditStamp::current();
-    if (!pages.select(editor::categoryId(catalogue.category)) || label() != "Saved" || !pages.set("/2/name", "Draft") || label() != "Draft" || EditStamp::current() != stamp) {
+    if (!pages.select(editor::categoryId(catalogue.category)) || !shared() || label() != "Saved" || !pages.set("/2/name", "Draft") || label() != "Draft" || EditStamp::current() != stamp) {
       return false;
     }
 
-    const auto file = data / catalogue.file;
-    if (database.documents->value(file).at(2).at("name") != "Saved" || !pages.undo() || label() != "Saved" || !pages.undo(true) || label() != "Draft") {
+    if (shared() || database.documents->value(file).at(2).at("name") != "Saved" || !pages.undo() || !shared() || label() != "Saved" || !pages.undo(true) || label() != "Draft") {
       return false;
     }
 
     auto replacement = pages.document().at(2);
     replacement.at("name") = "Temporary";
-    if (!pages.save() || database.documents->value(file).at(2).at("name") != "Draft" || !pages.set("/2", std::move(replacement)) || label() != "Temporary") {
+    if (!pages.save() || !shared() || database.documents->value(file).at(2).at("name") != "Draft" || !pages.set("/2", std::move(replacement)) || label() != "Temporary") {
       return false;
     }
 

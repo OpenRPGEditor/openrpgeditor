@@ -766,7 +766,7 @@ private:
     const auto origin = cell({});
     const glacier::Rect bounds{.x = origin.x, .y = origin.y, .width = static_cast<float>(m_path.width()) * m_tile, .height = static_cast<float>(m_path.height()) * m_tile};
     renderer.drawRectFilled(bounds, Color::fromHex(0));
-    m_parallax.paint(renderer, map.source, map.path, bounds, area, m_tile / static_cast<float>(map.tiles.tileSize), false, 0);
+    m_parallax.paint(renderer, map.source(), map.path, bounds, area, m_tile / static_cast<float>(map.tiles.tileSize), false, 0);
     const auto first = tileAt({area.x, area.y});
     const auto last = tileAt({area.right(), area.bottom()});
     for (int y = std::max(0, first.y); y <= std::min(last.y, m_path.height() - 1); ++y) {

@@ -27,7 +27,7 @@ rpgm::DatabaseDocuments::Input saveSource(const MapState& canvas) {
 
   auto current = canvas.documents->find(canvas.path);
   if (current != nullptr) {
-    if (current->value() != canvas.source) {
+    if (current->value() != canvas.source()) {
       return {};
     }
 
@@ -39,7 +39,7 @@ rpgm::DatabaseDocuments::Input saveSource(const MapState& canvas) {
   // Prepared maps can lack a resident input. An external formatter can also
   // change the bytes without changing the canvas. Never publish this probe.
   const auto disk = rpgm::DatabaseDocuments::read(canvas.path);
-  return disk != nullptr && disk->value() == canvas.source ? disk : nullptr;
+  return disk != nullptr && disk->value() == canvas.source() ? disk : nullptr;
 }
 } // namespace
 
@@ -58,18 +58,18 @@ bool MapState::insertEventTemplate(Json event, int slot, int column, int row, Di
       .direction = direction,
       .limit = ObjectLimits(path.parent_path()).maximum("events", rpgm::MergeEventSlots::MAX_MANUAL_SLOT),
   };
-  auto staged = placement.prepare(m_events, std::move(event));
+  auto staged = placement.prepare(eventRecords(), std::move(event));
   if (!staged) {
     return false;
   }
 
   const auto previous = [this](int id) {
-    return std::cmp_less(id, m_events.size()) ? m_events.at(id) : Json(nullptr);
+    return std::cmp_less(id, eventRecords().size()) ? eventRecords().at(id) : Json(nullptr);
   };
 
   EventChange change;
   change.id = slot;
-  change.previousSize = m_events.size();
+  change.previousSize = eventRecords().size();
   change.insertedSize = staged->size;
   change.before = previous(slot);
   change.after = std::move(staged->inserted);
@@ -124,8 +124,9 @@ glacier::DiagnosticBag MapState::save() {
       return diagnostics;
     }
 
-    documents->publish(path, std::make_shared<rpgm::JsonTransaction>(next, std::move(bytes)));
-    checkpoint(std::move(next));
+    const auto saved = std::make_shared<const rpgm::JsonTransaction>(std::move(next), std::move(bytes));
+    documents->publish(path, saved);
+    checkpointSnapshot(snapshot(saved));
   }
 
   // A sidecar failure must leave its edits dirty even after the map commits.

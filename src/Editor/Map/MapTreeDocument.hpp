@@ -56,6 +56,7 @@ public:
   bool setCurrent(int id);
   [[nodiscard]] const Json* info(int id) const;
   [[nodiscard]] const Json* map(int id);
+  [[nodiscard]] std::shared_ptr<const Json> mapSnapshot(int id);
   [[nodiscard]] std::shared_ptr<const rpgm::MapSplitLinks> splitOrigin(int id) const;
   [[nodiscard]] int eventLimit() const;
   bool capture(const MapState& canvas);

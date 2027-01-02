@@ -119,13 +119,13 @@ std::optional<MapPresetPreview> MapPresetPreview::create(const Project& project,
     };
 
     for (const auto* key : {"width", "height", "data"}) {
-      if (conflicts(original->at(key), canvas->source.at(key), updated.at(key))) {
+      if (conflicts(original->at(key), canvas->source().at(key), updated.at(key))) {
         error = tr("Reload the current map before creating a preset.");
         return {};
       }
     }
 
-    if (conflicts(rpgm::mapData::events(*original), rpgm::mapData::events(canvas->source), rpgm::mapData::events(updated))) {
+    if (conflicts(rpgm::mapData::events(*original), rpgm::mapData::events(canvas->source()), rpgm::mapData::events(updated))) {
       error = tr("Reload the current map before creating a preset.");
       return {};
     }

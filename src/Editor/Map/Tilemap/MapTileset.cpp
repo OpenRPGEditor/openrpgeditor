@@ -161,8 +161,8 @@ bool MapState::loadTileset(const Project& project, bool opening) {
     return false;
   }
 
-  const auto id = source.find("tilesetId");
-  if (id == source.end() || !id->is_number_integer() || *id < 0 || *id > std::numeric_limits<int>::max()) {
+  const auto id = source().find("tilesetId");
+  if (id == source().end() || !id->is_number_integer() || *id < 0 || *id > std::numeric_limits<int>::max()) {
     return false;
   }
 

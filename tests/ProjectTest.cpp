@@ -1,6 +1,7 @@
 #include "Editor/Project/Project.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
+#include "Database/MapData.hpp"
 #include "Editor/Map/EventDefaults.hpp"
 #include "Utils/Log.hpp"
 #include <filesystem>
@@ -47,6 +48,11 @@ bool checkInsertion(const editor::Project& project) {
     return false;
   }
 
+  const auto& saved = rpgm::mapData::events(state.source());
+  if (&state.eventRecords() != &saved) {
+    return false;
+  }
+
   const auto initial = state.eventRecords();
   auto invalid = event;
   invalid.at("pages").at(0).at("image") = false;
@@ -55,7 +61,8 @@ bool checkInsertion(const editor::Project& project) {
     return false;
   }
 
-  if (!state.insertEventTemplate(event, 7, 0, 0, Direction::Up, warnings) || state.eventRecords().size() != 8 || state.undoEvent() != 7 || state.eventRecords() != initial) {
+  if (!state.insertEventTemplate(event, 7, 0, 0, Direction::Up, warnings) || state.eventRecords().size() != 8 || &state.eventRecords() == &saved || state.undoEvent() != 7 ||
+      &state.eventRecords() != &saved || state.eventRecords() != initial) {
     return false;
   }
 
@@ -578,7 +585,7 @@ int main(int argc, char** argv) {
   ResourceManager::instance()->setCacheLimits({0, 0});
   ResourceManager::instance()->trimCache();
   editor::MapState resident;
-  if (resident.load(project, project.maps.front()).hasErrors() || resident.source != state.source) {
+  if (resident.load(project, project.maps.front()).hasErrors() || &resident.source() != &state.source() || &resident.eventRecords() != &state.eventRecords()) {
     return 94;
   }
 

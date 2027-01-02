@@ -125,15 +125,15 @@ bool SplitMapDialog::open(MapTreeDocument& document, int id) {
     return false;
   }
 
-  m_width = state.source.at("width").get<int>();
-  m_height = state.source.at("height").get<int>();
+  m_width = state.source().at("width").get<int>();
+  m_height = state.source().at("height").get<int>();
   if (m_width == 1 && m_height == 1) {
     return false;
   }
 
   m_bounds = {.width = m_width, .height = m_height};
   m_tiles = std::move(state.tiles);
-  m_image.emplace(m_tiles, m_width, m_height, state.source.at("data").get<std::vector<int>>());
+  m_image.emplace(m_tiles, m_width, m_height, state.source().at("data").get<std::vector<int>>());
   m_canvas.reset();
   m_form->handleEvent({.type = render::InputEventType::FocusLost});
   m_pointer = {.x = -1, .y = -1};

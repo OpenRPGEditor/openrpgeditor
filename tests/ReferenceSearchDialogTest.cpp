@@ -567,7 +567,7 @@ int main() {
     CHECK(results->cellText(1, 2) == "#001 Merchant" && results->cellText(1, 4) == "2");
     CHECK(results->cellText(2, 2) == "#001 Miner" && results->cellText(3, 2).contains("Ring bell") && results->cellText(3, 4) == "4");
     CHECK(!project.database->commonEvents && !project.database->mapInfos && !project.documents->find(project.data / rpgm::files::mapName(4)));
-    CHECK(canvas.isModified() && canvas.source.at("events").at(1).is_null() && EditStamp::current() == stamp && FileQueue::instance().totalTasks() == queued);
+    CHECK(canvas.isModified() && canvas.source().at("events").at(1).is_null() && EditStamp::current() == stamp && FileQueue::instance().totalTasks() == queued);
     send({.type = KeyEnter});
     CHECK(opened && opened->getStep() == 3 && opened->getTile() == 3 && opened->getEvent()->name() == "Guard");
     opened.reset();

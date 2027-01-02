@@ -200,7 +200,7 @@ struct TilesetUsage::State {
 
   [[nodiscard]] std::string liveMaps(int limit) const {
     Usage current{.file = files::mapName(canvas.entry.id)};
-    if (!include(current.highest, field(canvas.source, "tilesetId"))) {
+    if (!include(current.highest, field(canvas.source(), "tilesetId"))) {
       return tr("Cannot check the current map's tileset.");
     }
 

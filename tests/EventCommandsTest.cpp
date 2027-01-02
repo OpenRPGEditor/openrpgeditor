@@ -229,6 +229,69 @@ bool checkRouteHistory() {
   return restored == 127 && history.draft.parameter(0, 0) == 23 && history.open(Json::object(), std::nullopt) && !history.canUndo() && !history.canRedo() && !history.modified();
 }
 
+bool checkRouteStepIdentity() {
+  using magic_enum::enum_integer;
+  const auto wait = [](int frames) {
+    return command(enum_integer(EventCode::Wait_del_Movement), {frames});
+  };
+
+  const auto stop = command(enum_integer(EventCode::Event_Dummy));
+  const auto route = [&](int frames) {
+    return command(enum_integer(EventCode::Set_Movement_Route), {0, {{"list", Json::array({wait(frames), wait(20), stop})}}});
+  };
+
+  const auto display = enum_integer(EventCode::Movement_Route_Step);
+  for (const bool blank : {false, true}) {
+    auto list = Json::array({route(10), command(display, {wait(10), "first"}), command(display, {wait(20), "second"}), stop});
+    if (blank) {
+      list.insert(list.begin() + 1, command(display));
+    }
+
+    const auto original = list;
+    auto expected = list;
+    expected.front() = route(20);
+    expected.at(blank ? 2 : 1).at("parameters").front() = wait(20);
+    EventCommandEditor editor(list);
+    if (editor.replace(1, route(20)) != 0 || list != expected || editor.replace(0, route(10)) != 0 || list != original) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+bool checkRepeatedRouteRows() {
+  using magic_enum::enum_integer;
+  const auto stop = command(enum_integer(EventCode::Event_Dummy));
+  const auto wait = command(enum_integer(EventCode::Wait_del_Movement), {10});
+  const auto header = command(enum_integer(EventCode::Set_Movement_Route), {0, {{"list", Json::array({wait, wait, stop})}, {"wait", true}}});
+  const auto display = command(enum_integer(EventCode::Movement_Route_Step), {wait});
+  auto edited = header;
+  edited.at("parameters").at(1).at("wait") = false;
+  const auto check = [&](const Json& extra, bool trim) {
+    auto list = Json::array({header, display, display});
+    list.insert(list.end(), extra.begin(), extra.end());
+    list.push_back(stop);
+    const auto original = list;
+    EventCommandEditor model(list);
+    if (model.replace(0, header) != 0 || list != original) {
+      return false;
+    }
+
+    auto expected = trim ? Json::array({edited, display, display, stop}) : original;
+    expected.front() = edited;
+    return model.replace(0, edited) == 0 && list == expected;
+  };
+
+  auto imported = display;
+  imported.at("indent") = nullptr;
+  auto extended = display;
+  extended.at("parameters").push_back("plugin");
+  auto custom = display;
+  custom.emplace("extension", true);
+  return check({imported, imported}, true) && check({display}, false) && check({display, extended}, false) && check({display, custom}, false);
+}
+
 bool checkMovementRoute() {
   const Json step = {{"code", 36}, {"indent", nullptr}};
   const Json route = {{"list", Json::array({step, command(0)})}, {"repeat", false}, {"skippable", false}, {"wait", true}};
@@ -278,7 +341,7 @@ int main() {
     return 183;
   }
 
-  if (!checkMovementRoute()) {
+  if (!checkMovementRoute() || !checkRouteStepIdentity() || !checkRepeatedRouteRows()) {
     return 182;
   }
 

@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <vector>
 
 namespace rpgm {
 class MovementDraft {
@@ -16,6 +18,18 @@ public:
   }
 
   [[nodiscard]] bool load(const Json& route, bool autonomous);
+
+  void restore(const MovementDraft& snapshot);
+
+  [[nodiscard]] bool operator==(const MovementDraft& other) const {
+    return m_sources == other.m_sources && m_route == other.m_route;
+  }
+
+  // Forced routes have separate display rows. Track their original slots
+  // through edits without adding editor-only keys to the engine records.
+  [[nodiscard]] const std::vector<std::optional<std::size_t>>& sources() const {
+    return m_sources;
+  }
 
   [[nodiscard]] const Json& record() const {
     return m_route;
@@ -46,8 +60,8 @@ public:
   [[nodiscard]] Json copy(int first, int past);
 
 private:
-  bool changed(bool edited);
   Json m_route;
+  std::vector<std::optional<std::size_t>> m_sources;
   std::uint64_t m_revision{};
 };
 } // namespace rpgm

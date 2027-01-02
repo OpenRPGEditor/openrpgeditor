@@ -29,6 +29,10 @@ public:
     return m_controller.target;
   }
 
+  [[nodiscard]] const rpgm::MovementDraft& draft() const {
+    return m_controller.draft;
+  }
+
   [[nodiscard]] const nlohmann::ordered_json& route() const {
     return m_controller.draft.record();
   }

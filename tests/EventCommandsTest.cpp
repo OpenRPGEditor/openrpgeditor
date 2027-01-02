@@ -229,6 +229,101 @@ bool checkRouteHistory() {
   return restored == 127 && history.draft.parameter(0, 0) == 23 && history.open(Json::object(), std::nullopt) && !history.canUndo() && !history.canRedo() && !history.modified();
 }
 
+bool checkRouteEdits() {
+  using magic_enum::enum_integer;
+  const auto wait = [](int frames) {
+    return command(enum_integer(EventCode::Wait_del_Movement), {frames});
+  };
+
+  const auto stop = command(enum_integer(EventCode::Event_Dummy));
+  const auto display = enum_integer(EventCode::Movement_Route_Step);
+  const auto header = command(enum_integer(EventCode::Set_Movement_Route), {0, {{"list", Json::array({wait(10), wait(20), stop})}, {"repeat", false}, {"skippable", false}, {"wait", true}}});
+  const auto original = Json::array({header, command(display, {wait(10), "first"}), command(display), command(display, {wait(20), "second"}), stop});
+  editor::MoveRouteController history;
+  if (!history.open(header.at("parameters").at(1), 0)) {
+    return false;
+  }
+
+  const auto apply = [&](const Json& expected) {
+    auto list = original;
+    auto edited = header;
+    edited.at("parameters").at(1) = history.draft.record();
+    EventCommandEditor editor(list);
+    return editor.apply(0, edited, {.movement = &history.draft}) == 0 && list == expected;
+  };
+
+  auto edited = original;
+  auto& steps = edited.front().at("parameters").at(1).at("list");
+  std::swap(steps.at(0), steps.at(1));
+  std::swap(edited.at(1).at("parameters").front(), edited.at(3).at("parameters").front());
+  if (!history.draft.setParameter(0, 0, 20) || !history.draft.setParameter(1, 0, 10) || !apply(edited)) {
+    return false;
+  }
+
+  history.record({});
+  auto moved = edited;
+  std::swap(moved.at(1).at("parameters").back(), moved.at(3).at("parameters").back());
+  if (!history.restore(false) || !history.draft.move(0, 1, 1) || !apply(moved)) {
+    return false;
+  }
+
+  history.record({});
+  if (!history.restore(false) || !apply(original) || !history.restore(true) || !apply(moved)) {
+    return false;
+  }
+
+  if (!history.draft.erase(0, 1) || !history.draft.insert(0, Json::array({wait(20)}), 1)) {
+    return false;
+  }
+
+  moved.at(1).at("parameters").erase(1);
+  if (!apply(moved)) {
+    return false;
+  }
+
+  // Identical waits can still carry different display-row extensions.
+  if (!history.open(header.at("parameters").at(1), 0) || !history.draft.setParameter(0, 0, 20)) {
+    return false;
+  }
+
+  history.record({});
+  if (!history.draft.move(0, 1, 1)) {
+    return false;
+  }
+
+  history.record({});
+  edited.front().at("parameters").at(1).at("list").at(1) = wait(20);
+  edited.at(3).at("parameters").front() = wait(20);
+  if (!history.restore(false) || !apply(edited)) {
+    return false;
+  }
+
+  std::swap(edited.at(1), edited.at(3));
+  return history.restore(true).has_value() && apply(edited);
+}
+
+bool checkImportedRouteRows() {
+  using magic_enum::enum_integer;
+  const auto wait = command(enum_integer(EventCode::Wait_del_Movement), {12});
+  const auto stop = command(enum_integer(EventCode::Event_Dummy));
+  const auto display = enum_integer(EventCode::Movement_Route_Step);
+  const Json route{{"list", Json::array({wait, wait})}, {"repeat", false}, {"skippable", true}, {"wait", true}};
+  auto header = command(enum_integer(EventCode::Set_Movement_Route), {0, route});
+  auto gap = command(display);
+  gap.emplace("plugin", "keep");
+  const auto first = command(display, {wait, "first"});
+  const auto second = command(display, {wait, "second"});
+  auto list = Json::array({header, first, gap, second, stop});
+  editor::MoveRouteController history;
+  if (!history.open(route, 0) || !history.draft.move(0, 1, 1)) {
+    return false;
+  }
+
+  header.at("parameters").at(1) = history.draft.record();
+  EventCommandEditor editor(list);
+  return editor.apply(0, header, {.movement = &history.draft}) == 0 && list == Json::array({header, second, gap, first, stop});
+}
+
 bool checkRouteStepIdentity() {
   using magic_enum::enum_integer;
   const auto wait = [](int frames) {
@@ -341,7 +436,7 @@ int main() {
     return 183;
   }
 
-  if (!checkMovementRoute() || !checkRouteStepIdentity() || !checkRepeatedRouteRows()) {
+  if (!checkMovementRoute() || !checkRouteStepIdentity() || !checkRepeatedRouteRows() || !checkRouteEdits() || !checkImportedRouteRows()) {
     return 182;
   }
 

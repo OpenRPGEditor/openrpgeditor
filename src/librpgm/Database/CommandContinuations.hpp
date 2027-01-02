@@ -2,6 +2,7 @@
 
 #include "Database/CommandPairs.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/MovementDraft.hpp"
 #include <algorithm>
 #include <magic_enum/magic_enum.hpp>
 #include <map>
@@ -235,6 +236,65 @@ inline bool editRouteStep(Json& list, int first, int last, const Json& before, c
   return true;
 }
 
+inline bool collectRouteRows(const Json& list, int first, int last, const Json& steps, std::vector<int>& records, std::vector<int>& blanks) {
+  for (int row = first + 1; row <= last; ++row) {
+    const auto* args = parameters(list.at(row));
+    if (args == nullptr) {
+      return false;
+    }
+
+    if (args->empty()) {
+      blanks.push_back(row);
+      continue;
+    }
+
+    if (records.size() >= steps.size() || args->front() != steps.at(records.size())) {
+      return false;
+    }
+
+    records.push_back(row);
+  }
+
+  const bool hasStop = !steps.empty() && steps.back().contains("code") && steps.back().at("code") == magic_enum::enum_integer(EventCode::Event_Dummy);
+  return records.size() == steps.size() - (hasStop ? 1 : 0);
+}
+
+// Parameter edits and a reorder can produce identical final commands. Only
+// the draft knows which original display row belongs to each surviving step.
+inline bool mapRouteRows(Json& rows, const Json& list, int first, int last, const MovementDraft& draft) {
+  const auto* steps = payload(list.at(first));
+  const auto* edited = payload(rows.front());
+  const auto& sources = draft.sources();
+  if (steps == nullptr || sources.empty() || sources.size() != rows.size() || edited == nullptr || *edited != draft.steps()) {
+    return false;
+  }
+
+  std::vector<int> records;
+  std::vector<int> blanks;
+  // The draft supplies a stop even when the original route omitted it.
+  // Partial and repeated display groups still need value-based reconciliation.
+  if (!collectRouteRows(list, first, last, *steps, records, blanks) || sources.back() != records.size()) {
+    return false;
+  }
+
+  for (std::size_t index = 0; index + 1 < sources.size(); ++index) {
+    const auto source = sources.at(index);
+    if (source) {
+      auto& row = rows.at(index + 1);
+      auto record = list.at(records.at(*source));
+      record.at("parameters").front() = std::move(row.at("parameters").front());
+      row = std::move(record);
+    }
+  }
+
+  for (const int blank : blanks) {
+    const auto offset = std::min(rows.size(), static_cast<std::size_t>(blank - first));
+    rows.insert(rows.begin() + static_cast<Json::difference_type>(offset), list.at(blank));
+  }
+
+  return true;
+}
+
 inline void updateRoute(Json& rows, const Json& list, int first, int last) {
   // Claim identical steps in source order before matching edits to their old slots.
   std::map<Json, std::vector<int>> positions;
@@ -286,7 +346,7 @@ inline void updateRoute(Json& rows, const Json& list, int first, int last) {
   }
 }
 
-inline int replace(Json& list, int first, int last, int row, const Json& command) {
+inline int replace(Json& list, int first, int last, int row, const Json& command, const MovementDraft* movement = nullptr) {
   const auto& head = list[first];
   if (!command.contains("code") || command["code"] != head["code"]) {
     return -1;
@@ -318,6 +378,15 @@ inline int replace(Json& list, int first, int last, int row, const Json& command
   // MZ argument labels and additional continuation fields belong to one command.
   const bool plugin = head.at("code") == magic_enum::enum_integer(EventCode::Plugin_Command_del_MZ);
   const bool sameCommand = !plugin || (before != nullptr && head.at("parameters").at(0) == edited.at("parameters").at(0) && head.at("parameters").at(1) == edited.at("parameters").at(1));
+  if (!plugin && movement != nullptr && before != nullptr) {
+    auto mapped = expand(edited);
+    if (mapRouteRows(mapped, list, first, last, *movement)) {
+      list.erase(list.begin() + first, list.begin() + last + 1);
+      list.insert(list.begin() + first, mapped.begin(), mapped.end());
+      return first;
+    }
+  }
+
   if (sameCommand && before != nullptr && *before == *after) {
     if (!plugin && edited.at("parameters") != head.at("parameters") && repeatedRoute(*before, list, first, last)) {
       const auto tail = list.begin() + first + static_cast<Json::difference_type>(before->size());

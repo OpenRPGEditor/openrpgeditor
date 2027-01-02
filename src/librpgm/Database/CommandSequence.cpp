@@ -604,6 +604,10 @@ int CommandSequence::apply(int row, const Json& command, Edit edit) {
     }
 
     if (original == type || code(previous.first) == type) {
+      if (edit.movement != nullptr && type == magic_enum::enum_integer(EventCode::Set_Movement_Route)) {
+        return continuations::replace(m_list, previous.first, previous.last, row, command, edit.movement);
+      }
+
       if (!conditional) {
         return replace(row, command);
       }

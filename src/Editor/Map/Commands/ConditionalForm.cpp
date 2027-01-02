@@ -1,5 +1,6 @@
 #include "Editor/Map/Commands/ConditionalForm.hpp"
 #include "Database/CommandValidation.hpp"
+#include "Database/Enums.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/Globals.hpp"
@@ -71,11 +72,11 @@ bool supports(ConditionType type, const Json& args) {
   case ConditionType::Variable:
     return id(1) && option(2, VariableComparisonSource::Constant, VariableComparisonSource::Variable) &&
            (args.at(2) == magic_enum::enum_integer(VariableComparisonSource::Constant) ? number(3, -MAX_AMOUNT, MAX_AMOUNT) : id(3)) &&
-           option(4, VariableComparisonType::_set__del_Equal_To, VariableComparisonType::_not__set__del_Not_Equal_to);
+           option(4, VariableComparisonType::EqualTo, VariableComparisonType::NotEqualTo);
   case ConditionType::Self_Switch:
     return option(2, ValueControl::ON, ValueControl::OFF) && (args.at(1) == "A" || args.at(1) == "B" || args.at(1) == "C" || args.at(1) == "D");
   case ConditionType::Timer:
-    return number(1, 0, MAX_SECONDS) && option(2, TimerComparisonType::_gteq__del_Greater_than_or_Equal_to, TimerComparisonType::_lteq__del_Less_than_or_Equal_to);
+    return number(1, 0, MAX_SECONDS) && option(2, TimerComparisonType::GreaterThanOrEqualTo, TimerComparisonType::LessThanOrEqualTo);
   case ConditionType::Actor:
     return id(1) && option(2, ActorConditionType::In_The_Party, ActorConditionType::State) &&
            (args.at(2) == magic_enum::enum_integer(ActorConditionType::In_The_Party) ||
@@ -86,7 +87,7 @@ bool supports(ConditionType type, const Json& args) {
   case ConditionType::Character:
     return number(1, -1, ObjectLimits::UNLIMITED) && option(2, Direction::Down, Direction::Up) && magic_enum::enum_contains<Direction>(args.at(2).get<int>());
   case ConditionType::Gold:
-    return number(1, 0, MAX_AMOUNT) && option(2, GoldComparisonType::_gteq__del_Greater_than_or_Equal_to, GoldComparisonType::_lt__del_Less_than);
+    return number(1, 0, MAX_AMOUNT) && option(2, GoldComparisonType::GreaterThanOrEqualTo, GoldComparisonType::LessThan);
   case ConditionType::Item:
     return id(1);
   case ConditionType::Weapon:

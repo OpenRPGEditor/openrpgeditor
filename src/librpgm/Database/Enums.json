@@ -1,0 +1,39 @@
+{
+  "TimerComparisonType": [
+    {"name": "GreaterThanOrEqualTo", "value": 0, "label": "≥", "description": "Greater than or Equal to", "id": "GreaterthanorEqualto"},
+    {"name": "LessThanOrEqualTo", "value": 1, "label": "≤", "description": "Less than or Equal to", "id": "LessthanorEqualto"}
+  ],
+  "VariableComparisonType": [
+    {"name": "EqualTo", "value": 0, "label": "=", "description": "Equal To"},
+    {"name": "GreaterThanOrEqualTo", "value": 1, "label": "≥", "description": "Greater than or Equal to", "id": "GreaterthanorEqualto"},
+    {"name": "LessThanOrEqualTo", "value": 2, "label": "≤", "description": "Less than or Equal to", "id": "LessthanorEqualto"},
+    {"name": "GreaterThan", "value": 3, "label": ">", "description": "Greater than", "id": "Greaterthan"},
+    {"name": "LessThan", "value": 4, "label": "<", "description": "Less than", "id": "Lessthan"},
+    {"name": "NotEqualTo", "value": 5, "label": "!=", "description": "Not Equal to", "id": "NotEqualto"}
+  ],
+  "GoldComparisonType": [
+    {"name": "GreaterThanOrEqualTo", "value": 0, "label": "≥", "description": "Greater than or Equal to", "id": "GreaterthanorEqualto"},
+    {"name": "LessThanOrEqualTo", "value": 1, "label": "≤", "description": "Less than or Equal to", "id": "LessthanorEqualto"},
+    {"name": "LessThan", "value": 2, "label": "<", "description": "Less than", "id": "Lessthan"}
+  ],
+  "VariableControlOperation": [
+    {"name": "Set", "value": 0, "label": "=", "description": "Set"},
+    {"name": "Add", "value": 1, "label": "+=", "description": "Add"},
+    {"name": "Sub", "value": 2, "label": "-=", "description": "Sub"},
+    {"name": "Mul", "value": 3, "label": "*=", "description": "Mul"},
+    {"name": "Div", "value": 4, "label": "/=", "description": "Div"},
+    {"name": "Mod", "value": 5, "label": "%=", "description": "Mod"}
+  ],
+  "PartyMemberOperation": [
+    {"name": "Add", "value": 0, "label": "+", "description": "Add"},
+    {"name": "Remove", "value": 1, "label": "-", "description": "Remove"}
+  ],
+  "SkillOperation": [
+    {"name": "Learn", "value": 0, "label": "+", "description": "Learn"},
+    {"name": "Forget", "value": 1, "label": "-", "description": "Forget"}
+  ],
+  "QuantityChangeOp": [
+    {"name": "Increase", "value": 0, "label": "+", "description": "Increase"},
+    {"name": "Decrease", "value": 1, "label": "-", "description": "Decrease"}
+  ]
+}

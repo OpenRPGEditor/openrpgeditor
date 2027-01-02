@@ -38,6 +38,8 @@ HeaderFilterRegex: ''
 FormatStyle: none
 
 CheckOptions:
+  # Keep the existing int ABI for these librpgm command fields.
+  - { key: performance-enum-size.EnumIgnoreList, value: 'TimerComparisonType;VariableComparisonType;GoldComparisonType;VariableControlOperation;PartyMemberOperation;SkillOperation;QuantityChangeOp' }
   - { key: readability-identifier-length.MinimumVariableNameLength,  value: 2 }
   - { key: readability-identifier-length.MinimumParameterNameLength, value: 2 }
   - { key: cppcoreguidelines-explicit-virtual-functions.IgnoreDestructors, value: '1' }

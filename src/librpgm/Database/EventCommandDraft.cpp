@@ -1,6 +1,7 @@
 #include "Database/EventCommandDraft.hpp"
 #include "Database/CommandRows.hpp"
 #include "Database/CommandValidation.hpp"
+#include "Database/Enums.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/ChangeActorImage.hpp"
 #include "Database/EventCommands/ChangeArmors.hpp"
@@ -92,10 +93,10 @@ const std::vector<Command> COMMANDS{
     {
         .code = EventCode::Change_Weapons,
         .name = trNoop("Change Weapons"),
-        .defaults = {1, magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase), magic_enum::enum_integer(QuantityChangeSource::Constant), 1, false},
+        .defaults = {1, magic_enum::enum_integer(QuantityChangeOp::Increase), magic_enum::enum_integer(QuantityChangeSource::Constant), 1, false},
     },
     {.code = EventCode::Change_Armors, .name = trNoop("Change Armors"), .defaults = serializedParameters(ChangeArmorsCommand{})},
-    {.code = EventCode::Change_Party_Member, .name = trNoop("Change Party Member"), .defaults = {1, magic_enum::enum_integer(PartyMemberOperation::_plu__del_Add), false}},
+    {.code = EventCode::Change_Party_Member, .name = trNoop("Change Party Member"), .defaults = {1, magic_enum::enum_integer(PartyMemberOperation::Add), false}},
     {.code = EventCode::Change_Save_Access, .name = trNoop("Change Save Access"), .defaults = {magic_enum::enum_integer(AccessMode::Disable)}},
     {.code = EventCode::Change_Menu_Access, .name = trNoop("Change Menu Access"), .defaults = serializedParameters(ChangeMenuAccessCommand{})},
     {.code = EventCode::Change_Encounter, .name = trNoop("Change Encounter"), .defaults = {magic_enum::enum_integer(AccessMode::Disable)}},
@@ -145,7 +146,7 @@ const std::vector<Command> COMMANDS{
             {
                 magic_enum::enum_integer(ActorComparisonSource::Fixed),
                 1,
-                magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase),
+                magic_enum::enum_integer(QuantityChangeOp::Increase),
                 magic_enum::enum_integer(QuantityChangeSource::Constant),
                 1,
                 false,
@@ -158,7 +159,7 @@ const std::vector<Command> COMMANDS{
             {
                 magic_enum::enum_integer(ActorComparisonSource::Fixed),
                 1,
-                magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase),
+                magic_enum::enum_integer(QuantityChangeOp::Increase),
                 magic_enum::enum_integer(QuantityChangeSource::Constant),
                 1,
             },
@@ -166,7 +167,7 @@ const std::vector<Command> COMMANDS{
     {
         .code = EventCode::Change_State,
         .name = trNoop("Change State"),
-        .defaults = {magic_enum::enum_integer(ActorComparisonSource::Fixed), 1, magic_enum::enum_integer(PartyMemberOperation::_plu__del_Add), 1},
+        .defaults = {magic_enum::enum_integer(ActorComparisonSource::Fixed), 1, magic_enum::enum_integer(PartyMemberOperation::Add), 1},
     },
     {.code = EventCode::Recover_All, .name = trNoop("Recover All"), .defaults = {magic_enum::enum_integer(ActorComparisonSource::Fixed), 1}},
     {
@@ -176,7 +177,7 @@ const std::vector<Command> COMMANDS{
             {
                 magic_enum::enum_integer(ActorComparisonSource::Fixed),
                 1,
-                magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase),
+                magic_enum::enum_integer(QuantityChangeOp::Increase),
                 magic_enum::enum_integer(QuantityChangeSource::Constant),
                 1,
                 false,
@@ -189,7 +190,7 @@ const std::vector<Command> COMMANDS{
             {
                 magic_enum::enum_integer(ActorComparisonSource::Fixed),
                 1,
-                magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase),
+                magic_enum::enum_integer(QuantityChangeOp::Increase),
                 magic_enum::enum_integer(QuantityChangeSource::Constant),
                 1,
                 false,
@@ -203,7 +204,7 @@ const std::vector<Command> COMMANDS{
                 magic_enum::enum_integer(ActorComparisonSource::Fixed),
                 1,
                 magic_enum::enum_integer(ParameterSource::Max_HP),
-                magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase),
+                magic_enum::enum_integer(QuantityChangeOp::Increase),
                 magic_enum::enum_integer(QuantityChangeSource::Constant),
                 1,
             },
@@ -211,7 +212,7 @@ const std::vector<Command> COMMANDS{
     {
         .code = EventCode::Change_Skill,
         .name = trNoop("Change Skill"),
-        .defaults = {magic_enum::enum_integer(ActorComparisonSource::Fixed), 1, magic_enum::enum_integer(SkillOperation::_plu__del_Learn), 1},
+        .defaults = {magic_enum::enum_integer(ActorComparisonSource::Fixed), 1, magic_enum::enum_integer(SkillOperation::Learn), 1},
     },
     {.code = EventCode::Change_Equipment, .name = trNoop("Change Equipment"), .defaults = {1, 1, 0}},
     {.code = EventCode::Change_Name, .name = trNoop("Change Name"), .defaults = {1, ""}},
@@ -227,7 +228,7 @@ const std::vector<Command> COMMANDS{
             {
                 magic_enum::enum_integer(ActorComparisonSource::Fixed),
                 1,
-                magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase),
+                magic_enum::enum_integer(QuantityChangeOp::Increase),
                 magic_enum::enum_integer(QuantityChangeSource::Constant),
                 1,
             },
@@ -273,7 +274,7 @@ const std::vector<Command> COMMANDS{
     {
         .code = EventCode::Change_Items,
         .name = trNoop("Change Items"),
-        .defaults = {1, magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase), magic_enum::enum_integer(QuantityChangeSource::Constant), 1},
+        .defaults = {1, magic_enum::enum_integer(QuantityChangeOp::Increase), magic_enum::enum_integer(QuantityChangeSource::Constant), 1},
     },
     {.code = EventCode::Change_Battle_BGM, .name = trNoop("Change Battle BGM"), .defaults = Json::array({DEFAULT_AUDIO})},
     {.code = EventCode::Change_Victory_ME, .name = trNoop("Change Victory ME"), .defaults = Json::array({DEFAULT_AUDIO})},
@@ -478,7 +479,7 @@ bool EventCommandDraft::hasValidParameters(int maxId) const {
   }
   case EventCode::Control_Variables: {
     const ControlVariables variables(std::nullopt, args);
-    if (!id(variables.start) || !id(variables.end) || !between(variables.operation, VariableControlOperation::_set__del_Set, VariableControlOperation::_mod__del_Mod)) {
+    if (!id(variables.start) || !id(variables.end) || !between(variables.operation, VariableControlOperation::Set, VariableControlOperation::Mod)) {
       return false;
     }
 

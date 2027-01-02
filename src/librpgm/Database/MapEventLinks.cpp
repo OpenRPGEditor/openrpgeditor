@@ -1,4 +1,5 @@
 #include "Database/MapEventLinks.hpp"
+#include "Database/Enums.hpp"
 
 #include "Database/CommandValidation.hpp"
 #include "Database/EditStamp.hpp"
@@ -114,7 +115,7 @@ public:
       const ControlVariables write(std::nullopt, *params);
       if (!writesOnlyRange(write)) {
         m_values.clear();
-      } else if (write.operation == VariableControlOperation::_set__del_Set && write.operand == VariableControlOperand::Constant) {
+      } else if (write.operation == VariableControlOperation::Set && write.operand == VariableControlOperand::Constant) {
         m_values.assign({.first = write.start, .last = write.end}, write.constant);
       } else {
         m_values.apply(write);
@@ -519,7 +520,7 @@ struct PageLinks {
       dynamic |= (command.gameData.rawSource == magic_enum::enum_integer(CharacterDataSource::Map_X) && local->x != 0) ||
                  (command.gameData.rawSource == magic_enum::enum_integer(CharacterDataSource::Map_Y) && local->y != 0);
     } else if (command.gameData.type == GameDataType::Other && command.gameData.value == magic_enum::enum_integer(OtherDataSource::Map_ID)) {
-      indirect |= command.operation != VariableControlOperation::_set__del_Set || command.start != command.end || !compare(row, next, {{local->mapId, destination}});
+      indirect |= command.operation != VariableControlOperation::Set || command.start != command.end || !compare(row, next, {{local->mapId, destination}});
     }
   }
 

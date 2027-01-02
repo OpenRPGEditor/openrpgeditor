@@ -1,4 +1,5 @@
 #include "Database/ReferenceSearch.hpp"
+#include "Database/Enums.hpp"
 
 #include "Database/CommandPairs.hpp"
 #include "Database/CommandParser.hpp"
@@ -269,7 +270,7 @@ std::unordered_set<int> destinationSteps(const CommandList& list, int mapId) {
     } else if (const int variable = destinationVariable(*row); variable > 0) {
       variables.insert(variable);
     } else if (const auto* write = dynamic_cast<const ControlVariables*>(row.get());
-               write && write->operation == VariableControlOperation::_set__del_Set && write->operand == VariableControlOperand::Variable && write->variable > 0) {
+               write && write->operation == VariableControlOperation::Set && write->operand == VariableControlOperand::Variable && write->variable > 0) {
       variables.insert(write->variable);
     }
   });
@@ -334,7 +335,7 @@ std::unordered_set<int> destinationSteps(const CommandList& list, int mapId) {
 
       // Both engines read the operand once, even if the write range includes its source.
       std::optional<MapAssignment> value;
-      if (control->operation == VariableControlOperation::_set__del_Set) {
+      if (control->operation == VariableControlOperation::Set) {
         if (control->operand == VariableControlOperand::Constant && control->constant > 0) {
           value = MapAssignment{.step = step, .indent = indent, .matches = control->constant == mapId};
         } else if (control->operand == VariableControlOperand::Variable) {
@@ -643,7 +644,7 @@ void findProperties(const ReferenceSearchData* data, std::vector<SearchResult>& 
 std::optional<int> ReferenceSearch::comparedConstant(const ConditionalBranchCommand& branch, int variable) {
   const auto& test = branch.variable;
   if (variable <= 0 || branch.type != ConditionType::Variable || test.id != variable || test.source != VariableComparisonSource::Constant ||
-      (test.comparison != VariableComparisonType::_set__del_Equal_To && test.comparison != VariableComparisonType::_not__set__del_Not_Equal_to)) {
+      (test.comparison != VariableComparisonType::EqualTo && test.comparison != VariableComparisonType::NotEqualTo)) {
     return {};
   }
 
@@ -706,8 +707,8 @@ std::optional<int> ReferenceSearch::queryInput(const IEventCommand& row, int var
 
   // Both engines read the source once before assigning the inclusive range.
   const auto* copy = dynamic_cast<const ControlVariables*>(&row);
-  if (copy != nullptr && copy->operation == VariableControlOperation::_set__del_Set && copy->operand == VariableControlOperand::Variable && copy->variable > 0 && copy->start > 0 &&
-      copy->start <= variable && variable <= copy->end) {
+  if (copy != nullptr && copy->operation == VariableControlOperation::Set && copy->operand == VariableControlOperand::Variable && copy->variable > 0 && copy->start > 0 && copy->start <= variable &&
+      variable <= copy->end) {
     return copy->variable;
   }
 
@@ -736,7 +737,7 @@ bool ReferenceSearch::matchesTarget(IEventCommand& row, const IEventCommand* pre
   }
 
   const auto* control = dynamic_cast<const ControlVariables*>(previous);
-  if (control == nullptr || control->operation != VariableControlOperation::_set__del_Set || control->start != control->end || control->operand != VariableControlOperand::Game_Data ||
+  if (control == nullptr || control->operation != VariableControlOperation::Set || control->start != control->end || control->operand != VariableControlOperand::Game_Data ||
       control->gameData.type != GameDataType::Other) {
     return false;
   }

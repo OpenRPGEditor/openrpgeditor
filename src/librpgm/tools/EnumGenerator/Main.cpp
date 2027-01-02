@@ -1,0 +1,186 @@
+#include "Utils/AtomicFile.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <limits>
+#include <print>
+#include <set>
+#include <span>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+
+namespace {
+namespace fs = std::filesystem;
+using Json = nlohmann::ordered_json;
+
+bool validName(std::string_view name) {
+  return !name.empty() && name.front() >= 'A' && name.front() <= 'Z' && name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789") == std::string_view::npos;
+}
+
+bool validText(const Json& value) {
+  const auto* text = value.get_ptr<const std::string*>();
+  return text != nullptr && !text->empty() && std::ranges::none_of(*text, [](unsigned char byte) {
+           return byte < ' ';
+         });
+}
+
+bool validNumber(const Json& value) {
+  if (value.is_number_unsigned()) {
+    return value.get<std::uint64_t>() <= std::numeric_limits<int>::max();
+  }
+
+  return value.is_number_integer() && std::in_range<int>(value.get<std::int64_t>());
+}
+
+bool generateType(std::string& output, std::string& registrations, const std::string& type, const Json& entries) {
+  if (!validName(type) || !entries.is_array() || entries.empty()) {
+    std::println(stderr, "Expected an enum name and a nonempty array for '{}'", type);
+    return false;
+  }
+
+  std::set<std::string> names;
+  std::set<int> numbers;
+  registrations += "    {\n      std::vector<rpgm::EnumEntry> entries;\n";
+  output += std::format("\nenum class {} {{\n", type);
+  for (const auto& entry : entries) {
+    if (!entry.contains("name") || !entry.contains("value") || !validText(entry.at("name")) || !validNumber(entry.at("value"))) {
+      std::println(stderr, "{} requires a name and an integer value for each entry", type);
+      return false;
+    }
+
+    for (const auto& [field, value] : entry.items()) {
+      if (field == "name" || field == "value") {
+        continue;
+      }
+
+      if ((field != "label" && field != "description" && field != "id") || !validText(value)) {
+        std::println(stderr, "Invalid field '{}' in {}", field, type);
+        return false;
+      }
+    }
+
+    const auto& name = entry.at("name").get_ref<const std::string&>();
+    const auto number = entry.at("value").get<int>();
+    const auto& label = entry.contains("label") ? entry.at("label") : entry.at("name");
+    const auto& description = entry.contains("description") ? entry.at("description") : label;
+    const auto& identifier = entry.contains("id") ? entry.at("id") : entry.at("name");
+
+    if (!validName(name) || !names.insert(name).second || !numbers.insert(number).second || (identifier != name && !names.insert(identifier.get<std::string>()).second)) {
+      std::println(stderr, "Invalid name or duplicate name, value or identifier in {}::{}", type, name);
+      return false;
+    }
+
+    const auto symbol = description == label ? name : std::format("trENUM({}, {})", description.dump(), name);
+    output += std::format("  trENUM({}, {}) = {},\n", label.dump(), symbol, number);
+    registrations +=
+        std::format("      entries.emplace_back(magic_enum::enum_integer(::{}::{}), {}, {}, {}, {});\n", type, name, entry.at("name").dump(), label.dump(), description.dump(), identifier.dump());
+  }
+
+  output += "};\n";
+  registrations += std::format("\n      if (!batch.registerEnum<::{}>(\"{}\", std::move(entries))) {{\n        return false;\n      }}\n    }}\n\n", type, type);
+  return true;
+}
+
+bool generate(const fs::path& input, const fs::path& destination, bool check) {
+  std::error_code error;
+  if (fs::equivalent(input, destination, error)) {
+    std::println(stderr, "The output must be separate from the enum database");
+    return false;
+  }
+
+  std::ifstream file(input);
+  if (!file) {
+    std::println(stderr, "Could not open {}", input.string());
+    return false;
+  }
+
+  bool duplicate = false;
+  std::vector<std::set<std::string>> keys;
+  const auto validate = [&](int, Json::parse_event_t event, const Json& token) {
+    if (event == Json::parse_event_t::object_start) {
+      keys.emplace_back();
+    } else if (event == Json::parse_event_t::object_end) {
+      keys.pop_back();
+    } else if (event == Json::parse_event_t::key && !keys.back().insert(token.get<std::string>()).second) {
+      duplicate = true;
+    }
+
+    return true;
+  };
+
+  const auto database = Json::parse(file, validate, false);
+  if (!database.is_object() || database.empty() || duplicate || file.bad()) {
+    std::println(stderr, "Expected a nonempty JSON object with unique keys in {}", input.string());
+    return false;
+  }
+
+  const auto stem = destination.stem().string();
+  if (!validName(stem)) {
+    std::println(stderr, "Use a PascalCase header name for the registration function");
+    return false;
+  }
+
+  std::string output = R"(#pragma once
+
+// Generated by rpgm_enumgen. Edit the JSON database and regenerate.
+#include "Utils/EnumEntry.hpp"
+#include "Utils/EnumRegistry.hpp"
+#include "Utils/Translation.hpp"
+
+#include <utility>
+#include <vector>
+
+#include <magic_enum/magic_enum.hpp>
+)";
+  std::string registrations;
+  for (const auto& [type, entries] : database.items()) {
+    if (!generateType(output, registrations, type, entries)) {
+      return false;
+    }
+  }
+
+  output += std::format("\nnamespace rpgm {{\n[[nodiscard]] inline bool register{}(EnumRegistry& registry) {{\n", stem);
+  output += "  return registry.registerBatch([](EnumRegistry& batch) {\n";
+  output += registrations + "    return true;\n  });\n}\n} // namespace rpgm\n";
+
+  std::ifstream existing(destination);
+  if (existing && std::string(std::istreambuf_iterator<char>(existing), {}) == output && !existing.bad()) {
+    return true;
+  }
+
+  existing.close();
+  if (check) {
+    std::println(stderr, "Missing or stale enum header {}", destination.string());
+    return false;
+  }
+
+  if (!rpgm::writeFileAtomic(destination, output)) {
+    std::println(stderr, "Could not write {}", destination.string());
+    return false;
+  }
+
+  return true;
+}
+} // namespace
+
+int main(int argc, char** argv) {
+  const std::span args(argv, static_cast<std::size_t>(argc));
+  const bool check = argc == 4 && std::string_view(args.subspan(1).front()) == "--check";
+  if (argc != 3 && !check) {
+    std::println(stderr, "Usage: rpgm_enumgen [--check] database.json output.hpp");
+    return 2;
+  }
+
+  return generate(args.last(2).front(), args.back(), check) ? 0 : 1;
+}

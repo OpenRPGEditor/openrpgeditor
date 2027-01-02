@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Database/Enums.hpp"
 #include "Database/EventCommands/ControlVariables.hpp"
 
 #include <algorithm>
@@ -72,7 +73,7 @@ public:
   void apply(const ControlVariables& write) {
     // MV and MZ read the operand once, even when its slot is overwritten.
     std::optional<Origin> source;
-    if (write.operation == VariableControlOperation::_set__del_Set && write.operand == VariableControlOperand::Variable) {
+    if (write.operation == VariableControlOperation::Set && write.operand == VariableControlOperand::Variable) {
       source = lookup(write.variable);
     }
 

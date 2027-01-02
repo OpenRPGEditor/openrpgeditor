@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/Enums.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include <format>
 
@@ -20,7 +21,7 @@ struct ChangeSkillCommand final : IEventCommand {
 
   ActorComparisonSource comparison = ActorComparisonSource::Fixed;
   int value{1};
-  SkillOperation skillOp = SkillOperation::_plu__del_Learn;
+  SkillOperation skillOp = SkillOperation::Learn;
   int skill{1};
 
   void visitReferences(CommandReference& ref) override {

@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/Enums.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include <format>
 
@@ -20,7 +21,7 @@ struct ChangeEXPCommand final : IEventCommand {
 
   ActorComparisonSource comparison = ActorComparisonSource::Fixed;
   int value{1};
-  QuantityChangeOp quantityOp = QuantityChangeOp::_plu__del_Increase;
+  QuantityChangeOp quantityOp = QuantityChangeOp::Increase;
   QuantityChangeSource quantitySource = QuantityChangeSource::Constant;
   int quantity{1};
   bool showLevelUp{false};

@@ -1,4 +1,5 @@
 #include "Database/EventCommands/ChangePartyMember.hpp"
+#include "Database/Enums.hpp"
 
 #include "Database/Database.hpp"
 
@@ -23,5 +24,5 @@ std::string ChangePartyMemberCommand::stringRep(const Database& db, const bool c
   }
 
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Party Member") + COLON.data() +
-         (operation == PartyMemberOperation::_daa__del_Remove ? trNOOP("Remove") : trNOOP("Add")) + " " + actName + ColorFormatter::popColor(colored) + suffix;
+         (operation == PartyMemberOperation::Remove ? trNOOP("Remove") : trNOOP("Add")) + " " + actName + ColorFormatter::popColor(colored) + suffix;
 }

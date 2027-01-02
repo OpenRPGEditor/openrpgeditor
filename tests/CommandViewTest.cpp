@@ -5,6 +5,7 @@
 #include "Database/Database.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/Enums.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
@@ -78,13 +79,13 @@ Json parameters(EventCode code) {
 bool checkTroopLabels() {
   Database database(".", "", "", false, Database::Purpose::CommandFormatting);
   database.system.emplace();
-  constexpr auto increase = magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase);
+  constexpr auto increase = magic_enum::enum_integer(QuantityChangeOp::Increase);
   constexpr auto constant = magic_enum::enum_integer(QuantityChangeSource::Constant);
   auto list = Json::array({
       command(EventCode::Change_Enemy_HP, {1, increase, constant, 100, false}),
       command(EventCode::Change_Enemy_MP, {1, increase, constant, 5}),
       command(EventCode::Change_Enemy_TP, {1, increase, constant, 8}),
-      command(EventCode::Change_Enemy_State, {1, magic_enum::enum_integer(PartyMemberOperation::_plu__del_Add), 1}),
+      command(EventCode::Change_Enemy_State, {1, magic_enum::enum_integer(PartyMemberOperation::Add), 1}),
       command(EventCode::Enemy_Recover_All, {1}),
       command(EventCode::Enemy_Appear, {1}),
       command(EventCode::Enemy_Transform, {1, 1}),
@@ -94,7 +95,7 @@ bool checkTroopLabels() {
               {
                   1,
                   1,
-                  magic_enum::enum_integer(VariableControlOperation::_set__del_Set),
+                  magic_enum::enum_integer(VariableControlOperation::Set),
                   magic_enum::enum_integer(VariableControlOperand::Game_Data),
                   magic_enum::enum_integer(GameDataType::Enemy),
                   1,
@@ -145,8 +146,8 @@ bool checkGameDataLabels() {
   database.system.emplace();
   auto list = Json::array();
   const auto add = [&](int category, int value, int property) {
-    list.push_back(command(EventCode::Control_Variables,
-                           {1, 2, magic_enum::enum_integer(VariableControlOperation::_set__del_Set), magic_enum::enum_integer(VariableControlOperand::Game_Data), category, value, property}));
+    list.push_back(
+        command(EventCode::Control_Variables, {1, 2, magic_enum::enum_integer(VariableControlOperation::Set), magic_enum::enum_integer(VariableControlOperand::Game_Data), category, value, property}));
   };
   constexpr int extension = 947;
   add(magic_enum::enum_integer(GameDataType::Character), -1, magic_enum::enum_integer(CharacterDataSource::Map_X));
@@ -183,7 +184,7 @@ bool checkSystemLabels() {
   Json names{{"switches", {"", "Door"}}, {"variables", {"", "Count"}}};
   rpgm::syncSystemNames(file, names);
   const auto door = command(EventCode::Control_Switches, {1, 1, magic_enum::enum_integer(ValueControl::ON)});
-  const auto count = command(EventCode::Control_Variables, {1, 1, magic_enum::enum_integer(VariableControlOperation::_set__del_Set), magic_enum::enum_integer(VariableControlOperand::Constant), 5});
+  const auto count = command(EventCode::Control_Variables, {1, 1, magic_enum::enum_integer(VariableControlOperation::Set), magic_enum::enum_integer(VariableControlOperand::Constant), 5});
   const auto list = Json::array({door, count});
   editor::CommandDocument document;
   document.load(list);

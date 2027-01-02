@@ -1,5 +1,6 @@
 #include "Database/Actor.hpp"
 #include "Database/Actors.hpp"
+#include "Database/Enums.hpp"
 #include "Database/System.hpp"
 #include "Database/Vehicle.hpp"
 #include "Editor/Map/Commands/EventFieldController.hpp"
@@ -103,7 +104,7 @@ inline bool testCommandReferences() {
     for (const auto type : {GameDataType::Item, GameDataType::Weapon, GameDataType::Armor, GameDataType::Actor}) {
       const int property = type == GameDataType::Actor ? magic_enum::enum_integer(ActorDataSource::Max_HP) : 99;
       auto args = Json::array(
-          {1, 1, magic_enum::enum_integer(VariableControlOperation::_set__del_Set), magic_enum::enum_integer(VariableControlOperand::Game_Data), magic_enum::enum_integer(type), 1, property, "extra"});
+          {1, 1, magic_enum::enum_integer(VariableControlOperation::Set), magic_enum::enum_integer(VariableControlOperand::Game_Data), magic_enum::enum_integer(type), 1, property, "extra"});
       form.open({{"code", magic_enum::enum_integer(EventCode::Control_Variables)}, {"parameters", args}});
       form.layout(viewport);
       if (form.command().at("parameters") != args || !selectNext("dataIdPicker", magic_enum::enum_name(type))) {
@@ -139,7 +140,7 @@ inline bool testCommandReferences() {
       const auto args = Json::array({
           1,
           1,
-          magic_enum::enum_integer(VariableControlOperation::_set__del_Set),
+          magic_enum::enum_integer(VariableControlOperation::Set),
           magic_enum::enum_integer(VariableControlOperand::Game_Data),
           magic_enum::enum_integer(type),
           value,

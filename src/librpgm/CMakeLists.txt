@@ -188,6 +188,7 @@ add_library(librpgm STATIC
     Database/EventPage.cpp
     Database/EventParser.cpp
     Database/GameConstants.cpp
+    Utils/EnumRegistry.cpp
     Database/Globals.cpp
     Database/IModifiable.cpp
     Database/ISettingsManager.cpp
@@ -286,4 +287,8 @@ if(PROJECT_IS_TOP_LEVEL)
     if(BUILD_TESTING)
         add_subdirectory(tests)
     endif()
+endif()
+
+if(NOT CMAKE_CROSSCOMPILING)
+    add_subdirectory(tools/EnumGenerator)
 endif()

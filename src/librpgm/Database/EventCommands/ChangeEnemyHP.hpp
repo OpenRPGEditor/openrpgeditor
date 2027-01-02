@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/Enums.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include <format>
 
@@ -19,7 +20,7 @@ struct ChangeEnemyHPCommand final : IEventCommand {
   }
 
   int troopMember{-1};
-  QuantityChangeOp troopMemberOp = QuantityChangeOp::_plu__del_Increase;
+  QuantityChangeOp troopMemberOp = QuantityChangeOp::Increase;
   QuantityChangeSource quantitySource = QuantityChangeSource::Constant;
   int quantity{1};
   bool allowKnockOut{false};

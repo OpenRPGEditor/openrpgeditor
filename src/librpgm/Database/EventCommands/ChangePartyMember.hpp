@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/Enums.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 
 struct ChangePartyMemberCommand final : IEventCommand {
@@ -18,7 +19,7 @@ struct ChangePartyMemberCommand final : IEventCommand {
   }
 
   int member = 1;
-  PartyMemberOperation operation = PartyMemberOperation::_plu__del_Add;
+  PartyMemberOperation operation = PartyMemberOperation::Add;
   bool initialize = false;
 
   void visitReferences(CommandReference& ref) override {

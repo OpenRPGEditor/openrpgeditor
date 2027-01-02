@@ -3,6 +3,7 @@
 #include "Database/CommandRows.hpp"
 #include "Database/CommandSequence.hpp"
 #include "Database/CommandValidation.hpp"
+#include "Database/Enums.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventCommandDraft.hpp"
 #include "Database/EventCommands/ChangeActorImage.hpp"
@@ -30,6 +31,7 @@
 #include "Database/MapEvents.hpp"
 #include "Database/PictureEasing.hpp"
 #include "Database/TrackedVector.hpp"
+#include "Utils/Translation.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -134,11 +136,11 @@ bool checkVariableOperands() {
   rpgm::EventCommandDraft draft;
   for (const auto source : magic_enum::enum_values<VariableControlOperand>()) {
     command.operand = source;
-    command.operation = VariableControlOperation::_set__del_Set;
+    command.operation = VariableControlOperation::Set;
     const auto row = Json{{"code", magic_enum::enum_integer(command.code())}, {"parameters", parameters(command)}};
     for (const auto destination : magic_enum::enum_values<VariableControlOperand>()) {
       draft.open(row);
-      command.operation = VariableControlOperation::_pl__del_Add;
+      command.operation = VariableControlOperation::Add;
       command.operand = destination;
       draft.setVariableOperand(command);
       if (draft.parameters().dump() != parameters(command).dump()) {
@@ -158,7 +160,7 @@ bool checkVariableOperands() {
 
 bool checkControlRanges() {
   using Json = nlohmann::ordered_json;
-  const auto set = magic_enum::enum_integer(VariableControlOperation::_set__del_Set);
+  const auto set = magic_enum::enum_integer(VariableControlOperation::Set);
   const auto constant = magic_enum::enum_integer(VariableControlOperand::Constant);
   for (const auto type : {EventCode::Control_Switches, EventCode::Control_Variables}) {
     const auto code = magic_enum::enum_integer(type);
@@ -506,6 +508,21 @@ bool checkDraft(const IEventCommand& initial, const IEventCommand& edited, Event
 } // namespace
 
 int main() {
+  constexpr auto comparison = VariableComparisonType::GreaterThanOrEqualTo;
+  static_assert(magic_enum::enum_integer(comparison) == 1);
+  static_assert(magic_enum::enum_integer(GoldComparisonType::GreaterThanOrEqualTo) == 0);
+  rpgm::i18n::setTranslator([](std::string_view source) {
+    return std::string{"translated "} + std::string{source};
+  });
+
+  const bool translated =
+      DecodeEnumName(comparison) == "translated ≥" && UndectorateEnumName(comparison) == "translated Greater than or Equal to" && EnumIdentifier(comparison) == "GreaterthanorEqualto";
+  rpgm::i18n::setTranslator(nullptr);
+  if (!translated || DecodeEnumName(comparison) != "≥" || DecodeEnumName(VariableControlOperation::Add) != "+=") {
+    std::println(stderr, "Generated enum labels, lookup keys or translation refresh changed");
+    return EXIT_FAILURE;
+  }
+
   if (!checkImportedWeather()) {
     std::println(stderr, "Imported weather changed during a power edit");
     return EXIT_FAILURE;
@@ -758,9 +775,9 @@ int main() {
     }
   }
 
-  const auto timing = Json::array({ConditionType::Timer, 75, TimerComparisonType::_lteq__del_Less_than_or_Equal_to});
+  const auto timing = Json::array({ConditionType::Timer, 75, TimerComparisonType::LessThanOrEqualTo});
   const ConditionalBranchCommand condition(std::nullopt, timing);
-  if (condition.timer.sec != 75 || condition.timer.comparison != TimerComparisonType::_lteq__del_Less_than_or_Equal_to) {
+  if (condition.timer.sec != 75 || condition.timer.comparison != TimerComparisonType::LessThanOrEqualTo) {
     return EXIT_FAILURE;
   }
 

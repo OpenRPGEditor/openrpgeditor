@@ -1,5 +1,6 @@
 #pragma once
 #include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/Globals.hpp"
 
 struct ChangeMenuAccessCommand final : IEventCommand {
   ChangeMenuAccessCommand() = default;
@@ -17,5 +18,5 @@ struct ChangeMenuAccessCommand final : IEventCommand {
     return std::make_shared<ChangeMenuAccessCommand>(*this);
   }
 
-  AccessMode access;
+  AccessMode access{AccessMode::Disable};
 };

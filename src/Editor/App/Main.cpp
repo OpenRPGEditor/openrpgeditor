@@ -95,6 +95,7 @@
 #include "Editor/Project/Project.hpp"
 #include "Editor/Project/ProjectFonts.hpp"
 #include "Editor/Project/Sound.hpp"
+#include "Editor/Project/WebExport.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/dock/DockWidget.hpp"
 #include "glacier/Glacier.hpp"
@@ -736,6 +737,16 @@ int main(int argc, char** argv) {
   }
 
   std::filesystem::path source = args.positional();
+  if (args.has("--export-web")) {
+    const auto error = editor::exportWeb(source, args.value("--export-web"), args.value("--web-entry"));
+    if (!error.empty()) {
+      std::cerr << error << "\n";
+      return 1;
+    }
+
+    return 0;
+  }
+
   const std::filesystem::path snapshot = args.value("--snapshot");
   const std::filesystem::path plugin = args.value("--plugin");
   const std::filesystem::path layout = args.value("--layout");

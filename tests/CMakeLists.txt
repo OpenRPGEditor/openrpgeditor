@@ -928,3 +928,5 @@ add_executable(ore_tile_painter_test "${CMAKE_CURRENT_LIST_DIR}/TilePainterTest.
 target_link_libraries(ore_tile_painter_test PRIVATE ore_project)
 list(APPEND editor_targets ore_tile_painter_test)
 add_test(NAME tile_painter COMMAND ore_tile_painter_test)
+
+add_test(NAME web_export COMMAND "${CMAKE_COMMAND}" "-DTOOL=$<TARGET_FILE:OpenRPGEditor>" -P "${CMAKE_CURRENT_LIST_DIR}/WebExportTest.cmake")

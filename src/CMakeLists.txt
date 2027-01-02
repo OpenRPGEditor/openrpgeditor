@@ -119,6 +119,7 @@ endif()
 
 add_executable(OpenRPGEditor
     Editor/App/Main.cpp
+    Editor/Project/WebExport.cpp
     Editor/Graphics/EffectPreview.cpp
     Editor/App/PackageController.cpp
     Editor/App/PackageDialog.cpp

@@ -7,6 +7,13 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <iostream>
+#ifdef _WIN32
+#include <cstdio>
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
@@ -179,20 +186,163 @@ std::string stageGame(const fs::path& root, const fs::path& stage, const fs::pat
 
   return {};
 }
-} // namespace
 
-std::string exportWeb(const fs::path& source, const fs::path& destination, const fs::path& entry) {
+std::string resolveProject(const fs::path& source, fs::path& root) {
   std::error_code error;
   const auto path = fs::canonical(source, error);
   if (error || (!fs::is_directory(path, error) && !ProjectFiles::readVersion(path))) {
     return glacier::tr("Select an MV or MZ project");
   }
 
-  const auto root = fs::is_directory(path, error) ? path : path.parent_path();
+  root = fs::is_directory(path, error) ? path : path.parent_path();
   if (!fs::is_regular_file(root / "data" / rpgm::files::SYSTEM, error) || !fs::is_regular_file(root / "js/main.js", error)) {
     return glacier::tr("Missing system data or game startup script");
   }
 
+  return {};
+}
+
+bool terminalInput() {
+#ifdef _WIN32
+  return _isatty(_fileno(stdin)) != 0;
+#else
+  return isatty(STDIN_FILENO) != 0;
+#endif
+}
+
+std::string_view trim(std::string_view line) {
+  constexpr std::string_view spaces = " \t\r";
+  const auto first = line.find_first_not_of(spaces);
+  if (first == std::string_view::npos) {
+    return {};
+  }
+
+  return line.substr(first, line.find_last_not_of(spaces) - first + 1);
+}
+
+class DeploymentSession {
+public:
+  std::string selectProject(const fs::path& path) {
+    m_root.clear();
+    m_entry.clear();
+    fs::path root;
+    const auto error = resolveProject(path, root);
+    if (error.empty()) {
+      m_root = std::move(root);
+    }
+
+    return error;
+  }
+
+  std::string setEntry(const fs::path& entry) {
+    m_entry = entry;
+    std::error_code error;
+    if (!entry.empty() && !fs::is_regular_file(fs::symlink_status(entry, error))) {
+      return glacier::tr("Select an existing web entry file");
+    }
+
+    return {};
+  }
+
+  std::string execute(std::string_view command, std::string_view arg, Json& reply) {
+    if (command == "project") {
+      return selectProject(arg);
+    }
+
+    if (command == "entry") {
+      return setEntry(arg);
+    }
+
+    if (command == "export-web") {
+      if (m_root.empty() || arg.empty()) {
+        return glacier::tr("Select a project and specify an export directory");
+      }
+
+      return exportWeb(m_root, arg, m_entry);
+    }
+
+    if (!arg.empty()) {
+      return glacier::tr("Unexpected argument");
+    }
+
+    if (command == "status") {
+      reply.emplace("project", Json(m_root.string()));
+      reply.emplace("entry", Json(m_entry.string()));
+    } else if (command == "help") {
+      reply.emplace("commands", Json::array({"project PATH", "entry [FILE]", "export-web DIR", "status", "help", "quit"}));
+    } else if (command != "quit" && command != "exit") {
+      return glacier::tr("Unknown deployment command");
+    }
+
+    return {};
+  }
+
+private:
+  fs::path m_root;
+  fs::path m_entry;
+};
+} // namespace
+
+int runDeploymentSession(const fs::path& project, const fs::path& entry) {
+  DeploymentSession session;
+  auto failure = project.empty() ? std::string{} : session.selectProject(project);
+  if (failure.empty() && !entry.empty()) {
+    failure = session.setEntry(entry);
+  }
+
+  if (!failure.empty()) {
+    std::cerr << failure << '\n';
+    return 1;
+  }
+
+  const bool prompt = terminalInput();
+  bool failed = false;
+  std::string line;
+  for (;;) {
+    if (prompt) {
+      std::cerr << "ore> " << std::flush;
+    }
+
+    if (!std::getline(std::cin, line)) {
+      break;
+    }
+
+    const auto input = trim(line);
+    if (input.empty() || input.starts_with('#')) {
+      continue;
+    }
+
+    const auto command = input.substr(0, input.find_first_of(" \t"));
+    auto arg = trim(input.substr(command.size()));
+    if (arg.size() >= 2 && arg.front() == '"' && arg.back() == '"') {
+      arg = arg.substr(1, arg.size() - 2);
+    }
+
+    Json reply{{"command", command}};
+    failure = session.execute(command, arg, reply);
+    reply.emplace("ok", Json(failure.empty()));
+    if (!failure.empty()) {
+      failed = true;
+      reply.emplace("error", Json(failure));
+    }
+
+    std::cout << reply.dump(-1, ' ', false, Json::error_handler_t::replace) << '\n' << std::flush;
+    if (!std::cout || (failure.empty() && (command == "quit" || command == "exit"))) {
+      break;
+    }
+  }
+
+  return failed || std::cin.bad() || !std::cout ? 1 : 0;
+}
+
+std::string exportWeb(const fs::path& source, const fs::path& destination, const fs::path& entry) {
+  fs::path root;
+  auto problem = resolveProject(source, root);
+  if (!problem.empty()) {
+    return problem;
+  }
+
+  std::error_code error;
   const auto target = fs::absolute(destination, error).lexically_normal();
   if (error || target.empty() || fs::symlink_status(target, error).type() != fs::file_type::not_found) {
     return glacier::tr("Choose a new web export directory");

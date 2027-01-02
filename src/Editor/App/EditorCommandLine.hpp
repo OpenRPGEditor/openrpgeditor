@@ -26,6 +26,7 @@ struct EditorCommandLine {
 
   EditorCommandLine() {
     args.add({"--snapshot", "Save one frame as PPM and exit", "FILE"});
+    args.add({.name = "--interactive", .description = glacier::tr("Read deployment commands from standard input"), .group = "run"});
     args.add({.name = "--export-web", .description = glacier::tr("Export a browser game into a new directory"), .parameter = "DIR", .group = "run"});
     args.add({.name = "--web-entry", .description = glacier::tr("Replace js/main.js in the web export only"), .parameter = "FILE"});
     args.add({.name = "--width", .description = glacier::tr("Initial editor window width"), .parameter = "PX"});
@@ -129,8 +130,12 @@ struct EditorCommandLine {
       return fail("--animation-frame requires --animation");
     }
 
-    if (args.has("--web-entry") && !args.has("--export-web")) {
-      return fail(glacier::tr("--web-entry requires --export-web"));
+    if (args.has("--interactive") && (args.has("--snapshot") || animation != 0)) {
+      return fail(glacier::tr("Run deployment separately from snapshots and animation previews"));
+    }
+
+    if (args.has("--web-entry") && !args.has("--export-web") && !args.has("--interactive")) {
+      return fail(glacier::tr("--web-entry requires --export-web or --interactive"));
     }
 
     if (args.has("--export-web") && (args.positional().empty() || args.has("--snapshot"))) {

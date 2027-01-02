@@ -79,3 +79,30 @@ The Plugins menu switches between editing and preview, and saves edits to
 the provided layout file.
 Scripts can query `editor::mapName()`, `editor::width()` and `editor::height()`.
 The Debug menu opens tile data and plugin diagnostics in separate windows.
+
+## Interactive web deployment
+
+Run `OpenRPGEditor --interactive` in a terminal or pipe commands into it.
+For example, save the following lines as `deploy.txt` and run
+`OpenRPGEditor --interactive < deploy.txt` from the directory containing My Game.
+
+```text
+project "My Game/Game.rpgproject"
+entry browser.js
+export-web "Browser build"
+entry
+export-web "Original entry build"
+status
+quit
+```
+
+Each export needs a new directory outside the project. Paths are relative to
+the process working directory. A bare `entry` restores the project's startup
+script. Selecting a project clears the override, and a failed selection
+clears the project so the next command cannot export the wrong game.
+You can also start with `--interactive --web-entry browser.js PROJECT`.
+
+Each command produces one flushed JSON line on stdout with `command`, `ok`
+and an optional `error`. Use `help` for the command list. Blank lines and
+lines starting with `#` are ignored. Commands run in order and continue after
+errors. At EOF or `quit`, the process exits unsuccessfully if any command failed.

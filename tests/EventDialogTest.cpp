@@ -2073,6 +2073,39 @@ bool checkPageActions(glacier::render::Renderer& renderer, const glacier::Theme&
     return false;
   }
 
+  draw();
+  click(commandsView->rowRect(0));
+  dialog.handle({.type = KeyEnd, .shift = true}, viewport);
+  if (commandsView->selectedRow() != 1 || !commandsView->isRowSelected(0) || !commandsView->isRowSelected(2) || commandsView->isRowSelected(3)) {
+    return false;
+  }
+
+  send(KeyCopy);
+  if (glacier::ClipboardManager::instance().getJson({"application/rpgmv-EventCommand"}) != Json::array({source.front(), header, line}) || dialog.event() != imported) {
+    return false;
+  }
+
+  send(KeyEnd);
+  if (commandsView->selectedRow() != 3 || commandsView->isRowSelected(2)) {
+    return false;
+  }
+
+  click(commandsView->rowRect(0));
+  dialog.handle({.type = KeyInput, .shift = true, .key = glacier::Key::PageDown}, viewport);
+  if (commandsView->selectedRow() != 1 || !commandsView->isRowSelected(0) || !commandsView->isRowSelected(2) || commandsView->isRowSelected(3)) {
+    return false;
+  }
+
+  send(KeyCopy);
+  if (glacier::ClipboardManager::instance().getJson({"application/rpgmv-EventCommand"}) != Json::array({source.front(), header, line}) || dialog.event() != imported) {
+    return false;
+  }
+
+  dialog.handle({.type = KeyInput, .key = glacier::Key::PageUp}, viewport);
+  if (commandsView->selectedRow() != 0 || commandsView->isRowSelected(1)) {
+    return false;
+  }
+
   dialog.open(waits, 20, 20);
   draw();
   for (const auto* id : {"cmdInsert", "cmdEdit"}) {

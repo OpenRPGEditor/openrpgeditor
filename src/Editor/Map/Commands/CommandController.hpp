@@ -165,8 +165,14 @@ public:
     return m_range;
   }
 
-  static bool navigation(glacier::render::InputEventType key) {
+  static bool navigation(const glacier::render::InputEvent& event) {
     using enum glacier::render::InputEventType;
+    const auto key = event.type;
+    if (key == KeyInput) {
+      const auto modifiers = event.shift ? glacier::KeyModifier::Shift : glacier::KeyModifier::NoModifier;
+      return event.matches(glacier::Key::PageDown, modifiers) || event.matches(glacier::Key::PageUp, modifiers);
+    }
+
     return key == KeySelectAll || key == KeyLeft || key == KeyRight || key == KeyUp || key == KeyDown || key == KeyHome || key == KeyEnd;
   }
 
@@ -199,11 +205,28 @@ public:
     }
 
     const int last = static_cast<int>(m_visible.size()) - 1;
+    const int current = view.selectedRow();
     int next = 0;
     if (event.type == KeyEnd) {
       next = last;
+    } else if (event.type == KeyInput) {
+      const bool down = event.key == glacier::Key::PageDown;
+      if (current >= 0) {
+        const int page = view.visibleRowCount();
+        next = down ? current + glacier::util::min(page, last - current) : current - glacier::util::min(page, current);
+
+        // A long message can fill the viewport. Page past its continuation rows.
+        if (down && view.ownerRow(next) == current) {
+          next = glacier::util::min(view.adjacentRow(1), last);
+        }
+      }
     } else if (event.type != KeyHome) {
       next = view.adjacentRow(event.type == KeyUp ? -1 : 1);
+    }
+
+    // End may focus the insertion row, but range selection stops at the last command.
+    if (event.shift && next == last && (event.type == KeyEnd || (event.type == KeyInput && event.key == glacier::Key::PageDown)) && sourceRow(last) > model.allCommands().last) {
+      next = glacier::util::max(current, last - 1);
     }
 
     select(model, view, glacier::util::clamp(next, 0, last), event.shift, event.control);

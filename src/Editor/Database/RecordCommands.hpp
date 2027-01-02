@@ -144,7 +144,7 @@ public:
       return true;
     }
 
-    if (m_commands.isFocused() && CommandController::navigation(event.type)) {
+    if (m_commands.isFocused() && CommandController::navigation(event)) {
       m_commandController.navigate(EventCommandEditor(m_snapshot), m_commands, event);
       return true;
     }

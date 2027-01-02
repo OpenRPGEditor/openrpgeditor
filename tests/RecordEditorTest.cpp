@@ -1241,6 +1241,10 @@ int main(int argc, char* const* argv) {
     const auto group = Json::array({source.front(), source.at(1)});
     commands->setFocused(true);
     const auto full = Json::array({source.front(), source.at(1), source.at(2)});
+    require(host.handle({.type = KeyInput, .key = glacier::Key::PageDown}, {}));
+    require(commands->selectedRow() == 3);
+    require(host.handle({.type = KeyInput, .key = glacier::Key::PageUp}, {}));
+    require(commands->selectedRow() == 0 && commands->isRowSelected(1) && !commands->isRowSelected(2));
     require(host.handle({.type = KeyDown, .shift = true}, {}));
     require(commands->selectedRow() == 2 && commands->isRowSelected(0) && commands->isRowSelected(1));
     require(host.handle({.type = KeyHome}, {}) && !commands->isRowSelected(2));
@@ -1403,7 +1407,14 @@ int main(int argc, char* const* argv) {
     const int folded = commands->rowCount();
     require(folded < 8);
     require(host.handle({.type = KeyPaste}, {}) && commands->rowCount() == folded + 7);
+    // Cut removes the entire conditional even when only its first arm is highlighted.
+    checkRange(0, 2);
     require(host.handle({.type = KeyCut}, {}) && commands->rowCount() == folded && target == branch);
+    host.undo(false);
+    require(commands->rowCount() == folded + 7);
+    checkRange(0, 2);
+    host.undo(true);
+    require(commands->rowCount() == folded && target == branch);
     require(host.handle({.type = KeyHome}, {}));
     require(host.handle({.type = KeySelectAll, .control = true}, {}));
     require(commands->rowCount() == folded);

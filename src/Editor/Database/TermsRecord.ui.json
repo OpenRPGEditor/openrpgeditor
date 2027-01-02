@@ -5,6 +5,15 @@
     {
       "type": "TabWidget",
       "id": "sections",
+      "translatable": true,
+      "properties": {
+        "pages": {
+          "basic": "Basic Statuses",
+          "params": "Parameters",
+          "commands": "Commands",
+          "messages": "Messages"
+        }
+      },
       "height": 33
     },
     {

@@ -52,12 +52,10 @@ private:
   void updateCharacter(bool hide);
   void update();
   void store();
-  void showPage(int page);
   EventPageExtras* m_source{};
   ObjectPicker m_picker;
   bool m_ready{}, m_loading{}, m_mz{};
   glacier::TabWidget* m_tabs{};
-  std::array<glacier::Widget*, 4> m_pages{};
   std::array<glacier::RadioButton*, magic_enum::enum_integer(ConditionType::Vehicle) + 1> m_types{};
   std::array<nlohmann::ordered_json, magic_enum::enum_integer(ConditionType::Vehicle) + 1> m_drafts;
   ConditionType m_type{ConditionType::Switch};

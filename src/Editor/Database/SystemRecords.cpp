@@ -63,8 +63,6 @@ using BattleMode = SystemController::BattleMode;
 constexpr std::array BATTLE_MODES{std::pair{"turnBased", BattleMode::TurnBased}, std::pair{"activeTpb", BattleMode::Active}, std::pair{"waitTpb", BattleMode::Wait}};
 constexpr std::array START_BUTTONS{"playerStart", "boatStart", "shipStart", "airshipStart"};
 using TypeList = SystemController::TypeList;
-constexpr std::array TERM_SECTIONS{"basic", "params", "commands", "messages"};
-constexpr std::array SYSTEM_SECTIONS{"general", "settings"};
 
 std::string caption(std::string_view key) {
   std::string name;
@@ -200,10 +198,6 @@ struct SystemRecords::Impl {
     mzColumns = false;
     tabs = get<glacier::TabWidget>("sections");
     if (tabs) {
-      for (int i = 0; i < (category == SystemController::SYSTEM ? 2 : 4); ++i) {
-        tabs->addTab("");
-      }
-
       tabs->currentChanged.connect([this](int) {
         if (updating) {
           return;
@@ -1280,15 +1274,7 @@ struct SystemRecords::Impl {
 
     const int page = tabs->currentIndex();
     section = page;
-    if (category == SystemController::TERMS) {
-      for (int i = 0; i < int(TERM_SECTIONS.size()); ++i) {
-        form->widget(TERM_SECTIONS[i])->setVisible(i == page);
-      }
-    } else {
-      for (int i = 0; i < int(SYSTEM_SECTIONS.size()); ++i) {
-        form->widget(SYSTEM_SECTIONS[i])->setVisible(i == page);
-      }
-
+    if (category == SystemController::SYSTEM) {
       const auto* members = get<glacier::TableView>(page == 0 ? "partyMembers" : "magicSkills");
       get<glacier::PushButton>("add")->setText(page == 0 ? glacier::tr("Add Actor") : glacier::tr("Add Skill Type"));
       get<glacier::PushButton>("add")->setEnabled(members->isDummyRow(members->rowCount()));
@@ -1361,16 +1347,6 @@ struct SystemRecords::Impl {
     if (category == SystemController::TYPES) {
       types();
     } else {
-      if (category == SystemController::SYSTEM) {
-        tabs->setTabText(0, glacier::tr("System"));
-        tabs->setTabText(1, glacier::tr("Commands and Settings"));
-      } else {
-        constexpr std::array titles{"Basic Statuses", "Parameters", "Commands", "Messages"};
-        for (int i = 0; i < int(titles.size()); ++i) {
-          tabs->setTabText(i, glacier::tr(titles[i]));
-        }
-      }
-
       for (auto* widget : fields) {
         const auto path = "/" + std::string(widget->objectName());
         if (auto* edit = dynamic_cast<glacier::LineEdit*>(widget)) {

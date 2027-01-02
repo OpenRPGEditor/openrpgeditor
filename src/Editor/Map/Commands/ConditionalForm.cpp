@@ -6,6 +6,7 @@
 #include "Database/Globals.hpp"
 #include "Database/JsonInteger.hpp"
 #include "Editor/App/FormBindings.hpp"
+#include "Editor/Map/Commands/CommandReference.hpp"
 #include "Editor/Map/Commands/ConditionalForm.ui.hpp"
 #include "Editor/Map/Commands/TroopMemberChoicesPriv.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
@@ -222,12 +223,8 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
   pair(m_appeared, m_state);
   for (size_t i = 0; i < m_names.size(); ++i) {
     m_names.at(i)->clicked.connect([this, i] {
-      if (m_source == nullptr) {
-        return;
-      }
-
       m_pickerField = i;
-      m_source->openControlPicker(m_picker, m_ids.at(i)->value(), i != 0);
+      CommandReference::openControl(m_picker, m_source, m_ids.at(i)->value(), i != 0);
     });
   }
 
@@ -481,11 +478,10 @@ void ConditionalForm::update() {
   for (size_t i = 0; i < m_ids.size(); ++i) {
     auto* id = m_ids.at(i);
     auto* name = m_names.at(i);
-    id->setVisible(m_source == nullptr);
-    name->setVisible(m_source != nullptr);
-    if (m_source != nullptr) {
-      name->setText(m_source->controlLabel(id->value(), i != 0));
-    }
+    const auto label = CommandReference::controlCaption(m_source, id->value(), i != 0);
+    id->setVisible(!label);
+    name->setVisible(label.has_value());
+    name->setText(label.value_or(std::string{}));
 
     const bool enabled = i == 0 ? m_type == ConditionType::Switch : m_type == ConditionType::Variable && (i == 1 || m_variable->isChecked());
     id->setEnabled(enabled);

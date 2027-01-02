@@ -400,6 +400,64 @@ inline bool testCommandReferences() {
   }
 
   project.system.emplace().setVariables({"", "Original", "Stored"});
+  project.system->setSwitches({"", "Locked", "Unlocked"});
+  form.setSwitchSource(nullptr);
+  const auto chooseControl = [&](std::string_view name, std::string_view before, std::string_view after) {
+    const auto* field = button(name);
+    if (!field || !field->isVisible() || !field->isEnabled() || !field->text().contains(before)) {
+      return false;
+    }
+
+    const auto point = glacier::util::rectCenter(field->geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      form.handle({.type = type, .x = point.x, .y = point.y, .button = 1}, viewport);
+    }
+
+    form.handle({.type = KeyDown}, viewport);
+    form.handle({.type = KeyEnter}, viewport);
+    return field->text().contains(after);
+  };
+
+  for (const bool mz : {false, true}) {
+    form.setMZ(mz);
+    const auto operation = magic_enum::enum_integer(VariableControlOperation::Set);
+    const auto variable = magic_enum::enum_integer(VariableControlOperand::Variable);
+    command(EventCode::Control_Variables, {1, 1, operation, variable, 1, "tail"});
+    if (!chooseControl("chooseVariable", "Original", "Stored") || !chooseControl("pickSwitch", "Original", "Stored") || form.command().at("parameters") != Json{2, 2, operation, variable, 2, "tail"}) {
+      return false;
+    }
+
+    const auto literal = magic_enum::enum_integer(VariableControlOperand::Constant);
+    command(EventCode::Control_Variables, {1, 1, operation, literal, 2});
+    if (button("chooseVariable")->isEnabled() || form.command().at("parameters") != Json{1, 1, operation, literal, 2}) {
+      return false;
+    }
+
+    command(EventCode::Input_Number, {1, 4});
+    if (!chooseControl("storeIn", "Original", "Stored") || form.command().at("parameters") != Json{2, 4}) {
+      return false;
+    }
+
+    command(EventCode::Select_Item, {1, magic_enum::enum_integer(ItemType::Regular_Item)});
+    if (!chooseControl("storeIn", "Original", "Stored") || form.command().at("parameters").at(0) != 2) {
+      return false;
+    }
+
+    const auto condition = magic_enum::enum_integer(ConditionType::Variable);
+    const auto other = magic_enum::enum_integer(VariableComparisonSource::Variable);
+    const auto compare = magic_enum::enum_integer(VariableComparisonType::EqualTo);
+    command(EventCode::Conditional_Branch, {condition, 1, other, 1, compare});
+    if (!chooseControl("compareName", "Original", "Stored") || form.command().at("parameters") != Json{condition, 1, other, 2, compare}) {
+      return false;
+    }
+
+    command(EventCode::Control_Switches, {1, 1, magic_enum::enum_integer(ValueControl::ON)});
+    if (!chooseControl("pickSwitch", "Locked", "Unlocked") || form.command().at("parameters").at(0) != 2) {
+      return false;
+    }
+  }
+
+  form.setSwitchSource(&extras);
   extras.refreshObjects([](bool, auto& names) -> editor::ObjectPicker::Commit {
     names = {{1, "Leader"}, {2, "Reserve"}};
     return {};

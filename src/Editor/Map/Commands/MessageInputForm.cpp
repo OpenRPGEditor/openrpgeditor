@@ -4,8 +4,8 @@
 #include "Database/Globals.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/Map/Commands/CommandReference.hpp"
 #include "Editor/Map/Commands/MessageInputForm.ui.hpp"
-#include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include <algorithm>
@@ -104,9 +104,7 @@ MessageInputForm::MessageInputForm(glacier::Widget* parent)
   m_digits->valueChanged.connect(notify);
   m_id->valueChanged.connect(notify);
   m_pick->clicked.connect([this] {
-    if (m_source) {
-      m_source->openControlPicker(m_picker, m_id->value(), true);
-    }
+    CommandReference::openControl(m_picker, m_source, m_id->value(), true);
   });
 
   m_picker.accepted.connect([this] {
@@ -167,8 +165,6 @@ bool MessageInputForm::load(int id, const Json& args, EventPageExtras* source) {
     m_background->setCurrentIndex(args.size() > 4 ? args.at(4).get<int>() : DEFAULT_BACKGROUND);
   } else {
     m_id->setValue(args.at(0).get<int>());
-    m_id->setVisible(!m_source);
-    m_pick->setVisible(m_source != nullptr);
     updateName();
     if (code == EventCode::Input_Number) {
       m_digits->setValue(args.at(1).get<int>());
@@ -183,15 +179,16 @@ bool MessageInputForm::load(int id, const Json& args, EventPageExtras* source) {
 }
 
 void MessageInputForm::updateName() {
-  if (m_source) {
-    m_pick->setText(m_source->controlLabel(m_id->value(), true));
-  }
+  const auto label = CommandReference::controlCaption(m_source, m_id->value(), true);
+  m_id->setVisible(!label);
+  m_pick->setVisible(label.has_value());
+  m_pick->setText(label.value_or(std::string{}));
 }
 
 void MessageInputForm::focusCurrent() {
   if (m_code == EventCode::Show_Choices) {
     m_choices[0]->setFocused(true);
-  } else if (m_source) {
+  } else if (m_pick->isVisible()) {
     m_pick->setFocused(true);
   } else {
     m_id->setFocused(true);

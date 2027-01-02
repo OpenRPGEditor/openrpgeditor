@@ -9,7 +9,7 @@ bool MoveRouteController::open(const Json& route, std::optional<int> initialTarg
     return false;
   }
 
-  m_original = draft.record();
+  m_original = draft;
   m_initialTarget = initialTarget;
   target = initialTarget.value_or(0);
   m_history.clear();
@@ -23,7 +23,7 @@ void MoveRouteController::record(Selection selection) {
   if (!m_history.empty()) {
     auto& current = m_history.at(m_current);
     // Cursor movement and idle frames share the current snapshot.
-    if (current.target == target && current.selection.start == selection.start && (m_recorded == draft.revision() || current.route == draft.record())) {
+    if (current.target == target && current.selection.start == selection.start && (m_recorded == draft.revision() || current.route == draft)) {
       m_recorded = draft.revision();
       current.selection = selection;
       return;
@@ -36,8 +36,8 @@ void MoveRouteController::record(Selection selection) {
   }
 
   // A preview start participates in undo but is never saved in the route.
-  const bool modified = target != m_initialTarget.value_or(0) || draft.record() != m_original;
-  m_history.push_back({.route = draft.record(), .selection = selection, .target = target, .modified = modified});
+  const bool modified = target != m_initialTarget.value_or(0) || draft != m_original;
+  m_history.push_back({.route = draft, .selection = selection, .target = target, .modified = modified});
   m_current = m_history.size() - 1;
   m_recorded = draft.revision();
 }
@@ -49,9 +49,7 @@ std::optional<MoveRouteController::Selection> MoveRouteController::restore(bool 
 
   const auto index = redo ? m_current + 1 : m_current - 1;
   const auto& state = m_history.at(index);
-  if (!draft.load(state.route, !m_initialTarget)) {
-    return std::nullopt;
-  }
+  draft.restore(state.route);
 
   m_current = index;
   m_recorded = draft.revision();

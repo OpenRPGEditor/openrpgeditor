@@ -1256,6 +1256,10 @@ void EventCommandDialog::submit() {
       edit.message = dialogue();
     }
 
+    if (m_draft.type() == EventCode::Set_Movement_Route) {
+      edit.movement = &m_route.draft();
+    }
+
     const auto result = m_commit(m_draft.record(), edit);
     if (result == CommitResult::Stale) {
       reject();

@@ -41,7 +41,7 @@ public:
 
 private:
   struct Revision {
-    Json route;
+    rpgm::MovementDraft route;
     Selection selection;
     int target{};
     bool modified{};
@@ -50,7 +50,7 @@ private:
   std::deque<Revision> m_history;
   std::size_t m_current{};
   std::uint64_t m_recorded{};
-  Json m_original;
+  rpgm::MovementDraft m_original;
   std::optional<int> m_initialTarget;
 };
 } // namespace editor

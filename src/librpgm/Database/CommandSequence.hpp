@@ -7,6 +7,8 @@
 #include <string_view>
 
 namespace rpgm {
+class MovementDraft;
+
 // Commands are stored as a flat list. The zero-code row at the end of each
 // body is an insertion point, not an independently movable command.
 class CommandSequence {
@@ -92,6 +94,7 @@ public:
     bool inserting{};
     bool batch{};
     bool withElse{};
+    const MovementDraft* movement{};
   };
 
   // Apply an editor transaction to one logical command. A failed conversion

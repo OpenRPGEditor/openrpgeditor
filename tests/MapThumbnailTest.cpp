@@ -1,4 +1,5 @@
 #include "Database/TileHelper.hpp"
+#include "Editor/Map/Tilemap/MapPaintCache.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 
 #include "glacier/core/Image.hpp"
@@ -30,6 +31,59 @@ glacier::Image sheet(int width, int height, auto color) {
 
 bool matches(const glacier::Image& image, unsigned column, unsigned row, Pixel pixel) {
   return column < image.width() && row < image.height() && std::ranges::equal(image.rgba8().subspan(4UZ * ((static_cast<std::size_t>(row) * image.width()) + column), 4), pixel);
+}
+
+bool checkEventOrder() {
+  using Key = editor::EventPaintOrder::Key;
+  editor::EventPaintOrder order;
+  std::array keys{Key{1, 2.F, true, 0}, Key{1, 2.F, false, 1}, Key{0, 3.F, false, 2}};
+  const auto keyFor = [&](std::size_t row) {
+    return keys.at(row);
+  };
+
+  for (int frame = 0; frame < 2; ++frame) {
+    if (!std::ranges::equal(order.update(keys.size(), keyFor), std::array{2, 1, 0})) {
+      return false;
+    }
+  }
+
+  keys.front() = Key{1, 1.5F, true, 0};
+  if (!std::ranges::equal(order.update(keys.size(), keyFor), std::array{2, 0, 1})) {
+    return false;
+  }
+
+  keys.back() = Key{2, 0.F, false, 2};
+  return std::ranges::equal(order.update(keys.size(), keyFor), std::array{0, 1, 2}) && order.update(0, keyFor).empty() && std::ranges::equal(order.update(2, keyFor), std::array{0, 1});
+}
+
+bool checkSources() {
+  editor::MapTiles tiles;
+  editor::TileSources cache;
+  if (cache.resolve(tiles, 1, 0) != nullptr || cache.resolve(tiles, -1, 0) != nullptr || cache.resolve(tiles, TileHelper::TILE_ID_MAX, 0) != nullptr) {
+    return false;
+  }
+
+  tiles.tileSize = 2;
+  tiles.images.fill(sheet(32, 32, [](int, int) {
+    return RED;
+  }));
+  const auto* first = cache.resolve(tiles, 1, 0);
+  if (first == nullptr || first->patches != nullptr || first->region.x != .0625F || first != cache.resolve(tiles, 1, 1)) {
+    return false;
+  }
+
+  constexpr std::array water{0, 4, 8, 4};
+  for (std::size_t frame = 0; frame < water.size(); ++frame) {
+    const auto* tile = cache.resolve(tiles, TileHelper::TILE_ID_A1, static_cast<int>(frame));
+    if (tile == nullptr || tile->patches == nullptr || tile->left != water.at(frame)) {
+      return false;
+    }
+  }
+
+  cache.clear();
+  tiles.tileSize = 4;
+  const auto* resized = cache.resolve(tiles, 1, 0);
+  return resized != nullptr && resized->region.x == .125F;
 }
 
 bool checkCoverage() {
@@ -68,7 +122,7 @@ bool checkCoverage() {
 } // namespace
 
 int main() {
-  if (!checkCoverage()) {
+  if (!checkCoverage() || !checkSources() || !checkEventOrder()) {
     return 20;
   }
 

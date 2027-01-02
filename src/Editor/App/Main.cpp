@@ -29,6 +29,7 @@
 #include "Editor/Map/PreviewStatePanel.hpp"
 #include "Editor/Map/ReferenceSearchDialog.hpp"
 #include "Editor/Map/SmallEventMarker.hpp"
+#include "Editor/Map/Tilemap/MapPaintCache.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Map/Tilemap/TilePainter.hpp"
 #include "glacier/core/Action.hpp"
@@ -112,6 +113,7 @@
 #include <ranges>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -186,6 +188,8 @@ public:
   std::vector<Cell> tableEdges;
   std::array<int, 4> visibleRange{};
   editor::MapTileCoverage coverage;
+  editor::TileSources tileSources;
+  editor::EventPaintOrder eventOrder;
   std::filesystem::path batchedMap;
   editor::RegionOverlay regionOverlay;
   double mapMicros{};
@@ -524,7 +528,12 @@ protected:
     // Cells within a layer never overlap, so they can share a sheet draw.
     // Shadows, table edges, upper layers and events remain ordering barriers.
     const std::array range{firstX, firstY, lastX, lastY};
-    if (coverage.update(tiles) || range != visibleRange || batchedMap != path) {
+    const bool changed = coverage.update(tiles);
+    if (changed) {
+      tileSources.clear();
+    }
+
+    if (changed || range != visibleRange || batchedMap != path) {
       visibleRange = range;
       batchedMap = path;
       for (auto& pass : batches) {
@@ -589,7 +598,7 @@ protected:
 
         for (const auto& sheet : batches[upper][layer]) {
           for (const auto cell : sheet) {
-            tiles.paint(renderer, bounds(cell), cell.id, frame, 0.F, opacity(layer));
+            tileSources.paint(renderer, tiles, bounds(cell), cell.id, frame, opacity(layer));
           }
         }
       }
@@ -601,15 +610,10 @@ protected:
       paintTiles(true);
     }
 
-    std::vector<int> order;
-    for (int i = 0; i < int(actors.size()); ++i) {
-      order.push_back(i);
-    }
-
-    std::ranges::sort(order, {}, [&](int i) {
-      const auto& actor = actors[i];
-      const float y = (prisonMode ? actor.y : motion[i].realY) * tile - (prisonMode ? 0.f : graphics[i].shiftY(tiles) * zoom());
-      return std::tuple{actor.priority, y, actor.id == 0, actor.id};
+    const auto order = eventOrder.update(actors.size(), [&](std::size_t row) {
+      const auto& actor = actors.at(row);
+      const float screenY = prisonMode ? static_cast<float>(actor.y) * tile : (motion.at(row).realY * tile) - (static_cast<float>(graphics.at(row).shiftY(tiles)) * zoom());
+      return std::tuple{actor.priority, screenY, actor.id == 0, actor.id};
     });
 
     previewSprites.clear();

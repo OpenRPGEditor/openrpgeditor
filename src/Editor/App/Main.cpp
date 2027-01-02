@@ -737,6 +737,10 @@ int main(int argc, char** argv) {
   }
 
   std::filesystem::path source = args.positional();
+  if (args.has("--interactive")) {
+    return editor::runDeploymentSession(source, args.value("--web-entry"));
+  }
+
   if (args.has("--export-web")) {
     const auto error = editor::exportWeb(source, args.value("--export-web"), args.value("--web-entry"));
     if (!error.empty()) {

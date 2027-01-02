@@ -45,6 +45,41 @@ if(NOT directory STREQUAL "./ja.json" OR catalog MATCHES "states|checkFirst" OR 
   message(FATAL_ERROR "Invalid runtime catalog")
 endif()
 
+function(session expected commands results)
+  file(WRITE "${root}/commands" "${commands}")
+  execute_process(COMMAND "${TOOL}" --interactive ${ARGN} INPUT_FILE "${root}/commands"
+                  OUTPUT_VARIABLE replies RESULT_VARIABLE status TIMEOUT 20)
+  string(STRIP "${replies}" replies)
+  string(REPLACE "\n" ";" lines "${replies}")
+  set(actual "")
+  foreach(line IN LISTS lines)
+    string(JSON ok GET "${line}" ok)
+    if(ok)
+      string(APPEND actual "1")
+    else()
+      string(JSON error GET "${line}" error)
+      string(APPEND actual "0")
+    endif()
+  endforeach()
+  if(NOT status EQUAL expected OR NOT actual STREQUAL results)
+    message(FATAL_ERROR "Unexpected session result ${status} with ${replies}")
+  endif()
+endfunction()
+
+session(0 "# build\r\n\nstatus\nexport-web \"${root}/build one\"\nentry\nexport-web ${root}/build two\nquit\nunknown\n"
+        "11111" --web-entry "${root}/browser.js" "${project}")
+session(1 "unknown\nproject ${root}/missing\nexport-web ${root}/stale\nproject ${project}\nexport-web ${output}\nexport-web ${root}/retry"
+        "000101" --web-entry "${root}/browser.js" "${project}")
+session(0 "help\nproject ${project}\nentry ${root}/browser.js\nexport-web ${root}/late\n" "1111")
+file(READ "${root}/build one/js/main.js" first)
+file(READ "${root}/build two/js/main.js" second)
+file(READ "${root}/retry/js/main.js" retry)
+file(READ "${root}/late/js/main.js" late)
+if(EXISTS "${root}/stale" OR NOT first STREQUAL "browser" OR NOT second STREQUAL "desktop"
+   OR NOT retry STREQUAL "desktop" OR NOT late STREQUAL "browser")
+  message(FATAL_ERROR "Deployment state leaked across commands")
+endif()
+
 file(WRITE "${project}/locales/ja/a.json" "{")
 run(1 --export-web "${root}/broken" "${project}")
 file(REMOVE_RECURSE "${root}")

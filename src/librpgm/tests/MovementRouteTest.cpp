@@ -3,10 +3,12 @@
 #include "Database/EventCommands/EventDummy.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/EventCommands/MovementRoute/Wait.hpp"
+#include "Database/EventCommands/SetMovementRoute.hpp"
 #include "Database/TrackedVector.hpp"
 
 #include "Database/CommandValidation.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/EventPage.hpp"
 #include "Database/MovementDraft.hpp"
 #include "Database/MovementParameters.hpp"
 #include "Database/MovementSequence.hpp"
@@ -106,7 +108,131 @@ bool checkDraft() {
     return false;
   }
 
+  const Json imported{{"list", nullptr}, {"repeat", false}, {"skippable", true}, {"extension", "keep"}};
+  if (!draft.load(imported, true) || !imported.at("list").is_null() || draft.record().contains("wait") || draft.record().at("repeat") || !draft.record().at("skippable") ||
+      draft.record().at("extension") != "keep" || draft.steps().size() != 1 || draft.step(0).at("code") != magic_enum::enum_integer(EventCode::Event_Dummy)) {
+    return false;
+  }
+
+  const auto loaded = draft.record();
+  if (draft.load({{"list", "invalid"}}, false) || draft.load({{"list", Json::object()}}, true) || draft.record() != loaded) {
+    return false;
+  }
+
   return draft.load(Json::object(), false) && draft.steps().size() == 1 && draft.record().at("wait") == false;
+}
+
+bool checkExtensions() {
+  using Json = nlohmann::ordered_json;
+  const Json stop{{"code", magic_enum::enum_integer(EventCode::Event_Dummy)}, {"parameters", Json::array()}};
+  const Json original{{"plugin", {{"waypoints", {1, 2}}}}, {"list", Json::array({stop})}, {"repeat", false}, {"note", "雪"}, {"skippable", false}, {"wait", true}};
+  auto route = original.get<MovementRoute>();
+  if (Json(route) != original || Json(route.clone()) != original) {
+    return false;
+  }
+
+  route.markSaved();
+  route.setWait(false);
+  route.setList({});
+  auto edited = original;
+  edited.at("wait") = false;
+  edited.at("list") = Json::array();
+  if (Json(route) != edited) {
+    return false;
+  }
+
+  route.restoreOriginal();
+  if (Json(route) != original) {
+    return false;
+  }
+
+  EventPage page;
+  page.setMoveRoute(edited.get<MovementRoute>());
+  page.markSaved();
+  auto changed = edited;
+  changed.at("plugin").at("waypoints") = {3, 4};
+  page.setMoveRoute(changed.get<MovementRoute>());
+  if (!page.isModified() || Json(page.moveRoute()) != changed) {
+    return false;
+  }
+
+  page.restoreOriginal();
+  if (Json(page.moveRoute()) != edited) {
+    return false;
+  }
+
+  const Json parameters = Json::array({1, original});
+  const SetMovementRouteCommand command(0, parameters);
+  auto args = Json::array();
+  command.clone()->serializeParameters(args);
+  if (args != parameters) {
+    return false;
+  }
+
+  const Json plain = MovementRoute{};
+  plain.get_to(route);
+  auto output = original;
+  to_json(output, route);
+  return output == plain;
+}
+
+bool checkReusedModels() {
+  using Json = nlohmann::ordered_json;
+  const Json populated{{"list", Json::array()}, {"repeat", true}, {"wait", true}, {"skippable", true}, {"plugin", "previous"}};
+  for (const auto& input : {Json(nullptr), Json::object(), Json{{"list", nullptr}}, Json{{"list", Json::array()}}}) {
+    auto route = populated.get<MovementRoute>();
+    input.get_to(route);
+    if (Json(route) != Json(MovementRoute{})) {
+      return false;
+    }
+  }
+
+  EventPage page;
+  page.setName("Previous");
+  page.setMoveRoute(populated.get<MovementRoute>());
+  Json::object().get_to(page);
+  if (Json(page) != Json(EventPage{})) {
+    return false;
+  }
+
+  page.setMoveRoute(populated.get<MovementRoute>());
+  const Json imported{{"moveRoute", nullptr}, {"list", nullptr}};
+  imported.get_to(page);
+  return Json(page) == Json(EventPage{});
+}
+
+bool checkRepeatedSave() {
+  using Json = nlohmann::ordered_json;
+  MovementRoute route;
+  if (route.repeat() || route.skippable() || route.wait()) {
+    return false;
+  }
+
+  Json saved = route;
+  if (saved.at("list") != Json::array()) {
+    return false;
+  }
+
+  route.list().emplace_back(std::make_shared<EventDummy>());
+  route.setWait(true);
+  to_json(saved, route);
+  to_json(saved, route);
+  if (saved != Json(route) || saved.at("list").size() != 1 || !saved.at("wait").get<bool>()) {
+    return false;
+  }
+
+  EventPage page;
+  page.setName("Gate");
+  page.setMoveRoute(route);
+  saved = page;
+  to_json(saved, page);
+  if (saved != Json(page) || saved.at("name") != "Gate") {
+    return false;
+  }
+
+  const EventPage unnamed;
+  to_json(saved, unnamed);
+  return saved == Json(unnamed) && !saved.contains("name");
 }
 
 struct Observer {
@@ -172,6 +298,18 @@ int main() {
 
   if (!checkDraft()) {
     return 9;
+  }
+
+  if (!checkRepeatedSave()) {
+    return 10;
+  }
+
+  if (!checkExtensions()) {
+    return 11;
+  }
+
+  if (!checkReusedModels()) {
+    return 12;
   }
 
   return 0;

@@ -16,6 +16,7 @@
 #include <magic_enum/magic_enum.hpp>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <string_view>
 #include <utility>
 
 TrackedVector<std::shared_ptr<IEventCommand>>& MovementRoute::list() {
@@ -175,18 +176,49 @@ rpgmutils::signal<void(MovementRoute*, bool)>& MovementRoute::waitModified() {
 }
 
 void to_json(nlohmann::ordered_json& json, const MovementRoute& route) {
-  CommandParser::serialize(json["list"], route.m_list, true);
+  json = route.m_extensions;
+  auto& list = *json.emplace("list", nullptr).first;
+  list = nlohmann::ordered_json::array();
+  CommandParser::serialize(list, route.m_list, true);
   json["repeat"] = route.m_repeat;
   json["skippable"] = route.m_skippable;
   json["wait"] = route.m_wait;
 }
 
 void from_json(const nlohmann::ordered_json& json, MovementRoute& route) {
-  CommandParser parser;
-  route.m_list = parser.parse(json["list"]);
-  route.m_repeat = json.value("repeat", route.m_repeat);
-  route.m_skippable = json.value("skippable", route.m_skippable);
-  route.m_wait = json.value("wait", route.m_wait);
+  const auto isCoreField = [](std::string_view key) {
+    return key == "list" || key == "repeat" || key == "skippable" || key == "wait";
+  };
+
+  route.m_extensions = nullptr;
+  if (!json.is_object()) {
+    route.m_list = {};
+    route.m_repeat = false;
+    route.m_skippable = false;
+    route.m_wait = false;
+    return;
+  }
+
+  if (std::ranges::any_of(json.items(), [&](const auto& field) {
+        return !isCoreField(field.key());
+      })) {
+    // Reserve the original field positions without retaining a second copy of the commands.
+    for (const auto& [key, value] : json.items()) {
+      route.m_extensions.emplace(key, isCoreField(key) ? nlohmann::ordered_json(nullptr) : nlohmann::ordered_json(value));
+    }
+  }
+
+  const auto list = json.find("list");
+  if (list != json.end() && list->is_array()) {
+    CommandParser parser;
+    route.m_list = parser.parse(*list);
+  } else {
+    route.m_list = {};
+  }
+
+  route.m_repeat = json.value("repeat", false);
+  route.m_skippable = json.value("skippable", false);
+  route.m_wait = json.value("wait", false);
 }
 
 namespace rpgm {

@@ -30,7 +30,7 @@ public:
   }
 
   bool operator==(const MovementRoute& other) const {
-    return m_list == other.m_list && m_repeat == other.m_repeat && m_skippable == other.m_skippable && m_wait == other.m_wait;
+    return m_list == other.m_list && m_repeat == other.m_repeat && m_skippable == other.m_skippable && m_wait == other.m_wait && m_extensions == other.m_extensions;
   }
 
   rpgmutils::signal<void(MovementRoute*, const TrackedVector<std::shared_ptr<IEventCommand>>&)>& listModified();
@@ -50,16 +50,18 @@ private:
   : IModifiable(other)
   , m_repeat(other.m_repeat)
   , m_skippable(other.m_skippable)
-  , m_wait(other.m_wait) {
+  , m_wait(other.m_wait)
+  , m_extensions(other.m_extensions) {
     for (const auto& command : other.m_list) {
       m_list.emplace_back(command ? command->clone() : nullptr);
     }
   }
 
   TrackedVector<std::shared_ptr<IEventCommand>> m_list;
-  bool m_repeat;
-  bool m_skippable;
-  bool m_wait;
+  bool m_repeat{};
+  bool m_skippable{};
+  bool m_wait{};
+  nlohmann::ordered_json m_extensions;
 
   std::optional<TrackedVector<std::shared_ptr<IEventCommand>>> m_oldlist;
   std::optional<bool> m_oldrepeat;

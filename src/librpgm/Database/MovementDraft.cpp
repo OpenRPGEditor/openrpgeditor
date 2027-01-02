@@ -14,7 +14,9 @@ bool MovementDraft::changed(bool edited) {
 }
 
 bool MovementDraft::load(const Json& route, bool autonomous) {
-  if (!route.is_object() || (route.contains("list") && !route.at("list").is_array())) {
+  // Older imports can store an empty route as null. ensureEnd supplies its stop row.
+  const auto list = route.find("list");
+  if (!route.is_object() || (list != route.end() && !list->is_null() && !list->is_array())) {
     return false;
   }
 

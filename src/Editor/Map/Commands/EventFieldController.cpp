@@ -1225,6 +1225,28 @@ bool EventFieldController::fieldEnabled(const Field& field) const {
     return args.size() < 3 || args.at(2) != true;
   }
 
+  if (m_code == EventCode::Change_Parallax) {
+    constexpr size_t loopX = 1;
+    constexpr size_t loopY = 2;
+    constexpr size_t speedX = 3;
+    constexpr size_t speedY = 4;
+    if (field.index == speedX) {
+      return args.size() > loopX && args.at(loopX) == true;
+    }
+
+    if (field.index == speedY) {
+      return args.size() > loopY && args.at(loopY) == true;
+    }
+  }
+
+  if (m_code == EventCode::Change_EXP || m_code == EventCode::Change_Level) {
+    constexpr size_t operation = 2;
+    constexpr size_t showLevelUp = 5;
+    if (field.index == showLevelUp) {
+      return args.size() > operation && args.at(operation) == magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase);
+    }
+  }
+
   if (m_code == EventCode::Change_HP && field.index == 5) {
     return args.at(2) == magic_enum::enum_integer(QuantityChangeOp::_daa__del_Decrease);
   }

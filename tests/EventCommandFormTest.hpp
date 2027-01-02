@@ -31,6 +31,7 @@
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 
 inline bool checkBattleAnimation(editor::EventCommandDialog& form, glacier::Rect viewport) {
   using Json = nlohmann::ordered_json;
@@ -348,6 +349,106 @@ inline bool checkWeatherControls(editor::EventCommandDialog& form, glacier::Rect
   return true;
 }
 
+inline bool checkCompactField(editor::EventCommandDialog& form, int row, std::string_view control, bool enabled) {
+  constexpr glacier::Rect compact{.width = 440, .height = 245};
+  form.layout(compact);
+  auto* table = dynamic_cast<glacier::TableView*>(form.findChild("fields"));
+  if (table == nullptr || !table->isVisible()) {
+    return false;
+  }
+
+  table->setSelectedRow(row);
+  const auto* widget = dynamic_cast<const glacier::Widget*>(form.findChild(control));
+  return widget != nullptr && widget->isVisible() && widget->isEnabled() == enabled;
+}
+
+inline bool checkParallaxLoops(editor::EventCommandDialog& form, glacier::Rect viewport) {
+  using Json = nlohmann::ordered_json;
+  constexpr auto code = magic_enum::enum_integer(EventCode::Change_Parallax);
+  const Json original{{"code", code}, {"parameters", {"Forest", true, false, 6, -3}}, {"extension", 7}};
+  form.open(original);
+  form.layout(viewport);
+  auto* horizontal = dynamic_cast<glacier::CheckBox*>(form.findChild("field1"));
+  auto* vertical = dynamic_cast<glacier::CheckBox*>(form.findChild("field2"));
+  const auto* speedX = dynamic_cast<const glacier::SpinBox*>(form.findChild("field3"));
+  auto* speedY = dynamic_cast<glacier::SpinBox*>(form.findChild("field4"));
+  if (horizontal == nullptr || vertical == nullptr || speedX == nullptr || speedY == nullptr || !speedX->isEnabled() || speedY->isEnabled()) {
+    return false;
+  }
+
+  if (!checkCompactField(form, 4, "parameters", false) || !checkCompactField(form, 3, "parameters", true)) {
+    return false;
+  }
+
+  form.layout(viewport);
+  speedY->setValue(8);
+  if (form.command() != original) {
+    return false;
+  }
+
+  vertical->click();
+  if (!speedX->isEnabled() || !speedY->isEnabled() || speedY->value() != -3) {
+    return false;
+  }
+
+  horizontal->click();
+  if (speedX->isEnabled() || !speedY->isEnabled()) {
+    return false;
+  }
+
+  speedY->setValue(-9);
+  vertical->click();
+  if (speedX->isEnabled() || speedY->isEnabled()) {
+    return false;
+  }
+
+  horizontal->click();
+  auto expected = original;
+  expected.at("parameters").back() = -9;
+  const bool preserved = form.command() == expected && speedX->value() == 6;
+  form.reject();
+  return preserved;
+}
+
+inline bool checkLevelMessage(editor::EventCommandDialog& form, glacier::Rect viewport, EventCode code) {
+  using Json = nlohmann::ordered_json;
+  constexpr auto decrease = magic_enum::enum_integer(QuantityChangeOp::_daa__del_Decrease);
+  constexpr auto increase = magic_enum::enum_integer(QuantityChangeOp::_plu__del_Increase);
+  constexpr auto actor = magic_enum::enum_integer(ActorComparisonSource::Fixed);
+  constexpr auto constant = magic_enum::enum_integer(QuantityChangeSource::Constant);
+  const Json original{{"code", magic_enum::enum_integer(code)}, {"parameters", {actor, 1, decrease, constant, 9, true}}};
+  form.open(original);
+  form.layout(viewport);
+  auto* operation = dynamic_cast<glacier::ComboBox*>(form.findChild("field2"));
+  auto* show = dynamic_cast<glacier::CheckBox*>(form.findChild("field5"));
+  if (operation == nullptr || show == nullptr || show->isEnabled() || !show->isChecked()) {
+    return false;
+  }
+
+  if (!checkCompactField(form, 5, "options", false)) {
+    return false;
+  }
+
+  form.layout(viewport);
+  show->click();
+  if (form.command() != original) {
+    return false;
+  }
+
+  operation->setCurrentIndex(increase);
+  if (!show->isEnabled() || !show->isChecked()) {
+    return false;
+  }
+
+  show->click();
+  operation->setCurrentIndex(decrease);
+  auto expected = original;
+  expected.at("parameters").back() = false;
+  const bool preserved = !show->isEnabled() && !show->isChecked() && form.command() == expected;
+  form.reject();
+  return preserved;
+}
+
 inline bool testEventCommandForm() {
   using Json = nlohmann::ordered_json;
   constexpr glacier::Rect wide{0, 0, 1024, 768};
@@ -605,6 +706,13 @@ inline bool testEventCommandForm() {
 
   if (!checkPictureEasing(form, wide)) {
     return false;
+  }
+
+  for (const bool mz : {false, true}) {
+    form.setMZ(mz);
+    if (!checkParallaxLoops(form, wide) || !checkLevelMessage(form, wide, EventCode::Change_EXP) || !checkLevelMessage(form, wide, EventCode::Change_Level)) {
+      return false;
+    }
   }
 
   if (!checkBattleAnimation(form, wide) || !checkScrollMap(form, wide) || !checkWeatherControls(form, wide) || !checkShakeControls(form, wide) || !checkShopProducts(form, wide)) {

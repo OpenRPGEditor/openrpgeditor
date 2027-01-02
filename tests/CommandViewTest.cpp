@@ -15,7 +15,9 @@
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "glacier/core/Font.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <fstream>
@@ -314,7 +316,37 @@ bool checkGroup(rpgm::CommandPairs::Pair pair) {
   }
 
   view.selectGroup(view.adjacentRow(-1));
-  return view.selectedRow() == 0 && view.isRowSelected(LINES) && view.firstVisibleRow() == 0;
+  if (view.selectedRow() != 0 || !view.isRowSelected(LINES) || view.firstVisibleRow() != 0) {
+    return false;
+  }
+
+  editor::CommandController controller;
+  controller.bind(view, list);
+  if (editor::CommandController::navigation({.type = glacier::render::InputEventType::KeyInput, .control = true, .key = glacier::Key::PageDown})) {
+    return false;
+  }
+
+  const auto page = [&](glacier::Key key, bool shift = false) {
+    const glacier::render::InputEvent event{.type = glacier::render::InputEventType::KeyInput, .shift = shift, .key = key};
+    if (!editor::CommandController::navigation(event)) {
+      return false;
+    }
+
+    controller.navigate(model, view, event);
+    return true;
+  };
+
+  if (!page(glacier::Key::PageDown) || view.selectedRow() != next || !page(glacier::Key::PageUp, true) || view.selectedRow() != 0 || !view.isRowSelected(next) || !view.isRowSelected(LINES)) {
+    return false;
+  }
+
+  controller.toggle(view, list, 0);
+  if (view.rowCount() != 2 || view.ownerRow(1) != 1 || !page(glacier::Key::PageDown) || view.selectedRow() != 1 || !page(glacier::Key::PageUp) || view.selectedRow() != 0) {
+    return false;
+  }
+
+  controller.toggle(view, list, 0);
+  return view.rowCount() == next + 1 && view.ownerRow(LINES) == 0;
 }
 
 bool checkSpeaker() {

@@ -1032,7 +1032,7 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
     return;
   }
 
-  if (m_commands->isFocused() && CommandController::navigation(event.type)) {
+  if (m_commands->isFocused() && CommandController::navigation(event)) {
     if (auto* page = currentPage(); page != nullptr && page->contains("list")) {
       m_commandController.navigate(EventCommandEditor(page->at("list")), *m_commands, event);
     }

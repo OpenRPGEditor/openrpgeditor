@@ -329,6 +329,14 @@ public:
     entry.scrollY = point.y;
   }
 
+  void advancePreview() {
+    if (!prisonMode) {
+      clock.advance(editor::PreviewClock::Clock::now(), [&] {
+        tickPreview();
+      });
+    }
+  }
+
   void setPreview(bool enabled) {
     regionOverlay.cancel();
     cancelStroke();
@@ -513,12 +521,6 @@ protected:
     const int h = document.height;
     const float tile = tileWidth();
     const glacier::Rect map{origin.x, origin.y, w * tile, h * tile};
-    if (!prisonMode) {
-      clock.advance(editor::PreviewClock::Clock::now(), [&] {
-        tickPreview();
-      });
-    }
-
     editor::paintCheckerboard(renderer, editor::MapGrid::checkerBounds(map, tile, renderer.pixelSize()), view, tile);
     parallax.paint(renderer, source, path, map, view, zoom(), !prisonMode, static_cast<std::uint64_t>(clock.frame()));
     const int firstX = int((view.x - map.x) / tile);
@@ -3428,6 +3430,29 @@ int main(int argc, char** argv) {
   };
 
   unsigned completed = 0;
+  bool submitted = false;
+
+  // Installed Glacier versions without worker presentation still run the
+  // same preview clock and use the regular synchronous frame path.
+  const auto pending = [](const auto& target) {
+    if constexpr (requires { target.presentationPending(); }) {
+      return target.presentationPending();
+    }
+
+    return false;
+  };
+
+  const auto present = [interactive](auto& target) {
+    if constexpr (requires { target.endFrameAsync(); }) {
+      if (interactive) {
+        target.endFrameAsync();
+        return;
+      }
+    }
+
+    target.endFrame();
+  };
+
   unsigned frames = 0;
   Clock::time_point benchmarkStart{};
   const auto editorModal = [&] {
@@ -3788,82 +3813,100 @@ int main(int argc, char** argv) {
       canvas.zoomOverlay.cancelInput();
     }
 
-    renderer.beginFrame(theme);
-    paintMain();
-    tools.renderPreview(renderer, theme);
-    if (!modal && !preferences.isOpen() && menu.openMenuIndex() < 0) {
-      for (auto* bar : tools.toolBars()) {
-        if (!bar->isFloating()) {
-          toolTips.track(*bar);
+    // Tick from the editor loop even when presentation or a hidden dock
+    // prevents the map from painting. Keep other windows responsive too.
+    if (hasProject()) {
+      canvas.advancePreview();
+    }
+
+    auto drawn = frameStart;
+    if (!pending(renderer)) {
+      if (submitted) {
+        ++completed;
+      }
+
+      renderer.beginFrame(theme);
+      paintMain();
+      tools.renderPreview(renderer, theme);
+      if (!modal && !preferences.isOpen() && menu.openMenuIndex() < 0) {
+        for (const auto* bar : tools.toolBars()) {
+          if (!bar->isFloating()) {
+            toolTips.track(*bar);
+          }
+        }
+
+        if (hasProject() && !mapDock.isFloating() && docks.isDockActive(&mapDock) && canvas.zoomOverlay.expanded()) {
+          toolTips.track(canvas.zoomOverlay.form());
         }
       }
 
-      if (hasProject() && !mapDock.isFloating() && docks.isDockActive(&mapDock) && canvas.zoomOverlay.expanded()) {
-        toolTips.track(canvas.zoomOverlay.form());
+      toolTips.render(renderer, theme, {.x = 0, .y = 0, .width = w, .height = h});
+      if (!modal && !preferences.isOpen()) {
+        toasts.render(renderer, theme, {.x = 0, .y = 26, .width = w, .height = glacier::util::max(0.F, h - 50)});
       }
-    }
 
-    toolTips.render(renderer, theme, {0, 0, w, h});
-    if (!modal && !preferences.isOpen()) {
-      toasts.render(renderer, theme, {0, 26, w, glacier::util::max(0.f, h - 50)});
-    }
+      if (!modal && !preferences.isOpen() && !maps.isFloating() && docks.isDockActive(&maps)) {
+        mapBrowser.renderOverlay(renderer, theme, viewport);
+      }
 
-    if (!modal && !preferences.isOpen() && !maps.isFloating() && docks.isDockActive(&maps)) {
-      mapBrowser.renderOverlay(renderer, theme, viewport);
-    }
+      menu.renderOpenPopup(renderer, theme);
+      preferences.layout(viewport);
+      preferences.render(renderer, theme);
+      picker.render(renderer, theme);
+      package.render(renderer, theme);
+      if (mapWorkspace.isOpen()) {
+        mapWorkspace.layout(viewport);
+        mapWorkspace.render(renderer, theme);
+      }
 
-    menu.renderOpenPopup(renderer, theme);
-    preferences.layout(viewport);
-    preferences.render(renderer, theme);
-    picker.render(renderer, theme);
-    package.render(renderer, theme);
-    if (mapWorkspace.isOpen()) {
-      mapWorkspace.layout(viewport);
-      mapWorkspace.render(renderer, theme);
-    }
+      eventEditors.render(renderer, theme);
+      if (!canvas.placementInMap) {
+        placement.render(renderer, theme);
+      }
 
-    eventEditors.render(renderer, theme);
-    if (!canvas.placementInMap) {
-      placement.render(renderer, theme);
-    }
-
-    if (regionEditor.isOpen()) {
-      regionEditor.layout(viewport);
-      regionEditor.render(renderer, theme);
-    }
+      if (regionEditor.isOpen()) {
+        regionEditor.layout(viewport);
+        regionEditor.render(renderer, theme);
+      }
 #if ORE_LIVE_LAYOUTS
-    formPicker.render(renderer, theme);
+      formPicker.render(renderer, theme);
 #endif
-    if (referenceSearch.isOpen()) {
-      referenceSearch.layout(viewport);
-      referenceSearch.render(renderer, theme);
+      if (referenceSearch.isOpen()) {
+        referenceSearch.layout(viewport);
+        referenceSearch.render(renderer, theme);
+      }
+
+      if (errors.isOpen()) {
+        errors.layout(viewport);
+        errors.render(renderer, theme);
+      }
+
+      if (gitDialog.isOpen()) {
+        gitDialog.layout(viewport);
+        gitDialog.render(renderer, theme);
+      }
+
+      newProject.layout(viewport);
+      newProject.render(renderer, theme);
+      runtimeDialog.layout(viewport);
+      runtimeDialog.render(renderer, theme);
+      downloadDialog.layout(viewport);
+      downloadDialog.render(renderer, theme);
+      lcfDialog.render(renderer, theme);
+      notice.render(renderer, theme);
+      appExit.render(renderer, theme);
+      drawn = Clock::now();
+      if (!snapshot.empty() && (!profile || frames == 1060)) {
+        return capture();
+      }
+
+      present(renderer);
+
+      submitted = true;
+    } else {
+      std::this_thread::yield();
     }
 
-    if (errors.isOpen()) {
-      errors.layout(viewport);
-      errors.render(renderer, theme);
-    }
-
-    if (gitDialog.isOpen()) {
-      gitDialog.layout(viewport);
-      gitDialog.render(renderer, theme);
-    }
-
-    newProject.layout(viewport);
-    newProject.render(renderer, theme);
-    runtimeDialog.layout(viewport);
-    runtimeDialog.render(renderer, theme);
-    downloadDialog.layout(viewport);
-    downloadDialog.render(renderer, theme);
-    lcfDialog.render(renderer, theme);
-    notice.render(renderer, theme);
-    appExit.render(renderer, theme);
-    const auto drawn = Clock::now();
-    if (!snapshot.empty() && (!profile || frames == 1060)) {
-      return capture();
-    }
-
-    renderer.endFrame();
     if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
       databaseEditor.renderPopups(renderer, theme);
     }
@@ -3910,7 +3953,6 @@ int main(int argc, char** argv) {
       docks.renderFloatingWindows(renderer, theme);
     }
 
-    ++completed;
     if (profile && ++frames > 60 && frames <= 1060) {
       using Micros = std::chrono::duration<double, std::micro>;
       samples[0].push_back(canvas.mapMicros);

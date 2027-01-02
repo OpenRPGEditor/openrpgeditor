@@ -4,6 +4,7 @@
 #include "Database/Globals.hpp"
 #include <magic_enum/magic_enum.hpp>
 
+#include "Editor/Map/Commands/RoutePointPriv.hpp"
 #include "Editor/Project/Project.hpp"
 
 #include <algorithm>
@@ -17,11 +18,7 @@
 namespace editor {
 class MovementRoutePath {
 public:
-  struct Point {
-    int x{};
-    int y{};
-    bool operator==(const Point&) const = default;
-  };
+  using Point = RoutePoint;
 
   struct State {
     Point at;

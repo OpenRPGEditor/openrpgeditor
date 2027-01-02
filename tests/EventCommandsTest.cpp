@@ -13,6 +13,7 @@
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/CommandPresets.hpp"
 #include "Editor/Map/Commands/MoveRouteController.hpp"
+#include "Editor/Map/Commands/RoutePointPriv.hpp"
 #include <magic_enum/magic_enum.hpp>
 #include <optional>
 #include <utility>
@@ -177,6 +178,18 @@ bool checkRouteHistory() {
   }
 
   const auto initial = history.draft.record();
+  constexpr editor::RoutePoint start{.x = 12, .y = 10};
+  history.record({.start = start});
+  if (!history.canUndo() || history.modified() || history.draft.record() != initial) {
+    return false;
+  }
+
+  const auto reset = history.restore(false);
+  const auto placed = history.restore(true);
+  if (!reset || reset->start || !placed || placed->start != start || !history.restore(false) || history.modified()) {
+    return false;
+  }
+
   history.record({.row = 1, .anchor = 0});
   if (history.canUndo() || history.modified() || !history.draft.setParameter(0, 0, 50)) {
     return false;

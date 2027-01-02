@@ -8,6 +8,7 @@ Checks: >
   -fuchsia-*,
   -google-*,
   -objc-*,
+  -portability-avoid-pragma-once,
   -zircon-*,
   -llvm*,
   -cppcoreguidelines-non-private-member-variables-in-classes,

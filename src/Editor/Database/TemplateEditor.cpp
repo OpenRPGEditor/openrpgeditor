@@ -276,8 +276,8 @@ void TemplateEditor::showPage() {
       [this, path] {
         return m_controller.matches(path);
       },
-      [this, path](const record::Json& list) {
-        return update(path, list);
+      [this, path](const record::Json& list, std::shared_ptr<const CommandHistory> history) {
+        return m_controller.update(path, list, std::move(history));
       });
 }
 

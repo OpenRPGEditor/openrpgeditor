@@ -208,7 +208,7 @@ public:
     return source.is_null() ? m_source.empty() : source == m_source;
   }
 
-  bool update(std::string_view path, const Json& commands) {
+  bool update(std::string_view path, const Json& commands, std::shared_ptr<const CommandHistory> history = {}) {
     if (!matches(path)) {
       return false;
     }
@@ -218,11 +218,12 @@ public:
       return false;
     }
 
-    if (!setField("commands", *next)) {
+    if (!m_selected->setCommands("commands", *next, std::move(history))) {
       m_commands = rpgm::TemplateCommands(m_type, m_source);
       return false;
     }
 
+    m_watch = m_selected->pages.watchRecord(m_path);
     m_list = commands;
     m_source = std::move(*next);
     return true;

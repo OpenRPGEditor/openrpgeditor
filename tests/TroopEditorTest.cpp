@@ -91,21 +91,29 @@ void checkRouteReferences(const fs::path& data, glacier::render::Renderer& rende
     require(host.selectReference(1, 2, battle ? &source : nullptr));
     const auto* table = dynamic_cast<glacier::TableView*>(host.findChild(battle ? "pages/0/list" : "list"));
     require(table != nullptr && table->isFocused() && !records->isFocused() && table->selectedRow() == 0 && table->isRowSelected(2));
-    require(host.handle({.type = KeyEnter}, {}) && host.commandEditor() != nullptr && host.commandEditor()->isOpen());
-    renderer.beginFrame(theme);
-    host.renderOverlay(renderer, theme);
-    renderer.endFrame(false);
-    require(host.handleEffects(renderer, {.type = KeyDelete}, {}));
-    for (const auto type : {MouseDown, MouseUp}) {
-      require(host.handleEffects(renderer, {.type = type, .x = confirm.x, .y = confirm.y, .button = 1}, confirm));
-    }
+    const auto deleteSelected = [&] {
+      require(host.handle({.type = KeyEnter}, {}) && host.commandEditor() != nullptr && host.commandEditor()->isOpen());
+      renderer.beginFrame(theme);
+      host.renderOverlay(renderer, theme);
+      renderer.endFrame(false);
+      require(host.handleEffects(renderer, {.type = KeyDelete}, {}));
+      for (const auto type : {MouseDown, MouseUp}) {
+        require(host.handleEffects(renderer, {.type = type, .x = confirm.x, .y = confirm.y, .button = 1}, confirm));
+      }
 
-    const auto& record = host.pages().document().at(1);
-    const auto& saved = (battle ? record.at("pages").back() : record).at("list");
-    require(saved.size() == 3 && saved.front().at("parameters").at(1).at("list") == Json::array({right, stop}) && saved.at(1) == list.at(1));
-    require(!battle || record.at("pages").front() == page);
+      const auto& record = host.pages().document().at(1);
+      const auto& saved = (battle ? record.at("pages").back() : record).at("list");
+      require(saved.size() == 3 && saved.front().at("parameters").at(1).at("list") == Json::array({right, stop}) && saved.at(1) == list.at(1));
+      require(!battle || record.at("pages").front() == page);
+      host.undo(false);
+      require(host.pages().document().at(1) == (battle ? troop : common) && !host.pages().isModified());
+    };
+
+    deleteSelected();
+    host.undo(true);
+    require(host.pages().isModified());
     host.undo(false);
-    require(host.pages().document().at(1) == (battle ? troop : common) && !host.pages().isModified());
+    deleteSelected();
   }
 }
 } // namespace

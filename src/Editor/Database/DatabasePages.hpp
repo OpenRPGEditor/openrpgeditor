@@ -20,6 +20,8 @@ class DatabaseSave;
 class SearchResult;
 
 namespace editor {
+struct CommandHistory;
+
 // Several tabs project different fields of the same file. Their history and
 // saved state belong to the file, independent of the current selection.
 class DatabasePages {
@@ -105,12 +107,14 @@ public:
   struct RestoredRow {
     rpgm::FieldPath path;
     int row{-1};
+    std::shared_ptr<const CommandHistory> commands;
   };
 
   // Absolute JSON pointer. The empty pointer replaces the complete document.
   // Replace a containing array or object for structural edits.
   bool set(std::string_view pointer, Json value);
   bool set(std::string_view pointer, Json value, std::optional<RowHistory> rows);
+  bool set(std::string_view pointer, Json value, std::optional<RowHistory> rows, std::shared_ptr<const CommandHistory> commands);
 
   // Indexed pages reserve slot zero. Other documents report -1.
   [[nodiscard]] int maximum() const;

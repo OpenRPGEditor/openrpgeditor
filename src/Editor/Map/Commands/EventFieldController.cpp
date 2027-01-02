@@ -993,11 +993,11 @@ void EventFieldController::rebuild() {
            {enumOption(TextBackground::Window, trNoop("Window")), enumOption(TextBackground::Dim, trNoop("Dim")), enumOption(TextBackground::Transparent, trNoop("Transparent"))});
     break;
   case EventCode::Input_Number:
-    reference(0, trNoop("Variable ID"));
+    record(0, trNoop("Variable ID"), Kind::Variable);
     field(1, trNoop("Digits"), 1, 8);
     break;
   case EventCode::Select_Item:
-    reference(0, trNoop("Variable ID"));
+    record(0, trNoop("Variable ID"), Kind::Variable);
     select(1, trNoop("Item type"),
            {
                enumOption(ItemType::Regular_Item, trNoop("Regular Item")),
@@ -1025,13 +1025,17 @@ void EventFieldController::rebuild() {
     select(0, trNoop("Condition"), conditions);
     const auto type = static_cast<ConditionType>(args.at(0).get<int>());
     if (type == ConditionType::Switch) {
-      reference(1, trNoop("Switch ID"));
+      record(1, trNoop("Switch ID"), Kind::Switch);
       select(2, trNoop("State"), ON_OFF);
     } else if (type == ConditionType::Variable) {
-      reference(1, trNoop("Variable ID"));
+      record(1, trNoop("Variable ID"), Kind::Variable);
       select(2, trNoop("Compare with"), {enumOption(VariableComparisonSource::Constant, trNoop("Constant")), enumOption(VariableComparisonSource::Variable, trNoop("Variable"))}, 1);
-      field(3, is(2, VariableComparisonSource::Variable) ? trNoop("Variable ID") : trNoop("Value"), is(2, VariableComparisonSource::Variable) ? 1 : -99999999,
-            is(2, VariableComparisonSource::Variable) ? ObjectLimits::UNLIMITED : 99999999);
+      if (is(2, VariableComparisonSource::Variable)) {
+        record(3, trNoop("Variable ID"), Kind::Variable);
+      } else {
+        field(3, trNoop("Value"), -99999999, 99999999);
+      }
+
       select(4, trNoop("Comparison"),
              {
                  enumOption(VariableComparisonType::EqualTo, "="),
@@ -1049,7 +1053,7 @@ void EventFieldController::rebuild() {
       select(2, trNoop("Comparison"), {enumOption(TimerComparisonType::GreaterThanOrEqualTo, trNoop("At least")), enumOption(TimerComparisonType::LessThanOrEqualTo, trNoop("At most"))});
     } else if (type == ConditionType::Actor || type == ConditionType::Enemy) {
       if (type == ConditionType::Actor) {
-        reference(1, trNoop("Actor ID"));
+        record(1, trNoop("Actor ID"), Kind::Actor);
         select(2, trNoop("Test"),
                {
                    enumOption(ActorConditionType::In_The_Party, trNoop("In party")),
@@ -1103,8 +1107,8 @@ void EventFieldController::rebuild() {
     record(0, trNoop("Common event ID"), Kind::CommonEvent);
     break;
   case EventCode::Control_Variables:
-    reference(0, trNoop("First variable"));
-    reference(1, trNoop("Last variable"));
+    record(0, trNoop("First variable"), Kind::Variable);
+    record(1, trNoop("Last variable"), Kind::Variable);
     select(2, trNoop("Operation"),
            {
                enumOption(VariableControlOperation::Set, trNoop("Set")),
@@ -1124,10 +1128,10 @@ void EventFieldController::rebuild() {
     } else if (is(3, VariableControlOperand::Game_Data)) {
       reference(5, trNoop("Data ID"), 0);
       field(6, trNoop("Property"));
+    } else if (is(3, VariableControlOperand::Variable)) {
+      record(4, trNoop("Variable ID"), Kind::Variable);
     } else {
-      const char* const operand = is(3, VariableControlOperand::Script) ? trNoop("Script") : trNoop("Value");
-      field(4, is(3, VariableControlOperand::Variable) ? trNoop("Variable ID") : operand, is(3, VariableControlOperand::Variable) ? 1 : -99999999,
-            is(3, VariableControlOperand::Variable) ? ObjectLimits::UNLIMITED : 99999999);
+      field(4, is(3, VariableControlOperand::Script) ? trNoop("Script") : trNoop("Value"), -99999999, 99999999);
     }
 
     break;

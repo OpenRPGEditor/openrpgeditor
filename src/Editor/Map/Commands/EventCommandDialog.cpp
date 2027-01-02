@@ -511,16 +511,12 @@ EventCommandDialog::EventCommandDialog()
 
   m_variables->chooseVariable.connect([this] {
     m_pickerTarget = PickerTarget::Variable;
-    if (m_switchSource) {
-      m_switchSource->openControlPicker(m_objectPicker, m_variables->variableId(), true);
-    }
+    CommandReference::openControl(m_objectPicker, m_switchSource, m_variables->variableId(), true);
   });
 
   m_pickSwitch->clicked.connect([this] {
     m_pickerTarget = PickerTarget::Destination;
-    if (m_switchSource) {
-      m_switchSource->openControlPicker(m_objectPicker, m_singleId->value(), m_mode == Mode::Variables);
-    }
+    CommandReference::openControl(m_objectPicker, m_switchSource, m_singleId->value(), m_mode == Mode::Variables);
   });
 
   m_objectPicker.accepted.connect([this] {
@@ -663,21 +659,19 @@ void EventCommandDialog::updateSwitches() {
   const bool single = m_single->isChecked();
   m_first->setEnabled(!single);
   m_last->setEnabled(!single);
-  m_pickSwitch->setVisible(m_switchSource != nullptr);
+  const auto target = CommandReference::controlCaption(m_switchSource, m_singleId->value(), variables);
+  m_pickSwitch->setVisible(target.has_value());
   m_pickSwitch->setEnabled(single);
-  m_singleId->setVisible(!m_switchSource);
+  m_singleId->setVisible(!target);
   m_singleId->setEnabled(single);
-  if (m_switchSource) {
-    m_pickSwitch->setText(m_switchSource->controlLabel(m_singleId->value(), variables));
-  }
+  m_pickSwitch->setText(target.value_or(std::string{}));
 
   const int first = single ? m_singleId->value() : m_first->value();
   const int last = single ? first : m_last->value();
   m_valid = m_draft.setControlRange(first, last);
   if (variables) {
-    if (m_switchSource) {
-      m_variables->setVariableLabel(m_switchSource->controlLabel(m_variables->variableId(), true));
-    }
+    const auto operand = CommandReference::controlCaption(m_switchSource, m_variables->variableId(), true);
+    m_variables->setVariableLabel(operand.value_or(std::string{}));
 
     if (!m_valid) {
       m_error = trNoop("Last variable must be at least the first.");
@@ -1393,7 +1387,8 @@ void EventCommandDialog::populate() {
   const bool variables = m_mode == Mode::Variables;
   m_variables->setVisible(variables);
   if (variables) {
-    m_variables->load(ControlVariables(std::nullopt, args), m_switchSource != nullptr, m_mz);
+    const ControlVariables control(std::nullopt, args);
+    m_variables->load(control, CommandReference::controlCaption(m_switchSource, control.start, true).has_value(), m_mz);
   }
 
   m_waitRow->setVisible(m_mode == Mode::Wait);

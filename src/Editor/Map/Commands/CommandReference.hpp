@@ -6,6 +6,7 @@
 
 namespace editor {
 class FormBindings;
+class EventPageExtras;
 class ObjectPicker;
 
 // Bind an editor ID to its named button. The numeric field remains available
@@ -29,6 +30,7 @@ public:
     CommonEvent,
     Enemy,
     Animation,
+    Switch,
   };
 
   struct Source {
@@ -36,6 +38,9 @@ public:
     int actor{};
     int slot{};
   };
+
+  [[nodiscard]] static std::optional<std::string> controlCaption(const EventPageExtras* page, int id, bool variable);
+  static void openControl(ObjectPicker& picker, EventPageExtras* page, int id, bool variable);
 
   [[nodiscard]] static std::optional<std::string> caption(Source source, int id);
   [[nodiscard]] static bool contains(Source source, int id);

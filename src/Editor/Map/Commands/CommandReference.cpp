@@ -2,7 +2,9 @@
 #include "Database/Database.hpp"
 #include "Database/Globals.hpp"
 #include "Database/RecordNames.hpp"
+#include "Database/System.hpp"
 #include "Editor/App/FormBindings.hpp"
+#include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/ObjectLimitsPriv.hpp"
 #include "glacier/core/Translation.hpp"
@@ -96,9 +98,10 @@ void visit(CommandReference::Source source, const Visitor& visitor) {
 
     break;
   }
+  case Kind::Switch:
   case Kind::Variable:
     if (db->system) {
-      const auto& names = db->system->variables();
+      const auto& names = source.kind == Kind::Variable ? db->system->variables() : db->system->switches();
       for (size_t index = 1; index < names.size() && index <= ObjectLimits::UNLIMITED; ++index) {
         if (visitor(static_cast<int>(index), names.at(index))) {
           break;
@@ -199,6 +202,8 @@ std::string title(Kind kind) {
     return glacier::tr("Equipment Slot");
   case Kind::EquipmentItem:
     return glacier::tr("Equipment");
+  case Kind::Switch:
+    return glacier::tr("Switches");
   case Kind::Variable:
     return glacier::tr("Variables");
   case Kind::PartyTarget:
@@ -232,6 +237,23 @@ std::string title(Kind kind) {
 }
 
 } // namespace
+
+std::optional<std::string> CommandReference::controlCaption(const EventPageExtras* page, int id, bool variable) {
+  if (page != nullptr) {
+    return page->controlLabel(id, variable);
+  }
+
+  return caption({.kind = variable ? Kind::Variable : Kind::Switch}, id);
+}
+
+void CommandReference::openControl(ObjectPicker& picker, EventPageExtras* page, int id, bool variable) {
+  if (page != nullptr) {
+    page->openControlPicker(picker, id, variable);
+    return;
+  }
+
+  open(picker, {.kind = variable ? Kind::Variable : Kind::Switch}, id, false);
+}
 
 void CommandReference::bind(FormBindings& form, std::string_view id, Kind kind) {
   m_kind = kind;

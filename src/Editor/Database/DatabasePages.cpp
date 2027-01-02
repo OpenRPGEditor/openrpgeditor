@@ -118,6 +118,7 @@ struct Change {
   std::optional<size_t> targetSize;
   rpgm::FieldPath insertedField;
   std::optional<DatabasePages::RowHistory> rows;
+  std::shared_ptr<const CommandHistory> commands;
 };
 
 struct Document {
@@ -467,13 +468,13 @@ struct DatabasePages::State {
     return false;
   }
 
-  bool edit(Document* target, std::string_view pointer, Json value, std::optional<RowHistory> rows = {}) {
+  bool edit(Document* target, std::string_view pointer, Json value, std::optional<RowHistory> rows = {}, std::shared_ptr<const CommandHistory> commands = {}) {
     auto path = rpgm::fieldPath(pointer);
     if (target == nullptr || !path || !rpgm::storableField(value)) {
       return fail(tr("Invalid database field or value."));
     }
 
-    Change change{.path = std::move(*path), .value = std::move(value), .targetSize = std::nullopt, .rows = rows};
+    Change change{.path = std::move(*path), .value = std::move(value), .targetSize = std::nullopt, .rows = rows, .commands = std::move(commands)};
     bool changed = false;
     if (!target->exchange(change, changed)) {
       return fail(tr("Invalid database field or value."));
@@ -921,12 +922,16 @@ bool DatabasePages::set(std::string_view pointer, Json value) {
 }
 
 bool DatabasePages::set(std::string_view pointer, Json value, std::optional<RowHistory> rows) {
+  return set(pointer, std::move(value), rows, {});
+}
+
+bool DatabasePages::set(std::string_view pointer, Json value, std::optional<RowHistory> rows, std::shared_ptr<const CommandHistory> commands) {
   m->error.clear();
   if (m->category >= STANDARD_CATEGORIES && !extensionsEnabled()) {
     return m->fail(tr("Project extensions are disabled."));
   }
 
-  return m->edit(m->current, pointer, std::move(value), rows);
+  return m->edit(m->current, pointer, std::move(value), rows, std::move(commands));
 }
 
 int DatabasePages::maximum() const {
@@ -1004,6 +1009,10 @@ bool DatabasePages::undo(bool redo, RestoredRow* restored) {
   }
 
   const auto& change = from.back();
+  if (restored != nullptr) {
+    restored->commands = change.commands;
+  }
+
   if (restored != nullptr && change.rows) {
     restored->path = change.path;
     restored->row = redo ? change.rows->after : change.rows->before;

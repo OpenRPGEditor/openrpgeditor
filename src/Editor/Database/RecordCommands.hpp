@@ -12,12 +12,23 @@
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include <functional>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+namespace editor {
+struct CommandHistory {
+  std::string path;
+  CommandController::Selection before;
+  CommandController::Selection after;
+};
+} // namespace editor
+
 namespace editor::record {
 class RecordCommands {
+  using Commit = std::function<bool(const Json&, std::shared_ptr<CommandHistory>)>;
+
 public:
   RecordCommands(Selection& record, Form& layout, CommandView& view, glacier::Signal<std::string, int, bool>& signal)
   : m_selected(record)
@@ -39,7 +50,7 @@ public:
     m_commandController.setTroopMembers(std::move(names));
   }
 
-  void bindEncoded(std::string pointer, const Json& list, std::function<bool()> current, std::function<bool(const Json&)> apply) {
+  void bindEncoded(std::string pointer, const Json& list, std::function<bool()> current, Commit apply) {
     m_decoded = &list;
     m_current = std::move(current);
     m_commit = std::move(apply);
@@ -68,10 +79,29 @@ public:
     return true;
   }
 
-  void refreshCommand(int index, bool replacing = false) {
+  [[nodiscard]] std::shared_ptr<CommandHistory> capture() const {
+    auto history = std::make_shared<CommandHistory>();
+    history->path = m_selected.path + "/" + m_key;
+    m_commandController.saveSelection(history->before);
+    return history;
+  }
+
+  void restore(const CommandHistory& history, bool redo) {
+    // A filter or a different troop page may have hidden the original list.
+    if (history.path == m_selected.path + "/" + m_key) {
+      m_commandController.bind(m_commands, m_snapshot, redo ? history.after : history.before);
+      focusCommands();
+    }
+  }
+
+  void refreshCommand(int index, const std::shared_ptr<CommandHistory>& history, bool replacing = false) {
     readList();
     m_commandController.update(m_commands, m_snapshot, {.selected = index}, replacing);
-    m_commands.setFocused(true);
+    if (history) {
+      m_commandController.saveSelection(history->after);
+    }
+
+    focusCommands();
   }
 
   [[nodiscard]] CommandMenu* openMenu() {
@@ -168,7 +198,7 @@ private:
   std::string m_key;
   const Json* m_decoded{};
   std::function<bool()> m_current;
-  std::function<bool(const Json&)> m_commit;
+  Commit m_commit;
 
   [[nodiscard]] const Json& listValue() const {
     if (m_decoded != nullptr) {
@@ -212,9 +242,10 @@ private:
     EventCommandEditor model(list);
     const int next = m_commandController.execute(model, index, action).selected;
     if (next >= 0) {
-      const bool applied = m_commit ? m_commit(list) : m_selected.set(m_key, std::move(list));
+      const auto history = capture();
+      const bool applied = m_commit ? m_commit(list, history) : m_selected.setCommands(m_key, std::move(list), history);
       if (applied) {
-        refreshCommand(next);
+        refreshCommand(next, history);
       } else {
         bind(m_key);
         static_cast<void>(selectStep(index));

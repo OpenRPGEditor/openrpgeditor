@@ -621,6 +621,10 @@ void DatabasePageEditor::undo(bool redo) {
 
   refreshChoices();
   refresh();
+  if (auto* commands = activeCommands(); commands != nullptr && restored.commands) {
+    commands->restore(*restored.commands, redo);
+  }
+
   if (restored.row < 0 || restored.path.size() != 2 || !m_rows.valid(m_record) || m_rows.path(m_record) != Path{} / restored.path.front()) {
     return;
   }
@@ -874,26 +878,27 @@ void DatabasePageEditor::editCommand(std::string path, int row, bool insert) {
     m_command->setTroopMembers(m_troops->memberNames());
   }
 
-  m_command->setCommitHandler([this, transaction, encoded](const auto& command, rpgm::CommandSequence::Edit edit) {
+  const auto* list = activeCommands();
+  const auto history = list == nullptr ? nullptr : list->capture();
+  m_command->setCommitHandler([this, transaction, encoded, history](const auto& command, rpgm::CommandSequence::Edit edit) {
     using enum EventCommandDialog::CommitResult;
     if (!m_open || (encoded && m_panel != m_templates)) {
       return Stale;
     }
 
-    if (transaction->apply(command, edit)) {
+    if (transaction->apply(command, edit, history)) {
       return Applied;
     }
 
     return transaction->current() ? Retry : Stale;
   });
 
-  m_command->accepted.connect([this, transaction] {
+  m_command->accepted.connect([this, transaction, history] {
     if (auto* commands = activeCommands(); commands != nullptr) {
-      commands->refreshCommand(transaction->selectedStep(), !transaction->command().empty());
+      commands->refreshCommand(transaction->selectedStep(), history, !transaction->command().empty());
     }
   });
 
-  const auto* list = activeCommands();
   m_command->open(transaction->command(), transaction->hasElse(), transaction->dialogue(), list != nullptr && !insert ? list->movementStep(row) : -1);
 }
 

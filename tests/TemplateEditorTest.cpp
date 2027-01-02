@@ -224,6 +224,18 @@ int main() {
   require(list->rowCount() == 1 && list->isFocused());
   require(host.handle({.type = glacier::render::InputEventType::KeyPaste}, {}));
   require(list->rowCount() == 2 && pages.document().at("templates").at(1).at("commands") == event.dump());
+
+  // Paste a second comment at the insertion point on the second event page.
+  require(host.handle({.type = glacier::render::InputEventType::KeyEnd}, {}) && list->selectedRow() == 1);
+  require(host.handle({.type = glacier::render::InputEventType::KeyPaste}, {}) && list->rowCount() == 3);
+  require(list->selectedRow() == 1);
+  host.undo(false);
+  require(list->rowCount() == 2 && list->selectedRow() == 1 && list->isFocused());
+  require(pages.document().at("templates").at(1).at("commands") == event.dump());
+  host.undo(true);
+  require(list->rowCount() == 3 && list->selectedRow() == 1 && list->isFocused());
+  host.undo(false);
+  require(host.handle({.type = glacier::render::InputEventType::KeyHome}, {}) && list->selectedRow() == 0);
   host.handle({.type = glacier::render::InputEventType::KeyDelete}, {});
   const auto& stored = pages.document()["templates"][1]["commands"];
   auto next = Json::parse(stored.get_ref<const std::string&>(), nullptr, false);

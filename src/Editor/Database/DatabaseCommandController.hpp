@@ -6,6 +6,7 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/TemplateController.hpp"
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -65,7 +66,7 @@ public:
     return m_template == nullptr || (m_template->matches(m_path) && m_template->list() == m_list);
   }
 
-  [[nodiscard]] bool apply(const Json& command, rpgm::CommandSequence::Edit edit) {
+  [[nodiscard]] bool apply(const Json& command, rpgm::CommandSequence::Edit edit, std::shared_ptr<const CommandHistory> history = {}) {
     if (!current()) {
       return false;
     }
@@ -80,10 +81,10 @@ public:
 
     auto next = std::move(m_list);
     if (m_template != nullptr) {
-      return m_template->update(m_path, next);
+      return m_template->update(m_path, next, std::move(history));
     }
 
-    return m_pages->set(m_path, std::move(next));
+    return m_pages->set(m_path, std::move(next), {}, std::move(history));
   }
 
 private:

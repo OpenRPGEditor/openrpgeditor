@@ -6,6 +6,7 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include <cstddef>
 #include <format>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -66,6 +67,10 @@ struct Selection {
 
     const auto* selected = rpgm::databaseField(pages.document(), path);
     return selected == nullptr ? empty : *selected;
+  }
+
+  [[nodiscard]] bool setCommands(std::string_view key, Json data, std::shared_ptr<const CommandHistory> history) const {
+    return value().is_object() && pages.set(std::format("{}/{}", path, key), std::move(data), std::nullopt, std::move(history));
   }
 
   [[nodiscard]] bool set(std::string_view key, Json data, std::optional<DatabasePages::RowHistory> rows = {}) const {

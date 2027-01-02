@@ -2,6 +2,7 @@
 #include "Database/CommandParser.hpp"
 #include "Database/EventCommands/EventDummy.hpp"
 #include "Utils/SignalSlot.hpp"
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -1151,7 +1152,9 @@ void to_json(nlohmann::ordered_json& json, const EventPage& eventPage) {
   json["conditions"] = eventPage.m_conditions;
   json["directionFix"] = eventPage.m_directionFix;
   json["image"] = eventPage.m_image;
-  CommandParser::serialize(json["list"], eventPage.m_list);
+  auto& list = *json.emplace("list", nullptr).first;
+  list = nlohmann::ordered_json::array();
+  CommandParser::serialize(list, eventPage.m_list);
   json["moveFrequency"] = eventPage.m_moveFrequency;
   json["moveRoute"] = eventPage.m_moveRoute;
   json["moveSpeed"] = eventPage.m_moveSpeed;
@@ -1163,6 +1166,8 @@ void to_json(nlohmann::ordered_json& json, const EventPage& eventPage) {
   json["walkAnime"] = eventPage.m_walkAnime;
   if (eventPage.m_name) {
     json["name"] = eventPage.m_name;
+  } else {
+    json.erase("name");
   }
 }
 
@@ -1170,10 +1175,17 @@ void from_json(const nlohmann::ordered_json& json, EventPage& eventPage) {
   eventPage.m_conditions = json.value("conditions", eventPage.m_conditions);
   eventPage.m_directionFix = json.value("directionFix", eventPage.m_directionFix);
   eventPage.m_image = json.value("image", eventPage.m_image);
-  CommandParser cmdParser;
-  eventPage.m_list = cmdParser.parse(json["list"]);
+
+  const auto list = json.find("list");
+  if (list != json.end() && list->is_array()) {
+    CommandParser parser;
+    eventPage.m_list = parser.parse(*list);
+  } else {
+    eventPage.m_list = EventPage{}.m_list;
+  }
+
   eventPage.m_moveFrequency = json.value("moveFrequency", eventPage.m_moveFrequency);
-  eventPage.m_moveRoute = json.value("moveRoute", eventPage.m_moveRoute);
+  eventPage.m_moveRoute = json.value("moveRoute", MovementRoute{});
   eventPage.m_moveSpeed = json.value("moveSpeed", eventPage.m_moveSpeed);
   eventPage.m_moveType = json.value("moveType", eventPage.m_moveType);
   eventPage.m_priorityType = json.value("priorityType", eventPage.m_priorityType);
@@ -1181,5 +1193,5 @@ void from_json(const nlohmann::ordered_json& json, EventPage& eventPage) {
   eventPage.m_through = json.value("through", eventPage.m_through);
   eventPage.m_trigger = json.value("trigger", eventPage.m_trigger);
   eventPage.m_walkAnime = json.value("walkAnime", eventPage.m_walkAnime);
-  eventPage.m_name = json.value("name", eventPage.m_name);
+  eventPage.m_name = json.value("name", std::optional<std::string>{});
 }
